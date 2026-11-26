@@ -112,14 +112,36 @@ export interface ModelsOverviewResponse {
   activeJobs: ModelJobSnapshot[];
 }
 
+export interface ModelSettings {
+  slug: string;
+  systemPrompt: string;
+  enableRelicAgent: boolean;
+  temperature: number;
+  maxTokens: number;
+  autoWarmup: boolean;
+  cartridges?: string[];
+  updatedAt?: string;
+}
+
+export interface ModelTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  avgTokPerSec: number;
+  requests: number;
+  lastUsed: number;
+}
+
 export interface TokenConsumptionTelemetry {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
   totalRequests: number;
   averageTokensPerSec: number;
+  usageByModel?: Record<string, ModelTokenUsage>;
   lastInference: {
     timestamp: number;
+    modelId?: string | null;
     promptTokens: number;
     completionTokens: number;
     durationMs: number;

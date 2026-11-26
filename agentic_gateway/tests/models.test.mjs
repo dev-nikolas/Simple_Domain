@@ -250,7 +250,7 @@ test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y
       (err) => err.httpStatus === 409 && err.code === 'ERR_CONVERSION_BUSY'
     );
     await assert.rejects(
-      () => svc.activateModel({ modelId: 'models/catalog/demo-stg/demo-stg.relic' }),
+      () => svc.activateModel({ modelId: 'models/demo-stg/demo-stg.relic' }),
       (err) => err.httpStatus === 409 && err.code === 'ERR_MODEL_WRITING'
     );
     finishFakeSpawn?.();

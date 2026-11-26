@@ -68,14 +68,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         title="Cambiar modelo .relic activo"
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141622] hover:bg-[#1a1e2e] border border-[#262a3d] hover:border-cyber-red text-gray-200 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyber-red active:scale-95"
+        className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-[#141622] hover:bg-[#1a1e2e] border border-[#262a3d] hover:border-cyber-red text-gray-200 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyber-red active:scale-95 max-w-[140px] xs:max-w-[170px] sm:max-w-[220px]"
       >
         {isSwitching ? (
           <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />
         ) : (
           <Cpu className="w-3.5 h-3.5 text-cyber-red shrink-0" />
         )}
-        <span className="truncate max-w-[110px] sm:max-w-[150px] font-semibold tracking-tight">
+        <span className="truncate max-w-[85px] xs:max-w-[110px] sm:max-w-[150px] font-semibold tracking-tight">
           {shortLabel}
         </span>
         {activeDraftModelId && (

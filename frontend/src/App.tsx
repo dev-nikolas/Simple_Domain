@@ -8,7 +8,7 @@ import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { useRouter } from './hooks/useRouter';
 import { HomeView } from './views/HomeView';
-import { EpisodicMemoryView } from './views/EpisodicMemoryView';
+import { AbilitiesView } from './views/AbilitiesView';
 import { ModelsHubView } from './views/ModelsHubView';
 import { Conversation } from './types/conversations';
 import { useChat } from './hooks/useChat';
@@ -44,7 +44,7 @@ export const App: React.FC = () => {
       if (conversationId !== activeSessionId) {
         setActiveSessionId(conversationId);
       }
-    } else if (currentRoute === '/') {
+    } else if (currentRoute === '/' || currentRoute === '/new') {
       if (activeSessionId !== null) {
         setActiveSessionId(null);
       }
@@ -85,7 +85,7 @@ export const App: React.FC = () => {
 
   const handleNewConversation = () => {
     setActiveSessionId(null);
-    navigate('/');
+    navigate('/new');
   };
 
   const handleSendMessage = async (text: string) => {
@@ -117,7 +117,7 @@ export const App: React.FC = () => {
         onNewConversation={handleNewConversation}
         onOpenModels={() => navigate('/models')}
         installedModelsCount={modelsManager.installed.length}
-        onOpenEpisodicMemory={() => navigate('/memory-episodic')}
+        onOpenAbilities={() => navigate('/abilities')}
         onDeleteConversation={handleDeleteConversation}
         onRenameConversation={renameSession}
         searchQuery={searchQuery}
@@ -127,15 +127,19 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         <TopBar
           onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
+          onLogoClick={handleNewConversation}
           isGatewayOffline={isGatewayOffline}
           onRetryConnection={retryConnection}
           activeSessionTitle={activeSession?.title}
           activeModelName={modelsManager.activeModel?.displayName || null}
+          activeJob={modelsManager.activeJob}
+          showJobPill={currentRoute !== '/models'}
+          onOpenModels={() => navigate('/models')}
         />
 
         {currentRoute === '/models' ? (
           <ModelsHubView
-            onBackToChat={() => navigate('/')}
+            onBackToChat={() => navigate('/new')}
             installed={modelsManager.installed}
             staging={modelsManager.staging}
             recommended={modelsManager.recommended}
@@ -160,8 +164,8 @@ export const App: React.FC = () => {
             onCancelJob={modelsManager.cancelActiveJob}
             onDismissJob={modelsManager.dismissJobModal}
           />
-        ) : currentRoute === '/memory-episodic' ? (
-          <EpisodicMemoryView onBackToChat={() => navigate('/')} />
+        ) : currentRoute === '/abilities' || currentRoute === '/memory-episodic' ? (
+          <AbilitiesView />
         ) : (
           <HomeView
             activeConversation={activeConversation}

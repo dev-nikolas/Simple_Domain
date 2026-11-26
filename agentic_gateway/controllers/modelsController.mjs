@@ -77,7 +77,8 @@ export function handleStartModelConversion(modelsService, req, res) {
         targetPath: body.targetPath || null,
         quant: body.quant || 'q4_0_4x4',
         fwht: body.fwht !== undefined ? Boolean(body.fwht) : true,
-        removeStagingAfter: Boolean(body.removeStagingAfter),
+        removeStagingAfter: body.removeStagingAfter !== undefined ? Boolean(body.removeStagingAfter) : true,
+        autoWarmup: Boolean(body.autoWarmup),
       });
       sendJson(res, 202, { job });
     } catch (err) {
@@ -141,6 +142,27 @@ export async function handleCancelModelJob(modelsService, jobId, res) {
   } catch (err) {
     sendError(res, err.httpStatus || 400, err.message);
   }
+}
+
+export async function handleGetModelSettings(modelsService, slug, res) {
+  try {
+    const settings = await modelsService.getModelSettings(slug);
+    sendJson(res, 200, settings);
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
+export function handleUpdateModelSettings(modelsService, slug, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const settings = await modelsService.updateModelSettings(slug, body);
+      sendJson(res, 200, settings);
+    } catch (err) {
+      sendError(res, err.httpStatus || 400, err.message);
+    }
+  });
 }
 
 export async function handleDeleteStaging(modelsService, stagingId, res) {

@@ -3,7 +3,7 @@
  */
 
 import { buildApiUrl } from '../config/endpoints';
-import { ModelJobSnapshot, ModelsOverviewResponse } from '../types/models';
+import { ModelJobSnapshot, ModelSettings, ModelsOverviewResponse } from '../types/models';
 
 async function parseApiJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -39,6 +39,7 @@ export async function requestModelConversion(params: {
   quant: 'q4_0_4x4' | 'int8_row';
   fwht: boolean;
   removeStagingAfter?: boolean;
+  autoWarmup?: boolean;
 }): Promise<ModelJobSnapshot> {
   const res = await fetch(buildApiUrl('/v1/models/convert'), {
     method: 'POST',
@@ -74,6 +75,29 @@ export async function requestDeleteStaging(stagingId: string): Promise<void> {
     method: 'DELETE',
   });
   await parseApiJson(res);
+}
+
+export async function fetchModelSettings(slug: string): Promise<ModelSettings> {
+  const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(slug)}/settings`));
+  return parseApiJson<ModelSettings>(res);
+}
+
+export async function updateModelSettings(
+  slug: string,
+  patch: Partial<ModelSettings>
+): Promise<ModelSettings> {
+  const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(slug)}/settings`), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  });
+  return parseApiJson<ModelSettings>(res);
+}
+
+export async function fetchCartridges(): Promise<Array<{ id: string; name: string; description: string; chunkCount: number }>> {
+  const res = await fetch(buildApiUrl('/v1/cartridges'));
+  const data = await parseApiJson<{ cartridges: Array<{ id: string; name: string; description: string; chunkCount: number }> }>(res);
+  return data.cartridges || [];
 }
 
 export async function requestWarmupModel(): Promise<{ status: string; warmed: boolean }> {

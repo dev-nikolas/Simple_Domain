@@ -1,10 +1,21 @@
 /**
  * Simple Domain — Vista Principal /models (RELIC Models Hub)
- * Principio de Responsabilidad Única (SRP): Composición limpia de secciones de modelos.
+ * Segmentada en 4 pestañas estrictas para evitar el muro vertical y saturación visual:
+ * [Instalados | Recomendados | Explorador & Conversión | Telemetría & Consumo]
  */
 
-import React from 'react';
-import { AlertCircle, ArrowLeft, Cpu, HardDrive, RefreshCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { 
+  AlertCircle, 
+  ArrowLeft, 
+  Cpu, 
+  HardDrive, 
+  RefreshCw, 
+  CheckCircle2, 
+  Sparkles, 
+  FolderSearch, 
+  Activity 
+} from 'lucide-react';
 import {
   InstalledRelicModel,
   ModelJobSnapshot,
@@ -15,9 +26,10 @@ import { RecommendedModelsGrid } from '../components/models/RecommendedModelsGri
 import { CustomModelSourceForm } from '../components/models/CustomModelSourceForm';
 import { StagingModelsSection } from '../components/models/StagingModelsSection';
 import { InstalledModelsList } from '../components/models/InstalledModelsList';
-import { ConversionProgressModal } from '../components/models/ConversionProgressModal';
 import { ModelFilesBrowser } from '../components/models/ModelFilesBrowser';
 import { TokenConsumptionSection } from '../components/models/TokenConsumptionSection';
+
+type ModelsTab = 'installed' | 'recommended' | 'explorer' | 'consumption';
 
 interface ModelsHubViewProps {
   onBackToChat: () => void;
@@ -45,6 +57,7 @@ interface ModelsHubViewProps {
     quant: 'q4_0_4x4' | 'int8_row';
     fwht: boolean;
     removeStagingAfter?: boolean;
+    autoWarmup?: boolean;
   }) => void;
   onActivateModel: (modelId: string) => void;
   onDeleteStaging: (stagingId: string) => void;
@@ -76,13 +89,14 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   onActivateModel,
   onDeleteStaging,
   onCancelJob,
-  onDismissJob,
 }) => {
+  const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
   const isJobRunning = activeJob?.status === 'running';
 
   return (
     <main className="flex-1 overflow-y-auto bg-[#050508] p-3 sm:p-8 font-mono pb-20 sm:pb-8">
       <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
+        
         {/* Encabezado y telemetría de disco / motor */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#232736] pb-4">
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -109,7 +123,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
                     {activeModel ? activeModel.displayName : 'Ninguno'}
                   </strong>{' '}
                   ·{' '}
-                  <span className={engineOnline ? 'text-white font-semibold' : 'text-gray-400'}>
+                  <span className={engineOnline ? 'text-green-400 font-semibold' : 'text-gray-400'}>
                     {engineOnline ? (engineWarmedUp ? 'KV Caliente' : 'Requiere Warmup') : 'STANDBY'}
                   </span>
                 </p>
@@ -136,6 +150,66 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           </div>
         </div>
 
+        {/* Pestañas Segmentadas Estrictas (Sin 'Todo') */}
+        <div className="flex items-center p-1 bg-[#0e1017] border border-[#232736] rounded-xl overflow-x-auto gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('installed')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'installed'
+                ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Instalados ({installed.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('recommended')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'recommended'
+                ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Recomendados ({recommended.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('explorer')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'explorer'
+                ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+            }`}
+          >
+            <FolderSearch className="w-3.5 h-3.5" />
+            <span>Explorador & Conversión</span>
+            {staging.length > 0 && (
+              <span className="px-1.5 py-0.2 bg-white/20 text-white rounded text-[10px]">
+                {staging.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('consumption')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'consumption'
+                ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Telemetría & Consumo</span>
+          </button>
+        </div>
+
         {/* Alerta de error de acción si aplica */}
         {actionError && (
           <div className="p-3.5 rounded-xl bg-red-950/50 border border-cyber-red flex items-center justify-between gap-3 text-xs text-red-200">
@@ -153,64 +227,94 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           </div>
         )}
 
-        {/* Telemetría y Consumo de Tokens */}
-        <TokenConsumptionSection
-          engineOnline={engineOnline}
-          engineWarmedUp={engineWarmedUp}
-          onWarmup={onWarmup}
-          isWarmingUp={isWarmingUp}
-        />
+        {/* CONTENIDO SEGÚN PESTAÑA ACTIVA */}
+        {activeTab === 'installed' && (
+          <div className="space-y-4">
+            <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl flex items-center justify-between text-xs text-gray-400">
+              <p>Modelos listos en formato binario nativo <code className="text-cyber-red">.relic</code> cargados en memoria y listos para inferencia AVX.</p>
+              <span className="text-[11px] font-mono text-gray-500">models/</span>
+            </div>
+            <InstalledModelsList
+              models={installed}
+              activeModelId={activeModelId}
+              activeDraftModelId={activeDraftModelId}
+              isSwitching={isSwitching}
+              onActivate={onActivateModel}
+            />
+          </div>
+        )}
 
-        {/* Paso 2: Bandeja de descargados pendientes de conversión */}
-        <StagingModelsSection
-          staging={staging}
-          isBusy={Boolean(isJobRunning)}
-          onConvert={onConvert}
-          onResumeDownload={onDownload}
-          onDeleteStaging={onDeleteStaging}
-        />
+        {activeTab === 'recommended' && (
+          <div className="space-y-4">
+            <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
+              <p>Puntos de control verificados de la familia Qwen2.5 con cuantización calibrada (q4_0_4x4 y Hadamard FWHT) para CPU local.</p>
+            </div>
+            <RecommendedModelsGrid
+              items={recommended}
+              isBusy={Boolean(isJobRunning)}
+              activeJob={activeJob}
+              onCancelJob={onCancelJob}
+              onDownload={onDownload}
+              onQuickConvert={(rec, autoWarmup = true) => {
+                if (rec.stagingId) {
+                  onConvert({
+                    stagingId: rec.stagingId,
+                    quant: rec.recommendedQuant,
+                    fwht: rec.recommendedFwht,
+                    removeStagingAfter: true,
+                    autoWarmup,
+                  });
+                }
+              }}
+            />
+          </div>
+        )}
 
-        {/* Recomendados de Qwen auditados */}
-        <RecommendedModelsGrid
-          items={recommended}
-          isBusy={Boolean(isJobRunning)}
-          onDownload={onDownload}
-          onQuickConvert={(rec) => {
-            if (rec.stagingId) {
-              onConvert({
-                stagingId: rec.stagingId,
-                quant: rec.recommendedQuant,
-                fwht: rec.recommendedFwht,
-              });
-            }
-          }}
-        />
+        {activeTab === 'explorer' && (
+          <div className="space-y-6">
+            <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
+              <p>Descarga modelos mediante repositorio HuggingFace / Git o analiza archivos Safetensors / GGUF locales para convertirlos a <code className="text-cyber-red">.relic</code>.</p>
+            </div>
 
-        {/* Importador propio por enlace / git clone */}
-        <CustomModelSourceForm isBusy={Boolean(isJobRunning)} onSubmitSource={onDownload} />
+            {/* Bandeja de modelos en staging (descargados pendientes de conversión) */}
+            <StagingModelsSection
+              staging={staging}
+              isBusy={Boolean(isJobRunning)}
+              activeJob={activeJob}
+              onCancelJob={onCancelJob}
+              onConvert={onConvert}
+              onResumeDownload={onDownload}
+              onDeleteStaging={onDeleteStaging}
+            />
 
-        {/* Explorador de archivos en models/ (Análisis O(1) + Conversión manual) */}
-        <ModelFilesBrowser
-          isBusy={Boolean(isJobRunning)}
-          onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}
-          onActivateModel={onActivateModel}
-          onJumpToRecommended={() => {
-            document.getElementById('recommended-heading')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        />
+            {/* Formulario de importación personalizada */}
+            <CustomModelSourceForm isBusy={Boolean(isJobRunning)} onSubmitSource={onDownload} />
 
-        {/* Biblioteca local models/ */}
-        <InstalledModelsList
-          models={installed}
-          activeModelId={activeModelId}
-          activeDraftModelId={activeDraftModelId}
-          isSwitching={isSwitching}
-          onActivate={onActivateModel}
-        />
+            {/* Explorador de archivos del sistema en models/ */}
+            <ModelFilesBrowser
+              isBusy={Boolean(isJobRunning)}
+              onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}
+              onActivateModel={onActivateModel}
+              onJumpToRecommended={() => setActiveTab('recommended')}
+            />
+          </div>
+        )}
+
+        {activeTab === 'consumption' && (
+          <div className="space-y-4">
+            <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
+              <p>Métricas de latencia token a token, estado de memoria de caché KV y telemetría de inferencia local.</p>
+            </div>
+            <TokenConsumptionSection
+              engineOnline={engineOnline}
+              engineWarmedUp={engineWarmedUp}
+              onWarmup={onWarmup}
+              isWarmingUp={isWarmingUp}
+            />
+          </div>
+        )}
+
       </div>
-
-      {/* Pantalla de carga / progreso de conversión y descarga */}
-      <ConversionProgressModal job={activeJob} onCancel={onCancelJob} onClose={onDismissJob} />
     </main>
   );
 };

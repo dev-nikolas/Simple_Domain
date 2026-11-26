@@ -3,19 +3,23 @@
  */
 
 import React from 'react';
-import { Award, CheckCircle2, Cpu, Download, RotateCcw } from 'lucide-react';
-import { RecommendedModelItem } from '../../types/models';
+import { Award, CheckCircle2, Cpu, Download, RotateCcw, X } from 'lucide-react';
+import { ModelJobSnapshot, RecommendedModelItem } from '../../types/models';
 
 interface RecommendedModelsGridProps {
   items: RecommendedModelItem[];
   isBusy: boolean;
+  activeJob?: ModelJobSnapshot | null;
+  onCancelJob?: () => void;
   onDownload: (repoId: string) => void;
-  onQuickConvert: (item: RecommendedModelItem) => void;
+  onQuickConvert: (item: RecommendedModelItem, autoWarmup?: boolean) => void;
 }
 
 export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
   items,
   isBusy,
+  activeJob = null,
+  onCancelJob,
   onDownload,
   onQuickConvert,
 }) => {
@@ -41,6 +45,10 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
           const isInstalled = rec.installState === 'installed';
           const isReadyToConvert = rec.installState === 'staging_ready';
           const isPartial = rec.installState === 'staging_partial';
+          const isThisJob =
+            activeJob?.status === 'running' &&
+            (activeJob.meta?.stagingId?.toLowerCase() === rec.slug.toLowerCase() ||
+              activeJob.meta?.source?.toLowerCase() === rec.repoId.toLowerCase());
 
           return (
             <article
@@ -76,20 +84,45 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                   <span className="text-gray-300 uppercase">{rec.recommendedQuant}</span>
                 </div>
 
-                {isInstalled ? (
+                {isThisJob && activeJob ? (
+                  <div className="w-full sm:w-64 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-gray-200">
+                      <span className="truncate">
+                        {activeJob.type === 'download' ? 'Descargando' : 'Convirtiendo'} · {activeJob.pct}%
+                        {activeJob.speedMBps > 0 ? ` · ${activeJob.speedMBps.toFixed(1)} MB/s` : ''}
+                      </span>
+                      {onCancelJob && (
+                        <button
+                          type="button"
+                          onClick={onCancelJob}
+                          className="ml-2 p-1 rounded bg-red-950/60 hover:bg-cyber-red text-red-200 hover:text-white cursor-pointer"
+                          title="Cancelar"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="w-full h-1.5 bg-[#1b1f30] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-cyber-red transition-all duration-300"
+                        style={{ width: `${Math.max(4, Math.min(100, activeJob.pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : isInstalled ? (
                   <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#12141e] border border-[#2d334a] text-gray-200 text-xs font-mono font-bold w-full sm:w-auto">
                     <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red" />
-                    <span>Instalado en models/</span>
+                    <span>Instalado</span>
                   </span>
                 ) : isReadyToConvert ? (
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => onQuickConvert(rec)}
+                    onClick={() => onQuickConvert(rec, true)}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 w-full sm:w-auto"
                   >
                     <Cpu className="w-3.5 h-3.5" />
-                    <span>Paso 2: Convertir a .relic</span>
+                    <span>Convertir (+ Warmup)</span>
                   </button>
                 ) : isPartial ? (
                   <button
@@ -99,7 +132,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 w-full sm:w-auto"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reanudar Descarga (.part)</span>
+                    <span>Reanudar</span>
                   </button>
                 ) : (
                   <button
@@ -109,7 +142,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-gray-100 hover:text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red active:scale-95 w-full sm:w-auto"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Paso 1: Descargar</span>
+                    <span>Descargar</span>
                   </button>
                 )}
               </div>

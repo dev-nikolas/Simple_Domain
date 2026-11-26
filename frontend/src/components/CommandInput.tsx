@@ -109,10 +109,15 @@ export const CommandInput: React.FC<CommandInputProps> = ({
 
         {/* Barra de utilidades interna en la parte inferior del input (Estilo Gemini) */}
         <div className="flex items-center justify-between pt-1.5 border-t border-[#1a1c26] mt-1 gap-2">
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          {/* Lado izquierdo: Botón de operaciones (+) */}
+          <div className="flex items-center min-w-0">
             <OperationsMenu onFileSelected={onFileSelected} isProcessing={isProcessing} />
+          </div>
+
+          {/* Lado derecho: Selector de Modelo (Gemini Style) + Botón Enviar */}
+          <div className="shrink-0 flex items-center gap-2">
             {onSelectModel && onOpenModelsHub && (
-              <div className="min-w-0">
+              <div className="min-w-0 max-w-[140px] xs:max-w-[170px] sm:max-w-[240px]">
                 <ModelSelector
                   models={models}
                   activeModel={activeModel}
@@ -123,9 +128,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
                 />
               </div>
             )}
-          </div>
 
-          <div className="shrink-0 flex items-center">
             {isProcessing ? (
               <button
                 type="button"

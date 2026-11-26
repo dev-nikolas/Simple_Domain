@@ -37,7 +37,7 @@ test('ChatOrchestratorService - Capa 1: Saludo instantáneo sin red ni CPU', asy
 
   await orchestrator.dispatch({
     res,
-    payload: { prompt: 'hola que tal', sessionId: 's-123' }
+    payload: { prompt: 'hola que tal', sessionId: 's-123', enableRelicAgent: true }
   });
 
   const out = res.output();

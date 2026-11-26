@@ -81,7 +81,17 @@ export function useChatSessions() {
       saveActiveSessionMessages(id, mergedMessages);
       setIsGatewayOffline(false);
       isOfflineRef.current = false;
-    } catch {
+    } catch (err: any) {
+      if (err?.status === 404) {
+        setActiveSessionIdState(null);
+        activeSessionRef.current = null;
+        setActiveSession(null);
+        try {
+          window.history.replaceState({}, '', '/new');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        } catch {}
+        return;
+      }
       setIsGatewayOffline(true);
       isOfflineRef.current = true;
       const fallbackDetail = { id, title: fallbackTitle, messages: fallbackMsgs, updatedAt: Date.now() };

@@ -26,7 +26,8 @@ function createMockReqRes(payload) {
 
 test('Integración Híbrida - Saludo trivial interceptado de inmediato en Capa 1', async () => {
   const { req, res, chunks } = createMockReqRes({
-    messages: [{ role: 'user', content: 'hola que tal' }]
+    messages: [{ role: 'user', content: 'hola que tal' }],
+    enableRelicAgent: true,
   });
 
   const dummyMemory = { getSystemPromptMemoryContext: () => '' };

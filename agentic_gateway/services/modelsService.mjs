@@ -1,5 +1,4 @@
-// Simple Domain — Servicio Orquestador de Modelos RELIC (Fachada SRP sin rutas hardcodeadas)
-import crypto from 'node:crypto';
+// Simple Domain — Servicio Orquestador de Modelos RELIC (Fachada SRP modularizada)
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +9,9 @@ import { inspectStagingFolder, scanAllStagingFolders } from './models/stagingIns
 import { downloadModelToStaging } from './models/hfDownloader.mjs';
 import { runRelicConversionSubprocess } from './models/conversionRunner.mjs';
 import { analyzeModelTarget, browseModelsDirectory, resolveSafeModelsPath } from './models/fileBrowser.mjs';
+import { ModelJobManager } from './models/modelJobManager.mjs';
+import { ModelRegistryStore } from './models/modelRegistryStore.mjs';
+import { RelicEngineClient } from './models/engineClient.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,73 +27,39 @@ export class ModelsService {
     spawnImpl = undefined,
     defaultHfOrigin = 'https://huggingface.co',
   } = {}) {
-    // Resolución 100% relativa respecto a la ubicación actual del proyecto
     this.relicProjectRoot = path.resolve(
       relicProjectRoot || process.env.RELIC_PROJECT_ROOT || path.resolve(__dirname, '..', '..', '..', 'RELIC-project')
     );
     this.modelsDir = path.resolve(modelsDir || process.env.RELIC_MODELS_DIR || path.join(this.relicProjectRoot, 'models'));
     this.stagingRoot = path.join(this.modelsDir, 'staging');
-    this.catalogRoot = path.join(this.modelsDir, 'catalog');
-    this.registryPath = path.join(this.modelsDir, 'registry.json');
     this.exportScriptPath = path.join(this.relicProjectRoot, 'tools', 'export_base_and_golden.py');
 
-    this.relicEngineBaseUrl = relicEngineBaseUrl.replace(/\/+$/, '');
     this.slotPersistence = slotPersistence;
     this.fetchImpl = fetchImpl;
     this.statfsFn = statfsFn;
     this.spawnImpl = spawnImpl;
     this.defaultHfOrigin = defaultHfOrigin;
 
-    this.jobs = new Map();
-    this.activeConversionJobId = null;
+    this.jobManager = new ModelJobManager();
+    this.registryStore = new ModelRegistryStore(this.modelsDir);
+    this.engineClient = new RelicEngineClient(relicEngineBaseUrl, fetchImpl);
     this.writingPaths = new Set();
   }
 
   async ensureDirectories() {
     await fsp.mkdir(this.stagingRoot, { recursive: true });
-    await fsp.mkdir(this.catalogRoot, { recursive: true });
-  }
-
-  async readRegistry() {
-    try {
-      return JSON.parse(await fsp.readFile(this.registryPath, 'utf8'));
-    } catch (err) {
-      if (err.code !== 'ENOENT') console.warn('[ModelsService] registry.json ilegible:', err.message);
-      return { activeModelId: 'models/relic_core.relic', activeDraftModelId: null };
-    }
-  }
-
-  async writeRegistry(patch) {
-    const cur = await this.readRegistry();
-    const next = { ...cur, ...patch, updatedAt: new Date().toISOString() };
     await fsp.mkdir(this.modelsDir, { recursive: true });
-    await fsp.writeFile(this.registryPath, JSON.stringify(next, null, 2), 'utf8');
-    return next;
   }
 
-  async queryEngineModels() {
-    try {
-      const res = await this.fetchImpl(`${this.relicEngineBaseUrl}/v1/models`, {
-        signal: AbortSignal.timeout(2500),
-      });
-      if (!res.ok) return { online: false, activePath: null, draftPath: null, speculativeActive: false };
-      const data = await res.json();
-      const first = data?.data?.[0];
-      const meta = first?.relic_meta || {};
-      return {
-        online: true,
-        activePath: meta.path || first?.id || null,
-        draftPath: meta.draft_path || null,
-        speculativeActive: Boolean(meta.speculative_active),
-        meta,
-      };
-    } catch (err) {
-      if (err.name !== 'TimeoutError') {
-        // Engine offline es normal cuando el usuario aún no levantó :8080
-      }
-      return { online: false, activePath: null, draftPath: null, speculativeActive: false };
-    }
-  }
+  readRegistry() { return this.registryStore.readRegistry(); }
+  writeRegistry(patch) { return this.registryStore.writeRegistry(patch); }
+  getModelSettings(slug) { return this.registryStore.getModelSettings(slug); }
+  updateModelSettings(slug, patch) { return this.registryStore.updateModelSettings(slug, patch); }
+  queryEngineModels() { return this.engineClient.queryModels(); }
+  warmupModel() { return this.engineClient.warmup(); }
+  getJob(jobId) { return this.jobManager.get(jobId); }
+  subscribeJob(jobId, cb) { return this.jobManager.subscribe(jobId, cb); }
+  cancelJob(jobId) { return this.jobManager.cancel(jobId); }
 
   async getFreeDiskBytes() {
     try {
@@ -109,22 +77,18 @@ export class ModelsService {
     const [installed, staging, registry, engine, freeDiskBytes] = await Promise.all([
       scanInstalledRelicModels(this.modelsDir, this.relicProjectRoot, this.writingPaths),
       scanAllStagingFolders(this.stagingRoot),
-      this.readRegistry(),
-      this.queryEngineModels(),
+      this.registryStore.readRegistry(),
+      this.engineClient.queryModels(),
       this.getFreeDiskBytes(),
     ]);
 
     let activeModelId = engine.activePath || registry.activeModelId || installed[0]?.id || null;
-    // Si el motor antiguo devuelve "relic_core", normalizar al id relativo real
     if (activeModelId === 'relic_core') {
       const coreMatch = installed.find((m) => m.slug === 'relic_core');
       if (coreMatch) activeModelId = coreMatch.id;
     }
 
-    const activeDraftModelId = engine.online
-      ? engine.draftPath || null
-      : registry.activeDraftModelId || null;
-
+    const activeDraftModelId = engine.online ? engine.draftPath || null : registry.activeDraftModelId || null;
     const installedSlugs = new Set(installed.map((m) => m.slug.toLowerCase()));
     const installedRepos = new Set(installed.map((m) => (m.sourceRepo || '').toLowerCase()).filter(Boolean));
     const stagingBySlug = new Map(staging.map((s) => [s.stagingId.toLowerCase(), s]));
@@ -144,10 +108,6 @@ export class ModelsService {
       };
     });
 
-    const activeJobs = Array.from(this.jobs.values())
-      .filter((j) => j.status === 'running')
-      .map((j) => this.serializeJob(j));
-
     return {
       activeModelId,
       activeDraftModelId,
@@ -160,83 +120,8 @@ export class ModelsService {
       installed,
       staging,
       recommended,
-      activeJobs,
+      activeJobs: this.jobManager.getRunning(),
     };
-  }
-
-  createJobRecord(type, meta) {
-    const id = `job_${type}_${crypto.randomUUID().slice(0, 8)}`;
-    const job = {
-      id,
-      type,
-      status: 'running',
-      pct: 0,
-      stage: 'initializing',
-      detail: 'Inicializando tarea...',
-      bytesDownloaded: 0,
-      totalBytes: 0,
-      speedMBps: 0,
-      logs: [],
-      error: null,
-      result: null,
-      meta,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      listeners: new Set(),
-      cancelFn: null,
-    };
-    this.jobs.set(id, job);
-    return job;
-  }
-
-  notifyJobUpdate(job, patch = {}) {
-    if (patch.logLine) {
-      job.logs.push(patch.logLine);
-      if (job.logs.length > 120) job.logs.shift();
-    }
-    const { logLine: _ignored, ...rest } = patch;
-    Object.assign(job, rest, { updatedAt: new Date().toISOString() });
-    const snap = this.serializeJob(job);
-    for (const fn of job.listeners) {
-      try {
-        fn(snap);
-      } catch (err) {
-        console.warn('[ModelsService] Error notificando listener SSE:', err.message);
-      }
-    }
-  }
-
-  serializeJob(job) {
-    return {
-      id: job.id,
-      type: job.type,
-      status: job.status,
-      pct: job.pct,
-      stage: job.stage,
-      detail: job.detail,
-      bytesDownloaded: job.bytesDownloaded,
-      totalBytes: job.totalBytes,
-      speedMBps: job.speedMBps,
-      logs: job.logs.slice(-40),
-      error: job.error,
-      result: job.result,
-      meta: job.meta,
-      createdAt: job.createdAt,
-      updatedAt: job.updatedAt,
-    };
-  }
-
-  getJob(jobId) {
-    const job = this.jobs.get(jobId);
-    return job ? this.serializeJob(job) : null;
-  }
-
-  subscribeJob(jobId, callback) {
-    const job = this.jobs.get(jobId);
-    if (!job) return null;
-    job.listeners.add(callback);
-    callback(this.serializeJob(job));
-    return () => job.listeners.delete(callback);
   }
 
   async startDownload(source) {
@@ -244,15 +129,11 @@ export class ModelsService {
     const slug = slugifyModelSource(source);
     const stagingDir = path.join(this.stagingRoot, slug);
 
-    // Evitar duplicar descarga sobre el mismo slug si ya está corriendo
-    for (const j of this.jobs.values()) {
-      if (j.type === 'download' && j.status === 'running' && j.meta?.stagingId === slug) {
-        return this.serializeJob(j);
-      }
-    }
+    const existing = this.jobManager.findRunningDownload(slug);
+    if (existing) return this.jobManager.serialize(existing);
 
     const abortController = new AbortController();
-    const job = this.createJobRecord('download', { source, stagingId: slug });
+    const job = this.jobManager.createJob('download', { source, stagingId: slug });
     job.cancelFn = async () => abortController.abort();
 
     (async () => {
@@ -264,19 +145,19 @@ export class ModelsService {
           fetchImpl: this.fetchImpl,
           statfsFn: this.statfsFn,
           defaultHfOrigin: this.defaultHfOrigin,
-          onProgress: (p) => this.notifyJobUpdate(job, p),
+          onProgress: (p) => this.jobManager.notify(job, p),
         });
         const inspected = await inspectStagingFolder(stagingDir);
-        this.notifyJobUpdate(job, {
+        this.jobManager.notify(job, {
           status: 'completed',
           pct: 100,
           stage: 'ready_to_convert',
-          detail: 'Descarga completada en models/staging/. Puedes iniciar el Paso 2 (Conversión a .relic).',
+          detail: 'Descarga completada en models/staging/. Listo para convertir a .relic.',
           result: { stagingId: slug, ...res, staging: inspected },
         });
       } catch (err) {
         const isCancelled = err.code === 'ERR_CANCELLED' || abortController.signal.aborted;
-        this.notifyJobUpdate(job, {
+        this.jobManager.notify(job, {
           status: isCancelled ? 'cancelled' : 'failed',
           stage: isCancelled ? 'paused' : 'error',
           detail: err.message,
@@ -292,14 +173,13 @@ export class ModelsService {
       }
     })();
 
-    return this.serializeJob(job);
+    return this.jobManager.serialize(job);
   }
 
   async browseModels(relPath = '') {
     await this.ensureDirectories();
-    const ov = await this.queryEngineModels();
-    const activeRel = ov.activePath || '';
-    return browseModelsDirectory(this.modelsDir, relPath, activeRel);
+    const ov = await this.engineClient.queryModels();
+    return browseModelsDirectory(this.modelsDir, relPath, ov.activePath || '');
   }
 
   async analyzeTarget(targetPath = '') {
@@ -307,17 +187,15 @@ export class ModelsService {
     return analyzeModelTarget(this.modelsDir, targetPath, { statfsFn: this.statfsFn });
   }
 
-  async startConversion({ stagingId, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = false }) {
-    if (this.activeConversionJobId) {
-      const running = this.jobs.get(this.activeConversionJobId);
-      if (running && running.status === 'running') {
-        const busyErr = new Error(
-          `Ya hay una conversión en curso (${running.meta?.stagingId || running.id} al ${running.pct}%). Espera a que termine o cancélala antes de iniciar otra.`
-        );
-        busyErr.code = 'ERR_CONVERSION_BUSY';
-        busyErr.httpStatus = 409;
-        throw busyErr;
-      }
+  async startConversion({ stagingId, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = true, autoWarmup = false }) {
+    const running = this.jobManager.getRunningConversion();
+    if (running) {
+      const busyErr = new Error(
+        `Ya hay una conversión en curso (${running.meta?.stagingId || running.id} al ${running.pct}%). Espera a que termine o cancélala antes de iniciar otra.`
+      );
+      busyErr.code = 'ERR_CONVERSION_BUSY';
+      busyErr.httpStatus = 409;
+      throw busyErr;
     }
 
     let sourceDir = null;
@@ -347,7 +225,7 @@ export class ModelsService {
       sourceDir = path.join(this.stagingRoot, cleanSlug);
       stagingInfo = await inspectStagingFolder(sourceDir);
       if (!stagingInfo) {
-        const err = new Error(`No existe la carpeta descargada models/staging/${cleanSlug}. Completa el Paso 1 primero.`);
+        const err = new Error(`No existe la carpeta descargada models/staging/${cleanSlug}.`);
         err.code = 'ERR_STAGING_NOT_FOUND';
         err.httpStatus = 404;
         throw err;
@@ -360,14 +238,12 @@ export class ModelsService {
       }
     }
 
-    const stagingDir = sourceDir;
-
-    const outFolder = path.join(this.catalogRoot, cleanSlug);
+    const outFolder = path.join(this.modelsDir, cleanSlug);
     const outRelicPath = path.join(outFolder, `${cleanSlug}.relic`);
     const resolvedOut = path.resolve(outRelicPath);
 
-    const job = this.createJobRecord('convert', { stagingId: cleanSlug, quant, fwht: Boolean(fwht) });
-    this.activeConversionJobId = job.id;
+    const job = this.jobManager.createJob('convert', { stagingId: cleanSlug, quant, fwht: Boolean(fwht) });
+    this.jobManager.activeConversionJobId = job.id;
     this.writingPaths.add(resolvedOut);
 
     (async () => {
@@ -375,17 +251,15 @@ export class ModelsService {
         await runRelicConversionSubprocess({
           exportScriptPath: this.exportScriptPath,
           relicProjectRoot: this.relicProjectRoot,
-          stagingDir,
+          stagingDir: sourceDir,
           outRelicPath,
           quant,
           fwht: Boolean(fwht),
           estimatedInputBytes: stagingInfo.totalBytes,
           statfsFn: this.statfsFn,
           spawnImpl: this.spawnImpl,
-          registerProcess: (ctrl) => {
-            job.cancelFn = ctrl.kill;
-          },
-          onProgress: (p) => this.notifyJobUpdate(job, p),
+          registerProcess: (ctrl) => { job.cancelFn = ctrl.kill; },
+          onProgress: (p) => this.jobManager.notify(job, p),
         });
 
         const recMatch = RECOMMENDED_MODELS.find((r) => slugifyModelSource(r.repoId) === cleanSlug);
@@ -408,11 +282,19 @@ export class ModelsService {
         );
 
         if (removeStagingAfter) {
-          await fsp.rm(stagingDir, { recursive: true, force: true });
+          await fsp.rm(sourceDir, { recursive: true, force: true });
         }
 
         const relModelId = path.relative(this.relicProjectRoot, outRelicPath).split(path.sep).join('/');
-        this.notifyJobUpdate(job, {
+        if (autoWarmup) {
+          try {
+            await this.activateModel({ modelId: relModelId, draftModelId: null });
+            await this.warmupModel();
+          } catch {
+            // No fallar la conversión si el motor está apagado
+          }
+        }
+        this.jobManager.notify(job, {
           status: 'completed',
           pct: 100,
           stage: 'completed',
@@ -421,7 +303,7 @@ export class ModelsService {
         });
       } catch (err) {
         const isCancelled = err.code === 'ERR_CANCELLED';
-        this.notifyJobUpdate(job, {
+        this.jobManager.notify(job, {
           status: isCancelled ? 'cancelled' : 'failed',
           stage: isCancelled ? 'cancelled' : 'error',
           detail: err.message,
@@ -434,26 +316,13 @@ export class ModelsService {
         });
       } finally {
         this.writingPaths.delete(resolvedOut);
-        if (this.activeConversionJobId === job.id) {
-          this.activeConversionJobId = null;
+        if (this.jobManager.activeConversionJobId === job.id) {
+          this.jobManager.activeConversionJobId = null;
         }
       }
     })();
 
-    return this.serializeJob(job);
-  }
-
-  async cancelJob(jobId) {
-    const job = this.jobs.get(jobId);
-    if (!job) {
-      const err = new Error('Trabajo no encontrado.');
-      err.httpStatus = 404;
-      throw err;
-    }
-    if (job.status === 'running' && job.cancelFn) {
-      await job.cancelFn();
-    }
-    return this.serializeJob(job);
+    return this.jobManager.serialize(job);
   }
 
   async deleteStaging(stagingId) {
@@ -463,16 +332,12 @@ export class ModelsService {
       err.httpStatus = 400;
       throw err;
     }
-    // No borrar mientras una descarga o conversión activa lo esté usando
-    for (const j of this.jobs.values()) {
-      if (j.status === 'running' && j.meta?.stagingId === cleanSlug) {
-        const err = new Error('Cancela primero la tarea activa sobre este modelo antes de borrar su carpeta staging.');
-        err.httpStatus = 409;
-        throw err;
-      }
+    if (this.jobManager.hasRunningJobForSlug(cleanSlug)) {
+      const err = new Error('Cancela primero la tarea activa sobre este modelo antes de borrar su carpeta staging.');
+      err.httpStatus = 409;
+      throw err;
     }
-    const target = path.join(this.stagingRoot, cleanSlug);
-    await fsp.rm(target, { recursive: true, force: true });
+    await fsp.rm(path.join(this.stagingRoot, cleanSlug), { recursive: true, force: true });
     return { deleted: cleanSlug };
   }
 
@@ -519,39 +384,13 @@ export class ModelsService {
       resolvedDraftId = draft.id;
     }
 
-    // Intentar hot-reload en el motor C99 si está en línea
-    let engineReloaded = false;
-    try {
-      const res = await this.fetchImpl(`${this.relicEngineBaseUrl}/v1/models/reload`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model_path: target.relativePath,
-          draft_model_path: resolvedDraftId || '',
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
-      if (res.ok) {
-        engineReloaded = true;
-      } else if (res.status !== 404) {
-        const errBody = await res.json().catch(() => ({}));
-        const err = new Error(errBody?.error?.message || `El motor C99 rechazó la recarga (HTTP ${res.status}).`);
-        err.code = errBody?.error?.code || 'ERR_ENGINE_RELOAD';
-        err.httpStatus = res.status;
-        throw err;
-      }
-    } catch (err) {
-      if (err.httpStatus) throw err;
-      // Si el motor C99 está apagado (ECONNREFUSED), igual persistimos la selección en registry.json para el próximo arranque
-      console.warn('[ModelsService] Motor C99 offline durante cambio de modelo; persistido en registry.json:', err.message);
-    }
+    const engineReloaded = await this.engineClient.reloadModel(target.relativePath, resolvedDraftId || '');
 
-    // Purgar snapshots KV incompatibles del modelo anterior
     if (this.slotPersistence?.clearAllSnapshots) {
       await this.slotPersistence.clearAllSnapshots();
     }
 
-    await this.writeRegistry({
+    await this.registryStore.writeRegistry({
       activeModelId: target.id,
       activeDraftModelId: resolvedDraftId,
     });
@@ -562,28 +401,5 @@ export class ModelsService {
       engineReloaded,
       model: target,
     };
-  }
-
-  async warmupModel() {
-    try {
-      const res = await this.fetchImpl(`${this.relicEngineBaseUrl}/v1/models/warmup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({ status: 'ok', warmed: true }));
-        return { ok: true, data };
-      }
-      const errBody = await res.json().catch(() => ({}));
-      const err = new Error(errBody?.error?.message || `Fallo al calentar modelo (HTTP ${res.status})`);
-      err.httpStatus = res.status;
-      throw err;
-    } catch (err) {
-      if (err.httpStatus) throw err;
-      const wrapErr = new Error(`Motor C99 no disponible para warmup: ${err.message}`);
-      wrapErr.httpStatus = 503;
-      throw wrapErr;
-    }
   }
 }

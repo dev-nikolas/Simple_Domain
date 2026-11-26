@@ -4,23 +4,37 @@
  */
 
 import React from 'react';
-import { Menu, AlertCircle, RefreshCw } from 'lucide-react';
+import { Menu, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { ModelJobSnapshot } from '../types/models';
 
 interface TopBarProps {
   onToggleSidebar: () => void;
+  onLogoClick?: () => void;
   isGatewayOffline?: boolean;
   onRetryConnection?: () => void;
   activeSessionTitle?: string | null;
   activeModelName?: string | null;
+  activeJob?: ModelJobSnapshot | null;
+  showJobPill?: boolean;
+  onOpenModels?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
   onToggleSidebar,
+  onLogoClick,
   isGatewayOffline = false,
   onRetryConnection,
   activeSessionTitle,
   activeModelName,
+  activeJob = null,
+  showJobPill = false,
+  onOpenModels,
 }) => {
+  const isJobRunning = activeJob?.status === 'running';
+  const jobLabel = activeJob?.type === 'download'
+    ? `Descargando ${activeJob.meta?.stagingId || 'modelo'} · ${activeJob.pct ?? 0}%`
+    : `Convirtiendo ${activeJob?.meta?.stagingId || 'modelo'} · ${activeJob?.pct ?? 0}%`;
+
   return (
     <header className="w-full h-14 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-40 backdrop-blur-xl">
       <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
@@ -33,7 +47,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Menu className="w-4 h-4 text-cyber-red" />
         </button>
 
-        <div className="flex items-center space-x-2 shrink-0">
+        <button
+          type="button"
+          onClick={onLogoClick}
+          className="flex items-center space-x-2 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-md px-1"
+          title="Ir a nuevo chat (/new)"
+        >
           <img
             src="/relic_mark.svg"
             alt="RELIC"
@@ -42,7 +61,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="font-tech font-black text-base tracking-widest text-white hidden xs:inline">
             RELIC
           </span>
-        </div>
+        </button>
 
         {activeModelName && (
           <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#101117] border border-[#232736] text-[11px] font-mono text-gray-300 truncate max-w-[200px]">
@@ -58,6 +77,17 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+        {showJobPill && isJobRunning && (
+          <button
+            type="button"
+            onClick={onOpenModels}
+            className="flex items-center space-x-1.5 px-2.5 py-1 bg-cyber-red/15 hover:bg-cyber-red/30 border border-cyber-red/60 text-white rounded-full text-[11px] font-mono font-bold transition-colors cursor-pointer max-w-[240px]"
+            title="Ver progreso en Modelos"
+          >
+            <Loader2 className="w-3 h-3 text-cyber-red animate-spin shrink-0" />
+            <span className="truncate">{jobLabel}</span>
+          </button>
+        )}
         {isGatewayOffline ? (
           <button
             onClick={onRetryConnection}

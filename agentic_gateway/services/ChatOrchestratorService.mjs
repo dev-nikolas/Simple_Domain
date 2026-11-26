@@ -4,6 +4,8 @@
 // - Capa 2: Compilador Semántico RIR (JSON estricto, 64 tokens, puerto 8080)
 // - Capa 3: Motor Conversacional SLM (puerto 8081) con contingencia local autónoma
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { config } from '../config.mjs';
 import { initSSEStream, sendSSEDelta, endSSEStream } from '../views/sseView.mjs';
 import { processSseStream } from '../controllers/conversationalDispatcher.mjs';
@@ -11,10 +13,39 @@ import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs'
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../controllers/rirSlotCompiler.mjs';
 import { dispatchLocalAutonomousChat } from '../controllers/localCognitiveDispatcher.mjs';
 import { tokenUsageTracker } from './tokenUsageTracker.mjs';
+import { CartridgeService } from './cartridges/cartridgeService.mjs';
+
+const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
+  'Eres un asistente técnico claro, preciso y honesto. Responde en el idioma del usuario de forma directa y útil. Si no conoces un dato, dilo con claridad sin inventar nombres, cifras ni instituciones.';
+
+const RELIC_AGENT_SYSTEM_PROMPT =
+  'Eres RELIC, un motor neuro-simbólico local. Responde en el idioma del usuario de forma clara, precisa y técnica.';
 
 // Heurística rápida para detectar saludos o charlas que no requieren RIR/Herramientas
 const CHAT_BYPASS_REGEX = /^(hola|buenos|buenas|hey|saludos|que tal|como estas|quien eres|explicame|resumen)[?!.\s]*$/i;
 const FAST_GREETING_MESSAGE = "¡Hola! Soy RELIC. El motor neuro-simbólico está listo y en línea. ¿En qué te ayudo hoy?";
+
+function loadActiveModelContext() {
+  try {
+    const modelsDir = path.resolve(
+      process.env.RELIC_MODELS_DIR || path.join(config.RELIC_PROJECT_ROOT || path.resolve(process.cwd(), '..', 'RELIC-project'), 'models')
+    );
+    const registryPath = path.join(modelsDir, 'registry.json');
+    if (!fs.existsSync(registryPath)) return { modelId: 'default', settings: {} };
+    const reg = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
+    const activeModelId = reg?.activeModelId || 'default';
+    const relFromModels = String(activeModelId).replace(/^models[\\/]/i, '');
+    const slug = relFromModels.split(/[\\/]/)[0];
+    const settingsPath = slug ? path.join(modelsDir, slug, 'settings.json') : null;
+    if (settingsPath && fs.existsSync(settingsPath)) {
+      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      return { modelId: activeModelId, settings: settings && typeof settings === 'object' ? settings : {} };
+    }
+    return { modelId: activeModelId, settings: {} };
+  } catch {
+    return { modelId: 'default', settings: {} };
+  }
+}
 
 const MAX_FAILURES = 3;
 const CIRCUIT_OPEN_MS = 15000; // 15 segundos de cuarentena
@@ -69,19 +100,24 @@ export class ChatOrchestratorService {
     this.circuitCore = new CircuitBreaker('relic-core-8080');
   }
 
-  async dispatch({ res, payload, relicEngineUrl, conversationalEngineUrl }) {
+  async dispatch({ req, res, payload, relicEngineUrl, conversationalEngineUrl }) {
     const messages = Array.isArray(payload.messages) ? payload.messages : [];
     const lastUser = messages.filter((m) => m.role === 'user').pop();
     const prompt = (payload.prompt || lastUser?.content || '').trim();
     const sessionId = payload.sessionId || payload.session_id;
     const cartridge = payload.cartridge || 'auto';
+    const { modelId: activeModelId, settings: modelSettings } = loadActiveModelContext();
+    const enableRelicAgent =
+      payload.enableRelicAgent !== undefined
+        ? Boolean(payload.enableRelicAgent)
+        : Boolean(modelSettings.enableRelicAgent);
 
     // ──────────────────────────────────────────────────────────────────────────
-    // CAPA 1: Router Simbólico & Cortocircuito de Saludos (<1 ms, 0% CPU)
+    // CAPA 1: Router Simbólico & Cortocircuito de Saludos (solo si agente RELIC está activo)
     // ──────────────────────────────────────────────────────────────────────────
     const intent = classifyQueryIntent(prompt, cartridge);
 
-    if (intent === INTENT.GREETING || CHAT_BYPASS_REGEX.test(prompt)) {
+    if (enableRelicAgent && (intent === INTENT.GREETING || CHAT_BYPASS_REGEX.test(prompt))) {
       initSSEStream(res);
       sendSSEDelta(res, FAST_GREETING_MESSAGE);
       endSSEStream(res);
@@ -103,10 +139,10 @@ export class ChatOrchestratorService {
     // ──────────────────────────────────────────────────────────────────────────
     initSSEStream(res);
     const targetUrl = conversationalEngineUrl || relicEngineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
-    await this.routeToConversationalEngine(res, prompt, sessionId, payload, targetUrl);
+    await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, modelSettings);
   }
 
-  async routeToConversationalEngine(res, prompt, sessionId, payload = {}, engineUrl = null) {
+  async routeToConversationalEngine(req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}) {
     const targetUrl = engineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
     if (this.circuitConv.isOpen()) {
       console.warn(`[Orchestrator] CircuitBreaker (${targetUrl}) ABIERTO. Cortocircuitando a fallback inmediato.`);
@@ -116,21 +152,55 @@ export class ChatOrchestratorService {
 
     const timeoutMs = config.ENGINE_TIMEOUT_MS || 180000;
 
+    const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
+      ? payload.messages
+      : [{ role: "user", content: prompt }];
+    const hasSystem = rawMessages.some((m) => m.role === 'system' && String(m.content || '').trim().length > 0);
+    let defaultSys = (modelSettings.systemPrompt && String(modelSettings.systemPrompt).trim())
+      || (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
+
+    if (Array.isArray(modelSettings.cartridges) && modelSettings.cartridges.length > 0) {
+      try {
+        const cartSvc = new CartridgeService();
+        const { combinedRolePrompt, contextBlock } = await cartSvc.buildGlobalContext(modelSettings.cartridges, prompt);
+        if (combinedRolePrompt) defaultSys += `\n\n${combinedRolePrompt}`;
+        if (contextBlock) defaultSys += `\n\nContexto de Cartuchos:\n${contextBlock}`;
+      } catch {
+        // No bloquear inferencia si falla lectura de cartuchos
+      }
+    }
+
+    const finalMessages = hasSystem
+      ? rawMessages
+      : [{ role: 'system', content: defaultSys }, ...rawMessages];
+
     const requestPayload = {
-      model: payload.model || "relic_core",
-      messages: Array.isArray(payload.messages) && payload.messages.length > 0
-        ? payload.messages
-        : [{ role: "user", content: prompt }],
+      model: payload.model || activeModelId || "relic_core",
+      messages: finalMessages,
       cartridge: payload.cartridge || 'auto',
       stream: true,
-      temperature: payload.temperature !== undefined ? payload.temperature : 0.3,
-      max_tokens: payload.max_tokens !== undefined ? payload.max_tokens : 256,
+      temperature: payload.temperature !== undefined
+        ? payload.temperature
+        : (modelSettings.temperature !== undefined ? Number(modelSettings.temperature) : 0.3),
+      max_tokens: payload.max_tokens !== undefined
+        ? payload.max_tokens
+        : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 512),
     };
 
     const connectController = new AbortController();
     const connectTimer = setTimeout(() => connectController.abort(new Error("ENGINE_CONNECT_TIMEOUT")), timeoutMs);
+    let clientAborted = false;
     let streamStarted = false;
     const startTimeMs = Date.now();
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        clientAborted = true;
+        connectController.abort(new Error("CLIENT_ABORTED"));
+      }
+    };
+    req?.on?.('close', onClientClose);
+    res?.on?.('close', onClientClose);
 
     try {
       const response = await this.fetchClient(targetUrl, {
@@ -147,21 +217,32 @@ export class ChatOrchestratorService {
 
       this.circuitConv.recordSuccess();
       streamStarted = true;
-      const fullText = await processSseStream(response.body.getReader(), res);
-      endSSEStream(res);
-      this.saveHistory(sessionId, prompt, fullText);
+      const reader = response.body.getReader();
+      const abortReader = () => { reader.cancel().catch(() => {}); };
+      connectController.signal.addEventListener('abort', abortReader, { once: true });
 
-      // Registrar telemetría de tokens en el singleton
+      const fullText = await processSseStream(reader, res);
+      if (!clientAborted) {
+        endSSEStream(res);
+        this.saveHistory(sessionId, prompt, fullText);
+      }
+
+      // Registrar telemetría de tokens indexada por modelId
       const elapsedMs = Date.now() - startTimeMs;
       const estPromptTokens = Math.max(1, Math.round(prompt.length / 3.8));
       const estCompletionTokens = Math.max(1, Math.round((fullText || '').length / 3.8));
       tokenUsageTracker.recordInference({
+        modelId: activeModelId || requestPayload.model,
         promptTokens: estPromptTokens,
         completionTokens: estCompletionTokens,
         durationMs: elapsedMs,
       });
     } catch (err) {
       clearTimeout(connectTimer);
+      if (clientAborted || err?.name === 'AbortError' || err?.message === 'CLIENT_ABORTED') {
+        if (!res.writableEnded) res.end();
+        return;
+      }
       this.circuitConv.recordFailure();
       console.warn(`[Orchestrator] Motor de inferencia (${targetUrl}) inaccesible. Activando Fallback:`, err.message);
       if (!streamStarted) {
@@ -169,6 +250,9 @@ export class ChatOrchestratorService {
       } else {
         endSSEStream(res);
       }
+    } finally {
+      req?.off?.('close', onClientClose);
+      res?.off?.('close', onClientClose);
     }
   }
 

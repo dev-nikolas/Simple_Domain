@@ -32,7 +32,7 @@ export function buildChatHandler(sessionStore, memoryStore) {
     return parseJsonBody(req, res, 1024 * 512, async (payload) => {
       if (!payload) return;
       try {
-        await orchestrator.dispatch({ res, payload });
+        await orchestrator.dispatch({ req, res, payload });
       } catch (err) {
         console.error('[ChatController] Error orquestando inferencia:', err);
         if (!res.headersSent) {
@@ -69,6 +69,7 @@ export function handleChatCompletion(reqOrParams, maybeRes) {
     if (!payload) return;
     try {
       await orchestrator.dispatch({
+        req,
         res,
         payload,
         relicEngineUrl,

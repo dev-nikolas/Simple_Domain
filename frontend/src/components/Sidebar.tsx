@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { X, Plus, Database, Cpu } from 'lucide-react';
+import { X, Plus, Sparkles, Cpu } from 'lucide-react';
 import { Conversation } from '../types/conversations';
 import { SidebarSessions } from './SidebarSessions';
 import { RelicLogo } from './RelicLogo';
@@ -18,7 +18,7 @@ interface SidebarProps {
   onNewConversation?: () => void;
   onOpenModels?: () => void;
   installedModelsCount?: number;
-  onOpenEpisodicMemory?: () => void;
+  onOpenAbilities?: () => void;
   onDeleteConversation?: (id: string, t: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
   searchQuery?: string;
@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNewConversation,
   onOpenModels,
   installedModelsCount = 0,
-  onOpenEpisodicMemory,
+  onOpenAbilities,
   onDeleteConversation,
   onRenameConversation,
   searchQuery = '',
@@ -114,17 +114,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             )}
 
-            {onOpenEpisodicMemory && (
+            {onOpenAbilities && (
               <button
                 onClick={() => {
-                  onOpenEpisodicMemory();
+                  onOpenAbilities();
                   onClose();
                 }}
                 className="w-full flex items-center justify-center space-x-2 px-3 py-1.5 bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded font-bold transition-all cursor-pointer text-xs font-mono uppercase tracking-wider"
-                title="Memoria episódica y reglas aprendidas"
+                title="Habilidades, conectores y reglas aprendidas"
               >
-                <Database className="h-3.5 w-3.5 text-cyber-red" />
-                <span>MEMORIA EPISÓDICA</span>
+                <Sparkles className="h-3.5 w-3.5 text-cyber-red" />
+                <span>HABILIDADES</span>
               </button>
             )}
           </div>

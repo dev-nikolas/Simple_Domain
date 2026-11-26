@@ -2,6 +2,7 @@
 // Principio de Responsabilidad Única (SRP): Diagnóstico de salud y métricas.
 
 import { renderHealth } from '../views/healthView.mjs';
+import { sendJson } from '../views/jsonView.mjs';
 
 export function handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore, res) {
   return renderHealth(res, {
@@ -9,6 +10,64 @@ export function handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore
     toolsCount: allTools.length,
     sessionsCount: sessionStore.sessions.size,
     memoriesCount: relicMemoryStore.getAll().length,
+  });
+}
+
+async function probeJsonEndpoint(url, timeoutMs = 1500) {
+  const t0 = Date.now();
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  const latencyMs = Date.now() - t0;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json().catch(() => ({}));
+  return { latencyMs, data };
+}
+
+export async function handleServicesTelemetry({
+  mcpClient,
+  allTools,
+  sessionStore,
+  relicMemoryStore,
+  relicEngineUrl,
+  res,
+}) {
+  const engineBase = String(relicEngineUrl || 'http://127.0.0.1:8080')
+    .replace(/\/v1\/chat\/completions\/?$/i, '')
+    .replace(/\/+$/, '');
+  const mcpBase = String(process.env.RELIC_MCP_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+
+  const [engineProbe, mcpProbe] = await Promise.allSettled([
+    probeJsonEndpoint(`${engineBase}/health`, 1500),
+    probeJsonEndpoint(`${mcpBase}/health`, 1500),
+  ]);
+
+  const engineOk = engineProbe.status === 'fulfilled';
+  const engineData = engineOk ? engineProbe.value.data : {};
+  const mcpOk = mcpProbe.status === 'fulfilled' || Boolean(mcpClient?.isInitialized);
+
+  return sendJson(res, 200, {
+    timestamp: Date.now(),
+    gateway: {
+      online: true,
+      uptimeSec: Math.round(process.uptime()),
+      sessionsCount: sessionStore?.sessions?.size || 0,
+      memoriesCount: relicMemoryStore?.getAll?.().length || 0,
+    },
+    relicEngine: {
+      online: engineOk,
+      url: engineBase,
+      latencyMs: engineOk ? engineProbe.value.latencyMs : null,
+      modelLoaded: Boolean(engineData.model_loaded),
+      warmedUp: Boolean(engineData.warmed_up),
+      warmingUp: Boolean(engineData.warming_up),
+      lastWarmupMs: Number(engineData.last_warmup_ms) || 0,
+      activeModel: engineData.active_model || null,
+    },
+    relicMcp: {
+      online: mcpOk,
+      url: mcpBase,
+      latencyMs: mcpProbe.status === 'fulfilled' ? mcpProbe.value.latencyMs : null,
+      toolsCount: Array.isArray(allTools) ? allTools.length : 0,
+    },
   });
 }
 

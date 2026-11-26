@@ -12,8 +12,9 @@ export function useRouter() {
     if (params.get('c')) return `/c/${params.get('c')}`;
     if (p.startsWith('/c/')) return p;
     if (p.startsWith('/models')) return '/models';
-    if (p.startsWith('/memory-episodic')) return '/memory-episodic';
-    return '/';
+    if (p.startsWith('/abilities')) return '/abilities';
+    if (p.startsWith('/memory-episodic')) return '/abilities';
+    return '/new';
   };
 
   const extractConversationId = (route: string): string | null => {
@@ -29,6 +30,13 @@ export function useRouter() {
   );
 
   useEffect(() => {
+    if (window.location.pathname === '/' || window.location.pathname === '') {
+      try {
+        window.history.replaceState({}, '', '/new');
+      } catch {
+        // Ignorar
+      }
+    }
     const onPopState = () => {
       const path = getNormalizedPath();
       setCurrentRoute(path);

@@ -2,7 +2,7 @@
 // Principio de Responsabilidad Única: Mapeo de rutas a controladores MVC.
 
 import { setCorsHeaders, sendNoContent, sendError, sendJson } from '../views/jsonView.mjs';
-import { handleHealth } from '../controllers/healthController.mjs';
+import { handleHealth, handleServicesTelemetry } from '../controllers/healthController.mjs';
 import {
   handleListSessions,
   handleCreateSession,
@@ -30,9 +30,18 @@ import {
   handleCancelModelJob,
   handleDeleteStaging,
   handleStreamModelJob,
+  handleGetModelSettings,
+  handleUpdateModelSettings,
 } from '../controllers/modelsController.mjs';
 import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
+import { CartridgeService } from '../services/cartridges/cartridgeService.mjs';
+import {
+  handleListCartridges,
+  handleCreateCartridge,
+  handleDeleteCartridge,
+  handleIngestCartridge,
+} from '../controllers/cartridgeController.mjs';
 
 export function createRouter({
   sessionStore,
@@ -133,6 +142,16 @@ export function createRouter({
     if (pathname === '/v1/telemetry/consumption' && req.method === 'GET') {
       return sendJson(res, 200, tokenUsageTracker.getSnapshot());
     }
+    if (pathname === '/v1/telemetry/services' && req.method === 'GET') {
+      return handleServicesTelemetry({
+        mcpClient,
+        allTools,
+        sessionStore,
+        relicMemoryStore,
+        relicEngineUrl,
+        res,
+      });
+    }
     if (pathname === '/v1/telemetry/consumption/reset' && req.method === 'POST') {
       tokenUsageTracker.reset();
       return sendJson(res, 200, tokenUsageTracker.getSnapshot());
@@ -156,6 +175,31 @@ export function createRouter({
     const stagingDelMatch = pathname.match(/^\/v1\/models\/staging\/([^/]+)$/);
     if (stagingDelMatch && req.method === 'DELETE') {
       return handleDeleteStaging(activeModelsService, stagingDelMatch[1], res);
+    }
+
+    const modelSettingsMatch = pathname.match(/^\/v1\/models\/([^/]+)\/settings$/);
+    if (modelSettingsMatch && req.method === 'GET') {
+      return handleGetModelSettings(activeModelsService, modelSettingsMatch[1], res);
+    }
+    if (modelSettingsMatch && req.method === 'PUT') {
+      return handleUpdateModelSettings(activeModelsService, modelSettingsMatch[1], req, res);
+    }
+
+    // 4.6 Cartuchos Universales de Tema (/v1/cartridges)
+    const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
+    if (pathname === '/v1/cartridges' && req.method === 'GET') {
+      return handleListCartridges(activeCartridgeService, res);
+    }
+    if (pathname === '/v1/cartridges' && req.method === 'POST') {
+      return handleCreateCartridge(activeCartridgeService, req, res);
+    }
+    const cartridgeIngestMatch = pathname.match(/^\/v1\/cartridges\/([^/]+)\/ingest$/);
+    if (cartridgeIngestMatch && req.method === 'POST') {
+      return handleIngestCartridge(activeCartridgeService, cartridgeIngestMatch[1], req, res);
+    }
+    const cartridgeDelMatch = pathname.match(/^\/v1\/cartridges\/([^/]+)$/);
+    if (cartridgeDelMatch && req.method === 'DELETE') {
+      return handleDeleteCartridge(activeCartridgeService, cartridgeDelMatch[1], res);
     }
 
     // 5. Inferencia RELIC

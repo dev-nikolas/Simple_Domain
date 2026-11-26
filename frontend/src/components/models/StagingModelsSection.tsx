@@ -3,17 +3,20 @@
  */
 
 import React, { useState } from 'react';
-import { Cpu, FolderGit2, RotateCcw, Trash2 } from 'lucide-react';
-import { StagingModelItem } from '../../types/models';
+import { Cpu, FolderGit2, RotateCcw, Trash2, X } from 'lucide-react';
+import { ModelJobSnapshot, StagingModelItem } from '../../types/models';
 
 interface StagingModelsSectionProps {
   staging: StagingModelItem[];
   isBusy: boolean;
+  activeJob?: ModelJobSnapshot | null;
+  onCancelJob?: () => void;
   onConvert: (params: {
     stagingId: string;
     quant: 'q4_0_4x4' | 'int8_row';
     fwht: boolean;
     removeStagingAfter: boolean;
+    autoWarmup?: boolean;
   }) => void;
   onResumeDownload: (source: string) => void;
   onDeleteStaging: (stagingId: string) => void;
@@ -22,12 +25,15 @@ interface StagingModelsSectionProps {
 export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
   staging,
   isBusy,
+  activeJob = null,
+  onCancelJob,
   onConvert,
   onResumeDownload,
   onDeleteStaging,
 }) => {
   const [quantBySlug, setQuantBySlug] = useState<Record<string, 'q4_0_4x4' | 'int8_row'>>({});
   const [cleanBySlug, setCleanBySlug] = useState<Record<string, boolean>>({});
+  const [warmupBySlug, setWarmupBySlug] = useState<Record<string, boolean>>({});
 
   if (staging.length === 0) return null;
 
@@ -45,15 +51,19 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
           <span>Paso 2 · Bandeja de Conversión a .relic ({staging.length})</span>
         </h2>
         <p className="text-xs text-gray-400">
-          Modelos descargados localmente en <code>models/staging/</code>. Configura la cuantización e inicia la conversión hacia <code>models/catalog/</code>.
+          Modelos descargados localmente en <code>models/staging/</code>. Configura la cuantización e inicia la conversión hacia <code>models/</code>.
         </p>
       </div>
 
       <div className="space-y-3">
         {staging.map((item) => {
           const selectedQuant = quantBySlug[item.stagingId] || 'q4_0_4x4';
-          const removeAfter = cleanBySlug[item.stagingId] || false;
+          const removeAfter = cleanBySlug[item.stagingId] ?? true;
+          const autoWarmup = warmupBySlug[item.stagingId] ?? true;
           const isReady = item.status === 'ready';
+          const isThisJob =
+            activeJob?.status === 'running' &&
+            activeJob.meta?.stagingId?.toLowerCase() === item.stagingId.toLowerCase();
 
           return (
             <div
@@ -117,10 +127,49 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                       />
                       <span>Borrar crudos al terminar</span>
                     </label>
+
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer px-1">
+                      <input
+                        type="checkbox"
+                        checked={autoWarmup}
+                        onChange={(e) =>
+                          setWarmupBySlug((prev) => ({
+                            ...prev,
+                            [item.stagingId]: e.target.checked,
+                          }))
+                        }
+                        className="accent-red-600"
+                      />
+                      <span>Warmup automático</span>
+                    </label>
                   </>
                 )}
 
-                {isReady ? (
+                {isThisJob && activeJob ? (
+                  <div className="w-56 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-gray-200">
+                      <span className="truncate">
+                        {activeJob.type === 'download' ? 'Descargando' : 'Convirtiendo'} · {activeJob.pct}%
+                      </span>
+                      {onCancelJob && (
+                        <button
+                          type="button"
+                          onClick={onCancelJob}
+                          className="ml-2 p-1 rounded bg-red-950/60 hover:bg-cyber-red text-red-200 hover:text-white cursor-pointer"
+                          title="Cancelar"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="w-full h-1.5 bg-[#1b1f30] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-cyber-red transition-all duration-300"
+                        style={{ width: `${Math.max(4, Math.min(100, activeJob.pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : isReady ? (
                   <button
                     type="button"
                     disabled={isBusy}
@@ -130,12 +179,13 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                         quant: selectedQuant,
                         fwht: selectedQuant === 'q4_0_4x4',
                         removeStagingAfter: removeAfter,
+                        autoWarmup,
                       })
                     }
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <Cpu className="w-3.5 h-3.5" />
-                    <span>Iniciar Conversión a .relic</span>
+                    <span>{autoWarmup ? 'Convertir (+ Warmup)' : 'Convertir'}</span>
                   </button>
                 ) : (
                   item.resumable && (

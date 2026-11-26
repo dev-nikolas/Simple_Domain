@@ -54,7 +54,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       } catch {
         // Fallback
       }
-      throw new Error(errorMsg);
+      const httpErr = new Error(errorMsg) as Error & { status?: number };
+      httpErr.status = response.status;
+      throw httpErr;
     }
 
     // Éxito: restablecer circuito
@@ -66,10 +68,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     }
     return response.json();
   } catch (err: any) {
-    consecutiveFailures++;
-    lastFailureTimestamp = Date.now();
-    if (consecutiveFailures >= MAX_FAILURES) {
-      isCircuitOpen = true;
+    if (err?.status !== 404) {
+      consecutiveFailures++;
+      lastFailureTimestamp = Date.now();
+      if (consecutiveFailures >= MAX_FAILURES) {
+        isCircuitOpen = true;
+      }
     }
     throw err;
   }

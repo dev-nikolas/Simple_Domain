@@ -3,9 +3,23 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Activity, Gauge, RefreshCw, RotateCcw, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, Gauge, RefreshCw, RotateCcw, Server, Zap } from 'lucide-react';
 import { buildApiUrl } from '../../config/endpoints';
 import { TokenConsumptionTelemetry } from '../../types/models';
+
+interface ServicesTelemetry {
+  gateway: { online: boolean; uptimeSec: number; sessionsCount: number; memoriesCount: number };
+  relicEngine: {
+    online: boolean;
+    latencyMs: number | null;
+    modelLoaded: boolean;
+    warmedUp: boolean;
+    warmingUp: boolean;
+    lastWarmupMs: number;
+    activeModel: string | null;
+  };
+  relicMcp: { online: boolean; latencyMs: number | null; toolsCount: number };
+}
 
 interface TokenConsumptionSectionProps {
   engineOnline: boolean;
@@ -21,15 +35,21 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
   isWarmingUp = false,
 }) => {
   const [telemetry, setTelemetry] = useState<TokenConsumptionTelemetry | null>(null);
+  const [services, setServices] = useState<ServicesTelemetry | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchTelemetry = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(buildApiUrl('/v1/telemetry/consumption'));
-      if (res.ok) {
-        const data = await res.json();
-        setTelemetry(data);
+      const [consRes, svcRes] = await Promise.allSettled([
+        fetch(buildApiUrl('/v1/telemetry/consumption')),
+        fetch(buildApiUrl('/v1/telemetry/services')),
+      ]);
+      if (consRes.status === 'fulfilled' && consRes.value.ok) {
+        setTelemetry(await consRes.value.json());
+      }
+      if (svcRes.status === 'fulfilled' && svcRes.value.ok) {
+        setServices(await svcRes.value.json());
       }
     } catch (err) {
       console.warn('[TokenConsumptionSection] Error cargando telemetria:', err);
@@ -109,6 +129,79 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
         </div>
       </div>
 
+      {services?.relicEngine.online && services.relicEngine.modelLoaded && !services.relicEngine.warmedUp && (
+        <div className="bg-amber-950/30 border border-amber-500/50 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong>{services.relicEngine.activeModel || 'Modelo activo'}</strong> está en línea pero{' '}
+              {services.relicEngine.warmingUp || isWarmingUp ? 'calentando...' : 'requiere calentamiento rápido (~1s) antes del primer turno.'}
+            </span>
+          </div>
+          {onWarmup && !services.relicEngine.warmingUp && !isWarmingUp && (
+            <button
+              type="button"
+              onClick={onWarmup}
+              className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-100 font-bold cursor-pointer"
+            >
+              Calentar ahora
+            </button>
+          )}
+        </div>
+      )}
+
+      {services && (
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3 sm:p-4 space-y-2.5">
+          <div className="text-[11px] uppercase text-gray-400 font-bold flex items-center gap-1.5">
+            <Server className="w-3.5 h-3.5 text-cyber-red" />
+            <span>Estado de Servidores</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+            <div className="bg-[#10131f] border border-[#1d2236] rounded-lg p-2.5 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-white">RELIC Engine</span>
+                <span className={services.relicEngine.online ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                  {!services.relicEngine.online
+                    ? 'OFFLINE'
+                    : services.relicEngine.warmingUp || isWarmingUp
+                    ? 'CALENTANDO'
+                    : services.relicEngine.warmedUp
+                    ? 'CALIENTE'
+                    : 'FRÍO'}
+                </span>
+              </div>
+              <div className="text-gray-400 truncate">
+                {services.relicEngine.online
+                  ? `${services.relicEngine.latencyMs ?? 0} ms · ${services.relicEngine.lastWarmupMs > 0 ? `warmup ${services.relicEngine.lastWarmupMs}ms` : 'sin warmup'}`
+                  : 'Puerto inalcanzable'}
+              </div>
+            </div>
+
+            <div className="bg-[#10131f] border border-[#1d2236] rounded-lg p-2.5 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-white">Agentic Gateway</span>
+                <span className="text-emerald-400 font-bold">ONLINE</span>
+              </div>
+              <div className="text-gray-400 truncate">
+                uptime {services.gateway.uptimeSec}s · {services.gateway.sessionsCount} sesiones
+              </div>
+            </div>
+
+            <div className="bg-[#10131f] border border-[#1d2236] rounded-lg p-2.5 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-white">RELIC MCP</span>
+                <span className={services.relicMcp.online ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                  {services.relicMcp.online ? 'ONLINE' : 'OFFLINE'}
+                </span>
+              </div>
+              <div className="text-gray-400 truncate">
+                {services.relicMcp.toolsCount} herramientas · {services.relicMcp.latencyMs !== null ? `${services.relicMcp.latencyMs} ms` : 'standby'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
         <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
           <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold truncate">Prompt</div>
@@ -148,6 +241,28 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
           <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tasa medida</div>
         </div>
       </div>
+
+      {telemetry?.usageByModel && Object.keys(telemetry.usageByModel).length > 0 && (
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3 sm:p-4 space-y-2">
+          <div className="text-[11px] uppercase text-gray-400 font-bold">Desglose por Modelo</div>
+          <div className="space-y-1.5">
+            {Object.entries(telemetry.usageByModel).map(([modelId, u]) => (
+              <div
+                key={modelId}
+                className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-[#10131f] border border-[#1d2236] rounded-lg px-3 py-2"
+              >
+                <span className="text-gray-200 font-bold truncate max-w-[280px]">{modelId}</span>
+                <div className="flex flex-wrap items-center gap-3 text-gray-400">
+                  <span>In: <strong className="text-white">{u.promptTokens.toLocaleString()}</strong></span>
+                  <span>Out: <strong className="text-cyber-red">{u.completionTokens.toLocaleString()}</strong></span>
+                  <span>Req: <strong className="text-white">{u.requests}</strong></span>
+                  <span>Avg: <strong className="text-white">{u.avgTokPerSec} tok/s</strong></span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 };
