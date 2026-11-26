@@ -32,6 +32,7 @@ export function useChatStream({
       setChatError(null);
       abortControllerRef.current = new AbortController();
       let accumulated = '';
+      let toolEvents: import('../types/relic').ToolEvent[] = [];
 
       try {
         await streamChatCompletion({
@@ -40,12 +41,27 @@ export function useChatStream({
           cartridge: activeCartridge,
           securityLevel,
           signal: abortControllerRef.current.signal,
+          onToolEvent: (ev) => {
+            const idx = toolEvents.findIndex(
+              (t) => t.toolName === ev.toolName && t.args?.command === ev.args?.command
+            );
+            toolEvents = idx >= 0
+              ? toolEvents.map((t, i) => (i === idx ? { ...t, ...ev } : t))
+              : [...toolEvents, ev];
+            updateMessages(
+              [
+                ...messagesForRelic,
+                { role: 'assistant', content: accumulated, toolEvents },
+              ],
+              targetSessionId
+            );
+          },
           onUpdate: (token) => {
             accumulated += (token ?? '');
             updateMessages(
               [
                 ...messagesForRelic,
-                { role: 'assistant', content: accumulated },
+                { role: 'assistant', content: accumulated, toolEvents: toolEvents.length > 0 ? toolEvents : undefined },
               ],
               targetSessionId
             );
@@ -54,7 +70,7 @@ export function useChatStream({
 
         const finalMessages: Message[] = [
           ...messagesForRelic,
-          { role: 'assistant', content: accumulated },
+          { role: 'assistant', content: accumulated, toolEvents: toolEvents.length > 0 ? toolEvents : undefined },
         ];
         updateMessages(finalMessages, targetSessionId);
 

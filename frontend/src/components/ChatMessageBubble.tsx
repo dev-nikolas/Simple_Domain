@@ -3,7 +3,7 @@
  * Principio de Responsabilidad Única y Composición.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -11,8 +11,11 @@ import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { Brain } from 'lucide-react';
 import { ChatMessage } from '../types/conversations';
+import { ToolEvent } from '../types/relic';
+import { buildApiUrl } from '../config/endpoints';
 import { CodeBlock } from './CodeBlock';
 import { SandboxFeedbackCard } from './SandboxFeedbackCard';
+import { ToolExecutionCard } from './ToolExecutionCard';
 import { MessageHeader } from './MessageHeader';
 import { sanitizeStreamingMarkdown } from '../utils/markdownSanitizer';
 import { RelicLogo } from './RelicLogo';
@@ -27,7 +30,34 @@ interface ChatMessageBubbleProps {
 export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
   ({ message, isGenerating = false, isLastAssistantMessage = false, onRegenerate }) => {
     const isUser = message.role === 'user';
-    const hasContent = Boolean(message.content && message.content.trim() !== '');
+    const rawToolEvents = ((message as unknown as { toolEvents?: ToolEvent[] }).toolEvents) || [];
+    const [approvedOverrides, setApprovedOverrides] = useState<Record<string, Partial<ToolEvent>>>({});
+    const hasContent = Boolean((message.content && message.content.trim() !== '') || rawToolEvents.length > 0);
+
+    const handleApproveTool = async (approvalId: string, approved: boolean) => {
+      setApprovedOverrides((prev) => ({ ...prev, [approvalId]: { status: 'running' } }));
+      try {
+        const res = await fetch(buildApiUrl('/v1/tools/approve'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ approvalId, approved }),
+        });
+        const data = await res.json();
+        setApprovedOverrides((prev) => ({
+          ...prev,
+          [approvalId]: {
+            status: data.status === 'rejected' ? 'error' : (data.status || 'completed'),
+            result: data.stdout || data.stderr || (data.status === 'rejected' ? 'Comando rechazado por el usuario.' : '(sin salida)'),
+            durationMs: data.durationMs || 0,
+          },
+        }));
+      } catch (err: any) {
+        setApprovedOverrides((prev) => ({
+          ...prev,
+          [approvalId]: { status: 'error', result: err?.message || 'Error al aprobar comando' },
+        }));
+      }
+    };
 
     const { thinkingContent, responseContent, isOnlyThinking } = useMemo(() => {
       const raw = message.content || '';
@@ -88,6 +118,26 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
           />
 
           <div className="leading-relaxed font-sans text-[13px] text-gray-200 select-text cursor-text">
+            {!isUser && rawToolEvents.length > 0 && (
+              <div className="mb-2 space-y-1.5">
+                {rawToolEvents.map((ev, idx) => {
+                  const ov = ev.approvalId ? approvedOverrides[ev.approvalId] : undefined;
+                  const merged = ov ? { ...ev, ...ov } : ev;
+                  return (
+                    <ToolExecutionCard
+                      key={`${ev.toolName}-${ev.approvalId || idx}`}
+                      toolName={merged.toolName}
+                      args={merged.args}
+                      result={merged.result}
+                      status={merged.status}
+                      durationMs={merged.durationMs}
+                      approvalId={merged.approvalId}
+                      onApprove={handleApproveTool}
+                    />
+                  );
+                })}
+              </div>
+            )}
             {thinkingContent && (
               <details
                 className="mb-3 border border-red-950/60 bg-[#0c0d14] rounded-lg text-xs font-mono group"

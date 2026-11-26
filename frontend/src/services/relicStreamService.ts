@@ -12,6 +12,7 @@ export async function streamChatCompletion({
   cartridge,
   securityLevel = 2,
   onUpdate,
+  onToolEvent,
   signal,
   maxTokens = 2048,
   temperature = 0.1,
@@ -103,6 +104,9 @@ export async function streamChatCompletion({
             const parsed = JSON.parse(dataPayload);
             if (parsed.error) {
               throw new Error(parsed.error);
+            }
+            if (parsed.tool_event && onToolEvent) {
+              onToolEvent(parsed.tool_event);
             }
             const contentDelta = parsed.choices?.[0]?.delta?.content;
             if (contentDelta) {

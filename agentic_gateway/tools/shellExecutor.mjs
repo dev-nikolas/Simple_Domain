@@ -28,6 +28,7 @@ const LEVEL1_READONLY_PATTERNS = [
   /^(ls|dir|pwd|whoami|hostname|date)(\s+[^&|;><`]+)?$/i,
   /^(cat|type|head|tail)\s+[a-zA-Z0-9._\\/-]+$/i,
   /^echo\s+[^&|;><`]+$/i,
+  /^ping\s+(-[nc]\s+\d+\s+)?[a-zA-Z0-9._:-]+(\s+-[nc]\s+\d+)?$/i,
   /^git\s+(status|log|diff|branch|rev-parse)(\s+[^&|;><`]+)?$/i,
   /^(node|npm|python|python3)\s+(--version|-v)$/i,
   /^curl\s+(?!.*(-X\s*(POST|PUT|DELETE|PATCH)|--data|-d\s|-o\s|-O\b))[^&|;><`]+$/i,

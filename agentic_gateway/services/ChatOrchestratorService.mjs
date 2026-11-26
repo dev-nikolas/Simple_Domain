@@ -14,6 +14,35 @@ import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../co
 import { dispatchLocalAutonomousChat } from '../controllers/localCognitiveDispatcher.mjs';
 import { tokenUsageTracker } from './tokenUsageTracker.mjs';
 import { CartridgeService } from './cartridges/cartridgeService.mjs';
+import { executeShellTool, isShellEnabled } from '../tools/shellExecutor.mjs';
+
+function buildShellToolPrompt() {
+  const osLabel = process.platform === 'win32'
+    ? 'Windows (usa sintaxis cmd/PowerShell, ej. ping -n 3 google.com, dir)'
+    : 'Linux (usa sintaxis bash, ej. ping -c 3 google.com, ls)';
+  return [
+    `SO: ${osLabel}.`,
+    'Tienes acceso a consola local mediante <tool_call>{"name":"relic_shell_exec","args":{"command":"COMANDO"}}</tool_call>.',
+    'Puedes ejecutar cualquier comando de consola necesario; si el usuario pide ejecutar uno, responde ÚNICAMENTE con <tool_call>...</tool_call>.',
+  ].join(' ');
+}
+
+function parseFirstToolCall(text) {
+  const m = String(text || '').match(/<tool_call>\s*(\{[\s\S]*?\})\s*<\/tool_call>/i);
+  if (!m) return null;
+  try {
+    const parsed = JSON.parse(m[1]);
+    if (parsed && typeof parsed.name === 'string') return parsed;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function sendSseToolEvent(res, toolEvent) {
+  if (!res || res.writableEnded) return;
+  res.write(`data: ${JSON.stringify({ tool_event: toolEvent })}\n\n`);
+}
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
   'Eres un asistente técnico claro, preciso y honesto. Responde en el idioma del usuario de forma directa y útil. Si no conoces un dato, dilo con claridad sin inventar nombres, cifras ni instituciones.';
@@ -170,6 +199,10 @@ export class ChatOrchestratorService {
       }
     }
 
+    if (isShellEnabled()) {
+      defaultSys += `\n\n${buildShellToolPrompt()}`;
+    }
+
     const finalMessages = hasSystem
       ? rawMessages
       : [{ role: 'system', content: defaultSys }, ...rawMessages];
@@ -221,7 +254,49 @@ export class ChatOrchestratorService {
       const abortReader = () => { reader.cancel().catch(() => {}); };
       connectController.signal.addEventListener('abort', abortReader, { once: true });
 
-      const fullText = await processSseStream(reader, res);
+      let fullText = await processSseStream(reader, res);
+
+      // Si el modelo emitió <tool_call>, ejecutar la herramienta y hacer segunda vuelta sin intercepción
+      const toolCall = !clientAborted && isShellEnabled() ? parseFirstToolCall(fullText) : null;
+      if (toolCall && toolCall.name === 'relic_shell_exec' && toolCall.args?.command) {
+        const cmd = String(toolCall.args.command);
+        sendSseToolEvent(res, { toolName: 'relic_shell_exec', status: 'running', args: { command: cmd } });
+        const toolOut = await executeShellTool(cmd);
+        sendSseToolEvent(res, {
+          toolName: 'relic_shell_exec',
+          status: toolOut.status,
+          approvalId: toolOut.approvalId,
+          args: { command: cmd },
+          result: toolOut.status === 'completed' || toolOut.status === 'error'
+            ? (toolOut.stdout || toolOut.stderr || '(sin salida)')
+            : (toolOut.reason || toolOut.error),
+          durationMs: toolOut.durationMs || 0,
+        });
+
+        if (toolOut.status === 'completed' || toolOut.status === 'error') {
+          const summaryPayload = {
+            ...requestPayload,
+            messages: [
+              { role: 'system', content: 'Ya se ejecutó el comando; resume este resultado de forma clara en el idioma del usuario sin volver a emitir <tool_call>.' },
+              { role: 'user', content: prompt },
+              { role: 'assistant', content: `Resultado del comando "${cmd}":\n${toolOut.stdout || toolOut.stderr || '(sin salida)'}` },
+              { role: 'user', content: 'Resume el resultado anterior para el usuario.' },
+            ],
+          };
+          const res2 = await this.fetchClient(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(summaryPayload),
+            signal: connectController.signal,
+          });
+          if (res2.ok && res2.body) {
+            const reader2 = res2.body.getReader();
+            connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
+            fullText = await processSseStream(reader2, res);
+          }
+        }
+      }
+
       if (!clientAborted) {
         endSSEStream(res);
         this.saveHistory(sessionId, prompt, fullText);

@@ -5,9 +5,19 @@
 
 export type Role = 'system' | 'user' | 'assistant' | 'tool';
 
+export interface ToolEvent {
+  toolName: string;
+  status: 'running' | 'completed' | 'error' | 'approval_required';
+  approvalId?: string;
+  args?: Record<string, any>;
+  result?: any;
+  durationMs?: number;
+}
+
 export interface Message {
   role: Role;
   content: string;
+  toolEvents?: ToolEvent[];
 }
 
 export interface ChatOptions {
@@ -16,6 +26,7 @@ export interface ChatOptions {
   cartridge?: string;
   securityLevel?: number;
   onUpdate: (token: string) => void;
+  onToolEvent?: (ev: ToolEvent) => void;
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;
