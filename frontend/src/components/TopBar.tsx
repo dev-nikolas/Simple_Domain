@@ -26,7 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
         <button
           onClick={onToggleSidebar}
-          className="p-1.5 bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
+          className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0 active:scale-95"
           title="Abrir panel lateral (Sesiones, Models y Memoria)"
           aria-label="Abrir panel lateral"
         >

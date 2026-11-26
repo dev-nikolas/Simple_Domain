@@ -58,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 sm:w-80 bg-[#08080d] border-r border-[#232736] shadow-2xl shadow-red-950/30 transform transition-transform duration-300 font-mono flex flex-col justify-between p-3 select-none ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-[84vw] max-w-xs sm:w-80 bg-[#08080d] border-r border-[#232736] shadow-2xl shadow-red-950/30 transform transition-transform duration-300 font-mono flex flex-col justify-between p-3 select-none ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

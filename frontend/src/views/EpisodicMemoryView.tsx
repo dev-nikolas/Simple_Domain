@@ -55,40 +55,37 @@ export const EpisodicMemoryView: React.FC<EpisodicMemoryViewProps> = ({ onBackTo
   );
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#050508] p-4 sm:p-8 font-mono select-none">
-      <div className="max-w-5xl mx-auto space-y-6">
+    <main className="flex-1 overflow-y-auto bg-[#050508] p-3 sm:p-8 font-mono pb-20 sm:pb-8">
+      <div className="max-w-5xl mx-auto space-y-4 sm:space-y-6">
         {/* Barra superior de navegación y título */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#232736] pb-4">
-          <div className="flex items-center space-x-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#232736] pb-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button
               onClick={onBackToChat}
-              className="p-2 bg-[#101117] hover:bg-[#1a1b24] border border-[#232736] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer flex items-center space-x-2 text-xs font-bold"
+              className="p-2 sm:px-3 sm:py-2 bg-[#101117] hover:bg-[#1a1b24] border border-[#232736] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-bold active:scale-95"
               title="Volver a la conversación principal"
             >
-              <ArrowLeft className="w-4 h-4 text-cyber-red" />
+              <ArrowLeft className="w-4 h-4 text-cyber-red shrink-0" />
               <span>VOLVER</span>
             </button>
-            <div className="flex items-center space-x-2.5">
-              <div className="p-2 bg-[#101117] border border-cyber-red/50 rounded-lg">
-                <Database className="w-5 h-5 text-cyber-red animate-pulse" />
+            <div className="flex items-center space-x-2 min-w-0">
+              <div className="p-1.5 sm:p-2 bg-[#101117] border border-cyber-red/50 rounded-lg shrink-0">
+                <Database className="w-4 h-4 sm:w-5 sm:h-5 text-cyber-red animate-pulse" />
               </div>
-              <div>
-                <h1 className="font-tech text-lg sm:text-xl font-black text-white uppercase tracking-wider flex items-center space-x-2">
-                  <span>MEMORIA EPISÓDICA RELIC</span>
-                  <span className="text-[10px] px-1.5 py-0.5 bg-cyber-red text-white font-bold rounded">
-                    LOG.RELIC
-                  </span>
+              <div className="min-w-0">
+                <h1 className="font-tech text-base sm:text-xl font-black text-white uppercase tracking-wider truncate">
+                  MEMORIA EPISÓDICA
                 </h1>
-                <p className="text-xs text-gray-500">Reglas persistidas y lecciones aprendidas</p>
+                <p className="text-[11px] sm:text-xs text-gray-400 truncate">Reglas persistidas y lecciones aprendidas</p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
             <button
               onClick={fetchMemories}
               disabled={isLoading}
-              className="p-2 bg-[#101117] hover:bg-[#181922] border border-[#232736] hover:border-cyber-red text-gray-400 hover:text-white rounded-lg text-xs transition-colors cursor-pointer flex items-center space-x-1.5"
+              className="p-2 bg-[#101117] hover:bg-[#181922] border border-[#232736] hover:border-cyber-red text-gray-400 hover:text-white rounded-lg text-xs transition-colors cursor-pointer flex items-center space-x-1.5 active:scale-95"
               title="Refrescar memoria"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -96,7 +93,7 @@ export const EpisodicMemoryView: React.FC<EpisodicMemoryViewProps> = ({ onBackTo
             </button>
             <button
               onClick={() => setIsAdding((prev) => !prev)}
-              className="px-3 py-2 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs rounded-lg transition-colors font-bold cursor-pointer flex items-center space-x-1.5 shadow-sm shadow-cyber-red/30"
+              className="px-3 py-2 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs rounded-lg transition-colors font-bold cursor-pointer flex items-center space-x-1.5 shadow-sm shadow-cyber-red/30 active:scale-95"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isAdding ? 'CANCELAR' : 'NUEVA REGLA'}</span>

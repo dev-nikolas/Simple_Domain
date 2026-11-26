@@ -177,7 +177,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
             browseData.items.map((item) => (
               <div
                 key={item.relativePath}
-                className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-white/5 text-xs"
+                className="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 hover:bg-white/5 text-xs"
               >
                 <button
                   type="button"
@@ -191,7 +191,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
                   )}
                   <span className="truncate">{item.name}</span>
                 </button>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 pl-6 sm:pl-0">
                   {item.isActive && (
                     <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-[10px] font-bold">
                       ACTIVO
@@ -202,17 +202,17 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onActivateModel(item.relativePath)}
-                      className="px-2 py-1 rounded bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red text-[11px] text-white font-bold cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red text-[11px] text-white font-bold cursor-pointer active:scale-95"
                     >
                       Montar
                     </button>
                   )}
-                  {!item.isDirectory && <span className="text-[11px] text-gray-400">{item.sizeMB} MB</span>}
+                  {!item.isDirectory && <span className="text-[10px] sm:text-[11px] text-gray-400">{item.sizeMB} MB</span>}
                   {(item.isDirectory || /\.(gguf|safetensors|relic)$/i.test(item.name)) && (
                     <button
                       type="button"
                       onClick={() => analyzeTarget(item.relativePath)}
-                      className="px-2 py-1 rounded bg-[#141724] hover:bg-cyber-red border border-[#2a2f45] text-[11px] text-gray-200 hover:text-white cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-[#141724] hover:bg-cyber-red border border-[#2a2f45] text-[11px] text-gray-200 hover:text-white cursor-pointer active:scale-95"
                     >
                       Analizar
                     </button>

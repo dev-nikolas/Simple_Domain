@@ -69,7 +69,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1b1f30]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#1b1f30]">
                 <div className="text-[11px] font-mono text-gray-400">
                   <span>.relic: ~{(rec.estimatedRelicSizeMB / 1024).toFixed(2)} GB</span>
                   <span className="mx-1.5">·</span>
@@ -77,7 +77,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                 </div>
 
                 {isInstalled ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#12141e] border border-[#2d334a] text-gray-200 text-xs font-mono font-bold">
+                  <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#12141e] border border-[#2d334a] text-gray-200 text-xs font-mono font-bold w-full sm:w-auto">
                     <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red" />
                     <span>Instalado en models/</span>
                   </span>
@@ -86,7 +86,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onQuickConvert(rec)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 w-full sm:w-auto"
                   >
                     <Cpu className="w-3.5 h-3.5" />
                     <span>Paso 2: Convertir a .relic</span>
@@ -96,7 +96,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onDownload(rec.repoId)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 w-full sm:w-auto"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Reanudar Descarga (.part)</span>
@@ -106,7 +106,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onDownload(rec.repoId)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-gray-100 hover:text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-gray-100 hover:text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red active:scale-95 w-full sm:w-auto"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Paso 1: Descargar</span>

@@ -71,20 +71,20 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {engineOnline && onWarmup && (
             <button
               type="button"
               onClick={onWarmup}
               disabled={isWarmingUp}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-95 ${
                 engineWarmedUp
                   ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50'
                   : 'bg-cyber-red/20 border-cyber-red text-white hover:bg-cyber-red'
               }`}
             >
               <Zap className={`w-3.5 h-3.5 ${isWarmingUp ? 'animate-spin' : ''}`} />
-              <span>{isWarmingUp ? 'Calentando...' : engineWarmedUp ? 'KV Cache Caliente (Re-calentar)' : 'Calentar KV Cache'}</span>
+              <span>{isWarmingUp ? 'Calentando...' : engineWarmedUp ? 'Caliente (Re-calentar)' : 'Calentar KV'}</span>
             </button>
           )}
 
@@ -92,7 +92,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
             type="button"
             onClick={fetchTelemetry}
             disabled={isLoading}
-            className="p-2 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-gray-300 hover:text-white cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-gray-300 hover:text-white cursor-pointer active:scale-95"
             title="Actualizar métricas"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-cyber-red' : ''}`} />
@@ -101,7 +101,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
           <button
             type="button"
             onClick={handleReset}
-            className="p-2 rounded-lg bg-[#121521] hover:bg-red-950/40 border border-[#2b3044] hover:border-red-500/50 text-gray-300 hover:text-red-300 cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-lg bg-[#121521] hover:bg-red-950/40 border border-[#2b3044] hover:border-red-500/50 text-gray-300 hover:text-red-300 cursor-pointer active:scale-95"
             title="Reiniciar contadores"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -109,43 +109,43 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3.5 space-y-1">
-          <div className="text-[10px] uppercase text-gray-400 font-bold">Prompt Tokens</div>
-          <div className="text-lg sm:text-xl font-bold text-white">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
+          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold truncate">Prompt</div>
+          <div className="text-base sm:text-xl font-bold text-white truncate">
             {telemetry ? telemetry.promptTokens.toLocaleString() : '0'}
           </div>
-          <div className="text-[10px] text-gray-500">Tokens de entrada procesados</div>
+          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tokens de entrada</div>
         </div>
 
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3.5 space-y-1">
-          <div className="text-[10px] uppercase text-cyber-red font-bold">Completion Tokens</div>
-          <div className="text-lg sm:text-xl font-bold text-white">
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
+          <div className="text-[9px] sm:text-[10px] uppercase text-cyber-red font-bold truncate">Generados</div>
+          <div className="text-base sm:text-xl font-bold text-white truncate">
             {telemetry ? telemetry.completionTokens.toLocaleString() : '0'}
           </div>
-          <div className="text-[10px] text-gray-500">Tokens generados por el motor</div>
+          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tokens de salida</div>
         </div>
 
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3.5 space-y-1">
-          <div className="text-[10px] uppercase text-gray-400 font-bold">Total Tokens</div>
-          <div className="text-lg sm:text-xl font-bold text-gray-100">
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
+          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold truncate">Total</div>
+          <div className="text-base sm:text-xl font-bold text-gray-100 truncate">
             {telemetry ? telemetry.totalTokens.toLocaleString() : '0'}
           </div>
-          <div className="text-[10px] text-gray-500">
-            {telemetry?.totalRequests || 0} peticiones completadas
+          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">
+            {telemetry?.totalRequests || 0} peticiones
           </div>
         </div>
 
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3.5 space-y-1">
-          <div className="text-[10px] uppercase text-gray-400 font-bold flex items-center gap-1">
-            <Gauge className="w-3 h-3 text-cyber-red" />
-            <span>Velocidad Inferencia</span>
+        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
+          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold flex items-center gap-1 truncate">
+            <Gauge className="w-3 h-3 text-cyber-red shrink-0" />
+            <span className="truncate">Velocidad</span>
           </div>
-          <div className="text-lg sm:text-xl font-bold text-white">
+          <div className="text-base sm:text-xl font-bold text-white truncate">
             {telemetry?.lastInference?.tokensPerSecond || telemetry?.averageTokensPerSec || 0}{' '}
-            <span className="text-xs text-gray-400 font-normal">tok/s</span>
+            <span className="text-[10px] sm:text-xs text-gray-400 font-normal">tok/s</span>
           </div>
-          <div className="text-[10px] text-gray-500">Última tasa medida</div>
+          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tasa medida</div>
         </div>
       </div>
     </section>

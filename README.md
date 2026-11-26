@@ -1,4 +1,18 @@
-# Simple Domain
+<div align="center">
+  <img src="frontend/public/relic_logo.svg" alt="RELIC Logo" width="160" />
+
+  # Simple Domain // RELIC Suite
+  
+  **Plataforma agéntica soberana para inferencia determinista, ingeniería inversa y auditoría local.**
+
+  [![React 19](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TailwindCSS-00d8ff?style=flat-square&logo=react)](https://react.dev/)
+  [![Node.js MVC](https://img.shields.io/badge/Gateway-Node.js%20ESM%20%28MVC%29-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
+  [![Engine C99](https://img.shields.io/badge/Inference%20Engine-RELIC%20C99%2FAVX2-ff1f3d?style=flat-square)](../RELIC-project)
+  [![Local Sovereignty](https://img.shields.io/badge/Soberan%C3%ADa-100%25%20Local%20%2F%200%25%20Telemetr%C3%ADa-success?style=flat-square)](#)
+
+</div>
+
+---
 
 **Simple Domain** es una plataforma agéntica soberana para ingeniería inversa, auditoría de seguridad y desarrollo técnico determinista en local. Opera como la suite de interfaz y orquestación para el modelo neuronal **RELIC** (entrenado y optimizado en `../RELIC-project`), proveyendo un middleware desacoplado en arquitectura **MVC** y un frontend conversacional con estética **Cyberpunk HUD / Gemini Minimalista**.
 

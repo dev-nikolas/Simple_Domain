@@ -68,7 +68,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         title="Cambiar modelo .relic activo"
-        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#151722] hover:bg-[#1d2030] border border-[#2a2e42] hover:border-cyber-red/70 text-gray-100 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red"
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141622] hover:bg-[#1a1e2e] border border-[#262a3d] hover:border-cyber-red text-gray-200 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyber-red active:scale-95"
       >
         {isSwitching ? (
           <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />
