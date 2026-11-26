@@ -25,10 +25,11 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
   approvalId,
   onApprove,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(status === 'approval_required');
+  const [isOpen, setIsOpen] = useState<boolean>(status === 'running' || status === 'approval_required');
   const isRunning = status === 'running';
   const isError = status === 'error';
   const isApproval = status === 'approval_required';
+  const shellCommand = typeof args?.command === 'string' ? args.command : null;
 
   return (
     <div className="my-2 rounded-lg border border-[#232736] bg-[#090a0f] text-xs font-mono overflow-hidden shadow-md">
@@ -45,15 +46,17 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
             <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red shrink-0" />
           )}
 
-          <div className="flex items-center space-x-1.5">
-            <Wrench className="w-3 h-3 text-cyber-red" />
-            <span className="font-bold text-gray-200 uppercase tracking-wide">
-              {toolName}
+          <div className="flex items-center space-x-1.5 min-w-0">
+            <Wrench className="w-3 h-3 text-cyber-red shrink-0" />
+            <span className="font-bold text-gray-200 truncate">
+              {shellCommand
+                ? (isRunning ? `Ejecutando: ${shellCommand}` : `Ejecutó un comando · ${shellCommand}`)
+                : toolName}
             </span>
           </div>
 
-          <span className="text-[10px] text-gray-500">
-            {isRunning ? 'Ejecutando en MCP...' : `// ${durationMs}ms`}
+          <span className="text-[10px] text-gray-500 shrink-0">
+            {isRunning ? 'En vivo...' : `// ${durationMs}ms`}
           </span>
         </div>
 

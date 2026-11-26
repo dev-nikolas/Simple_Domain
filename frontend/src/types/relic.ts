@@ -6,6 +6,7 @@
 export type Role = 'system' | 'user' | 'assistant' | 'tool';
 
 export interface ToolEvent {
+  callId?: string;
   toolName: string;
   status: 'running' | 'completed' | 'error' | 'approval_required';
   approvalId?: string;

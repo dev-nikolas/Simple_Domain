@@ -42,8 +42,8 @@ export function useChatStream({
           securityLevel,
           signal: abortControllerRef.current.signal,
           onToolEvent: (ev) => {
-            const idx = toolEvents.findIndex(
-              (t) => t.toolName === ev.toolName && t.args?.command === ev.args?.command
+            const idx = toolEvents.findIndex((t) =>
+              ev.callId ? t.callId === ev.callId : (t.toolName === ev.toolName && t.args?.command === ev.args?.command)
             );
             toolEvents = idx >= 0
               ? toolEvents.map((t, i) => (i === idx ? { ...t, ...ev } : t))

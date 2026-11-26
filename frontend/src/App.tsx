@@ -72,6 +72,7 @@ export const App: React.FC = () => {
           conversation_id: activeSession.id,
           role: (m.role === 'tool' ? 'assistant' : m.role) as 'user' | 'assistant' | 'system',
           content: m.content,
+          toolEvents: m.toolEvents,
           created_at: new Date(activeSession.updatedAt).toISOString(),
         })),
         archive_ids: [],

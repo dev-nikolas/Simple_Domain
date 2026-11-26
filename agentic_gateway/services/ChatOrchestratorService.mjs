@@ -6,6 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { config } from '../config.mjs';
 import { initSSEStream, sendSSEDelta, endSSEStream } from '../views/sseView.mjs';
 import { processSseStream } from '../controllers/conversationalDispatcher.mjs';
@@ -36,6 +37,42 @@ function parseFirstToolCall(text) {
   } catch {
     return null;
   }
+  return null;
+}
+
+function extractImperativeShellCommand(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return null;
+  // Nunca disparar en preguntas teóricas ("¿qué hace...?", "explícame...", "cómo funciona...")
+  if (/^(¿|\?|qu[eé]\s+(es|hace|significa)|expl[ií]came|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve)/i.test(text)) {
+    return null;
+  }
+  const hasImperative = /\b(haz|realiza|ejecuta|corre|lanza|manda|usa|muestra|corre|run)\b/i.test(text);
+  if (!hasImperative) return null;
+
+  // 1) Ping imperativo: "realiza ping 3 veces a google" / "haz un ping a 8.8.8.8"
+  if (/\bping\b/i.test(text)) {
+    const countMatch = text.match(/\b(\d{1,2})\s*(?:veces|paquetes|pings)\b/i);
+    const count = countMatch ? Math.max(1, Math.min(10, Number(countMatch[1]))) : 3;
+    const hostMatch = text.match(/\ba\s+([a-zA-Z0-9.-]+)/i);
+    let host = hostMatch ? hostMatch[1].replace(/[.,;?!]+$/, '') : 'google.com';
+    if (!host.includes('.') && host.toLowerCase() !== 'localhost') host = `${host}.com`;
+    const flag = process.platform === 'win32' ? '-n' : '-c';
+    return `ping ${flag} ${count} ${host}`;
+  }
+
+  // 2) curl imperativo: "usa curl http://..."
+  const curlMatch = text.match(/\bcurl\s+(https?:\/\/[^\s]+)/i);
+  if (curlMatch) return `curl ${curlMatch[1]}`;
+
+  // 3) git status/log/diff imperativo
+  const gitMatch = text.match(/\b(git\s+(?:status|log|diff|branch)(?:\s+[^\n;]+)?)/i);
+  if (gitMatch) return gitMatch[1].trim();
+
+  // 4) "ejecuta <comando>" explícito
+  const execMatch = text.match(/^(?:ejecuta|corre|run)\s+(?:el\s+comando\s+)?[`"]?([^`"\n]+)[`"]?$/i);
+  if (execMatch) return execMatch[1].trim();
+
   return null;
 }
 
@@ -236,6 +273,61 @@ export class ChatOrchestratorService {
     res?.on?.('close', onClientClose);
 
     try {
+      // Atajo determinista imperativo (evita que modelos 1.5B fallen al emitir <tool_call>)
+      const imperativeCmd = isShellEnabled() ? extractImperativeShellCommand(prompt) : null;
+      if (imperativeCmd) {
+        const callId = `call_${crypto.randomUUID().slice(0, 8)}`;
+        sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: imperativeCmd }, result: '' });
+        const toolOut = await executeShellTool(imperativeCmd, {
+          abortSignal: connectController.signal,
+          onOutput: (liveText) => {
+            sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: imperativeCmd }, result: liveText });
+          },
+        });
+        const finalOut = toolOut.status === 'completed' || toolOut.status === 'error'
+          ? (toolOut.stdout || toolOut.stderr || '(sin salida)')
+          : (toolOut.reason || toolOut.error);
+        sendSseToolEvent(res, {
+          callId,
+          toolName: 'relic_shell_exec',
+          status: toolOut.status,
+          approvalId: toolOut.approvalId,
+          args: { command: imperativeCmd },
+          result: finalOut,
+          durationMs: toolOut.durationMs || 0,
+        });
+
+        let summaryText = '';
+        if ((toolOut.status === 'completed' || toolOut.status === 'error') && !clientAborted) {
+          const summaryPayload = {
+            ...requestPayload,
+            messages: [
+              { role: 'system', content: 'Ya se ejecutó el comando; resume este resultado de forma clara y concisa en el idioma del usuario sin volver a emitir <tool_call>.' },
+              { role: 'user', content: prompt },
+              { role: 'assistant', content: `Resultado del comando "${imperativeCmd}":\n${finalOut}` },
+              { role: 'user', content: 'Informa el resultado anterior al usuario.' },
+            ],
+          };
+          const res2 = await this.fetchClient(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(summaryPayload),
+            signal: connectController.signal,
+          });
+          if (res2.ok && res2.body) {
+            const reader2 = res2.body.getReader();
+            connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
+            summaryText = await processSseStream(reader2, res);
+          }
+        }
+        clearTimeout(connectTimer);
+        if (!clientAborted) {
+          endSSEStream(res);
+          this.saveHistory(sessionId, prompt, summaryText || finalOut);
+        }
+        return;
+      }
+
       const response = await this.fetchClient(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -259,10 +351,17 @@ export class ChatOrchestratorService {
       // Si el modelo emitió <tool_call>, ejecutar la herramienta y hacer segunda vuelta sin intercepción
       const toolCall = !clientAborted && isShellEnabled() ? parseFirstToolCall(fullText) : null;
       if (toolCall && toolCall.name === 'relic_shell_exec' && toolCall.args?.command) {
+        const callId = `call_${crypto.randomUUID().slice(0, 8)}`;
         const cmd = String(toolCall.args.command);
-        sendSseToolEvent(res, { toolName: 'relic_shell_exec', status: 'running', args: { command: cmd } });
-        const toolOut = await executeShellTool(cmd);
+        sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: cmd }, result: '' });
+        const toolOut = await executeShellTool(cmd, {
+          abortSignal: connectController.signal,
+          onOutput: (liveText) => {
+            sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: cmd }, result: liveText });
+          },
+        });
         sendSseToolEvent(res, {
+          callId,
           toolName: 'relic_shell_exec',
           status: toolOut.status,
           approvalId: toolOut.approvalId,

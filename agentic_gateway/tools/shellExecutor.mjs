@@ -5,12 +5,23 @@
 // Interruptor Azure/Producción: RELIC_ENABLE_SHELL
 
 import crypto from 'node:crypto';
-import { exec } from 'node:child_process';
-import { promisify } from 'node:util';
+import { exec, spawn } from 'node:child_process';
 
-const execAsync = promisify(exec);
 const MAX_OUTPUT_BYTES = 8 * 1024; // 8 KB
 const SHELL_TIMEOUT_MS = 10000; // 10 s
+
+function killProcessTree(pid) {
+  if (!pid) return;
+  try {
+    if (process.platform === 'win32') {
+      exec(`taskkill /pid ${pid} /T /F`, { windowsHide: true }, () => {});
+    } else {
+      process.kill(pid, 'SIGKILL');
+    }
+  } catch {
+    // Proceso ya terminado
+  }
+}
 
 const LEVEL3_BLOCKED_PATTERNS = [
   /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+\//i,
@@ -63,34 +74,71 @@ export function classifyShellCommand(rawCommand) {
   return { tier: 2, action: 'approval_required', reason: 'Requiere aprobación del usuario antes de ejecutarse (Nivel 2).' };
 }
 
-async function runRawCommand(command, cwd = process.cwd()) {
-  const t0 = Date.now();
-  try {
-    const { stdout, stderr } = await execAsync(command, {
+function runRawCommand(command, cwd = process.cwd(), { onOutput = null, abortSignal = null } = {}) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const child = spawn(command, {
       cwd,
-      timeout: SHELL_TIMEOUT_MS,
-      maxBuffer: MAX_OUTPUT_BYTES * 2,
+      shell: true,
       windowsHide: true,
     });
-    return {
-      status: 'completed',
-      command,
-      stdout: String(stdout || '').slice(0, MAX_OUTPUT_BYTES),
-      stderr: String(stderr || '').slice(0, MAX_OUTPUT_BYTES),
-      durationMs: Date.now() - t0,
+
+    const finish = (status, extraErr = '') => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (abortSignal) abortSignal.removeEventListener('abort', onAbort);
+      const finalErr = extraErr ? (stderr ? `${stderr}\n${extraErr}` : extraErr) : stderr;
+      resolve({
+        status,
+        command,
+        stdout: stdout.slice(0, MAX_OUTPUT_BYTES),
+        stderr: finalErr.slice(0, MAX_OUTPUT_BYTES),
+        durationMs: Date.now() - t0,
+      });
     };
-  } catch (err) {
-    return {
-      status: 'error',
-      command,
-      stdout: String(err.stdout || '').slice(0, MAX_OUTPUT_BYTES),
-      stderr: String(err.stderr || err.message || 'Error ejecutando comando').slice(0, MAX_OUTPUT_BYTES),
-      durationMs: Date.now() - t0,
+
+    const onAbort = () => {
+      killProcessTree(child.pid);
+      finish('error', 'Comando detenido por el usuario.');
     };
-  }
+    if (abortSignal) {
+      if (abortSignal.aborted) {
+        killProcessTree(child.pid);
+        return finish('error', 'Comando detenido por el usuario.');
+      }
+      abortSignal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const timer = setTimeout(() => {
+      killProcessTree(child.pid);
+      finish('error', `Timeout excedido (${SHELL_TIMEOUT_MS / 1000}s).`);
+    }, SHELL_TIMEOUT_MS);
+
+    const pushChunk = (isErr, buf) => {
+      const text = buf.toString('utf8');
+      if (isErr) {
+        if (stderr.length < MAX_OUTPUT_BYTES) stderr += text;
+      } else {
+        if (stdout.length < MAX_OUTPUT_BYTES) stdout += text;
+      }
+      if (onOutput) {
+        onOutput((stdout + (stderr ? `\n${stderr}` : '')).slice(0, MAX_OUTPUT_BYTES));
+      }
+    };
+
+    child.stdout?.on('data', (d) => pushChunk(false, d));
+    child.stderr?.on('data', (d) => pushChunk(true, d));
+    child.on('error', (err) => finish('error', err.message));
+    child.on('close', (code) => finish(code === 0 ? 'completed' : 'error'));
+  });
 }
 
-export async function executeShellTool(command, { cwd = process.cwd(), env = process.env } = {}) {
+export async function executeShellTool(command, { cwd = process.cwd(), env = process.env, onOutput = null, abortSignal = null } = {}) {
   if (!isShellEnabled(env)) {
     return {
       status: 'blocked',
@@ -117,7 +165,7 @@ export async function executeShellTool(command, { cwd = process.cwd(), env = pro
     };
   }
 
-  return runRawCommand(String(command).trim(), cwd);
+  return runRawCommand(String(command).trim(), cwd, { onOutput, abortSignal });
 }
 
 export async function resolveShellApproval(approvalId, approved, { env = process.env } = {}) {
