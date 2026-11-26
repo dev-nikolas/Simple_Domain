@@ -11,6 +11,7 @@ export function useRouter() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('c')) return `/c/${params.get('c')}`;
     if (p.startsWith('/c/')) return p;
+    if (p.startsWith('/models')) return '/models';
     if (p.startsWith('/memory-episodic')) return '/memory-episodic';
     return '/';
   };

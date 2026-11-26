@@ -1,7 +1,7 @@
 // Simple Domain — Enrutador Principal MVC (routes/router.mjs)
 // Principio de Responsabilidad Única: Mapeo de rutas a controladores MVC.
 
-import { setCorsHeaders, sendNoContent, sendError } from '../views/jsonView.mjs';
+import { setCorsHeaders, sendNoContent, sendError, sendJson } from '../views/jsonView.mjs';
 import { handleHealth } from '../controllers/healthController.mjs';
 import {
   handleListSessions,
@@ -18,11 +18,27 @@ import {
 } from '../controllers/memoryController.mjs';
 import { handleListTools, handleExecuteTool } from '../controllers/toolController.mjs';
 import { handleChatCompletion } from '../controllers/chatController.mjs';
+import {
+  handleGetModelsOverview,
+  handleBrowseModels,
+  handleAnalyzeModelTarget,
+  handleStartModelDownload,
+  handleStartModelConversion,
+  handleActivateModel,
+  handleWarmupModel,
+  handleGetModelJob,
+  handleCancelModelJob,
+  handleDeleteStaging,
+  handleStreamModelJob,
+} from '../controllers/modelsController.mjs';
+import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
+import { ModelsService } from '../services/modelsService.mjs';
 
 export function createRouter({
   sessionStore,
   relicMemoryStore,
   slotPersistence,
+  modelsService,
   mcpClient,
   allTools,
   executeTool,
@@ -31,6 +47,13 @@ export function createRouter({
   relicEngineUrl,
   conversationalEngineUrl,
 }) {
+  const activeModelsService =
+    modelsService ||
+    new ModelsService({
+      relicEngineBaseUrl: (relicEngineUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '').split('/v1')[0],
+      slotPersistence,
+    });
+
   return async (req, res) => {
     setCorsHeaders(res);
     if (req.method === 'OPTIONS') return sendNoContent(res);
@@ -83,6 +106,56 @@ export function createRouter({
     }
     if (pathname === '/v1/tools/execute' && req.method === 'POST') {
       return handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir });
+    }
+
+    // 4.5. Gestión Universal de Modelos RELIC (.relic, Descarga en 2 pasos, Conversión y Hot-Swap)
+    if (pathname === '/v1/models' && req.method === 'GET') {
+      return handleGetModelsOverview(activeModelsService, res);
+    }
+    if (pathname === '/v1/models/browse' && req.method === 'GET') {
+      return handleBrowseModels(activeModelsService, parsedUrl, res);
+    }
+    if (pathname === '/v1/models/analyze' && req.method === 'POST') {
+      return handleAnalyzeModelTarget(activeModelsService, req, res);
+    }
+    if (pathname === '/v1/models/download' && req.method === 'POST') {
+      return handleStartModelDownload(activeModelsService, req, res);
+    }
+    if (pathname === '/v1/models/convert' && req.method === 'POST') {
+      return handleStartModelConversion(activeModelsService, req, res);
+    }
+    if (pathname === '/v1/models/activate' && req.method === 'POST') {
+      return handleActivateModel(activeModelsService, req, res);
+    }
+    if (pathname === '/v1/models/warmup' && req.method === 'POST') {
+      return handleWarmupModel(activeModelsService, res);
+    }
+    if (pathname === '/v1/telemetry/consumption' && req.method === 'GET') {
+      return sendJson(res, 200, tokenUsageTracker.getSnapshot());
+    }
+    if (pathname === '/v1/telemetry/consumption/reset' && req.method === 'POST') {
+      tokenUsageTracker.reset();
+      return sendJson(res, 200, tokenUsageTracker.getSnapshot());
+    }
+
+    const jobStreamMatch = pathname.match(/^\/v1\/models\/jobs\/([^/]+)\/stream$/);
+    if (jobStreamMatch && req.method === 'GET') {
+      return handleStreamModelJob(activeModelsService, jobStreamMatch[1], req, res);
+    }
+
+    const jobCancelMatch = pathname.match(/^\/v1\/models\/jobs\/([^/]+)\/cancel$/);
+    if (jobCancelMatch && req.method === 'POST') {
+      return handleCancelModelJob(activeModelsService, jobCancelMatch[1], res);
+    }
+
+    const jobMatch = pathname.match(/^\/v1\/models\/jobs\/([^/]+)$/);
+    if (jobMatch && req.method === 'GET') {
+      return handleGetModelJob(activeModelsService, jobMatch[1], res);
+    }
+
+    const stagingDelMatch = pathname.match(/^\/v1\/models\/staging\/([^/]+)$/);
+    if (stagingDelMatch && req.method === 'DELETE') {
+      return handleDeleteStaging(activeModelsService, stagingDelMatch[1], res);
     }
 
     // 5. Inferencia RELIC

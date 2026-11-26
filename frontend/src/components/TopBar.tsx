@@ -1,20 +1,17 @@
 /**
  * Simple Domain — Barra Superior RELIC (TopBar)
- * Principio de Responsabilidad Única (SRP): Navegación responsive, identidad de marca y control de estado estilo Gemini.
+ * Limpia sin botón obsoleto de cartucho; usa /relic_mark.svg de public/.
  */
 
 import React from 'react';
 import { Menu, AlertCircle, RefreshCw } from 'lucide-react';
-import { RelicLogo } from './RelicLogo';
-import { CartridgeSelector } from './CartridgeSelector';
 
 interface TopBarProps {
   onToggleSidebar: () => void;
   isGatewayOffline?: boolean;
   onRetryConnection?: () => void;
   activeSessionTitle?: string | null;
-  activeCartridge?: string;
-  onSelectCartridge?: (id: string) => void;
+  activeModelName?: string | null;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -22,41 +19,37 @@ export const TopBar: React.FC<TopBarProps> = ({
   isGatewayOffline = false,
   onRetryConnection,
   activeSessionTitle,
-  activeCartridge = 'auto',
-  onSelectCartridge,
+  activeModelName,
 }) => {
   return (
-    <header className="w-full h-14 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-40 backdrop-blur-xl select-none">
-      {/* Lado izquierdo: Drawer Toggle + Marca RELIC + Selector de Cartucho estilo Gemini */}
+    <header className="w-full h-14 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-40 backdrop-blur-xl">
       <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
         <button
           onClick={onToggleSidebar}
           className="p-1.5 bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
-          title="Abrir panel lateral (Sesiones y Memoria)"
+          title="Abrir panel lateral (Sesiones, Models y Memoria)"
           aria-label="Abrir panel lateral"
         >
           <Menu className="w-4 h-4 text-cyber-red" />
         </button>
 
         <div className="flex items-center space-x-2 shrink-0">
-          <RelicLogo size={22} color="#ff1f3d" className="hover:drop-shadow-[0_0_8px_rgba(255,31,61,0.6)] transition-all" />
+          <img
+            src="/relic_mark.svg"
+            alt="RELIC"
+            className="w-6 h-6 hover:drop-shadow-[0_0_8px_rgba(255,31,61,0.6)] transition-all"
+          />
           <span className="font-tech font-black text-base tracking-widest text-white hidden xs:inline">
             RELIC
           </span>
         </div>
 
-        {/* Selector de Cartucho integrado en TopBar estilo "Gemini Flash-Lite ⌄" */}
-        {onSelectCartridge && (
-          <div className="shrink-0">
-            <CartridgeSelector
-              activeCartridgeId={activeCartridge}
-              onSelectCartridge={onSelectCartridge}
-              variant="navbar"
-            />
-          </div>
+        {activeModelName && (
+          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#101117] border border-[#232736] text-[11px] font-mono text-gray-300 truncate max-w-[200px]">
+            {activeModelName}
+          </span>
         )}
 
-        {/* Título de sesión activa en pantallas medianas/grandes */}
         {activeSessionTitle && (
           <div className="hidden xl:flex items-center text-xs font-mono text-gray-400 truncate max-w-[240px] pl-3 border-l border-gray-800">
             <span className="truncate">{activeSessionTitle}</span>
@@ -64,7 +57,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      {/* Lado derecho: Estado de conexión soberano */}
       <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
         {isGatewayOffline ? (
           <button

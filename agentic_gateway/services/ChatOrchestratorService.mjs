@@ -10,6 +10,7 @@ import { processSseStream } from '../controllers/conversationalDispatcher.mjs';
 import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs';
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../controllers/rirSlotCompiler.mjs';
 import { dispatchLocalAutonomousChat } from '../controllers/localCognitiveDispatcher.mjs';
+import { tokenUsageTracker } from './tokenUsageTracker.mjs';
 
 // Heurística rápida para detectar saludos o charlas que no requieren RIR/Herramientas
 const CHAT_BYPASS_REGEX = /^(hola|buenos|buenas|hey|saludos|que tal|como estas|quien eres|explicame|resumen)[?!.\s]*$/i;
@@ -129,6 +130,7 @@ export class ChatOrchestratorService {
     const connectController = new AbortController();
     const connectTimer = setTimeout(() => connectController.abort(new Error("ENGINE_CONNECT_TIMEOUT")), timeoutMs);
     let streamStarted = false;
+    const startTimeMs = Date.now();
 
     try {
       const response = await this.fetchClient(targetUrl, {
@@ -148,6 +150,16 @@ export class ChatOrchestratorService {
       const fullText = await processSseStream(response.body.getReader(), res);
       endSSEStream(res);
       this.saveHistory(sessionId, prompt, fullText);
+
+      // Registrar telemetría de tokens en el singleton
+      const elapsedMs = Date.now() - startTimeMs;
+      const estPromptTokens = Math.max(1, Math.round(prompt.length / 3.8));
+      const estCompletionTokens = Math.max(1, Math.round((fullText || '').length / 3.8));
+      tokenUsageTracker.recordInference({
+        promptTokens: estPromptTokens,
+        completionTokens: estCompletionTokens,
+        durationMs: elapsedMs,
+      });
     } catch (err) {
       clearTimeout(connectTimer);
       this.circuitConv.recordFailure();

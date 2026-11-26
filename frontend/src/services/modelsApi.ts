@@ -1,0 +1,114 @@
+/**
+ * Simple Domain — Cliente HTTP + SSE para el Gestor de Modelos RELIC
+ */
+
+import { buildApiUrl } from '../config/endpoints';
+import { ModelJobSnapshot, ModelsOverviewResponse } from '../types/models';
+
+async function parseApiJson<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errMsg = data?.error?.message || data?.error || `HTTP ${res.status}`;
+    const err = new Error(typeof errMsg === 'string' ? errMsg : JSON.stringify(errMsg)) as Error & {
+      code?: string;
+    };
+    err.code = data?.error?.code;
+    throw err;
+  }
+  return data as T;
+}
+
+export async function fetchModelsOverview(): Promise<ModelsOverviewResponse> {
+  const res = await fetch(buildApiUrl('/v1/models'));
+  return parseApiJson<ModelsOverviewResponse>(res);
+}
+
+export async function requestModelDownload(source: string): Promise<ModelJobSnapshot> {
+  const res = await fetch(buildApiUrl('/v1/models/download'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source }),
+  });
+  const out = await parseApiJson<{ job: ModelJobSnapshot }>(res);
+  return out.job;
+}
+
+export async function requestModelConversion(params: {
+  stagingId?: string;
+  targetPath?: string;
+  quant: 'q4_0_4x4' | 'int8_row';
+  fwht: boolean;
+  removeStagingAfter?: boolean;
+}): Promise<ModelJobSnapshot> {
+  const res = await fetch(buildApiUrl('/v1/models/convert'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const out = await parseApiJson<{ job: ModelJobSnapshot }>(res);
+  return out.job;
+}
+
+export async function requestActivateModel(
+  modelId: string,
+  draftModelId: string | null = null
+): Promise<{ activeModelId: string; activeDraftModelId: string | null; engineReloaded: boolean }> {
+  const res = await fetch(buildApiUrl('/v1/models/activate'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ modelId, draftModelId }),
+  });
+  return parseApiJson(res);
+}
+
+export async function requestCancelModelJob(jobId: string): Promise<ModelJobSnapshot> {
+  const res = await fetch(buildApiUrl(`/v1/models/jobs/${encodeURIComponent(jobId)}/cancel`), {
+    method: 'POST',
+  });
+  const out = await parseApiJson<{ job: ModelJobSnapshot }>(res);
+  return out.job;
+}
+
+export async function requestDeleteStaging(stagingId: string): Promise<void> {
+  const res = await fetch(buildApiUrl(`/v1/models/staging/${encodeURIComponent(stagingId)}`), {
+    method: 'DELETE',
+  });
+  await parseApiJson(res);
+}
+
+export async function requestWarmupModel(): Promise<{ status: string; warmed: boolean }> {
+  const res = await fetch(buildApiUrl('/v1/models/warmup'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return parseApiJson(res);
+}
+
+export function subscribeToModelJob(
+  jobId: string,
+  onUpdate: (snap: ModelJobSnapshot) => void,
+  onDone?: () => void
+): () => void {
+  const url = buildApiUrl(`/v1/models/jobs/${encodeURIComponent(jobId)}/stream`);
+  const es = new EventSource(url);
+
+  es.onmessage = (ev) => {
+    try {
+      const snap = JSON.parse(ev.data) as ModelJobSnapshot;
+      onUpdate(snap);
+      if (snap.status === 'completed' || snap.status === 'failed' || snap.status === 'cancelled') {
+        es.close();
+        onDone?.();
+      }
+    } catch (err) {
+      console.warn('[modelsApi] Evento SSE inválido:', err);
+    }
+  };
+
+  es.onerror = () => {
+    es.close();
+    onDone?.();
+  };
+
+  return () => es.close();
+}

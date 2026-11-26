@@ -7,6 +7,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { CornerDownLeft, Shield, Square, Terminal } from 'lucide-react';
 import { OperationsMenu } from './OperationsMenu';
+import { ModelSelector } from './ModelSelector';
+import { InstalledRelicModel } from '../types/models';
 
 interface CommandInputProps {
   onSubmitCommand?: (text: string) => void;
@@ -14,6 +16,12 @@ interface CommandInputProps {
   onFileSelected?: (file: File) => void;
   isProcessing?: boolean;
   isGatewayOffline?: boolean;
+  models?: InstalledRelicModel[];
+  activeModel?: InstalledRelicModel | null;
+  activeDraftModelId?: string | null;
+  isSwitchingModel?: boolean;
+  onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
+  onOpenModelsHub?: () => void;
 }
 
 export const CommandInput: React.FC<CommandInputProps> = ({
@@ -22,6 +30,12 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   onFileSelected,
   isProcessing = false,
   isGatewayOffline = false,
+  models = [],
+  activeModel = null,
+  activeDraftModelId = null,
+  isSwitchingModel = false,
+  onSelectModel,
+  onOpenModelsHub,
 }) => {
   const [inputVal, setInputVal] = useState<string>('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -63,12 +77,24 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   const canSubmit = inputVal.trim().length > 0 && !isProcessing;
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 py-2 relative z-30 select-none font-mono">
-      {/* Micro-guía de telemetría superior */}
-      <div className="flex items-center justify-between text-[10px] text-gray-500 tracking-wider mb-1 px-1">
-        <div className="flex items-center space-x-1.5 truncate">
-          <Terminal className="w-2.5 h-2.5 text-cyber-red shrink-0" />
-          <span className="truncate text-gray-400">TERMINAL INPUT // RELIC-STREAM</span>
+    <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 py-2 relative z-30 font-mono">
+      {/* Barra de telemetría y selector de modelo desacoplado estilo Gemini */}
+      <div className="flex items-center justify-between text-[11px] mb-1.5 px-1 gap-2">
+        <div className="flex items-center space-x-2 min-w-0">
+          <Terminal className="w-3 h-3 text-cyber-red shrink-0" />
+          <span className="text-gray-400 font-bold truncate">RELIC-STREAM</span>
+          {onSelectModel && onOpenModelsHub && (
+            <div className="shrink-0">
+              <ModelSelector
+                models={models}
+                activeModel={activeModel}
+                activeDraftModelId={activeDraftModelId}
+                isSwitching={isSwitchingModel}
+                onSelectModel={onSelectModel}
+                onOpenModelsHub={onOpenModelsHub}
+              />
+            </div>
+          )}
         </div>
         <div className="hidden xs:flex items-center space-x-1 text-gray-400 shrink-0">
           <Shield className="w-2.5 h-2.5 text-cyber-red" />

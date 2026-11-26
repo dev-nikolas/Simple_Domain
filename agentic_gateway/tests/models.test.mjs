@@ -1,0 +1,376 @@
+// Simple Domain — Suite de Pruebas para Gestor Universal de Modelos (.mjs, 302+206 Range, Mutex 409, Hot-Swap)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { downloadModelToStaging } from '../services/models/hfDownloader.mjs';
+import { readRelicBinaryMetadata } from '../services/models/relicHeaderReader.mjs';
+import { browseModelsDirectory, analyzeModelTarget } from '../services/models/fileBrowser.mjs';
+import { ModelsService } from '../services/modelsService.mjs';
+import { SlotModel } from '../models/SlotModel.mjs';
+import { createRouter } from '../routes/router.mjs';
+import { SessionModel } from '../models/SessionModel.mjs';
+import { MemoryModel } from '../models/MemoryModel.mjs';
+
+function buildMockRelicBuffer({ hiddenDim = 1536, numLayers = 28, vocabSize = 151936, quantDtype = 6 } = {}) {
+  const headerSize = 64;
+  const descSize = 96;
+  const alignedDataOffset = 192;
+  const payloadSize = 64;
+  const totalSize = alignedDataOffset + payloadSize;
+
+  const buf = Buffer.alloc(totalSize, 0);
+  buf.writeUInt32LE(0x52454c49, 0); // "RELI"
+  buf.writeUInt32LE(2, 4); // version 2
+  buf.writeUInt32LE(numLayers, 8);
+  buf.writeUInt32LE(hiddenDim, 12);
+  buf.writeUInt32LE(hiddenDim * 4, 16);
+  buf.writeUInt32LE(12, 20);
+  buf.writeUInt32LE(2, 24);
+  buf.writeUInt32LE(vocabSize, 28);
+  buf.writeUInt32LE(2048, 32);
+  buf.writeUInt32LE(1, 36); // 1 descriptor
+  buf.writeBigUInt64LE(BigInt(totalSize), 40);
+  buf.writeFloatLE(1000000.0, 48);
+  buf.writeFloatLE(1e-6, 52);
+  buf.writeUInt32LE(1 << 6, 56); // FWHT flag
+  buf.writeUInt32LE(hiddenDim / 12, 60);
+
+  // Descriptor 0: blk.0.attn_q.weight
+  buf.write('blk.0.attn_q.weight', headerSize, 'utf8');
+  buf.writeUInt32LE(quantDtype, headerSize + 64);
+  buf.writeUInt32LE(hiddenDim, headerSize + 68);
+  buf.writeUInt32LE(hiddenDim, headerSize + 72);
+  buf.writeFloatLE(1.0, headerSize + 76);
+  buf.writeBigUInt64LE(BigInt(alignedDataOffset), headerSize + 80);
+  buf.writeBigUInt64LE(BigInt(payloadSize), headerSize + 88);
+  return buf;
+}
+
+test('hfDownloader - reanudación .part con 302 redirect cross-origin preserva Range (206) y omite Authorization en CDN', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-dl-302-'));
+  const fullWeights = Buffer.from('SAFETENSORS_HEADER_AND_BINARY_PAYLOAD_0123456789ABCDEF'.repeat(40), 'utf8');
+  const configBytes = Buffer.from(JSON.stringify({ model_type: 'qwen2', hidden_size: 256, num_hidden_layers: 2, vocab_size: 512 }), 'utf8');
+  const tokBytes = Buffer.from(JSON.stringify({ model: { vocab: { a: 0 }, merges: [] } }), 'utf8');
+
+  let cdnRangeHeader = null;
+  let cdnAuthHeader = null;
+  let hubAuthHeader = null;
+
+  // Servidor 2: CDN en puerto distinto (cross-origin respecto al Hub)
+  const cdnServer = http.createServer((req, res) => {
+    if (req.url === '/cdn-blob/model.safetensors') {
+      cdnRangeHeader = req.headers.range || null;
+      cdnAuthHeader = req.headers.authorization || null;
+      if (cdnRangeHeader && cdnRangeHeader.startsWith('bytes=')) {
+        const start = parseInt(cdnRangeHeader.replace('bytes=', '').split('-')[0], 10);
+        const slice = fullWeights.subarray(start);
+        res.writeHead(206, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': slice.length,
+          'Content-Range': `bytes ${start}-${fullWeights.length - 1}/${fullWeights.length}`,
+        });
+        res.end(slice);
+        return;
+      }
+      res.writeHead(200, { 'Content-Length': fullWeights.length });
+      res.end(fullWeights);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((r) => cdnServer.listen(0, '127.0.0.1', r));
+  const cdnPort = cdnServer.address().port;
+
+  // Servidor 1: Hub API que emite 302 hacia el CDN en /resolve/main/model.safetensors
+  const hubServer = http.createServer((req, res) => {
+    hubAuthHeader = req.headers.authorization || hubAuthHeader;
+    if (req.url?.startsWith('/api/models/Qwen/Test-Model/tree/main')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify([
+          { type: 'file', path: 'config.json', size: configBytes.length },
+          { type: 'file', path: 'tokenizer.json', size: tokBytes.length },
+          { type: 'file', path: 'model.safetensors', size: 134, lfs: { size: fullWeights.length } },
+        ])
+      );
+      return;
+    }
+    if (req.url === '/Qwen/Test-Model/resolve/main/config.json') {
+      res.writeHead(200, { 'Content-Length': configBytes.length });
+      res.end(configBytes);
+      return;
+    }
+    if (req.url === '/Qwen/Test-Model/resolve/main/tokenizer.json') {
+      res.writeHead(200, { 'Content-Length': tokBytes.length });
+      res.end(tokBytes);
+      return;
+    }
+    if (req.url === '/Qwen/Test-Model/resolve/main/model.safetensors') {
+      res.writeHead(302, { Location: `http://127.0.0.1:${cdnPort}/cdn-blob/model.safetensors` });
+      res.end();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((r) => hubServer.listen(0, '127.0.0.1', r));
+  const hubPort = hubServer.address().port;
+
+  try {
+    // Pre-escribir los primeros 500 bytes como .part simulando corte de internet previo
+    const partialOffset = 500;
+    await fsp.writeFile(path.join(tmpDir, 'model.safetensors.part'), fullWeights.subarray(0, partialOffset));
+
+    await downloadModelToStaging({
+      source: `git clone http://127.0.0.1:${hubPort}/Qwen/Test-Model`,
+      stagingDir: tmpDir,
+      defaultHfOrigin: `http://127.0.0.1:${hubPort}`,
+      hfToken: 'hf_secret_unit_test_token',
+      statfsFn: async () => ({ bavail: 10_000_000, bsize: 4096 }),
+    });
+
+    assert.equal(hubAuthHeader, 'Bearer hf_secret_unit_test_token');
+    assert.equal(cdnAuthHeader, null, 'fetch nativo debe eliminar Authorization en redirect cross-origin hacia CDN');
+    assert.equal(cdnRangeHeader, `bytes=${partialOffset}-`, 'Range debe preservarse tras el redirect 302');
+
+    const finalData = await fsp.readFile(path.join(tmpDir, 'model.safetensors'));
+    assert.equal(Buffer.compare(finalData, fullWeights), 0, 'El archivo reanudado por 206 debe coincidir bit a bit');
+  } finally {
+    hubServer.close();
+    cdnServer.close();
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y hot-swap con draftModelId + purga KV', async () => {
+  const rootTmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-svc-'));
+  const modelsDir = path.join(rootTmp, 'models');
+  const kvCacheDir = path.join(rootTmp, 'slots_cache');
+  await fsp.mkdir(path.join(modelsDir, 'catalog', 'qwen-3b'), { recursive: true });
+  await fsp.mkdir(path.join(modelsDir, 'catalog', 'qwen-0.5b'), { recursive: true });
+  await fsp.mkdir(path.join(modelsDir, 'staging', 'demo-stg'), { recursive: true });
+  await fsp.mkdir(kvCacheDir, { recursive: true });
+
+  // Crear dos modelos .relic válidos (3B hidden=2048 y 0.5B draft hidden=896 con mismo vocabSize)
+  const buf3b = buildMockRelicBuffer({ hiddenDim: 2048, numLayers: 36, vocabSize: 151936, quantDtype: 6 });
+  const bufDraft = buildMockRelicBuffer({ hiddenDim: 896, numLayers: 24, vocabSize: 151936, quantDtype: 6 });
+  await fsp.writeFile(path.join(modelsDir, 'catalog', 'qwen-3b', 'qwen-3b.relic'), buf3b);
+  await fsp.writeFile(path.join(modelsDir, 'catalog', 'qwen-0.5b', 'qwen-0.5b.relic'), bufDraft);
+
+  // Preparar un staging válido
+  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'config.json'), JSON.stringify({ model_type: 'qwen2', hidden_size: 256, num_hidden_layers: 2, vocab_size: 512 }));
+  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'tokenizer.json'), '{}');
+  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'model.safetensors'), Buffer.alloc(2048, 1));
+
+  // Snapshot KV viejo que debe ser limpiado al cambiar de modelo
+  const slotModel = new SlotModel({ relicEngineBaseUrl: 'http://127.0.0.1:59998', cacheDir: kvCacheDir, maxBytes: 1024 * 1024, tokenThreshold: 100 });
+  await slotModel.init();
+  await fsp.writeFile(path.join(kvCacheDir, 'session_old.bin'), Buffer.from('OLD_KV'));
+
+  let reloadPayloadReceived = null;
+  const mockEngine = http.createServer((req, res) => {
+    if (req.url === '/v1/models' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'models/catalog/qwen-3b/qwen-3b.relic', relic_meta: { path: 'models/catalog/qwen-3b/qwen-3b.relic' } }] }));
+      return;
+    }
+    if (req.url === '/v1/models/reload' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        reloadPayloadReceived = JSON.parse(body);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => mockEngine.listen(0, '127.0.0.1', r));
+  const engPort = mockEngine.address().port;
+
+  try {
+    // 1. Verificar lector binario de cabecera 64B
+    const meta = await readRelicBinaryMetadata(path.join(modelsDir, 'catalog', 'qwen-3b', 'qwen-3b.relic'), rootTmp);
+    assert.equal(meta.hiddenDim, 2048);
+    assert.equal(meta.quantLabel, 'Q4_0_FP16_4X4');
+    assert.equal(meta.fwhtRotated, true);
+
+    // 2. Verificar rechazo de falta de espacio en Paso 1
+    const lowDiskSvc = new ModelsService({
+      relicProjectRoot: rootTmp,
+      modelsDir,
+      relicEngineBaseUrl: `http://127.0.0.1:${engPort}`,
+      statfsFn: async () => ({ bavail: 10, bsize: 4096 }), // Solo 40 KB libres
+      fetchImpl: async () =>
+        new Response(JSON.stringify([{ type: 'file', path: 'model.safetensors', size: 500 * 1024 * 1024 }]), { status: 200 }),
+    });
+    const failedDlJob = await lowDiskSvc.startDownload('Qwen/Big-Model');
+    await new Promise((r) => setTimeout(r, 80));
+    const snap = lowDiskSvc.getJob(failedDlJob.id);
+    assert.equal(snap.status, 'failed');
+    assert.equal(snap.error.code, 'ERR_DISK_SPACE');
+
+    // 3. Verificar mutex 409 Conflict en conversiones simultáneas y bloqueo de hot-swap durante escritura
+    let finishFakeSpawn = null;
+    const svc = new ModelsService({
+      relicProjectRoot: rootTmp,
+      modelsDir,
+      relicEngineBaseUrl: `http://127.0.0.1:${engPort}`,
+      slotPersistence: slotModel,
+      statfsFn: async () => ({ bavail: 50_000_000, bsize: 4096 }),
+      spawnImpl: () => {
+        const listeners = {};
+        return {
+          pid: 99999,
+          stdout: { on: () => {} },
+          stderr: { on: () => {} },
+          on: (ev, cb) => {
+            listeners[ev] = cb;
+            if (ev === 'close') {
+              finishFakeSpawn = () => cb(0);
+            }
+          },
+          kill: () => listeners.close?.(143),
+        };
+      },
+    });
+
+    await svc.startConversion({ stagingId: 'demo-stg', quant: 'q4_0_4x4', fwht: true });
+    await assert.rejects(
+      () => svc.startConversion({ stagingId: 'demo-stg', quant: 'int8_row', fwht: false }),
+      (err) => err.httpStatus === 409 && err.code === 'ERR_CONVERSION_BUSY'
+    );
+    await assert.rejects(
+      () => svc.activateModel({ modelId: 'models/catalog/demo-stg/demo-stg.relic' }),
+      (err) => err.httpStatus === 409 && err.code === 'ERR_MODEL_WRITING'
+    );
+    finishFakeSpawn?.();
+    await new Promise((r) => setTimeout(r, 40));
+
+    // 4. Activar 3B + Draft 0.5B y verificar llamada a /v1/models/reload + purga de snapshots KV
+    const act = await svc.activateModel({
+      modelId: 'models/catalog/qwen-3b/qwen-3b.relic',
+      draftModelId: 'models/catalog/qwen-0.5b/qwen-0.5b.relic',
+    });
+    assert.equal(act.engineReloaded, true);
+    assert.equal(reloadPayloadReceived.model_path, 'models/catalog/qwen-3b/qwen-3b.relic');
+    assert.equal(reloadPayloadReceived.draft_model_path, 'models/catalog/qwen-0.5b/qwen-0.5b.relic');
+
+    const remainingBins = (await fsp.readdir(kvCacheDir)).filter((f) => f.endsWith('.bin'));
+    assert.equal(remainingBins.length, 0, 'Los snapshots KV antiguos deben purgarse al cambiar de modelo');
+
+    // 5. Router end-to-end GET /v1/models
+    const sessionStore = new SessionModel(path.join(rootTmp, 'sessions.json'), '');
+    const memoryStore = new MemoryModel(path.join(rootTmp, 'mem.json'));
+    await sessionStore.init();
+    await memoryStore.init();
+    const router = createRouter({
+      sessionStore,
+      relicMemoryStore: memoryStore,
+      slotPersistence: slotModel,
+      modelsService: svc,
+      mcpClient: null,
+      allTools: [],
+      executeTool: async () => ({}),
+      quarantineDir: rootTmp,
+      defaultSystemPrompt: '',
+      relicEngineUrl: `http://127.0.0.1:${engPort}/v1/chat/completions`,
+      conversationalEngineUrl: `http://127.0.0.1:${engPort}/v1/chat/completions`,
+    });
+    const gwServer = http.createServer(router);
+    await new Promise((r) => gwServer.listen(0, '127.0.0.1', r));
+    const gwPort = gwServer.address().port;
+    const res = await fetch(`http://127.0.0.1:${gwPort}/v1/models`);
+    assert.equal(res.status, 200);
+    const overview = await res.json();
+    assert.equal(overview.installed.length, 2);
+    assert.equal(overview.recommended.length, 4);
+    gwServer.close();
+  } finally {
+    mockEngine.close();
+    await fsp.rm(rootTmp, { recursive: true, force: true });
+  }
+});
+
+test('fileBrowser & analyzeModelTarget - tope 200 entradas, 5-tipos, RAM totalmem y 3 casos de fallo real con contrato 4 campos', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-fb-'));
+  const modelsDir = path.join(tmpRoot, 'models');
+  await fsp.mkdir(modelsDir, { recursive: true });
+
+  try {
+    // 1. Tope de 200 entradas en raíz models/
+    const bulkDir = path.join(modelsDir, 'bulk_250');
+    await fsp.mkdir(bulkDir, { recursive: true });
+    await Promise.all(Array.from({ length: 215 }, (_, i) => fsp.writeFile(path.join(bulkDir, `f_${i}.txt`), 'x')));
+    const rootList = await browseModelsDirectory(modelsDir, '');
+    assert.equal(rootList.currentPath, '');
+    const bulkList = await browseModelsDirectory(modelsDir, 'bulk_250');
+    assert.equal(bulkList.items.length, 200);
+    assert.equal(bulkList.truncated, true);
+
+    // 2. Fallo real #1: Carpeta sin config.json
+    const noCfgDir = path.join(modelsDir, 'no_cfg');
+    await fsp.mkdir(noCfgDir, { recursive: true });
+    await fsp.writeFile(path.join(noCfgDir, 'readme.txt'), 'solo texto');
+    const r1 = await analyzeModelTarget(modelsDir, 'no_cfg');
+    assert.equal(r1.ok, false);
+    assert.ok(r1.error.title && r1.error.explanation && r1.error.recoveryAction && r1.error.technicalDetails);
+
+    // 3. Fallo real #2: .gguf incompatible (Q4_K_M)
+    const ggufBad = path.join(modelsDir, 'model-Q4_K_M.gguf');
+    const gHdr = Buffer.alloc(64, 0);
+    gHdr.writeUInt32LE(0x46554747, 0);
+    await fsp.writeFile(ggufBad, gHdr);
+    const r2 = await analyzeModelTarget(modelsDir, 'model-Q4_K_M.gguf');
+    assert.equal(r2.ok, false);
+    assert.equal(r2.error.code, 'ERR_GGUF_KQUANT_UNSUPPORTED');
+    assert.ok(r2.error.title && r2.error.explanation && r2.error.recoveryAction && r2.error.technicalDetails);
+
+    // 4. Fallo real #3: .relic corrupto
+    const corruptRelic = path.join(modelsDir, 'broken.relic');
+    await fsp.writeFile(corruptRelic, Buffer.from('BAD_MAGIC_BYTES_0000'));
+    const r3 = await analyzeModelTarget(modelsDir, 'broken.relic');
+    assert.equal(r3.ok, false);
+    assert.equal(r3.error.code, 'ERR_CORRUPT_RELIC');
+    assert.ok(r3.error.title && r3.error.explanation && r3.error.recoveryAction && r3.error.technicalDetails);
+
+    // 5. Detección LORA_ADAPTER y UNSUPPORTED_ARCH (MoE)
+    const loraDir = path.join(modelsDir, 'my_lora');
+    await fsp.mkdir(loraDir, { recursive: true });
+    await fsp.writeFile(path.join(loraDir, 'adapter_config.json'), '{}');
+    const rLora = await analyzeModelTarget(modelsDir, 'my_lora');
+    assert.equal(rLora.classification, 'LORA_ADAPTER');
+
+    const moeDir = path.join(modelsDir, 'my_moe');
+    await fsp.mkdir(moeDir, { recursive: true });
+    await fsp.writeFile(path.join(moeDir, 'config.json'), JSON.stringify({ model_type: 'mixtral', num_local_experts: 8, hidden_size: 4096 }));
+    const rMoe = await analyzeModelTarget(modelsDir, 'my_moe');
+    assert.equal(rMoe.classification, 'UNSUPPORTED_ARCH');
+
+    // 6. Precedencia BASE_SAFETENSORS sobre .bin duplicado + bloqueo por os.totalmem()
+    const stDir = path.join(modelsDir, 'valid_st');
+    await fsp.mkdir(stDir, { recursive: true });
+    await fsp.writeFile(path.join(stDir, 'config.json'), JSON.stringify({ model_type: 'qwen2', hidden_size: 1536, num_hidden_layers: 28, vocab_size: 151936 }));
+    await fsp.writeFile(path.join(stDir, 'model.safetensors'), Buffer.alloc(1024));
+    await fsp.writeFile(path.join(stDir, 'pytorch_model.bin'), Buffer.alloc(1024));
+    const rSt = await analyzeModelTarget(modelsDir, 'valid_st', {
+      statfsFn: async () => ({ bavail: 1000000, bsize: 4096 }),
+      totalMemFn: () => 16 * 1024 ** 3,
+      freeMemFn: () => 256, // Baja RAM libre solo debe emitir warning suave, no bloquear
+    });
+    assert.equal(rSt.ok, true);
+    assert.equal(rSt.classification, 'BASE_SAFETENSORS');
+    assert.equal(rSt.warnings.length, 1);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});

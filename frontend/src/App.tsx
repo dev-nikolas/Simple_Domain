@@ -9,8 +9,10 @@ import { TopBar } from './components/TopBar';
 import { useRouter } from './hooks/useRouter';
 import { HomeView } from './views/HomeView';
 import { EpisodicMemoryView } from './views/EpisodicMemoryView';
+import { ModelsHubView } from './views/ModelsHubView';
 import { Conversation } from './types/conversations';
 import { useChat } from './hooks/useChat';
+import { useModels } from './hooks/useModels';
 
 export const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
@@ -24,8 +26,6 @@ export const App: React.FC = () => {
     isGenerating,
     searchQuery,
     setSearchQuery,
-    activeCartridge,
-    setActiveCartridge,
     sendMessage,
     regenerateLastMessage,
     stopGeneration,
@@ -37,6 +37,7 @@ export const App: React.FC = () => {
   } = useChat();
 
   const { currentRoute, conversationId, navigate } = useRouter();
+  const modelsManager = useModels();
 
   useEffect(() => {
     if (conversationId) {
@@ -114,6 +115,8 @@ export const App: React.FC = () => {
         activeConversationId={activeSessionId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
+        onOpenModels={() => navigate('/models')}
+        installedModelsCount={modelsManager.installed.length}
         onOpenEpisodicMemory={() => navigate('/memory-episodic')}
         onDeleteConversation={handleDeleteConversation}
         onRenameConversation={renameSession}
@@ -127,11 +130,37 @@ export const App: React.FC = () => {
           isGatewayOffline={isGatewayOffline}
           onRetryConnection={retryConnection}
           activeSessionTitle={activeSession?.title}
-          activeCartridge={activeCartridge}
-          onSelectCartridge={setActiveCartridge}
+          activeModelName={modelsManager.activeModel?.displayName || null}
         />
 
-        {currentRoute === '/memory-episodic' ? (
+        {currentRoute === '/models' ? (
+          <ModelsHubView
+            onBackToChat={() => navigate('/')}
+            installed={modelsManager.installed}
+            staging={modelsManager.staging}
+            recommended={modelsManager.recommended}
+            activeModel={modelsManager.activeModel}
+            activeModelId={modelsManager.activeModelId}
+            activeDraftModelId={modelsManager.activeDraftModelId}
+            engineOnline={modelsManager.engineOnline}
+            engineWarmedUp={modelsManager.engineWarmedUp}
+            freeDiskGB={modelsManager.freeDiskGB}
+            isLoading={modelsManager.isLoading}
+            isSwitching={modelsManager.isSwitching}
+            isWarmingUp={modelsManager.isWarmingUp}
+            activeJob={modelsManager.activeJob}
+            actionError={modelsManager.actionError}
+            onClearError={modelsManager.clearActionError}
+            onRefresh={modelsManager.refreshModels}
+            onWarmup={modelsManager.warmupActiveModel}
+            onDownload={modelsManager.startDownload}
+            onConvert={modelsManager.startConversion}
+            onActivateModel={(id) => modelsManager.selectModel(id, null)}
+            onDeleteStaging={modelsManager.removeStaging}
+            onCancelJob={modelsManager.cancelActiveJob}
+            onDismissJob={modelsManager.dismissJobModal}
+          />
+        ) : currentRoute === '/memory-episodic' ? (
           <EpisodicMemoryView onBackToChat={() => navigate('/')} />
         ) : (
           <HomeView
@@ -142,6 +171,18 @@ export const App: React.FC = () => {
             onStopGeneration={stopGeneration}
             onRegenerate={regenerateLastMessage}
             isGatewayOffline={isGatewayOffline}
+            models={modelsManager.installed}
+            activeModel={modelsManager.activeModel}
+            activeDraftModelId={modelsManager.activeDraftModelId}
+            engineOnline={modelsManager.engineOnline}
+            isSwitchingModel={modelsManager.isSwitching}
+            onSelectModel={modelsManager.selectModel}
+            onOpenModelsHub={() => navigate('/models')}
+            onQuickDownloadRecommended={() => {
+              navigate('/models');
+              modelsManager.startDownload('Qwen/Qwen2.5-1.5B-Instruct');
+            }}
+            onRetryEngine={modelsManager.refreshModels}
           />
         )}
       </div>

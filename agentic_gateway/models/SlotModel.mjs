@@ -46,6 +46,25 @@ export class SlotModel {
     }
   }
 
+  async clearAllSnapshots() {
+    for (const timer of this.saveDebounceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.saveDebounceTimers.clear();
+    try {
+      const files = await fs.readdir(this.cacheDir);
+      await Promise.all(
+        files
+          .filter((f) => f.endsWith('.bin'))
+          .map((f) => fs.unlink(path.join(this.cacheDir, f)).catch((err) => {
+            if (err.code !== 'ENOENT') console.warn('[SlotModel] Error limpiando snapshot KV:', err.message);
+          }))
+      );
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.warn('[SlotModel] Error vaciando directorio KV:', err.message);
+    }
+  }
+
   async enforceMaxCacheSize() {
     try {
       const files = await fs.readdir(this.cacheDir);

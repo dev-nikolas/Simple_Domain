@@ -174,7 +174,7 @@ def _build_relic_server_from_source(service_id: str) -> Path | None:
     for inc in include_dirs:
         cmd.extend(["-I", str(inc)])
     if os.name == "nt":
-        cmd.extend(["-D_CRT_SECURE_NO_WARNINGS", "-mavx2", "-mfma"])
+        cmd.extend(["-D_CRT_SECURE_NO_WARNINGS", "-mavx2", "-mfma", "-mf16c"])
     else:
         cmd.extend(["-march=native"])
     cmd.extend(str(p) for p in c_files)
@@ -197,14 +197,36 @@ def run_relic_engine() -> None:
     service_id = "relic_engine"
     engine_port = ASSIGNED_PORTS[service_id]
 
-    # Buscar modelo .relic en models/
+    # Buscar modelo activo preferido en models/registry.json o descubrir en models/
+    registry_file = RELIC_PROJECT_ROOT / "models" / "registry.json"
+    preferred_model: Path | None = None
+    preferred_draft: Path | None = None
+    if registry_file.exists():
+        try:
+            import json as _json
+            reg = _json.loads(registry_file.read_text(encoding="utf-8"))
+            if reg.get("activeModelId"):
+                cand = (RELIC_PROJECT_ROOT / reg["activeModelId"]).resolve()
+                if cand.exists():
+                    preferred_model = cand
+            if reg.get("activeDraftModelId"):
+                dcand = (RELIC_PROJECT_ROOT / reg["activeDraftModelId"]).resolve()
+                if dcand.exists():
+                    preferred_draft = dcand
+        except Exception as err:
+            log_line(service_id, f"[WARN] registry.json ignorado: {err}")
+
+    catalog_models = sorted((RELIC_PROJECT_ROOT / "models" / "catalog").glob("*/*.relic")) if (RELIC_PROJECT_ROOT / "models" / "catalog").exists() else []
     candidates = [
+        *( [preferred_model] if preferred_model else [] ),
+        RELIC_PROJECT_ROOT / "models" / "relic" / "relic_core.relic",
         RELIC_PROJECT_ROOT / "models" / "relic_core.relic",
+        *catalog_models,
         RELIC_PROJECT_ROOT / "resultados" / "relic_core.relic",
         RELIC_PROJECT_ROOT / "relic_core.relic",
         RELIC_PROJECT_ROOT / "models" / "nano_model.relic",
     ]
-    model_file = next((c for c in candidates if c.exists()), None)
+    model_file = next((c for c in candidates if c and c.exists()), None)
     if model_file is None:
         STATUS[service_id] = "Error (sin modelo .relic)"
         log_line(service_id, f"[ERROR] No se encontró ningún modelo .relic en {RELIC_PROJECT_ROOT / 'models'}.")
@@ -214,7 +236,11 @@ def run_relic_engine() -> None:
     if server_bin is None:
         return
 
-    cmd = [str(server_bin), "--model", str(model_file), "--server", "--port", str(engine_port)]
+    rel_model = model_file.relative_to(RELIC_PROJECT_ROOT).as_posix() if model_file.is_relative_to(RELIC_PROJECT_ROOT) else str(model_file)
+    cmd = [str(server_bin), "--model", rel_model, "--server", "--port", str(engine_port)]
+    if preferred_draft is not None:
+        rel_draft = preferred_draft.relative_to(RELIC_PROJECT_ROOT).as_posix() if preferred_draft.is_relative_to(RELIC_PROJECT_ROOT) else str(preferred_draft)
+        cmd.extend(["--draft-model", rel_draft])
     log_line(service_id, f"[START] Iniciando RELIC Server (src/server) en puerto {engine_port} con modelo: {model_file.name}...")
     spawn_and_stream(service_id, cmd, cwd=RELIC_PROJECT_ROOT)
 
@@ -273,6 +299,8 @@ def run_gateway() -> None:
     env["PORT"] = str(gateway_port)
     env["RELIC_SERVER_URL"] = f"http://127.0.0.1:{engine_port}"
     env["RELIC_MCP_URL"] = f"http://127.0.0.1:{mcp_port}"
+    env["RELIC_PROJECT_ROOT"] = str(RELIC_PROJECT_ROOT)
+    env["RELIC_MODELS_DIR"] = str(RELIC_PROJECT_ROOT / "models")
 
     cmd = [node, "server.mjs"]
     spawn_and_stream(service_id, cmd, cwd=gateway_dir, env=env)

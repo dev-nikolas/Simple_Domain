@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { X, Plus, Database } from 'lucide-react';
+import { X, Plus, Database, Cpu } from 'lucide-react';
 import { Conversation } from '../types/conversations';
 import { SidebarSessions } from './SidebarSessions';
 import { RelicLogo } from './RelicLogo';
@@ -16,6 +16,8 @@ interface SidebarProps {
   activeConversationId?: string | null;
   onSelectConversation?: (c: Conversation) => void;
   onNewConversation?: () => void;
+  onOpenModels?: () => void;
+  installedModelsCount?: number;
   onOpenEpisodicMemory?: () => void;
   onDeleteConversation?: (id: string, t: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
@@ -30,6 +32,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeConversationId = null,
   onSelectConversation,
   onNewConversation,
+  onOpenModels,
+  installedModelsCount = 0,
   onOpenEpisodicMemory,
   onDeleteConversation,
   onRenameConversation,
@@ -90,6 +94,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Plus className="h-4 w-4" />
               <span>NUEVO CHAT</span>
             </button>
+
+            {onOpenModels && (
+              <button
+                onClick={() => {
+                  onOpenModels();
+                  onClose();
+                }}
+                className="w-full flex items-center justify-between px-3 py-1.5 bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded font-bold transition-all cursor-pointer text-xs font-mono uppercase tracking-wider"
+                title="Gestionar, descargar y convertir modelos .relic"
+              >
+                <span className="flex items-center space-x-2">
+                  <Cpu className="h-3.5 w-3.5 text-cyber-red" />
+                  <span>MODELS</span>
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-cyber-red/15 text-cyber-red text-[10px]">
+                  {installedModelsCount}
+                </span>
+              </button>
+            )}
 
             {onOpenEpisodicMemory && (
               <button

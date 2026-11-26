@@ -8,6 +8,7 @@ import React from 'react';
 import { CommandInput } from '../components/CommandInput';
 import { Conversation, ChatMessage } from '../types/conversations';
 import { Message } from '../types/relic';
+import { InstalledRelicModel } from '../types/models';
 import { QuickActionTiles } from './QuickActionTiles';
 import { ChatFeed } from './ChatFeed';
 import { Terminal } from 'lucide-react';
@@ -20,6 +21,15 @@ interface HomeViewProps {
   onStopGeneration: () => void;
   onRegenerate?: () => void;
   isGatewayOffline?: boolean;
+  models?: InstalledRelicModel[];
+  activeModel?: InstalledRelicModel | null;
+  activeDraftModelId?: string | null;
+  engineOnline?: boolean;
+  isSwitchingModel?: boolean;
+  onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
+  onOpenModelsHub?: () => void;
+  onQuickDownloadRecommended?: () => void;
+  onRetryEngine?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -30,6 +40,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onStopGeneration,
   onRegenerate,
   isGatewayOffline = false,
+  models = [],
+  activeModel = null,
+  activeDraftModelId = null,
+  engineOnline = true,
+  isSwitchingModel = false,
+  onSelectModel,
+  onOpenModelsHub,
+  onQuickDownloadRecommended,
+  onRetryEngine,
 }) => {
   const displayMessages: ChatMessage[] = streamMessages.map((m, idx) => ({
     id: `msg-${idx}`,
@@ -78,7 +97,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Contenido principal: QuickActionTiles o ChatFeed */}
       <div className="flex-1 flex flex-col min-h-0 relative z-10">
         {!hasMessages ? (
-          <QuickActionTiles />
+          <QuickActionTiles
+            hasInstalledModels={models.length > 0}
+            engineOnline={engineOnline}
+            onOpenModelsHub={onOpenModelsHub}
+            onQuickDownloadRecommended={onQuickDownloadRecommended}
+            onRetryEngine={onRetryEngine}
+          />
         ) : (
           <ChatFeed
             messages={displayMessages}
@@ -95,6 +120,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onStopGeneration={onStopGeneration}
           isProcessing={isGenerating}
           isGatewayOffline={isGatewayOffline}
+          models={models}
+          activeModel={activeModel}
+          activeDraftModelId={activeDraftModelId}
+          isSwitchingModel={isSwitchingModel}
+          onSelectModel={onSelectModel}
+          onOpenModelsHub={onOpenModelsHub}
         />
       </section>
     </div>
