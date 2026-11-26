@@ -1,0 +1,2 @@
+https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF
+Probar

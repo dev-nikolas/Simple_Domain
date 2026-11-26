@@ -17,6 +17,8 @@ import {
   handleDeleteMemory,
 } from '../controllers/memoryController.mjs';
 import { handleListTools, handleExecuteTool } from '../controllers/toolController.mjs';
+import { resolveShellApproval } from '../tools/shellExecutor.mjs';
+import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleChatCompletion } from '../controllers/chatController.mjs';
 import {
   handleGetModelsOverview,
@@ -32,6 +34,7 @@ import {
   handleStreamModelJob,
   handleGetModelSettings,
   handleUpdateModelSettings,
+  handleInspectHfModel,
 } from '../controllers/modelsController.mjs';
 import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
@@ -130,6 +133,9 @@ export function createRouter({
     if (pathname === '/v1/models/download' && req.method === 'POST') {
       return handleStartModelDownload(activeModelsService, req, res);
     }
+    if (pathname === '/v1/models/inspect-hf' && req.method === 'POST') {
+      return handleInspectHfModel(req, res);
+    }
     if (pathname === '/v1/models/convert' && req.method === 'POST') {
       return handleStartModelConversion(activeModelsService, req, res);
     }
@@ -186,6 +192,17 @@ export function createRouter({
     }
 
     // 4.6 Cartuchos Universales de Tema (/v1/cartridges)
+    if (pathname === '/v1/tools/approve' && req.method === 'POST') {
+      return parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const out = await resolveShellApproval(body.approvalId, Boolean(body.approved));
+          sendJson(res, 200, out);
+        } catch (err) {
+          sendError(res, err.httpStatus || 400, err.message);
+        }
+      });
+    }
     const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
     if (pathname === '/v1/cartridges' && req.method === 'GET') {
       return handleListCartridges(activeCartridgeService, res);

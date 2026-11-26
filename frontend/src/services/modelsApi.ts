@@ -23,6 +23,30 @@ export async function fetchModelsOverview(): Promise<ModelsOverviewResponse> {
   return parseApiJson<ModelsOverviewResponse>(res);
 }
 
+export interface HfModelPreview {
+  isHuggingFace: boolean;
+  repoId?: string;
+  author?: string;
+  pipelineTag?: string;
+  license?: string;
+  downloads?: number;
+  likes?: number;
+  weightFilesCount?: number;
+  totalBytes?: number;
+  totalGB?: number;
+  compatibility?: { compatible: boolean; family: string };
+  message?: string;
+}
+
+export async function inspectHuggingFaceSource(source: string): Promise<HfModelPreview> {
+  const res = await fetch(buildApiUrl('/v1/models/inspect-hf'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source }),
+  });
+  return parseApiJson<HfModelPreview>(res);
+}
+
 export async function requestModelDownload(source: string): Promise<ModelJobSnapshot> {
   const res = await fetch(buildApiUrl('/v1/models/download'), {
     method: 'POST',

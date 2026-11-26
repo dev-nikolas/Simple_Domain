@@ -50,6 +50,34 @@ export async function streamChatCompletion({
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
+  let inToolCall = false;
+  let pendingTag = '';
+
+  const filterVisibleText = (chunk: string): string => {
+    let out = '';
+    for (let i = 0; i < chunk.length; i++) {
+      const ch = chunk[i];
+      if (inToolCall) {
+        pendingTag += ch;
+        if (pendingTag.endsWith('</tool_call>')) {
+          inToolCall = false;
+          pendingTag = '';
+        } else if (pendingTag.length > 4096) {
+          pendingTag = pendingTag.slice(-32);
+        }
+      } else {
+        pendingTag += ch;
+        if (pendingTag === '<tool_call>') {
+          inToolCall = true;
+          pendingTag = '';
+        } else if (!'<tool_call>'.startsWith(pendingTag)) {
+          out += pendingTag;
+          pendingTag = '';
+        }
+      }
+    }
+    return out;
+  };
 
   try {
     while (true) {
@@ -78,7 +106,8 @@ export async function streamChatCompletion({
             }
             const contentDelta = parsed.choices?.[0]?.delta?.content;
             if (contentDelta) {
-              onUpdate(contentDelta);
+              const visible = filterVisibleText(contentDelta);
+              if (visible) onUpdate(visible);
             }
           } catch (e: any) {
             if (e.message && !e.message.includes('JSON')) {

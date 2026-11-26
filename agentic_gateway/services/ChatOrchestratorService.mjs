@@ -199,7 +199,7 @@ export class ChatOrchestratorService {
         connectController.abort(new Error("CLIENT_ABORTED"));
       }
     };
-    req?.on?.('close', onClientClose);
+    // Solo escuchar res.on('close'): en Node.js, req.on('close') se dispara al terminar de leer el body POST
     res?.on?.('close', onClientClose);
 
     try {
@@ -251,7 +251,6 @@ export class ChatOrchestratorService {
         endSSEStream(res);
       }
     } finally {
-      req?.off?.('close', onClientClose);
       res?.off?.('close', onClientClose);
     }
   }

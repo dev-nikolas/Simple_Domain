@@ -5,6 +5,23 @@ export const LOCAL_TOOLS = [
   {
     type: 'function',
     function: {
+      name: 'relic_shell_exec',
+      description: 'Ejecuta comandos simples en consola local (Nivel 1 lectura automática: curl GET, ls/dir, git status/log; Nivel 2 pide aprobación; Nivel 3 bloqueado).',
+      parameters: {
+        type: 'object',
+        properties: {
+          command: {
+            type: 'string',
+            description: 'Comando de consola a ejecutar',
+          },
+        },
+        required: ['command'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'read_code_file',
       description: 'Lee el contenido de un archivo de código fuente local en el proyecto.',
       parameters: {

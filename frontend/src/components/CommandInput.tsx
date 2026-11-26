@@ -93,7 +93,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
       {/* Contenedor tipo Gemini: área de texto arriba y barra de herramientas/modelo/enviar abajo */}
       <form
         onSubmit={handleSubmit}
-        className="group relative flex flex-col bg-[#0a0a10]/95 border border-[#232736] focus-within:border-cyber-red focus-within:shadow-xl focus-within:shadow-red-950/40 transition-all duration-200 p-2 sm:p-2.5 cut-corner-sm backdrop-blur-xl"
+        className="group relative flex flex-col bg-[#0a0a10]/95 border border-[#232736] focus-within:border-cyber-red focus-within:shadow-xl focus-within:shadow-red-950/40 transition-all duration-200 p-2 sm:p-2.5 rounded-xl overflow-visible backdrop-blur-xl"
       >
         <label htmlFor="command-input" className="sr-only">Instrucción para RELIC</label>
         <textarea

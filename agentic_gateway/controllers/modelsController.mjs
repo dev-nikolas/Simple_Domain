@@ -1,6 +1,19 @@
 // Simple Domain — Models Controller (REST + SSE Progress Streaming)
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
+import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
+
+export function handleInspectHfModel(req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const info = await inspectHuggingFaceModel(body.source);
+      sendJson(res, 200, info);
+    } catch (err) {
+      sendError(res, err.httpStatus || 400, err.message || 'No se pudo inspeccionar el repositorio');
+    }
+  });
+}
 
 export function handleGetModelsOverview(modelsService, res) {
   return modelsService

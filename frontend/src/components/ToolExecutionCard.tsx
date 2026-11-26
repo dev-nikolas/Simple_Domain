@@ -10,8 +10,10 @@ interface ToolExecutionProps {
   toolName: string;
   args?: Record<string, any>;
   result?: any;
-  status?: 'running' | 'completed' | 'error';
+  status?: 'running' | 'completed' | 'error' | 'approval_required';
   durationMs?: number;
+  approvalId?: string;
+  onApprove?: (approvalId: string, approved: boolean) => void;
 }
 
 export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
@@ -20,10 +22,13 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
   result,
   status = 'completed',
   durationMs = 24,
+  approvalId,
+  onApprove,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [isOpen, setIsOpen] = useState<boolean>(status === 'approval_required');
   const isRunning = status === 'running';
   const isError = status === 'error';
+  const isApproval = status === 'approval_required';
 
   return (
     <div className="my-2 rounded-lg border border-[#232736] bg-[#090a0f] text-xs font-mono overflow-hidden shadow-md">
@@ -81,6 +86,25 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
               <pre className="p-2 rounded bg-black/50 border border-[#232736] text-gray-300 overflow-x-auto whitespace-pre-wrap max-h-48 overflow-y-auto">
                 {typeof result === 'string' ? result : JSON.stringify(result, null, 2)}
               </pre>
+            </div>
+          )}
+
+          {isApproval && approvalId && onApprove && (
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#232736]">
+              <button
+                type="button"
+                onClick={() => onApprove(approvalId, false)}
+                className="px-3 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-300 font-bold cursor-pointer"
+              >
+                Rechazar
+              </button>
+              <button
+                type="button"
+                onClick={() => onApprove(approvalId, true)}
+                className="px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white font-bold cursor-pointer"
+              >
+                Aprobar y Ejecutar
+              </button>
             </div>
           )}
         </div>
