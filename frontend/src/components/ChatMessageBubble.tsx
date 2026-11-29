@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Burbuja de Mensaje Modular (Cyberpunk HUD)
+ * Simple Domain — Burbuja de Mensaje Modular (RELIC Cyberpunk HUD)
  * Principio de Responsabilidad Única y Composición.
  */
 
@@ -9,7 +9,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
-import { Brain } from 'lucide-react';
+import { AlertTriangle, Brain, Lock, ShieldAlert, WifiOff } from 'lucide-react';
 import { ChatMessage } from '../types/conversations';
 import { ToolEvent } from '../types/relic';
 import { buildApiUrl } from '../config/endpoints';
@@ -19,6 +19,80 @@ import { ToolExecutionCard } from './ToolExecutionCard';
 import { MessageHeader } from './MessageHeader';
 import { sanitizeStreamingMarkdown } from '../utils/markdownSanitizer';
 import { RelicLogo } from './RelicLogo';
+
+interface ParsedChatError {
+  hudCode: string;
+  badge: string;
+  title: string;
+  detail: string;
+  actionHint: string;
+  tone: 'amber' | 'red' | 'orange' | 'crimson';
+  kind: '403' | '401' | '503' | 'GENERIC';
+}
+
+function parseChatError(content: string): ParsedChatError | null {
+  const trimmed = content.trim();
+  const tagged = trimmed.match(/^\[RELIC_ERROR:(403|401|503|GENERIC)\]\s*(.*)$/s);
+  if (tagged) {
+    const kind = tagged[1] as ParsedChatError['kind'];
+    const detail = tagged[2].trim();
+    if (kind === '403') {
+      return {
+        hudCode: 'ERR_HUD_403 // SUBSCRIPTION_LOCK',
+        badge: '403 // CUENTA INACTIVA',
+        title: 'ACCESO RESTRINGIDO — PLAN CLOUD REQUERIDO',
+        detail,
+        actionHint: 'PROTOCOLO: Activa un plan Cloud Pro/Enterprise en /plans o usa un modelo local .relic.',
+        tone: 'amber',
+        kind,
+      };
+    }
+    if (kind === '401') {
+      return {
+        hudCode: 'ERR_HUD_401 // AUTH_TOKEN_EXPIRED',
+        badge: '401 // SESIÓN EXPIRADA',
+        title: 'CREDENCIALES INVÁLIDAS O TOKEN EXPIRADO',
+        detail,
+        actionHint: 'PROTOCOLO: Cierra sesión y vuelve a autenticarte en el Control Plane.',
+        tone: 'orange',
+        kind,
+      };
+    }
+    if (kind === '503') {
+      return {
+        hudCode: 'ERR_HUD_503 // ENGINE_LINK_DOWN',
+        badge: '503 // MOTOR DESCONECTADO',
+        title: 'ENLACE CON MOTOR C99 RELIC INTERRUMPIDO',
+        detail,
+        actionHint: 'PROTOCOLO: Verifica que relic_cli (:8080) o el Gateway (:3000) estén en ejecución.',
+        tone: 'red',
+        kind,
+      };
+    }
+    return {
+      hudCode: 'ERR_HUD_500 // INFERENCE_FAULT',
+      badge: 'SYS_ERR // FALLO DE INFERENCIA',
+      title: 'ANOMALÍA EN PIPELINE DE INFERENCIA RELIC',
+      detail,
+      actionHint: 'PROTOCOLO: Reintenta la consulta o verifica el estado del modelo .relic cargado.',
+      tone: 'crimson',
+      kind: 'GENERIC',
+    };
+  }
+  if (trimmed.startsWith('[!] Error de RELIC:')) {
+    const detail = trimmed.replace(/^\[!\]\s*Error de RELIC:\s*/i, '').trim();
+    return {
+      hudCode: 'ERR_HUD_500 // INFERENCE_FAULT',
+      badge: 'SYS_ERR // FALLO DE INFERENCIA',
+      title: 'ANOMALÍA EN PIPELINE DE INFERENCIA RELIC',
+      detail,
+      actionHint: 'PROTOCOLO: Reintenta la consulta o verifica el estado del modelo .relic cargado.',
+      tone: 'crimson',
+      kind: 'GENERIC',
+    };
+  }
+  return null;
+}
 
 interface ChatMessageBubbleProps {
   message: ChatMessage;
@@ -82,6 +156,10 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
     );
 
     const hasSandboxVerification = !isUser && message.content.includes('[VERIFICADO EN SANDBOX]');
+    const parsedError = useMemo(
+      () => (!isUser ? parseChatError(message.content || '') : null),
+      [isUser, message.content]
+    );
 
     return (
       <article
@@ -92,10 +170,10 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
       >
         {!isUser && (
           <div
-            className={`w-8 h-8 rounded-lg bg-[#0e1017] border flex items-center justify-center shrink-0 transition-all ${
+            className={`w-8 h-8 rounded-none cut-corner-xs bg-[#0b0d14] border flex items-center justify-center shrink-0 transition-all ${
               isGenerating
-                ? 'border-cyber-red shadow-sm shadow-cyber-red/20'
-                : 'border-cyber-red/50'
+                ? 'border-cyber-red shadow-cyber-red-sm'
+                : 'border-cyber-red/60'
             }`}
           >
             <RelicLogo size={18} color="#ff1f3d" />
@@ -103,12 +181,18 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
         )}
 
         <div
-          className={`max-w-3xl w-full rounded-xl transition-all relative overflow-hidden ${
+          className={`max-w-3xl w-full rounded-none transition-all relative overflow-hidden border-l-2 border-l-cyber-red ${
             isUser
-              ? 'bg-[#141520] border border-cyber-red/40 text-white shadow-lg shadow-red-950/20 ml-6 sm:ml-8 p-3 sm:p-4'
-              : 'bg-[#0a0b10]/95 border border-[#232736] text-gray-200 backdrop-blur-xl shadow-xl shadow-black/60 mr-6 sm:mr-8 p-3 sm:p-4'
+              ? 'bg-[#121420] border border-[#232736] border-l-2 border-l-cyber-red text-white shadow-lg shadow-red-950/20 ml-6 sm:ml-8 p-3 sm:p-4'
+              : 'bg-[#0b0d14]/95 border border-[#232736] border-l-2 border-l-cyber-red text-gray-200 backdrop-blur-xl shadow-xl shadow-black/70 mr-6 sm:mr-8 p-3 sm:p-4'
           }`}
         >
+          {/* Corner HUD accent */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-0 w-2 h-2 border-t border-r border-cyber-red/70"
+          />
+
           <MessageHeader
             isUser={isUser}
             content={responseContent || message.content}
@@ -140,32 +224,71 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
             )}
             {thinkingContent && (
               <details
-                className="mb-3 border border-red-950/60 bg-[#0c0d14] rounded-lg text-xs font-mono group"
+                className="mb-3 border border-red-950/60 border-l-2 border-l-cyber-red bg-[#08090f] rounded-none text-xs font-mono group"
                 open={isOnlyThinking}
               >
                 <summary className="px-3 py-1.5 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
-                  <span className="flex items-center space-x-1.5 text-cyber-red/80 font-semibold text-[11px]">
+                  <span className="flex items-center space-x-1.5 text-cyber-red font-bold text-[11px] uppercase tracking-wider">
                     <Brain className="w-3.5 h-3.5 text-cyber-red" />
                     <span>
                       {isOnlyThinking && isGenerating
-                        ? 'Pensando...'
-                        : 'Razonamiento'}
+                        ? '/// PROCESANDO_RAZONAMIENTO...'
+                        : '/// TRAZA_DE_RAZONAMIENTO'}
                     </span>
                   </span>
                   <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">
                     ▼
                   </span>
                 </summary>
-                <div className="p-3 border-t border-[#232736]/60 text-gray-400 text-[12px] leading-relaxed italic bg-black/30 select-text cursor-text whitespace-pre-wrap">
+                <div className="p-3 border-t border-[#232736]/60 text-gray-400 text-[12px] leading-relaxed italic bg-black/40 select-text cursor-text whitespace-pre-wrap">
                   {thinkingContent}
                 </div>
               </details>
             )}
 
             {isThinking ? (
-              <div className="flex items-center space-x-2 py-2 text-gray-400 text-xs font-mono">
-                <div className="w-1.5 h-1.5 rounded-full bg-cyber-red animate-pulse" />
-                <span className="text-gray-400">Pensando...</span>
+              <div className="flex items-center space-x-2 py-2 text-gray-400 text-xs font-mono uppercase tracking-wider">
+                <div className="w-2 h-2 rounded-none bg-cyber-red animate-pulse" />
+                <span className="text-cyber-red font-bold">/// EJECUTANDO_INFERENCIA...</span>
+              </div>
+            ) : parsedError ? (
+              <div
+                role="alert"
+                data-error-kind={parsedError.kind}
+                className={`rounded-none cut-corner-sm border border-l-4 p-3.5 text-xs font-mono relative ${
+                  parsedError.kind === '403'
+                    ? 'bg-amber-950/25 border-amber-500/40 border-l-amber-400 text-amber-100'
+                    : parsedError.kind === '401'
+                    ? 'bg-orange-950/25 border-orange-500/40 border-l-orange-400 text-orange-100'
+                    : parsedError.kind === '503'
+                    ? 'bg-red-950/30 border-cyber-red/50 border-l-cyber-red text-red-100'
+                    : 'bg-[#160910] border-rose-500/40 border-l-rose-500 text-rose-100'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    {parsedError.kind === '403' && <Lock className="w-4 h-4 text-amber-400 shrink-0" />}
+                    {parsedError.kind === '401' && <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />}
+                    {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-cyber-red shrink-0" />}
+                    {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyber-red">
+                      /// {parsedError.hudCode}
+                    </span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider bg-black/50 border border-white/15">
+                    [{parsedError.badge}]
+                  </span>
+                </div>
+
+                <div className="font-tech font-bold uppercase tracking-wider text-sm mb-1 text-white">
+                  {parsedError.title}
+                </div>
+                <p className="text-[12px] font-sans leading-relaxed text-gray-200 mb-2">
+                  {parsedError.detail}
+                </p>
+                <div className="text-[10px] font-mono text-gray-400 border-t border-white/10 pt-1.5">
+                  /// {parsedError.actionHint}
+                </div>
               </div>
             ) : sanitizedContent ? (
               <ReactMarkdown
@@ -179,7 +302,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                     return !inline && match ? (
                       <CodeBlock language={match[1]} codeString={codeString} props={props} />
                     ) : (
-                      <code className="bg-white/10 text-red-300 px-1.5 py-0.5 rounded text-[11px] font-mono border border-white/10" {...props}>
+                      <code className="bg-white/10 text-red-300 px-1.5 py-0.5 rounded-none text-[11px] font-mono border border-white/10" {...props}>
                         {children}
                       </code>
                     );
@@ -193,7 +316,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                   },
                   table({ children }) {
                     return (
-                      <div className="overflow-x-auto my-3 border border-[#232736] rounded-lg">
+                      <div className="overflow-x-auto my-3 border border-[#232736] rounded-none">
                         <table className="min-w-full divide-y divide-[#232736] text-left text-xs font-mono">{children}</table>
                       </div>
                     );
@@ -205,7 +328,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                     return <td className="px-3 py-2 border-b border-[#232736]/40 text-gray-300 text-[11px]">{children}</td>;
                   },
                   blockquote({ children }) {
-                    return <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-r">{children}</blockquote>;
+                    return <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-none">{children}</blockquote>;
                   },
                   p({ children }) {
                     return <p className="mb-2.5 last:mb-0">{children}</p>;

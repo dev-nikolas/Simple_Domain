@@ -10,7 +10,7 @@ interface ToolExecutionProps {
   toolName: string;
   args?: Record<string, any>;
   result?: any;
-  status?: 'running' | 'completed' | 'error' | 'approval_required';
+  status?: 'preparing' | 'running' | 'completed' | 'error' | 'approval_required';
   durationMs?: number;
   approvalId?: string;
   onApprove?: (approvalId: string, approved: boolean) => void;
@@ -25,11 +25,29 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
   approvalId,
   onApprove,
 }) => {
-  const [isOpen, setIsOpen] = useState<boolean>(status === 'running' || status === 'approval_required');
+  const [isOpen, setIsOpen] = useState<boolean>(
+    status === 'preparing' || status === 'running' || status === 'approval_required'
+  );
+  const isPreparing = status === 'preparing';
   const isRunning = status === 'running';
   const isError = status === 'error';
   const isApproval = status === 'approval_required';
+  const isDone = status === 'completed' || isError;
   const shellCommand = typeof args?.command === 'string' ? args.command : null;
+
+  const phaseIndex = isPreparing ? 1 : isRunning || isApproval ? 2 : 3;
+
+  const headerTitle = isPreparing
+    ? `Preparando comando${shellCommand ? `: ${shellCommand}` : '...'}`
+    : isApproval
+    ? `Esperando aprobación${shellCommand ? `: ${shellCommand}` : ` · ${toolName}`}`
+    : shellCommand
+    ? isRunning
+      ? `Ejecutando: ${shellCommand}`
+      : isError
+      ? `Error: ${shellCommand}`
+      : `Ejecutó un comando · ${shellCommand}`
+    : toolName;
 
   return (
     <div className="my-2 rounded-lg border border-[#232736] bg-[#090a0f] text-xs font-mono overflow-hidden shadow-md">
@@ -37,35 +55,66 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         className="flex items-center justify-between px-3.5 py-2 bg-[#0e1017] hover:bg-[#141620] cursor-pointer select-none transition-colors border-b border-[#232736]/60"
       >
-        <div className="flex items-center space-x-2.5">
-          {isRunning ? (
+        <div className="flex items-center space-x-2.5 min-w-0">
+          {isPreparing || isRunning ? (
             <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />
+          ) : isApproval ? (
+            <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
           ) : isError ? (
-            <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
           ) : (
             <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red shrink-0" />
           )}
 
           <div className="flex items-center space-x-1.5 min-w-0">
             <Wrench className="w-3 h-3 text-cyber-red shrink-0" />
-            <span className="font-bold text-gray-200 truncate">
-              {shellCommand
-                ? (isRunning ? `Ejecutando: ${shellCommand}` : `Ejecutó un comando · ${shellCommand}`)
-                : toolName}
-            </span>
+            <span className="font-bold text-gray-200 truncate">{headerTitle}</span>
           </div>
 
           <span className="text-[10px] text-gray-500 shrink-0">
-            {isRunning ? 'En vivo...' : `// ${durationMs}ms`}
+            {isPreparing ? 'Preparando...' : isRunning ? 'En vivo...' : isApproval ? 'Pendiente' : `// ${durationMs}ms`}
           </span>
         </div>
 
-        <div className="flex items-center space-x-2 text-gray-400">
+        <div className="flex items-center space-x-2 text-gray-400 shrink-0">
           <span className="text-[10px] uppercase font-sans">
             {isOpen ? 'Ocultar' : 'Inspeccionar'}
           </span>
           {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </div>
+      </div>
+
+      {/* Indicador de 3 fases */}
+      <div className="flex items-center gap-2 px-3.5 py-1.5 bg-[#0b0d13] border-b border-[#232736]/50 text-[10px] text-gray-400">
+        <span className={phaseIndex === 1 ? 'text-cyber-red font-bold' : 'text-gray-300'}>
+          1. Preparando comando
+        </span>
+        <span className="text-gray-600">→</span>
+        <span
+          className={
+            phaseIndex === 2
+              ? isApproval
+                ? 'text-amber-400 font-bold'
+                : 'text-cyber-red font-bold'
+              : phaseIndex > 2
+              ? 'text-gray-300'
+              : 'text-gray-600'
+          }
+        >
+          2. {isApproval ? 'Esperando aprobación' : 'Ejecutando'}
+        </span>
+        <span className="text-gray-600">→</span>
+        <span
+          className={
+            isDone
+              ? isError
+                ? 'text-red-400 font-bold'
+                : 'text-green-400 font-bold'
+              : 'text-gray-600'
+          }
+        >
+          3. {isError ? 'Error' : 'Completado'}
+        </span>
       </div>
 
       {isOpen && (

@@ -71,11 +71,23 @@ export async function streamChatCompletion({
         if (pendingTag === '<tool_call>') {
           inToolCall = true;
           pendingTag = '';
+          onToolEvent?.({
+            status: 'preparing' as any,
+            toolName: 'command',
+            args: { command: '' },
+          });
         } else if (!'<tool_call>'.startsWith(pendingTag)) {
           out += pendingTag;
           pendingTag = '';
         }
       }
+    }
+    if (inToolCall && onToolEvent && pendingTag.length > 0) {
+      onToolEvent({
+        status: 'preparing' as any,
+        toolName: 'command',
+        args: { command: pendingTag },
+      });
     }
     return out;
   };

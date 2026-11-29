@@ -20,11 +20,19 @@ import {
   Bot
 } from 'lucide-react';
 import { getEpisodicMemories, recordEpisodicMemory, deleteEpisodicMemory } from '../services/relicMemoryService';
+import { buildApiUrl } from '../config/endpoints';
 import { EpisodicMemoryRule } from '../types/relic';
 import { EpisodicRuleItem } from '../components/EpisodicRuleItem';
 import { EpisodicRuleForm } from '../components/EpisodicRuleForm';
 
-type TabType = 'all' | 'connectors' | 'skills';
+type TabType = 'all' | 'connectors' | 'skills' | 'tools';
+
+interface McpToolItem {
+  name: string;
+  description?: string;
+  parameters?: Record<string, any>;
+  inputSchema?: Record<string, any>;
+}
 
 interface ConnectorItem {
   id: string;
@@ -40,6 +48,8 @@ interface ConnectorItem {
 export const AbilitiesView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [memories, setMemories] = useState<EpisodicMemoryRule[]>([]);
+  const [mcpTools, setMcpTools] = useState<McpToolItem[]>([]);
+  const [isToolsLoading, setIsToolsLoading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isAdding, setIsAdding] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
@@ -51,8 +61,25 @@ export const AbilitiesView: React.FC = () => {
     setIsLoading(false);
   };
 
+  const fetchMcpTools = async () => {
+    setIsToolsLoading(true);
+    try {
+      const res = await fetch(buildApiUrl('/v1/tools'));
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data.tools || data.data || [];
+        setMcpTools(list);
+      }
+    } catch {
+      setMcpTools([]);
+    } finally {
+      setIsToolsLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchMemories();
+    fetchMcpTools();
   }, []);
 
   const handleAddRule = async (topic: string, conclusion: string) => {
@@ -140,6 +167,12 @@ export const AbilitiesView: React.FC = () => {
       c.source.toLowerCase().includes(search.toLowerCase())
   );
 
+  const filteredTools = mcpTools.filter(
+    (t) =>
+      t.name.toLowerCase().includes(search.toLowerCase()) ||
+      (t.description || '').toLowerCase().includes(search.toLowerCase())
+  );
+
   return (
     <main className="flex-1 overflow-y-auto bg-[#050508] p-3 sm:p-8 font-mono pb-20 sm:pb-8">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -208,6 +241,17 @@ export const AbilitiesView: React.FC = () => {
                 }`}
               >
                 Skills ({memories.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('tools')}
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  activeTab === 'tools'
+                    ? 'bg-[#262a3d] text-white shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                Herramientas MCP ({mcpTools.length})
               </button>
             </div>
           </div>
@@ -349,6 +393,70 @@ export const AbilitiesView: React.FC = () => {
                     onDelete={handleDeleteRule}
                   />
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SECCIÓN 3: HERRAMIENTAS MCP (/v1/tools) */}
+        {(activeTab === 'all' || activeTab === 'tools') && (
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center justify-between border-b border-[#1b1e2c] pb-2">
+              <div className="flex items-center gap-2">
+                <Terminal className="w-4 h-4 text-cyber-red" />
+                <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
+                  Herramientas MCP ({filteredTools.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={fetchMcpTools}
+                disabled={isToolsLoading}
+                className="px-2.5 py-1 bg-[#12141c] hover:bg-[#1a1d29] border border-[#232736] text-gray-300 text-xs rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3 h-3 ${isToolsLoading ? 'animate-spin' : ''}`} />
+                <span>Actualizar</span>
+              </button>
+            </div>
+
+            {isToolsLoading ? (
+              <div className="p-8 border border-[#232736] rounded-xl text-center text-xs text-gray-400 bg-[#090a10]">
+                Cargando herramientas MCP desde /v1/tools...
+              </div>
+            ) : filteredTools.length === 0 ? (
+              <div className="p-8 border border-dashed border-[#232736] rounded-xl text-center space-y-2 bg-[#090a10]">
+                <Terminal className="w-8 h-8 text-gray-600 mx-auto" />
+                <p className="text-sm font-bold text-gray-400">No se encontraron herramientas MCP</p>
+                <p className="text-xs text-gray-500">
+                  {search ? 'Prueba con otro término de búsqueda' : 'El gateway no reportó herramientas activas en /v1/tools'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {filteredTools.map((tool) => {
+                  const schema = tool.parameters || tool.inputSchema;
+                  return (
+                    <div
+                      key={tool.name}
+                      className="p-3.5 rounded-xl border border-[#232736] bg-[#0a0c14]/90 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-cyber-red">{tool.name}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-400">
+                          MCP Tool
+                        </span>
+                      </div>
+                      {tool.description && (
+                        <p className="text-xs text-gray-300 leading-relaxed">{tool.description}</p>
+                      )}
+                      {schema && (
+                        <pre className="p-2.5 rounded-lg bg-black/60 border border-[#1f2333] text-[11px] text-gray-300 overflow-x-auto whitespace-pre-wrap">
+                          {JSON.stringify(schema, null, 2)}
+                        </pre>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

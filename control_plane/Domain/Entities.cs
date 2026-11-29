@@ -1,0 +1,45 @@
+namespace ControlPlane.Domain;
+
+public sealed class User
+{
+    public string Id { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string Role { get; set; } = "user";
+    public string Plan { get; set; } = "none";
+    public bool ActiveAccount { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? LastSeenAt { get; set; }
+}
+
+public sealed class ModelsPolicy
+{
+    public List<string> EnabledModels { get; set; } = new();
+    public List<string> GlobalRecommended { get; set; } = new();
+    public Dictionary<string, List<string>> RecommendedByUser { get; set; } = new();
+}
+
+public sealed class UsageEvent
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string ModelId { get; set; } = string.Empty;
+    public long PromptTokens { get; set; }
+    public long CompletionTokens { get; set; }
+    public double LatencyMs { get; set; }
+    public double TokPerSec { get; set; }
+    public DateTimeOffset Timestamp { get; set; }
+}
+
+public sealed class AuditEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public DateTimeOffset Timestamp { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public string ActorId { get; set; } = string.Empty;
+    public string? TargetId { get; set; }
+    public string? IpAddress { get; set; }
+    public bool Success { get; set; }
+    public string? Detail { get; set; }
+}

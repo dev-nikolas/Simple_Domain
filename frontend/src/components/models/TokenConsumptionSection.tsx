@@ -6,6 +6,11 @@ import React, { useState, useEffect } from 'react';
 import { Activity, AlertTriangle, Gauge, RefreshCw, RotateCcw, Server, Zap } from 'lucide-react';
 import { buildApiUrl } from '../../config/endpoints';
 import { TokenConsumptionTelemetry } from '../../types/models';
+import {
+  controlPlaneService,
+  UserRole,
+  UserUsageSummary,
+} from '../../services/controlPlaneService';
 
 interface ServicesTelemetry {
   gateway: { online: boolean; uptimeSec: number; sessionsCount: number; memoriesCount: number };
@@ -22,6 +27,7 @@ interface ServicesTelemetry {
 }
 
 interface TokenConsumptionSectionProps {
+  userRole?: UserRole;
   engineOnline: boolean;
   engineWarmedUp?: boolean;
   onWarmup?: () => void;
@@ -29,6 +35,7 @@ interface TokenConsumptionSectionProps {
 }
 
 export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = ({
+  userRole = 'admin',
   engineOnline,
   engineWarmedUp = false,
   onWarmup,
@@ -36,11 +43,17 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
 }) => {
   const [telemetry, setTelemetry] = useState<TokenConsumptionTelemetry | null>(null);
   const [services, setServices] = useState<ServicesTelemetry | null>(null);
+  const [myUsage, setMyUsage] = useState<UserUsageSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchTelemetry = async () => {
     setIsLoading(true);
     try {
+      if (userRole === 'user') {
+        const summary = await controlPlaneService.getAnalyticsSummary();
+        setMyUsage(summary.myUsage ?? null);
+        return;
+      }
       const [consRes, svcRes] = await Promise.allSettled([
         fetch(buildApiUrl('/v1/telemetry/consumption')),
         fetch(buildApiUrl('/v1/telemetry/services')),
@@ -74,6 +87,58 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
   useEffect(() => {
     fetchTelemetry();
   }, []);
+
+  if (userRole === 'user') {
+    return (
+      <section aria-labelledby="consumption-heading" className="space-y-3 font-mono">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="consumption-heading"
+            className="font-tech text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2"
+          >
+            <Activity className="w-4 h-4 text-cyber-red" />
+            <span>Mi Consumo de Tokens</span>
+          </h2>
+          <button
+            type="button"
+            onClick={fetchTelemetry}
+            disabled={isLoading}
+            className="px-2.5 py-1.5 rounded-lg border border-[#232736] bg-[#101117] hover:border-cyber-red text-xs text-gray-300 flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Actualizar</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-4 rounded-xl bg-[#0e1017] border border-[#232736]">
+            <div className="text-[11px] text-gray-400 uppercase mb-1">Tokens Totales</div>
+            <div className="text-xl font-tech font-bold text-white">
+              {(myUsage?.totalTokens ?? 0).toLocaleString()}
+            </div>
+            <div className="text-[10px] text-gray-500 mt-1">
+              Prompt: {(myUsage?.promptTokens ?? 0).toLocaleString()} · Completion:{' '}
+              {(myUsage?.completionTokens ?? 0).toLocaleString()}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#0e1017] border border-[#232736]">
+            <div className="text-[11px] text-gray-400 uppercase mb-1">Peticiones</div>
+            <div className="text-xl font-tech font-bold text-white">
+              {myUsage?.requestsCount ?? 0}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#0e1017] border border-[#232736]">
+            <div className="text-[11px] text-gray-400 uppercase mb-1">Velocidad Media</div>
+            <div className="text-xl font-tech font-bold text-amber-300">
+              {(myUsage?.avgTokPerSec ?? 0).toFixed(1)} tok/s
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="consumption-heading" className="space-y-3 font-mono">

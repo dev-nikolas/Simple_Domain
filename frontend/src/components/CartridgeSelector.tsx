@@ -17,6 +17,14 @@ export interface CartridgeInfo {
 
 export const AVAILABLE_CARTRIDGES: CartridgeInfo[] = [
   {
+    id: 'none',
+    name: 'Ninguno // Opcional',
+    domain: 'Opcional',
+    loraActive: false,
+    kbDocs: 0,
+    description: 'Sin cartucho específico; usar el modelo base directamente.',
+  },
+  {
     id: 'auto',
     name: 'Auto // Router',
     domain: 'Dinámico',
@@ -58,7 +66,7 @@ interface CartridgeSelectorProps {
 }
 
 export const CartridgeSelector: React.FC<CartridgeSelectorProps> = ({
-  activeCartridgeId = 'auto',
+  activeCartridgeId = 'none',
   onSelectCartridge,
   dropUp = false,
   variant = 'input',
@@ -102,7 +110,7 @@ export const CartridgeSelector: React.FC<CartridgeSelectorProps> = ({
             }`}
           >
             <div className="px-2 py-1 border-b border-[#232736] text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
-              <span>SELECCIONAR CARTUCHO</span>
+              <span>CARTUCHO (OPCIONAL)</span>
               <span className="text-cyber-red">LORA+KB</span>
             </div>
 

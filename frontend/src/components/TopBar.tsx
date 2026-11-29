@@ -1,14 +1,14 @@
 /**
- * Simple Domain — Barra Superior RELIC (TopBar)
- * Limpia sin botón obsoleto de cartucho; usa /relic_mark.svg de public/.
+ * Simple Domain — Barra Superior RELIC (TopBar - Angular Cyberpunk HUD)
+ * Sin botón duplicado de menú ni logo duplicado en desktop; muestra telemetría del motor, sesión activa y estado LOCAL // ONLINE.
  */
 
 import React from 'react';
-import { Menu, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { AlertCircle, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
 import { ModelJobSnapshot } from '../types/models';
 
 interface TopBarProps {
-  onToggleSidebar: () => void;
+  onToggleSidebar?: () => void;
   onLogoClick?: () => void;
   isGatewayOffline?: boolean;
   onRetryConnection?: () => void;
@@ -20,8 +20,6 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
-  onToggleSidebar,
-  onLogoClick,
   isGatewayOffline = false,
   onRetryConnection,
   activeSessionTitle,
@@ -32,76 +30,63 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const isJobRunning = activeJob?.status === 'running';
   const jobLabel = activeJob?.type === 'download'
-    ? `Descargando ${activeJob.meta?.stagingId || 'modelo'} · ${activeJob.pct ?? 0}%`
-    : `Convirtiendo ${activeJob?.meta?.stagingId || 'modelo'} · ${activeJob?.pct ?? 0}%`;
+    ? `DL // ${activeJob.meta?.stagingId || 'MODEL'} · ${activeJob.pct ?? 0}%`
+    : `CONV // ${activeJob?.meta?.stagingId || 'MODEL'} · ${activeJob?.pct ?? 0}%`;
 
   return (
-    <header className="w-full h-14 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-40 backdrop-blur-xl">
-      <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
-        <button
-          onClick={onToggleSidebar}
-          className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center bg-[#101117] hover:bg-[#1a1b24] border border-[#2b2f42] hover:border-cyber-red text-gray-300 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0 active:scale-95"
-          title="Abrir panel lateral (Sesiones, Models y Memoria)"
-          aria-label="Abrir panel lateral"
-        >
-          <Menu className="w-4 h-4 text-cyber-red" />
-        </button>
-
+    <header className="w-full h-12 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-30 select-none font-mono">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
-          onClick={onLogoClick}
-          className="flex items-center space-x-2 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-md px-1"
-          title="Ir a nuevo chat (/new)"
+          onClick={onOpenModels}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-[11px] font-mono text-gray-200 transition-colors cursor-pointer cut-corner-xs shrink-0"
+          title="Cartucho de modelo activo (clic para abrir Hub de Modelos)"
         >
-          <img
-            src="/relic_mark.svg"
-            alt="RELIC"
-            className="w-6 h-6 hover:drop-shadow-[0_0_8px_rgba(255,31,61,0.6)] transition-all"
-          />
-          <span className="font-tech font-black text-base tracking-widest text-white hidden xs:inline">
-            RELIC
+          <Cpu className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+          <span className="text-[10px] font-tech uppercase tracking-wider text-cyber-red">ENGINE:</span>
+          <span className="truncate max-w-[180px] sm:max-w-[240px] font-semibold text-gray-100">
+            {activeModelName || 'SIN CARTUCHO ACTIVO'}
           </span>
         </button>
 
-        {activeModelName && (
-          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#101117] border border-[#232736] text-[11px] font-mono text-gray-300 truncate max-w-[200px]">
-            {activeModelName}
-          </span>
-        )}
-
         {activeSessionTitle && (
-          <div className="hidden xl:flex items-center text-xs font-mono text-gray-400 truncate max-w-[240px] pl-3 border-l border-gray-800">
-            <span className="truncate">{activeSessionTitle}</span>
+          <div className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-400 truncate max-w-[300px] pl-2.5 border-l border-[#232736]">
+            <Terminal className="w-3.5 h-3.5 text-cyber-red/80 shrink-0" />
+            <span className="truncate text-gray-300">{activeSessionTitle}</span>
           </div>
         )}
       </div>
 
-      <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         {showJobPill && isJobRunning && (
           <button
             type="button"
             onClick={onOpenModels}
-            className="flex items-center space-x-1.5 px-2.5 py-1 bg-cyber-red/15 hover:bg-cyber-red/30 border border-cyber-red/60 text-white rounded-full text-[11px] font-mono font-bold transition-colors cursor-pointer max-w-[240px]"
-            title="Ver progreso en Modelos"
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-cyber-red/15 hover:bg-cyber-red/25 border border-cyber-red text-white cut-corner-xs text-[11px] font-mono font-bold transition-colors cursor-pointer max-w-[240px]"
+            title="Ver progreso en Hub de Modelos"
           >
             <Loader2 className="w-3 h-3 text-cyber-red animate-spin shrink-0" />
             <span className="truncate">{jobLabel}</span>
           </button>
         )}
+
         {isGatewayOffline ? (
           <button
+            type="button"
             onClick={onRetryConnection}
-            className="flex items-center space-x-1.5 px-2.5 py-1 bg-red-950/80 hover:bg-red-900/90 border border-cyber-red text-red-200 rounded-full text-xs font-mono font-bold transition-all cursor-pointer animate-pulse"
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-red-950/80 hover:bg-red-900/90 border border-cyber-red text-red-200 cut-corner-xs text-[11px] font-mono font-bold transition-all cursor-pointer"
             title="Gateway desconectado. Clic para reintentar"
           >
             <AlertCircle className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-            <span className="hidden sm:inline">OFFLINE</span>
+            <span>LOCAL // OFFLINE</span>
             <RefreshCw className="w-3 h-3 text-red-300 shrink-0" />
           </button>
         ) : (
-          <div className="hidden xs:flex items-center space-x-1.5 px-2 py-0.5 bg-[#0e1017] border border-[#232736] rounded-full text-[11px] font-mono text-gray-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyber-red animate-ping" />
-            <span className="font-bold text-gray-300">LOCAL</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#0b0d14] border border-[#232736] cut-corner-xs text-[11px] font-mono text-gray-300">
+            <span className="w-1.5 h-1.5 bg-cyber-red animate-pulse shrink-0" />
+            <span className="font-tech tracking-wider text-[10px] text-gray-200">
+              LOCAL <span className="text-cyber-red">//</span> ONLINE
+            </span>
           </div>
         )}
       </div>

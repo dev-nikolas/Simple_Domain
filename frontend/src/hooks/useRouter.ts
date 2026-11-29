@@ -11,10 +11,17 @@ export function useRouter() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('c')) return `/c/${params.get('c')}`;
     if (p.startsWith('/c/')) return p;
+    if (p === '/login') return '/login';
+    if (p === '/register') return '/register';
+    if (p === '/chat' || p === '/new') return '/chat';
     if (p.startsWith('/models')) return '/models';
     if (p.startsWith('/abilities')) return '/abilities';
-    if (p.startsWith('/memory-episodic')) return '/abilities';
-    return '/new';
+    if (p.startsWith('/memory')) return '/memory';
+    if (p.startsWith('/admin/users')) return '/admin/users';
+    if (p.startsWith('/analytics')) return '/analytics';
+    if (p.startsWith('/plans')) return '/plans';
+    if (p === '/home' || p === '/' || p === '') return '/home';
+    return '/home';
   };
 
   const extractConversationId = (route: string): string | null => {
@@ -32,7 +39,7 @@ export function useRouter() {
   useEffect(() => {
     if (window.location.pathname === '/' || window.location.pathname === '') {
       try {
-        window.history.replaceState({}, '', '/new');
+        window.history.replaceState({}, '', '/home');
       } catch {
         // Ignorar
       }

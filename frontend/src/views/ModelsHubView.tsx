@@ -28,10 +28,12 @@ import { StagingModelsSection } from '../components/models/StagingModelsSection'
 import { InstalledModelsList } from '../components/models/InstalledModelsList';
 import { ModelFilesBrowser } from '../components/models/ModelFilesBrowser';
 import { TokenConsumptionSection } from '../components/models/TokenConsumptionSection';
+import { UserRole } from '../services/controlPlaneService';
 
 type ModelsTab = 'installed' | 'recommended' | 'explorer' | 'consumption';
 
 interface ModelsHubViewProps {
+  userRole?: UserRole;
   onBackToChat: () => void;
   installed: InstalledRelicModel[];
   staging: StagingModelItem[];
@@ -66,6 +68,7 @@ interface ModelsHubViewProps {
 }
 
 export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
+  userRole = 'admin',
   onBackToChat,
   installed,
   staging,
@@ -178,23 +181,25 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
             <span>Recomendados ({recommended.length})</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('explorer')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === 'explorer'
-                ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
-                : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
-            }`}
-          >
-            <FolderSearch className="w-3.5 h-3.5" />
-            <span>Explorador & Conversión</span>
-            {staging.length > 0 && (
-              <span className="px-1.5 py-0.2 bg-white/20 text-white rounded text-[10px]">
-                {staging.length}
-              </span>
-            )}
-          </button>
+          {userRole !== 'user' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('explorer')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                activeTab === 'explorer'
+                  ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+              }`}
+            >
+              <FolderSearch className="w-3.5 h-3.5" />
+              <span>Explorador & Conversión</span>
+              {staging.length > 0 && (
+                <span className="px-1.5 py-0.2 bg-white/20 text-white rounded text-[10px]">
+                  {staging.length}
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"
@@ -270,7 +275,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           </div>
         )}
 
-        {activeTab === 'explorer' && (
+        {activeTab === 'explorer' && userRole !== 'user' && (
           <div className="space-y-6">
             <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
               <p>Descarga modelos mediante repositorio HuggingFace / Git o analiza archivos Safetensors / GGUF locales para convertirlos a <code className="text-cyber-red">.relic</code>.</p>
@@ -306,6 +311,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
               <p>Métricas de latencia token a token, estado de memoria de caché KV y telemetría de inferencia local.</p>
             </div>
             <TokenConsumptionSection
+              userRole={userRole}
               engineOnline={engineOnline}
               engineWarmedUp={engineWarmedUp}
               onWarmup={onWarmup}

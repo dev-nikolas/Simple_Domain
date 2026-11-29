@@ -1,0 +1,74 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ControlPlane.Domain;
+
+namespace ControlPlane.Infrastructure;
+
+public sealed class HmacTokenService : ITokenService
+{
+    private readonly byte[] _secret;
+
+    public HmacTokenService(string secret)
+    {
+        _secret = Encoding.UTF8.GetBytes(secret);
+    }
+
+    public string CreateToken(User user)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            sub = user.Id,
+            email = user.Email,
+            role = user.Role,
+            exp = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds()
+        });
+        var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(payload));
+        using var hmac = new HMACSHA256(_secret);
+        var sigB64 = Base64UrlEncode(hmac.ComputeHash(Encoding.UTF8.GetBytes(payloadB64)));
+        return $"{payloadB64}.{sigB64}";
+    }
+
+    public string? ValidateTokenAndGetUserId(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return null;
+        var parts = token.Split('.');
+        if (parts.Length != 2) return null;
+
+        try
+        {
+            using var hmac = new HMACSHA256(_secret);
+            var expectedSig = hmac.ComputeHash(Encoding.UTF8.GetBytes(parts[0]));
+            var actualSig = Base64UrlDecode(parts[1]);
+            if (!CryptographicOperations.FixedTimeEquals(expectedSig, actualSig))
+                return null;
+
+            var payloadJson = Encoding.UTF8.GetString(Base64UrlDecode(parts[0]));
+            using var doc = JsonDocument.Parse(payloadJson);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("exp", out var expEl) && expEl.GetInt64() < DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                return null;
+
+            var userId = root.GetProperty("sub").GetString();
+            return string.IsNullOrEmpty(userId) ? null : userId;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string Base64UrlEncode(byte[] data) =>
+        Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static byte[] Base64UrlDecode(string input)
+    {
+        var s = input.Replace('-', '+').Replace('_', '/');
+        switch (s.Length % 4)
+        {
+            case 2: s += "=="; break;
+            case 3: s += "="; break;
+        }
+        return Convert.FromBase64String(s);
+    }
+}

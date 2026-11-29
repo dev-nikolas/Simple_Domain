@@ -69,6 +69,7 @@ ASSIGNED_PORTS["relic_engine"] = find_available_port(8080, "relic_engine")
 ASSIGNED_PORTS["relic_mcp"] = find_available_port(5000, "relic_mcp")
 ASSIGNED_PORTS["gateway"] = find_available_port(3000, "gateway")
 ASSIGNED_PORTS["frontend"] = find_available_port(5173, "frontend")
+ASSIGNED_PORTS["control_plane"] = find_available_port(4100, "control_plane")
 
 # Configuración de los 4 servicios
 SERVICES: list[dict[str, Any]] = [
@@ -95,6 +96,12 @@ SERVICES: list[dict[str, Any]] = [
         "name": f"4. Frontend (:{ASSIGNED_PORTS['frontend']})",
         "port": ASSIGNED_PORTS["frontend"],
         "style": "magenta",
+    },
+    {
+        "id": "control_plane",
+        "name": f"5. Control Plane (:{ASSIGNED_PORTS['control_plane']})",
+        "port": ASSIGNED_PORTS["control_plane"],
+        "style": "blue",
     },
 ]
 
@@ -124,6 +131,9 @@ def log_line(service_id: str, line: str) -> None:
                 STATUS[service_id] = "Online"
         elif service_id == "frontend":
             if "ready in" in clean or "Local:" in clean:
+                STATUS[service_id] = "Online"
+        elif service_id == "control_plane":
+            if "Now listening on:" in clean or "Application started" in clean:
                 STATUS[service_id] = "Online"
 
 
@@ -163,8 +173,12 @@ def _build_relic_server_from_source(service_id: str) -> Path | None:
 
     cc = _find_c_compiler()
     if not cc:
+        prebuilt = RELIC_PROJECT_ROOT / "bin" / f"relic_cli{ext}"
+        if prebuilt.exists():
+            log_line(service_id, f"[BUILD] Usando binario precompilado: {prebuilt.name}")
+            return prebuilt
         STATUS[service_id] = "Error (Compilador C no encontrado)"
-        log_line(service_id, "[ERROR] No se encontró clang/gcc para compilar RELIC-project/src/server.")
+        log_line(service_id, "[ERROR] No se encontró clang/gcc ni bin/relic_cli para ejecutar RELIC Server.")
         return None
 
     STATUS[service_id] = "Compilando src/server..."
@@ -217,11 +231,16 @@ def run_relic_engine() -> None:
             log_line(service_id, f"[WARN] registry.json ignorado: {err}")
 
     catalog_models = sorted((RELIC_PROJECT_ROOT / "models" / "catalog").glob("*/*.relic")) if (RELIC_PROJECT_ROOT / "models" / "catalog").exists() else []
+    subdir_models = [
+        p for p in sorted((RELIC_PROJECT_ROOT / "models").glob("*/*.relic"))
+        if not p.name.endswith(".lora.relic") and not p.name.endswith(".kb.relic")
+    ] if (RELIC_PROJECT_ROOT / "models").exists() else []
     candidates = [
         *( [preferred_model] if preferred_model else [] ),
         RELIC_PROJECT_ROOT / "models" / "relic" / "relic_core.relic",
         RELIC_PROJECT_ROOT / "models" / "relic_core.relic",
         *catalog_models,
+        *subdir_models,
         RELIC_PROJECT_ROOT / "resultados" / "relic_core.relic",
         RELIC_PROJECT_ROOT / "relic_core.relic",
         RELIC_PROJECT_ROOT / "models" / "nano_model.relic",
@@ -229,7 +248,7 @@ def run_relic_engine() -> None:
     model_file = next((c for c in candidates if c and c.exists()), None)
     if model_file is None:
         STATUS[service_id] = "Error (sin modelo .relic)"
-        log_line(service_id, f"[ERROR] No se encontró ningún modelo .relic en {RELIC_PROJECT_ROOT / 'models'}.")
+        log_line(service_id, f"[ERROR] No se encontró ningún modelo .relic en {RELIC_PROJECT_ROOT / 'models'}. Coloca un .relic para iniciar el motor C99.")
         return
 
     server_bin = _build_relic_server_from_source(service_id)
@@ -299,6 +318,7 @@ def run_gateway() -> None:
     env["PORT"] = str(gateway_port)
     env["RELIC_SERVER_URL"] = f"http://127.0.0.1:{engine_port}"
     env["RELIC_MCP_URL"] = f"http://127.0.0.1:{mcp_port}"
+    env["CONTROL_PLANE_URL"] = f"http://127.0.0.1:{ASSIGNED_PORTS['control_plane']}"
     env["RELIC_PROJECT_ROOT"] = str(RELIC_PROJECT_ROOT)
     env["RELIC_MODELS_DIR"] = str(RELIC_PROJECT_ROOT / "models")
 
@@ -332,9 +352,38 @@ def run_frontend() -> None:
 
     env = os.environ.copy()
     env["VITE_GATEWAY_URL"] = f"http://127.0.0.1:{gateway_port}"
+    env["CONTROL_PLANE_URL"] = f"http://127.0.0.1:{ASSIGNED_PORTS['control_plane']}"
+    env["VITE_CONTROL_PLANE_URL"] = f"http://127.0.0.1:{ASSIGNED_PORTS['control_plane']}"
 
     cmd = [npm, "run", "dev", "--", "--host", "127.0.0.1", "--port", str(frontend_port)]
     spawn_and_stream(service_id, cmd, cwd=frontend_dir, env=env)
+
+
+def run_control_plane() -> None:
+    service_id = "control_plane"
+    cp_port = ASSIGNED_PORTS[service_id]
+
+    dotnet = shutil.which("dotnet")
+    if not dotnet and os.name == "nt":
+        win_dotnet = Path(r"C:\Program Files\dotnet\dotnet.exe")
+        if win_dotnet.exists():
+            dotnet = str(win_dotnet)
+
+    if not dotnet:
+        STATUS[service_id] = "Error (dotnet no encontrado)"
+        log_line(service_id, "[ERROR] dotnet no está instalado en el sistema.")
+        return
+
+    env = os.environ.copy()
+    env["ASPNETCORE_URLS"] = f"http://127.0.0.1:{cp_port}"
+
+    live_exe = PROJECT_ROOT / "control_plane" / "bin" / "live" / ("ControlPlane.exe" if os.name == "nt" else "ControlPlane")
+    if live_exe.exists():
+        cmd = [str(live_exe)]
+        spawn_and_stream(service_id, cmd, cwd=PROJECT_ROOT / "control_plane", env=env)
+    else:
+        cmd = [dotnet, "run", "--project", "control_plane"]
+        spawn_and_stream(service_id, cmd, cwd=PROJECT_ROOT, env=env)
 
 
 def spawn_and_stream(
@@ -391,7 +440,11 @@ def make_service_panel(service: dict[str, Any], height: int) -> Panel:
     with LOCK:
         logs = list(LOG_BUFFERS[service_id])[-height:]
 
-    content = Text("\n".join(logs) if logs else "Esperando logs...")
+    content = Text(
+        "\n".join(logs) if logs else "Esperando logs...",
+        overflow="fold",
+        no_wrap=False,
+    )
     title = f"[{service['style']} bold]{service['name']} [{STATUS[service_id]}][/{service['style']} bold]"
     return Panel(
         content,
@@ -410,13 +463,14 @@ def make_layout() -> Layout:
     )
     layout["body"].split_column(
         Layout(name="top_row", ratio=1),
-        Layout(name="bottom_row", ratio=1),
+        Layout(name="mid_row", ratio=1),
+        Layout(name="control_plane", ratio=1),
     )
     layout["top_row"].split_row(
         Layout(name="relic_engine", ratio=1),
         Layout(name="relic_mcp", ratio=1),
     )
-    layout["bottom_row"].split_row(
+    layout["mid_row"].split_row(
         Layout(name="gateway", ratio=1),
         Layout(name="frontend", ratio=1),
     )
@@ -431,7 +485,7 @@ def update_layout(layout: Layout, term_height: int) -> None:
     )
     layout["header"].update(Panel(header_text, border_style="cyan", padding=(0, 1)))
 
-    panel_height = max(3, (term_height - 12) // 2)
+    panel_height = max(3, (term_height - 14) // 3)
 
     for s in SERVICES:
         layout[s["id"]].update(make_service_panel(s, panel_height))
@@ -503,6 +557,7 @@ def main() -> None:
         threading.Thread(target=run_relic_mcp, daemon=True, name="Worker-RELIC-MCP"),
         threading.Thread(target=run_gateway, daemon=True, name="Worker-Gateway"),
         threading.Thread(target=run_frontend, daemon=True, name="Worker-Frontend"),
+        threading.Thread(target=run_control_plane, daemon=True, name="Worker-Control-Plane"),
     ]
     for w in workers:
         w.start()

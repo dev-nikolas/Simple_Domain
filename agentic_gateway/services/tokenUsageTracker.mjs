@@ -62,7 +62,7 @@ class TokenUsageTracker {
     }
   }
 
-  recordInference({ modelId = 'default', promptTokens = 0, completionTokens = 0, durationMs = 0 }) {
+  recordInference({ modelId = 'default', promptTokens = 0, completionTokens = 0, durationMs = 0, userId = null }) {
     const mKey = String(modelId || 'default').trim() || 'default';
     const pTokens = Math.max(0, Number(promptTokens) || 0);
     const cTokens = Math.max(0, Number(completionTokens) || 0);
@@ -105,6 +105,22 @@ class TokenUsageTracker {
     };
 
     this.saveToDisk();
+
+    if (userId) {
+      const cpUrl = process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100';
+      fetch(`${cpUrl}/api/usage/record`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          modelId: mKey,
+          promptTokens: pTokens,
+          completionTokens: cTokens,
+          durationMs: dur,
+        }),
+      }).catch(() => {});
+    }
+
     return this.getSnapshot();
   }
 

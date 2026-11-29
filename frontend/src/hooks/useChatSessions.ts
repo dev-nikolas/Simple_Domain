@@ -11,6 +11,7 @@ import {
   loadSessionsBackup,
   saveActiveSessionMessages,
   loadActiveSessionMessages,
+  removeSessionStorage,
 } from '../services/sessionStorage';
 import {
   DEFAULT_PROMPT,
@@ -33,6 +34,7 @@ export function useChatSessions() {
 
   const isOfflineRef = useRef(false);
   const hasInitializedRef = useRef(false);
+  const fetchSeqRef = useRef(0);
   const sessionsRef = useRef<ChatSessionSummary[]>(sessions);
   sessionsRef.current = sessions;
   const activeSessionRef = useRef<ChatSessionDetail | null>(activeSession);
@@ -57,6 +59,7 @@ export function useChatSessions() {
   }, []);
 
   const fetchSessionDetail = useCallback(async (id: string, currentList?: ChatSessionSummary[]) => {
+    const seq = ++fetchSeqRef.current;
     const cached = loadActiveSessionMessages(id);
     const listToSearch = currentList || sessionsRef.current;
     const fallbackTitle = listToSearch.find((s) => s.id === id)?.title || 'Nueva Conversación';
@@ -72,6 +75,7 @@ export function useChatSessions() {
     try {
       setIsLoading(true);
       const detail = await sessionsApi.get(id);
+      if (seq !== fetchSeqRef.current) return;
       const mergedMessages = detail.messages && detail.messages.length > 1
         ? detail.messages
         : (cached.length > (detail.messages?.length || 0) ? cached : (detail.messages || fallbackMsgs));
@@ -82,7 +86,14 @@ export function useChatSessions() {
       setIsGatewayOffline(false);
       isOfflineRef.current = false;
     } catch (err: any) {
+      if (seq !== fetchSeqRef.current) return;
       if (err?.status === 404) {
+        removeSessionStorage(id);
+        setSessions((prev) => {
+          const next = prev.filter((s) => s.id !== id);
+          saveSessionsBackup(next);
+          return next;
+        });
         setActiveSessionIdState(null);
         activeSessionRef.current = null;
         setActiveSession(null);
@@ -98,7 +109,9 @@ export function useChatSessions() {
       activeSessionRef.current = fallbackDetail;
       setActiveSession(fallbackDetail);
     } finally {
-      setIsLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -161,22 +174,26 @@ export function useChatSessions() {
 
   const updateActiveSessionMessages = useCallback((newMessages: Message[], targetId?: string) => {
     const sessionId = targetId || activeSessionRef.current?.id || activeSessionId;
-    setActiveSession((prev) => {
-      const base = prev || (sessionId ? { id: sessionId, title: 'Nueva Conversación', messages: [], updatedAt: Date.now() } : null);
-      if (!base) return null;
-      let title = base.title;
-      if (title === 'Nueva Conversación') {
-        const firstUser = newMessages.find((m) => m.role === 'user');
-        if (firstUser?.content.trim()) {
-          const clean = firstUser.content.trim().replace(/\n+/g, ' ');
-          title = clean.length > 36 ? clean.substring(0, 36) + '...' : clean;
+    if (sessionId) {
+      saveActiveSessionMessages(sessionId, newMessages);
+    }
+    if (!targetId || activeSessionRef.current?.id === targetId) {
+      setActiveSession((prev) => {
+        const base = prev || (sessionId ? { id: sessionId, title: 'Nueva Conversación', messages: [], updatedAt: Date.now() } : null);
+        if (!base) return null;
+        let title = base.title;
+        if (title === 'Nueva Conversación') {
+          const firstUser = newMessages.find((m) => m.role === 'user');
+          if (firstUser?.content.trim()) {
+            const clean = firstUser.content.trim().replace(/\n+/g, ' ');
+            title = clean.length > 36 ? clean.substring(0, 36) + '...' : clean;
+          }
         }
-      }
-      const updated = { ...base, title, messages: newMessages, updatedAt: Date.now() };
-      activeSessionRef.current = updated;
-      saveActiveSessionMessages(updated.id, updated.messages);
-      return updated;
-    });
+        const updated = { ...base, title, messages: newMessages, updatedAt: Date.now() };
+        activeSessionRef.current = updated;
+        return updated;
+      });
+    }
     if (sessionId) {
       setSessions((prev) => {
         const updated = prev.map((s) => (
