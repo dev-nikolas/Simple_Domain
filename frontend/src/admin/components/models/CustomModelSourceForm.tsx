@@ -5,15 +5,21 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Download, GitBranch, Info, Loader2, Search, X } from 'lucide-react';
 import { HfModelPreview, inspectHuggingFaceSource } from '../../../services/modelsApi';
+import { ModelJobSnapshot } from '../../../types/models';
+import { ModelJobInlineProgress } from './ModelJobInlineProgress';
 
 interface CustomModelSourceFormProps {
   isBusy: boolean;
   onSubmitSource: (source: string) => void;
+  activeJob?: ModelJobSnapshot | null;
+  onCancelJob?: () => void;
 }
 
 export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   isBusy,
   onSubmitSource,
+  activeJob = null,
+  onCancelJob,
 }) => {
   const [source, setSource] = useState<string>('');
   const [isInspecting, setIsInspecting] = useState<boolean>(false);
@@ -59,7 +65,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
           <span>Importar Modelo Propio (Hugging Face / Git Clone)</span>
         </h2>
         <p className="text-xs text-gray-400 mt-0.5">
-          Consulta primero los detalles del modelo en Hugging Face antes de confirmar la descarga a <code>models/staging/</code>.
+          Consulta primero los detalles del modelo en Hugging Face antes de confirmar la descarga a <code>models/&lt;id&gt;/source/</code>.
         </p>
       </div>
 
@@ -88,6 +94,10 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
           <span>{isInspecting ? 'Consultando...' : 'Consultar'}</span>
         </button>
       </form>
+
+      {activeJob && activeJob.status === 'running' && (
+        <ModelJobInlineProgress job={activeJob} onCancel={onCancelJob} />
+      )}
 
       {inspectError && (
         <div className="p-2.5 rounded-lg bg-red-950/40 border border-cyber-red/50 text-xs font-mono text-red-200">

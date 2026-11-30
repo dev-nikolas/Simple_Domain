@@ -143,7 +143,7 @@ export async function analyzeModelTarget(
           code: 'ERR_GIT_LFS_POINTER',
           title: 'Faltan los pesos reales (puntero Git LFS)',
           explanation: `El archivo "${path.basename(canonTarget)}" pesa ${st.size} bytes; se clonó sin git-lfs.`,
-          recoveryAction: { type: 'clean_staging', label: 'Limpiar carpeta temporal', payload: relativePath.split('/')[1] || '' },
+          recoveryAction: { type: 'clean_source', label: 'Limpiar fuente descargada', payload: relativePath.split('/')[0] || '' },
           technicalDetails: `file=${relativePath}\nsize=${st.size}`,
         }),
       };
@@ -163,7 +163,7 @@ export async function analyzeModelTarget(
               code: 'ERR_CORRUPT_RELIC',
               title: 'Archivo .relic corrupto o truncado',
               explanation: `La cabecera binaria de "${path.basename(canonTarget)}" no es válida (${st.size} bytes).`,
-              recoveryAction: { type: 'clean_staging', label: 'Eliminar archivo dañado', payload: relativePath },
+              recoveryAction: { type: 'clean_source', label: 'Eliminar archivo dañado', payload: relativePath },
               technicalDetails: `magic=0x${magic.toString(16)}\ndeclaredSize=${declSize}\nactualSize=${st.size}`,
             }),
           };
@@ -370,7 +370,7 @@ export async function analyzeModelTarget(
           code: 'ERR_DISK_SPACE',
           title: 'Espacio en disco insuficiente para convertir',
           explanation: `Se necesitan ~${(estimatedRelicBytes / 1024 ** 3).toFixed(2)} GB libres y hay ${(freeDisk / 1024 ** 3).toFixed(2)} GB disponibles.`,
-          recoveryAction: { type: 'clean_staging', label: 'Liberar espacio en staging/' },
+          recoveryAction: { type: 'clean_source', label: 'Liberar espacio en models/' },
           technicalDetails: `freeDisk=${freeDisk}\nestimatedRelicBytes=${estimatedRelicBytes}`,
         }),
       };

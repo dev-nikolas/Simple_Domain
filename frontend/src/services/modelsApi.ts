@@ -94,12 +94,15 @@ export async function requestCancelModelJob(jobId: string): Promise<ModelJobSnap
   return out.job;
 }
 
-export async function requestDeleteStaging(stagingId: string): Promise<void> {
-  const res = await fetch(buildApiUrl(`/v1/models/staging/${encodeURIComponent(stagingId)}`), {
+export async function requestDeleteModelSource(modelId: string): Promise<void> {
+  const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(modelId)}/source`), {
     method: 'DELETE',
   });
   await parseApiJson(res);
 }
+
+/** Alias retrocompatible */
+export const requestDeleteStaging = requestDeleteModelSource;
 
 export async function fetchModelSettings(slug: string): Promise<ModelSettings> {
   const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(slug)}/settings`));

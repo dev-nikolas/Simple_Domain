@@ -9,6 +9,7 @@ import path from 'node:path';
 import { downloadModelToStaging } from '../services/models/hfDownloader.mjs';
 import { readRelicBinaryMetadata } from '../services/models/relicHeaderReader.mjs';
 import { browseModelsDirectory, analyzeModelTarget } from '../services/models/fileBrowser.mjs';
+import { sourceDirForModel, scanAllSourceFolders, pruneAlternateSources } from '../services/models/stagingInspector.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
 import { SlotModel } from '../models/SlotModel.mjs';
 import { createRouter } from '../routes/router.mjs';
@@ -155,7 +156,7 @@ test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y
   const kvCacheDir = path.join(rootTmp, 'slots_cache');
   await fsp.mkdir(path.join(modelsDir, 'catalog', 'qwen-3b'), { recursive: true });
   await fsp.mkdir(path.join(modelsDir, 'catalog', 'qwen-0.5b'), { recursive: true });
-  await fsp.mkdir(path.join(modelsDir, 'staging', 'demo-stg'), { recursive: true });
+  await fsp.mkdir(path.join(modelsDir, 'demo-stg', 'source'), { recursive: true });
   await fsp.mkdir(kvCacheDir, { recursive: true });
 
   // Crear dos modelos .relic válidos (3B hidden=2048 y 0.5B draft hidden=896 con mismo vocabSize)
@@ -164,10 +165,10 @@ test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y
   await fsp.writeFile(path.join(modelsDir, 'catalog', 'qwen-3b', 'qwen-3b.relic'), buf3b);
   await fsp.writeFile(path.join(modelsDir, 'catalog', 'qwen-0.5b', 'qwen-0.5b.relic'), bufDraft);
 
-  // Preparar un staging válido
-  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'config.json'), JSON.stringify({ model_type: 'qwen2', hidden_size: 256, num_hidden_layers: 2, vocab_size: 512 }));
-  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'tokenizer.json'), '{}');
-  await fsp.writeFile(path.join(modelsDir, 'staging', 'demo-stg', 'model.safetensors'), Buffer.alloc(2048, 1));
+  // Preparar una fuente válida en models/<slug>/source/
+  await fsp.writeFile(path.join(modelsDir, 'demo-stg', 'source', 'config.json'), JSON.stringify({ model_type: 'qwen2', hidden_size: 256, num_hidden_layers: 2, vocab_size: 512 }));
+  await fsp.writeFile(path.join(modelsDir, 'demo-stg', 'source', 'tokenizer.json'), '{}');
+  await fsp.writeFile(path.join(modelsDir, 'demo-stg', 'source', 'model.safetensors'), Buffer.alloc(2048, 1));
 
   // Snapshot KV viejo que debe ser limpiado al cambiar de modelo
   const slotModel = new SlotModel({ relicEngineBaseUrl: 'http://127.0.0.1:59998', cacheDir: kvCacheDir, maxBytes: 1024 * 1024, tokenThreshold: 100 });
@@ -373,4 +374,34 @@ test('fileBrowser & analyzeModelTarget - tope 200 entradas, 5-tipos, RAM totalme
   } finally {
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('Layout models/<slug>/source y poda: conserva BF16, borra Q4/Q6/Q8 y .part', async () => {
+  const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-layout-'));
+  const modelsDir = path.join(tmp, 'models');
+  const source = sourceDirForModel(modelsDir, 'demo');
+  await fsp.mkdir(source, { recursive: true });
+  await fsp.writeFile(path.join(source, 'model.BF16.gguf'), Buffer.alloc(64));
+  await fsp.writeFile(path.join(source, 'model.Q4_K_M.gguf'), Buffer.alloc(32));
+  await fsp.writeFile(path.join(source, 'model.Q6_K.gguf'), Buffer.alloc(24));
+  await fsp.writeFile(path.join(source, 'model.Q8_0.gguf'), Buffer.alloc(16));
+  await fsp.writeFile(path.join(source, 'model.safetensors.part'), Buffer.alloc(8));
+
+  const scanned = await scanAllSourceFolders(modelsDir);
+  assert.equal(scanned.length, 1);
+  assert.equal(scanned[0].stagingId, 'demo');
+  assert.equal(scanned[0].format, 'gguf');
+
+  const pruned = await pruneAlternateSources(source);
+  assert.equal(pruned.kept, 'model.BF16.gguf');
+  assert.deepEqual((await fsp.readdir(source)).sort(), ['model.BF16.gguf']);
+  assert.equal(pruned.removed.length, 4);
+
+  // Probar eliminación canónica vía deleteModelSource y alias deleteStaging
+  const svc = new ModelsService({ modelsDir, relicProjectRoot: tmp });
+  await svc.deleteModelSource('demo');
+  const exists = await fsp.stat(source).catch(() => null);
+  assert.equal(exists, null);
+
+  await fsp.rm(tmp, { recursive: true, force: true });
 });
