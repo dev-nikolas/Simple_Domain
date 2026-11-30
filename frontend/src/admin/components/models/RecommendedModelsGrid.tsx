@@ -3,25 +3,29 @@
  */
 
 import React from 'react';
-import { Award, CheckCircle2, Cpu, Download, RotateCcw, X } from 'lucide-react';
+import { Award, CheckCircle2, Circle, Cpu, Download, Play, RotateCcw, X } from 'lucide-react';
 import { ModelJobSnapshot, RecommendedModelItem } from '../../../types/models';
 
 interface RecommendedModelsGridProps {
   items: RecommendedModelItem[];
   isBusy: boolean;
+  activeModelId?: string | null;
   activeJob?: ModelJobSnapshot | null;
   onCancelJob?: () => void;
   onDownload: (repoId: string) => void;
   onQuickConvert: (item: RecommendedModelItem, autoWarmup?: boolean) => void;
+  onActivateModel?: (modelId: string) => void;
 }
 
 export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
   items,
   isBusy,
+  activeModelId = null,
   activeJob = null,
   onCancelJob,
   onDownload,
   onQuickConvert,
+  onActivateModel,
 }) => {
   return (
     <section aria-labelledby="recommended-heading" className="space-y-3">
@@ -110,10 +114,28 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     </div>
                   </div>
                 ) : isInstalled ? (
-                  <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#12141e] border border-[#2d334a] text-gray-200 text-xs font-mono font-bold w-full sm:w-auto">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red" />
-                    <span>Instalado</span>
-                  </span>
+                  activeModelId && (activeModelId.toLowerCase().includes(rec.slug.toLowerCase()) || activeModelId.toLowerCase().includes(rec.id.toLowerCase())) ? (
+                    <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs font-mono font-bold w-full sm:w-auto">
+                      <Circle className="w-2.5 h-2.5 fill-emerald-400 text-emerald-400 animate-pulse" />
+                      <span>ACTIVO EN CHAT</span>
+                    </span>
+                  ) : onActivateModel ? (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => onActivateModel(rec.slug)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-gray-100 hover:text-white text-xs font-mono font-bold transition-colors cursor-pointer w-full sm:w-auto"
+                      title="Activar este modelo para usarlo en el chat"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Activar Modelo</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#12141e] border border-[#2d334a] text-gray-200 text-xs font-mono font-bold w-full sm:w-auto">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-cyber-red" />
+                      <span>Instalado</span>
+                    </span>
+                  )
                 ) : isReadyToConvert ? (
                   <button
                     type="button"

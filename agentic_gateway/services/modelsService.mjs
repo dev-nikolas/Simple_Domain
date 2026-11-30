@@ -340,6 +340,69 @@ export class ModelsService {
     return this.jobManager.serialize(job);
   }
 
+  async deleteInstalledModel(modelId) {
+    if (!modelId || typeof modelId !== 'string') {
+      const err = new Error('modelId inválido.');
+      err.httpStatus = 400;
+      throw err;
+    }
+
+    const normId = modelId.replace(/^[/\\]+/, '').split('\\').join('/').toLowerCase();
+    const installed = await scanInstalledRelicModels(this.modelsDir, this.relicProjectRoot, this.writingPaths);
+    const target = installed.find((m) => {
+      const mId = m.id.toLowerCase();
+      const mRel = m.relativePath.toLowerCase();
+      const mSlug = m.slug.toLowerCase();
+      return (
+        mId === normId ||
+        mRel === normId ||
+        mSlug === normId ||
+        mId.endsWith(normId) ||
+        normId.endsWith(mId)
+      );
+    });
+
+    if (!target) {
+      const err = new Error(`El modelo "${modelId}" no existe en models/.`);
+      err.httpStatus = 404;
+      throw err;
+    }
+
+    // Proteger el modelo activo
+    const registry = await this.registryStore.readRegistry();
+    const activeId = (registry.activeModelId || installed[0]?.id || '').toLowerCase();
+    if (target.id.toLowerCase() === activeId || target.slug.toLowerCase() === activeId || target.relativePath.toLowerCase() === activeId) {
+      const err = new Error('No puedes eliminar el modelo actualmente activo. Activa otro modelo antes de eliminarlo.');
+      err.httpStatus = 409;
+      throw err;
+    }
+
+    if (this.jobManager.hasRunningJobForSlug(target.slug)) {
+      const err = new Error('Cancela primero las tareas en curso sobre este modelo antes de eliminarlo.');
+      err.httpStatus = 409;
+      throw err;
+    }
+
+    const absModelPath = path.resolve(this.relicProjectRoot, target.relativePath);
+    await fsp.rm(absModelPath, { force: true });
+
+    // Si el directorio del modelo queda sin más archivos .relic o .gguf, o es models/<slug>, limpiamos
+    const modelDir = path.dirname(absModelPath);
+    if (path.resolve(modelDir) !== path.resolve(this.modelsDir)) {
+      try {
+        const remaining = await fsp.readdir(modelDir);
+        // Si solo queda metadata.json o está vacío, eliminamos la carpeta
+        if (remaining.length === 0 || (remaining.length === 1 && remaining[0] === 'metadata.json')) {
+          await fsp.rm(modelDir, { recursive: true, force: true });
+        }
+      } catch {
+        // Ignorar si ya fue removido
+      }
+    }
+
+    return { deleted: target.id, slug: target.slug };
+  }
+
   async deleteModelSource(modelId) {
     const cleanSlug = String(modelId || '').replace(/[^a-zA-Z0-9._-]/g, '');
     if (!cleanSlug) {

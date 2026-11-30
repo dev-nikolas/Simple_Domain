@@ -13,6 +13,7 @@ import {
 import {
   fetchModelsOverview,
   requestActivateModel,
+  requestDeleteInstalledModel,
   requestDeleteStaging,
   requestWarmupModel,
 } from '../services/modelsApi';
@@ -68,6 +69,20 @@ export function useModels() {
         setActionError(msg);
       } finally {
         setIsSwitching(false);
+      }
+    },
+    [refreshModels]
+  );
+
+  const removeInstalledModel = useCallback(
+    async (modelId: string) => {
+      setActionError(null);
+      try {
+        await requestDeleteInstalledModel(modelId);
+        await refreshModels();
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'No se pudo eliminar el modelo';
+        setActionError(msg);
       }
     },
     [refreshModels]
@@ -131,6 +146,7 @@ export function useModels() {
     cancelActiveJob,
     dismissJobModal,
     selectModel,
+    removeInstalledModel,
     removeStaging,
     warmupActiveModel,
   };

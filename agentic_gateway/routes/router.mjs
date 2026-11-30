@@ -30,6 +30,7 @@ import {
   handleWarmupModel,
   handleGetModelJob,
   handleCancelModelJob,
+  handleDeleteInstalledModel,
   handleDeleteModelSource,
   handleDeleteStaging,
   handleStreamModelJob,
@@ -189,6 +190,11 @@ export function createRouter({
     const stagingDelMatch = pathname.match(/^\/v1\/models\/staging\/([^/]+)$/);
     if (stagingDelMatch && req.method === 'DELETE') {
       return handleDeleteStaging(activeModelsService, stagingDelMatch[1], res);
+    }
+
+    const modelDelMatch = pathname.match(/^\/v1\/models\/(.+)$/);
+    if (modelDelMatch && req.method === 'DELETE') {
+      return handleDeleteInstalledModel(activeModelsService, modelDelMatch[1], res);
     }
 
     const modelSettingsMatch = pathname.match(/^\/v1\/models\/([^/]+)\/settings$/);

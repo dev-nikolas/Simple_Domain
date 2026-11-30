@@ -107,6 +107,7 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         onDownload={modelsManager.startDownload}
         onConvert={modelsManager.startConversion}
         onActivateModel={(id) => modelsManager.selectModel(id, null)}
+        onDeleteInstalledModel={modelsManager.removeInstalledModel}
         onDeleteStaging={modelsManager.removeStaging}
         onCancelJob={modelsManager.cancelActiveJob}
         onDismissJob={modelsManager.dismissJobModal}
