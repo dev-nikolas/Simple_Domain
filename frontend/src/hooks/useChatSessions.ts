@@ -6,13 +6,7 @@
 import { useState, useEffect, useCallback, useTransition, useRef } from 'react';
 import { sessionsApi, ChatSessionSummary, ChatSessionDetail } from '../services/sessionsApi';
 import { Message } from '../types/relic';
-import {
-  saveSessionsBackup,
-  loadSessionsBackup,
-  saveActiveSessionMessages,
-  loadActiveSessionMessages,
-  removeSessionStorage,
-} from '../services/sessionStorage';
+import { saveSessionsBackup, loadSessionsBackup, saveActiveSessionMessages } from '../services/sessionStorage';
 import {
   DEFAULT_PROMPT,
   createSessionRecord,
@@ -20,6 +14,11 @@ import {
   renameSessionRecord,
   reconcileOfflineSessions,
 } from '../services/sessionActions';
+import {
+  buildUpdatedSessionDetail,
+  loadSessionDetailWithFallback,
+  updateSessionsListWithCount,
+} from './chatSessionHelpers';
 
 export const DEFAULT_SYSTEM_PROMPT = DEFAULT_PROMPT;
 
@@ -60,59 +59,32 @@ export function useChatSessions() {
 
   const fetchSessionDetail = useCallback(async (id: string, currentList?: ChatSessionSummary[]) => {
     const seq = ++fetchSeqRef.current;
-    const cached = loadActiveSessionMessages(id);
-    const listToSearch = currentList || sessionsRef.current;
-    const fallbackTitle = listToSearch.find((s) => s.id === id)?.title || 'Nueva Conversación';
-    const fallbackMsgs = cached.length > 0 ? cached : [];
+    setIsLoading(true);
+    const outcome = await loadSessionDetailWithFallback(id, currentList || sessionsRef.current, isOfflineRef.current);
+    if (seq !== fetchSeqRef.current) return;
 
-    if (isOfflineRef.current) {
-      const localDetail = { id, title: fallbackTitle, messages: fallbackMsgs, updatedAt: Date.now() };
-      activeSessionRef.current = localDetail;
-      setActiveSession(localDetail);
+    if (outcome.kind === 'not_found') {
+      setSessions((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        saveSessionsBackup(next);
+        return next;
+      });
+      setActiveSessionIdState(null);
+      activeSessionRef.current = null;
+      setActiveSession(null);
       setIsLoading(false);
+      try {
+        window.history.replaceState({}, '', '/new');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      } catch {}
       return;
     }
-    try {
-      setIsLoading(true);
-      const detail = await sessionsApi.get(id);
-      if (seq !== fetchSeqRef.current) return;
-      const mergedMessages = detail.messages && detail.messages.length > 1
-        ? detail.messages
-        : (cached.length > (detail.messages?.length || 0) ? cached : (detail.messages || fallbackMsgs));
-      const finalDetail = { ...detail, messages: mergedMessages };
-      activeSessionRef.current = finalDetail;
-      setActiveSession(finalDetail);
-      saveActiveSessionMessages(id, mergedMessages);
-      setIsGatewayOffline(false);
-      isOfflineRef.current = false;
-    } catch (err: any) {
-      if (seq !== fetchSeqRef.current) return;
-      if (err?.status === 404) {
-        removeSessionStorage(id);
-        setSessions((prev) => {
-          const next = prev.filter((s) => s.id !== id);
-          saveSessionsBackup(next);
-          return next;
-        });
-        setActiveSessionIdState(null);
-        activeSessionRef.current = null;
-        setActiveSession(null);
-        try {
-          window.history.replaceState({}, '', '/new');
-          window.dispatchEvent(new PopStateEvent('popstate'));
-        } catch {}
-        return;
-      }
-      setIsGatewayOffline(true);
-      isOfflineRef.current = true;
-      const fallbackDetail = { id, title: fallbackTitle, messages: fallbackMsgs, updatedAt: Date.now() };
-      activeSessionRef.current = fallbackDetail;
-      setActiveSession(fallbackDetail);
-    } finally {
-      if (seq === fetchSeqRef.current) {
-        setIsLoading(false);
-      }
-    }
+
+    activeSessionRef.current = outcome.detail;
+    setActiveSession(outcome.detail);
+    setIsGatewayOffline(outcome.offline);
+    isOfflineRef.current = outcome.offline;
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -122,9 +94,8 @@ export function useChatSessions() {
       const list = await fetchSessions();
       const match = window.location.pathname.match(/^\/c\/([^/]+)$/);
       if (match) {
-        const targetId = match[1];
-        setActiveSessionIdState(targetId);
-        await fetchSessionDetail(targetId, list);
+        setActiveSessionIdState(match[1]);
+        await fetchSessionDetail(match[1], list);
       } else {
         setActiveSessionIdState(null);
         activeSessionRef.current = null;
@@ -174,52 +145,26 @@ export function useChatSessions() {
 
   const updateActiveSessionMessages = useCallback((newMessages: Message[], targetId?: string) => {
     const sessionId = targetId || activeSessionRef.current?.id || activeSessionId;
-    if (sessionId) {
-      saveActiveSessionMessages(sessionId, newMessages);
-    }
+    if (sessionId) saveActiveSessionMessages(sessionId, newMessages);
     if (!targetId || activeSessionRef.current?.id === targetId) {
       setActiveSession((prev) => {
-        const base = prev || (sessionId ? { id: sessionId, title: 'Nueva Conversación', messages: [], updatedAt: Date.now() } : null);
-        if (!base) return null;
-        let title = base.title;
-        if (title === 'Nueva Conversación') {
-          const firstUser = newMessages.find((m) => m.role === 'user');
-          if (firstUser?.content.trim()) {
-            const clean = firstUser.content.trim().replace(/\n+/g, ' ');
-            title = clean.length > 36 ? clean.substring(0, 36) + '...' : clean;
-          }
-        }
-        const updated = { ...base, title, messages: newMessages, updatedAt: Date.now() };
+        const updated = buildUpdatedSessionDetail(prev, sessionId, newMessages);
         activeSessionRef.current = updated;
         return updated;
       });
     }
-    if (sessionId) {
-      setSessions((prev) => {
-        const updated = prev.map((s) => (
-          s.id === sessionId
-            ? { ...s, messageCount: newMessages.filter((m) => m.role !== 'system').length, updatedAt: Date.now() }
-            : s
-        ));
-        saveSessionsBackup(updated);
-        return updated;
-      });
-    }
+    if (sessionId) setSessions((prev) => updateSessionsListWithCount(prev, sessionId, newMessages));
   }, [activeSessionId]);
 
   const setActiveSessionId = useCallback((id: string | null) => {
     startTransition(() => setActiveSessionIdState(id));
     if (id) {
-      if (activeSessionRef.current?.id !== id) {
-        fetchSessionDetail(id);
-      }
+      if (activeSessionRef.current?.id !== id) fetchSessionDetail(id);
     } else {
       activeSessionRef.current = null;
       setActiveSession(null);
     }
   }, [fetchSessionDetail]);
-
-  const getActiveMessages = useCallback(() => activeSessionRef.current?.messages || [], []);
 
   return {
     sessions: sessions.filter((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase())),
@@ -228,7 +173,7 @@ export function useChatSessions() {
     setActiveSessionId,
     activeSession,
     activeMessages: activeSession?.messages || [],
-    getActiveMessages,
+    getActiveMessages: useCallback(() => activeSessionRef.current?.messages || [], []),
     isLoading,
     isGatewayOffline,
     error: isGatewayOffline ? 'Gateway desconectado' : null,

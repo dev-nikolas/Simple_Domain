@@ -8,19 +8,19 @@
     "net11.0": []
   },
   "packageFolders": {
-    "C:\\Users\\Nicolas Pachon\\.nuget\\packages\\": {}
+    "C:\\Users\\Uniminuto\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Nicolas Pachon\\Desktop\\Seis Ojos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
+      "projectUniqueName": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\ControlPlane.csproj",
       "projectName": "ControlPlane",
-      "projectPath": "C:\\Users\\Nicolas Pachon\\Desktop\\Seis Ojos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
-      "packagesPath": "C:\\Users\\Nicolas Pachon\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Nicolas Pachon\\Desktop\\Seis Ojos\\Simple_Domain\\control_plane\\obj\\",
+      "projectPath": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\ControlPlane.csproj",
+      "packagesPath": "C:\\Users\\Uniminuto\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Nicolas Pachon\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\Uniminuto\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net11.0"
@@ -70,7 +70,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "C:\\Users\\Uniminuto\\AppData\\Local\\Microsoft\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.AspNetCore": "(,11.0.32767]",
           "Microsoft.AspNetCore.Antiforgery": "(,11.0.32767]",
