@@ -1,125 +1,32 @@
-export type UserRole = 'admin' | 'analyst' | 'user';
-export type PlanId = 'none' | 'pro' | 'enterprise';
+import {
+  AnalyticsSummary,
+  AuthResponse,
+  AvailableModelsResponse,
+  ControlPlaneUser,
+  DesktopReleaseInfo,
+  HfSearchItem,
+  ModelsPolicy,
+  PlanId,
+  PlanInfo,
+} from './controlPlaneTypes';
+import {
+  USER_KEY,
+  clearSession,
+  getControlPlaneUrl,
+  getStoredToken,
+  getStoredUser,
+  parseJwtPayload,
+  saveSession,
+} from './controlPlaneAuth';
 
-export interface DesktopReleaseInfo {
-  tag: string;
-  windowsUrl: string;
-  linuxUrl: string;
-}
-
-export interface ControlPlaneUser {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  activeAccount: boolean;
-  plan?: PlanId;
-  createdAt?: string;
-  lastSeenAt?: string;
-}
-
-export interface PlanInfo {
-  id: PlanId;
-  name: string;
-  price: string;
-  period?: string;
-  description?: string;
-  features: string[];
-  highlighted?: boolean;
-  badge?: string;
-}
-
-export interface AuthResponse {
-  token: string;
-  user: ControlPlaneUser;
-}
-
-export interface ModelsPolicy {
-  enabledModels: string[];
-  globalRecommended: string[];
-  recommendedByUser: Record<string, string[]>;
-}
-
-export interface AvailableModelsResponse {
-  enabledModels: string[];
-  recommended: string[];
-}
-
-export interface HfSearchItem {
-  id: string;
-  downloads?: number;
-  likes?: number;
-  recommendedQuant?: string;
-  reason?: string;
-}
-
-export interface UserUsageSummary {
-  userId: string;
-  email?: string;
-  name?: string;
-  role?: UserRole;
-  activeAccount: boolean;
-  promptTokens: number;
-  completionTokens: number;
-  totalTokens: number;
-  requestsCount: number;
-  avgTokPerSec: number;
-  avgLatencyMs: number;
-}
-
-export interface AnalyticsSummary {
-  totalPromptTokens?: number;
-  totalCompletionTokens?: number;
-  totalTokens?: number;
-  totalRequests?: number;
-  avgTokPerSec?: number;
-  avgLatencyMs?: number;
-  activeUsersCount?: number;
-  perUserUsage?: UserUsageSummary[];
-  myUsage?: UserUsageSummary;
-}
-
-const TOKEN_KEY = 'sd_cp_token';
-const USER_KEY = 'sd_cp_user';
-
-export const getControlPlaneUrl = (): string => {
-  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_CONTROL_PLANE_URL;
-  return (envUrl && envUrl.trim()) || 'http://127.0.0.1:4100';
-};
-
-export const getStoredToken = (): string | null => {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-export const getStoredUser = (): ControlPlaneUser | null => {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as ControlPlaneUser) : null;
-  } catch {
-    return null;
-  }
-};
-
-export const saveSession = (token: string, user: ControlPlaneUser): void => {
-  try {
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-export const clearSession = (): void => {
-  try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-  } catch {
-    // ignore storage errors
-  }
+export * from './controlPlaneTypes';
+export {
+  clearSession,
+  getControlPlaneUrl,
+  getStoredToken,
+  getStoredUser,
+  parseJwtPayload,
+  saveSession,
 };
 
 async function cpFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -127,6 +34,8 @@ async function cpFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    Pragma: 'no-cache',
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) {
@@ -135,6 +44,7 @@ async function cpFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`${baseUrl}${path}`, {
     ...options,
+    cache: 'no-store',
     headers,
   });
 
@@ -181,17 +91,19 @@ export const controlPlaneService = {
   },
 
   async getAdminUsers(): Promise<ControlPlaneUser[]> {
-    return cpFetch<ControlPlaneUser[]>('/api/admin/users');
+    const data = await cpFetch<ControlPlaneUser[] | { users: ControlPlaneUser[] }>('/api/admin/users');
+    return Array.isArray(data) ? data : data.users ?? [];
   },
 
   async updateAdminUser(
     id: string,
     patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role'>>
   ): Promise<ControlPlaneUser> {
-    return cpFetch<ControlPlaneUser>(`/api/admin/users/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    });
+    const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
+      `/api/admin/users/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    );
+    return 'user' in data ? data.user : data;
   },
 
   async getModelsPolicy(): Promise<ModelsPolicy> {

@@ -1,0 +1,5 @@
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\live\ControlPlane.exe
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\live\ControlPlane.dll
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\live\ControlPlane.deps.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\live\ControlPlane.runtimeconfig.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\live\ControlPlane.pdb

@@ -13,6 +13,9 @@ public sealed class ModelsService
 
     public ServiceResult GetAvailable(User caller)
     {
+        if (!caller.ActiveAccount && !string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            return new ServiceResult(403, new { error = "Account is inactive." });
+
         var policy = _policies.Get();
         if (string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
         {

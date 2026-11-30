@@ -67,3 +67,44 @@ C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify
 C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.dll
 C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.pdb
 C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\data\audit_log.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.runtime.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.endpoints.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.exe
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.deps.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.dev.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.dll
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.pdb
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.public.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.private.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rpswa.dswa.cache.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfoInputs.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfo.cs
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.csproj.CoreCompileInputs.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.sourcelink.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjimswa.dswa.cache.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmrazor.dswa.cache.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmcshtml.dswa.cache.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\jsmodules\jsmodules.build.manifest.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\scopedcss.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\bundle\ControlPlane.styles.css
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.development.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.endpoints.json
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\swae.build.ex.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.dll
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\refint\ControlPlane.dll
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.pdb
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.genruntimeconfig.cache
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ref\ControlPlane.dll
+C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlP.16C3F2A3.Up2Date

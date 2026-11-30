@@ -1,0 +1,152 @@
+/**
+ * Simple Domain — Vista Principal /models (RELIC Models Hub)
+ * Segmentada en 4 pestañas estrictas para evitar el muro vertical y saturación visual:
+ * [Instalados | Recomendados | Explorador & Conversión | Telemetría & Consumo]
+ */
+
+import React, { useState } from 'react';
+import { AlertCircle } from 'lucide-react';
+import {
+  InstalledRelicModel,
+  ModelJobSnapshot,
+  RecommendedModelItem,
+  StagingModelItem,
+} from '../../types/models';
+import { UserRole } from '../../services/controlPlaneService';
+import {
+  ModelsHubHeader,
+  ModelsHubTabBar,
+  ModelsTab,
+} from './sections/ModelsHubHeaderSection';
+import { ModelsHubTabsContent } from './sections/ModelsHubTabsContent';
+
+interface ModelsHubViewProps {
+  userRole?: UserRole;
+  onBackToChat: () => void;
+  installed: InstalledRelicModel[];
+  staging: StagingModelItem[];
+  recommended: RecommendedModelItem[];
+  activeModel: InstalledRelicModel | null;
+  activeModelId: string | null;
+  activeDraftModelId: string | null;
+  engineOnline: boolean;
+  engineWarmedUp?: boolean;
+  freeDiskGB: number | null;
+  isLoading: boolean;
+  isSwitching: boolean;
+  isWarmingUp?: boolean;
+  activeJob: ModelJobSnapshot | null;
+  actionError: string | null;
+  onClearError: () => void;
+  onRefresh: () => void;
+  onWarmup?: () => void;
+  onDownload: (source: string) => void;
+  onConvert: (params: {
+    stagingId?: string;
+    targetPath?: string;
+    quant: 'q4_0_4x4' | 'int8_row';
+    fwht: boolean;
+    removeStagingAfter?: boolean;
+    autoWarmup?: boolean;
+  }) => void;
+  onActivateModel: (modelId: string) => void;
+  onDeleteStaging: (stagingId: string) => void;
+  onCancelJob: () => void;
+  onDismissJob: () => void;
+}
+
+export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
+  userRole = 'admin',
+  onBackToChat,
+  installed,
+  staging,
+  recommended,
+  activeModel,
+  activeModelId,
+  activeDraftModelId,
+  engineOnline,
+  engineWarmedUp = false,
+  freeDiskGB,
+  isLoading,
+  isSwitching,
+  isWarmingUp = false,
+  activeJob,
+  actionError,
+  onClearError,
+  onRefresh,
+  onWarmup,
+  onDownload,
+  onConvert,
+  onActivateModel,
+  onDeleteStaging,
+  onCancelJob,
+}) => {
+  const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
+  const isJobRunning = activeJob?.status === 'running';
+
+  return (
+    <main className="flex-1 overflow-y-auto bg-[#050508] p-3 sm:p-8 font-mono pb-20 sm:pb-8">
+      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
+        <ModelsHubHeader
+          onBackToChat={onBackToChat}
+          activeModel={activeModel}
+          engineOnline={engineOnline}
+          engineWarmedUp={engineWarmedUp}
+          freeDiskGB={freeDiskGB}
+          isLoading={isLoading}
+          onRefresh={onRefresh}
+        />
+
+        <ModelsHubTabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          installedCount={installed.length}
+          recommendedCount={recommended.length}
+          staging={staging}
+          userRole={userRole}
+        />
+
+        {actionError && (
+          <div className="p-3.5 rounded-xl bg-red-950/50 border border-cyber-red flex items-center justify-between gap-3 text-xs text-red-200">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-cyber-red shrink-0" />
+              <span className="select-text">{actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClearError}
+              className="px-2 py-1 rounded bg-black/40 hover:bg-black/60 text-gray-200 cursor-pointer"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
+
+        <ModelsHubTabsContent
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          userRole={userRole}
+          installed={installed}
+          staging={staging}
+          recommended={recommended}
+          activeModelId={activeModelId}
+          activeDraftModelId={activeDraftModelId}
+          engineOnline={engineOnline}
+          engineWarmedUp={engineWarmedUp}
+          isSwitching={isSwitching}
+          isWarmingUp={isWarmingUp}
+          activeJob={activeJob}
+          isJobRunning={Boolean(isJobRunning)}
+          onWarmup={onWarmup}
+          onDownload={onDownload}
+          onConvert={onConvert}
+          onActivateModel={onActivateModel}
+          onDeleteStaging={onDeleteStaging}
+          onCancelJob={onCancelJob}
+        />
+      </div>
+    </main>
+  );
+};
+
+export default ModelsHubView;

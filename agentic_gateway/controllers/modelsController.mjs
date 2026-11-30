@@ -54,7 +54,7 @@ export function handleBrowseModels(modelsService, parsedUrl, res) {
           title: 'No se pudo listar el directorio',
           explanation: err.message,
           recoveryAction: { type: 'open_browser', label: 'Volver a la raíz models/' },
-          technicalDetails: err.stack || err.message,
+          technicalDetails: err.message,
         },
       });
     });
@@ -74,7 +74,7 @@ export function handleAnalyzeModelTarget(modelsService, req, res) {
           title: 'Error analizando el destino',
           explanation: err.message,
           recoveryAction: { type: 'open_browser', label: 'Seleccionar otra carpeta' },
-          technicalDetails: err.stack || err.message,
+          technicalDetails: err.message,
         },
       });
     }

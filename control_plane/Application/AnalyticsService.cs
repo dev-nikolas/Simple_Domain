@@ -22,6 +22,9 @@ public sealed class AnalyticsService
         double latencyMs,
         double tokPerSec)
     {
+        if (!caller.ActiveAccount && !string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            return new ServiceResult(403, new { error = "Account is inactive." });
+
         if (string.IsNullOrWhiteSpace(modelId))
             return new ServiceResult(400, new { error = "modelId is required." });
 
@@ -46,6 +49,9 @@ public sealed class AnalyticsService
 
     public ServiceResult GetSummary(User caller)
     {
+        if (!caller.ActiveAccount && !string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
+            return new ServiceResult(403, new { error = "Account is inactive." });
+
         var events = _usage.GetAll();
         var isPrivileged = string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase)
             || string.Equals(caller.Role, "analyst", StringComparison.OrdinalIgnoreCase);

@@ -16,7 +16,7 @@ import {
   handleCreateMemory,
   handleDeleteMemory,
 } from '../controllers/memoryController.mjs';
-import { handleListTools, handleExecuteTool } from '../controllers/toolController.mjs';
+import { handleExecuteTool } from '../controllers/toolController.mjs';
 import { resolveShellApproval } from '../tools/shellExecutor.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleChatCompletion } from '../controllers/chatController.mjs';
@@ -65,6 +65,7 @@ export function createRouter({
       relicEngineBaseUrl: (relicEngineUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '').split('/v1')[0],
       slotPersistence,
     });
+  const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
 
   return async (req, res) => {
     setCorsHeaders(res);
@@ -114,7 +115,8 @@ export function createRouter({
 
     // 4. Herramientas MCP
     if (pathname === '/v1/tools' && req.method === 'GET') {
-      return handleListTools(allTools, res);
+      const normalizedTools = (allTools || []).map((t) => (t && t.function ? t.function : t));
+      return sendJson(res, 200, { tools: normalizedTools });
     }
     if (pathname === '/v1/tools/execute' && req.method === 'POST') {
       return handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir });
@@ -203,7 +205,6 @@ export function createRouter({
         }
       });
     }
-    const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
     if (pathname === '/v1/cartridges' && req.method === 'GET') {
       return handleListCartridges(activeCartridgeService, res);
     }
