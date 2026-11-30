@@ -50,6 +50,7 @@ interface ModelsHubViewProps {
     autoWarmup?: boolean;
   }) => void;
   onActivateModel: (modelId: string) => void;
+  onDeleteInstalledModel?: (modelId: string) => void;
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
   onDismissJob?: () => void;
@@ -78,6 +79,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   onDownload,
   onConvert,
   onActivateModel,
+  onDeleteInstalledModel,
   onDeleteStaging,
   onCancelJob,
 }) => {
@@ -141,6 +143,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           onDownload={onDownload}
           onConvert={onConvert}
           onActivateModel={onActivateModel}
+          onDeleteInstalledModel={onDeleteInstalledModel}
           onDeleteStaging={onDeleteStaging}
           onCancelJob={onCancelJob}
         />

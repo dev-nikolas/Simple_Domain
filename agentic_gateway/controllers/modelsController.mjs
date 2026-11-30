@@ -179,6 +179,16 @@ export function handleUpdateModelSettings(modelsService, slug, req, res) {
   });
 }
 
+export async function handleDeleteInstalledModel(modelsService, rawModelId, res) {
+  try {
+    const modelId = decodeURIComponent(rawModelId || '');
+    const out = await modelsService.deleteInstalledModel(modelId);
+    sendJson(res, 200, out);
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
 export async function handleDeleteModelSource(modelsService, modelId, res) {
   try {
     const out = await modelsService.deleteModelSource(modelId);

@@ -40,6 +40,7 @@ interface ModelsHubTabsContentProps {
     autoWarmup?: boolean;
   }) => void;
   onActivateModel: (modelId: string) => void;
+  onDeleteInstalledModel?: (modelId: string) => void;
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
 }
@@ -63,6 +64,7 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   onDownload,
   onConvert,
   onActivateModel,
+  onDeleteInstalledModel,
   onDeleteStaging,
   onCancelJob,
 }) => (
@@ -81,6 +83,7 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           activeDraftModelId={activeDraftModelId}
           isSwitching={isSwitching}
           onActivate={onActivateModel}
+          onDeleteModel={onDeleteInstalledModel}
         />
       </div>
     )}
@@ -93,9 +96,11 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
         <RecommendedModelsGrid
           items={recommended}
           isBusy={isJobRunning}
+          activeModelId={activeModelId}
           activeJob={activeJob}
           onCancelJob={onCancelJob}
           onDownload={onDownload}
+          onActivateModel={onActivateModel}
           onQuickConvert={(rec, autoWarmup = true) => {
             if (rec.stagingId) {
               onConvert({

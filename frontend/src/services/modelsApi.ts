@@ -94,6 +94,13 @@ export async function requestCancelModelJob(jobId: string): Promise<ModelJobSnap
   return out.job;
 }
 
+export async function requestDeleteInstalledModel(modelId: string): Promise<{ deleted: string; slug: string }> {
+  const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(modelId)}`), {
+    method: 'DELETE',
+  });
+  return parseApiJson<{ deleted: string; slug: string }>(res);
+}
+
 export async function requestDeleteModelSource(modelId: string): Promise<void> {
   const res = await fetch(buildApiUrl(`/v1/models/${encodeURIComponent(modelId)}/source`), {
     method: 'DELETE',

@@ -403,5 +403,16 @@ test('Layout models/<slug>/source y poda: conserva BF16, borra Q4/Q6/Q8 y .part'
   const exists = await fsp.stat(source).catch(() => null);
   assert.equal(exists, null);
 
+  // Probar eliminación de modelo instalado con deleteInstalledModel y protección del activo
+  const relicFolder = path.join(modelsDir, 'dummy_model');
+  await fsp.mkdir(relicFolder, { recursive: true });
+  const relicFile = path.join(relicFolder, 'dummy_model.relic');
+  await fsp.writeFile(relicFile, buildMockRelicBuffer());
+
+  const installedBefore = await svc.deleteInstalledModel('dummy_model');
+  assert.equal(installedBefore.slug, 'dummy_model');
+  const relicExists = await fsp.stat(relicFile).catch(() => null);
+  assert.equal(relicExists, null);
+
   await fsp.rm(tmp, { recursive: true, force: true });
 });
