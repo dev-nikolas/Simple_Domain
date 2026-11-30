@@ -19,8 +19,14 @@ export async function detectGitLfsPointer(filePath) {
   }
 }
 
-export async function inspectStagingFolder(folderPath) {
-  const slug = path.basename(folderPath);
+/** Ruta canónica de las fuentes descargadas de un modelo: models/<slug>/source */
+export function sourceDirForModel(modelsRootDir, slug) {
+  return path.join(modelsRootDir, String(slug), 'source');
+}
+
+export async function inspectStagingFolder(folderPath, slugHint = null) {
+  const base = path.basename(folderPath);
+  const slug = slugHint || (base.toLowerCase() === 'source' ? path.basename(path.dirname(folderPath)) : base);
   let entries = [];
   try {
     entries = await fs.readdir(folderPath, { withFileTypes: true });
@@ -147,20 +153,76 @@ export async function inspectStagingFolder(folderPath) {
   };
 }
 
-export async function scanAllStagingFolders(stagingRootDir) {
+/**
+ * Escanea models/<slug>/source/ de cada modelo instalado. La fuente vive junto
+ * al .relic resultante, así que ya no existe una carpeta global "staging".
+ */
+export async function scanAllSourceFolders(modelsRootDir) {
   let entries = [];
   try {
-    entries = await fs.readdir(stagingRootDir, { withFileTypes: true });
+    entries = await fs.readdir(modelsRootDir, { withFileTypes: true });
   } catch (err) {
-    if (err.code !== 'ENOENT') console.warn('[stagingInspector] Error listando staging:', err.message);
+    if (err.code !== 'ENOENT') console.warn('[stagingInspector] Error listando modelos:', err.message);
     return [];
   }
 
   const items = [];
   for (const e of entries) {
     if (!e.isDirectory() || e.name.startsWith('.')) continue;
-    const item = await inspectStagingFolder(path.join(stagingRootDir, e.name));
+    if (e.name === 'staging' || e.name === 'cartridges') continue;
+    const item = await inspectStagingFolder(path.join(modelsRootDir, e.name, 'source'), e.name);
     if (item) items.push(item);
   }
   return items;
 }
+
+/** Alias retrocompatible: antes recibía models/staging, ahora models/. */
+export const scanAllStagingFolders = scanAllSourceFolders;
+
+const PREFERRED_SOURCE_RE = /(?:^|[._-])(bf16|f16|fp16)(?:[._-]|$)/i;
+
+/**
+ * Deja una sola fuente de pesos: prefiere BF16/F16 (máxima fidelidad para
+ * reconvertir) y si no hay, conserva el archivo más grande. Borra las
+ * cuantizaciones alternativas y fragmentos .part.
+ */
+export async function pruneAlternateSources(sourceDir) {
+  let entries = [];
+  try {
+    entries = await fs.readdir(sourceDir, { withFileTypes: true });
+  } catch {
+    return { kept: null, removed: [] };
+  }
+
+  const ggufs = entries.filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.gguf'));
+  const removed = [];
+
+  for (const e of entries) {
+    if (e.isFile() && e.name.toLowerCase().endsWith('.part')) {
+      await fs.rm(path.join(sourceDir, e.name), { force: true });
+      removed.push(e.name);
+    }
+  }
+
+  if (ggufs.length <= 1) {
+    return { kept: ggufs[0]?.name || null, removed };
+  }
+
+  let keep = ggufs.find((e) => PREFERRED_SOURCE_RE.test(e.name)) || null;
+  if (!keep) {
+    let bestSize = -1;
+    for (const e of ggufs) {
+      const st = await fs.stat(path.join(sourceDir, e.name));
+      if (st.size > bestSize) { bestSize = st.size; keep = e; }
+    }
+  }
+
+  for (const e of ggufs) {
+    if (keep && e.name === keep.name) continue;
+    await fs.rm(path.join(sourceDir, e.name), { force: true });
+    removed.push(e.name);
+  }
+
+  return { kept: keep?.name || null, removed };
+}
+

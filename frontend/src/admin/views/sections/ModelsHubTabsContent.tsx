@@ -127,7 +127,12 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           onResumeDownload={onDownload}
           onDeleteStaging={onDeleteStaging}
         />
-        <CustomModelSourceForm isBusy={isJobRunning} onSubmitSource={onDownload} />
+        <CustomModelSourceForm
+          isBusy={isJobRunning}
+          onSubmitSource={onDownload}
+          activeJob={activeJob}
+          onCancelJob={onCancelJob}
+        />
         <ModelFilesBrowser
           isBusy={isJobRunning}
           onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}

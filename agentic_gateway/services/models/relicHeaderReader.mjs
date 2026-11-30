@@ -151,7 +151,7 @@ export async function scanInstalledRelicModels(modelsDir, relicProjectRoot, writ
     }
 
     for (const entry of entries) {
-      if (entry.name === 'staging' || entry.name.startsWith('.')) continue;
+      if (entry.name === 'staging' || entry.name === 'source' || entry.name === 'cartridges' || entry.name.startsWith('.')) continue;
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         await walk(abs, depth + 1);

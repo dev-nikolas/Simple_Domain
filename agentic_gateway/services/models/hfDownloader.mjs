@@ -297,7 +297,7 @@ export async function downloadModelToStaging({
     stage: 'downloaded',
     bytesDownloaded: totalBytes,
     totalBytes,
-    detail: `Paso 1 completado: ${repoId} descargado en models/staging/. Listo para convertir a .relic.`,
+    detail: `Paso 1 completado: ${repoId} descargado en la carpeta source/ del modelo. Listo para convertir a .relic.`,
   });
 
   return { repoId, totalBytes, filesCount: plan.length };

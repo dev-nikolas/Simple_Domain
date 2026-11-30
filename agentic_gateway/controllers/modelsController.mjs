@@ -86,11 +86,12 @@ export function handleStartModelConversion(modelsService, req, res) {
     if (!body) return;
     try {
       const job = await modelsService.startConversion({
+        modelId: body.modelId || body.stagingId,
         stagingId: body.stagingId,
         targetPath: body.targetPath || null,
         quant: body.quant || 'q4_0_4x4',
         fwht: body.fwht !== undefined ? Boolean(body.fwht) : true,
-        removeStagingAfter: body.removeStagingAfter !== undefined ? Boolean(body.removeStagingAfter) : true,
+        removeStagingAfter: body.removeStagingAfter !== undefined ? Boolean(body.removeStagingAfter) : false,
         autoWarmup: Boolean(body.autoWarmup),
       });
       sendJson(res, 202, { job });
@@ -178,13 +179,17 @@ export function handleUpdateModelSettings(modelsService, slug, req, res) {
   });
 }
 
-export async function handleDeleteStaging(modelsService, stagingId, res) {
+export async function handleDeleteModelSource(modelsService, modelId, res) {
   try {
-    const out = await modelsService.deleteStaging(stagingId);
+    const out = await modelsService.deleteModelSource(modelId);
     sendJson(res, 200, out);
   } catch (err) {
     sendError(res, err.httpStatus || 400, err.message);
   }
+}
+
+export async function handleDeleteStaging(modelsService, stagingId, res) {
+  return handleDeleteModelSource(modelsService, stagingId, res);
 }
 
 export function handleStreamModelJob(modelsService, jobId, req, res) {

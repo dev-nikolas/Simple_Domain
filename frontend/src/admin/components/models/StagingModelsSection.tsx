@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Bandeja Paso 2: Modelos Descargados en models/staging/ Listos para Conversión
+ * Simple Domain — Bandeja Paso 2: Fuentes Descargadas en models/<slug>/source/ Listas para Conversión
  */
 
 import React, { useState } from 'react';
@@ -45,7 +45,7 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
           <span>Paso 2 · Bandeja de Conversión a .relic ({staging.length})</span>
         </h2>
         <p className="text-xs text-gray-400">
-          Modelos descargados localmente en <code>models/staging/</code>. Configura la cuantización e inicia la conversión hacia <code>models/</code>.
+          Fuentes de modelos descargadas en <code>models/&lt;id&gt;/source/</code>. Configura la cuantización e inicia la conversión hacia <code>models/&lt;id&gt;/</code>.
         </p>
       </div>
 

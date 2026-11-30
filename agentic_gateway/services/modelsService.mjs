@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { RECOMMENDED_MODELS, slugifyModelSource } from './models/recommendedCatalog.mjs';
 import { scanInstalledRelicModels } from './models/relicHeaderReader.mjs';
-import { inspectStagingFolder, scanAllStagingFolders } from './models/stagingInspector.mjs';
+import { inspectStagingFolder, scanAllSourceFolders, pruneAlternateSources, sourceDirForModel } from './models/stagingInspector.mjs';
 import { downloadModelToStaging } from './models/hfDownloader.mjs';
 import { runRelicConversionSubprocess } from './models/conversionRunner.mjs';
 import { analyzeModelTarget, browseModelsDirectory, resolveSafeModelsPath } from './models/fileBrowser.mjs';
@@ -31,7 +31,6 @@ export class ModelsService {
       relicProjectRoot || process.env.RELIC_PROJECT_ROOT || path.resolve(__dirname, '..', '..', '..', 'RELIC-project')
     );
     this.modelsDir = path.resolve(modelsDir || process.env.RELIC_MODELS_DIR || path.join(this.relicProjectRoot, 'models'));
-    this.stagingRoot = path.join(this.modelsDir, 'staging');
     this.exportScriptPath = path.join(this.relicProjectRoot, 'tools', 'export_base_and_golden.py');
 
     this.slotPersistence = slotPersistence;
@@ -47,7 +46,6 @@ export class ModelsService {
   }
 
   async ensureDirectories() {
-    await fsp.mkdir(this.stagingRoot, { recursive: true });
     await fsp.mkdir(this.modelsDir, { recursive: true });
   }
 
@@ -76,7 +74,7 @@ export class ModelsService {
     await this.ensureDirectories();
     const [installed, staging, registry, engine, freeDiskBytes] = await Promise.all([
       scanInstalledRelicModels(this.modelsDir, this.relicProjectRoot, this.writingPaths),
-      scanAllStagingFolders(this.stagingRoot),
+      scanAllSourceFolders(this.modelsDir),
       this.registryStore.readRegistry(),
       this.engineClient.queryModels(),
       this.getFreeDiskBytes(),
@@ -127,7 +125,7 @@ export class ModelsService {
   async startDownload(source) {
     await this.ensureDirectories();
     const slug = slugifyModelSource(source);
-    const stagingDir = path.join(this.stagingRoot, slug);
+    const stagingDir = sourceDirForModel(this.modelsDir, slug);
 
     const existing = this.jobManager.findRunningDownload(slug);
     if (existing) return this.jobManager.serialize(existing);
@@ -152,7 +150,7 @@ export class ModelsService {
           status: 'completed',
           pct: 100,
           stage: 'ready_to_convert',
-          detail: 'Descarga completada en models/staging/. Listo para convertir a .relic.',
+          detail: `Descarga completada en models/${slug}/source/. Listo para convertir a .relic.`,
           result: { stagingId: slug, ...res, staging: inspected },
         });
       } catch (err) {
@@ -166,7 +164,7 @@ export class ModelsService {
             title: isCancelled ? 'Descarga pausada' : 'Error en la descarga del modelo',
             message: err.message,
             hint: isCancelled
-              ? 'Los fragmentos .part se conservaron en models/staging/. Pulsa Reanudar cuando quieras continuar.'
+              ? 'Los fragmentos .part se conservaron en la carpeta source/ del modelo. Pulsa Reanudar cuando quieras continuar.'
               : 'Verifica tu conexión a internet, el espacio libre en disco o el nombre del repositorio.',
           },
         });
@@ -187,7 +185,7 @@ export class ModelsService {
     return analyzeModelTarget(this.modelsDir, targetPath, { statfsFn: this.statfsFn });
   }
 
-  async startConversion({ stagingId, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = true, autoWarmup = false }) {
+  async startConversion({ modelId = null, stagingId = null, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = false, autoWarmup = false }) {
     const running = this.jobManager.getRunningConversion();
     if (running) {
       const busyErr = new Error(
@@ -202,10 +200,16 @@ export class ModelsService {
     let cleanSlug = '';
     let stagingInfo = null;
 
+    const effectiveId = modelId || stagingId;
+
     if (targetPath) {
       const resolved = await resolveSafeModelsPath(this.modelsDir, targetPath);
-      sourceDir = resolved.canonTarget;
-      cleanSlug = slugifyModelSource(path.basename(sourceDir).replace(/\.(gguf|relic)$/i, ''));
+      const targetStat = await fsp.stat(resolved.canonTarget).catch(() => null);
+      sourceDir = targetStat?.isDirectory() ? resolved.canonTarget : path.dirname(resolved.canonTarget);
+      const baseName = path.basename(sourceDir).toLowerCase();
+      cleanSlug = baseName === 'source'
+        ? path.basename(path.dirname(sourceDir))
+        : slugifyModelSource(path.basename(sourceDir).replace(/\.(gguf|relic)$/i, ''));
       const analyzed = await analyzeModelTarget(this.modelsDir, targetPath, { statfsFn: this.statfsFn });
       if (!analyzed.ok) {
         const err = new Error(analyzed.error?.explanation || 'El objetivo seleccionado no es convertible.');
@@ -215,18 +219,18 @@ export class ModelsService {
       }
       stagingInfo = { totalBytes: analyzed.totalBytes, sourceRepo: targetPath, displayName: cleanSlug };
     } else {
-      cleanSlug = String(stagingId || '').replace(/[^a-zA-Z0-9._-]/g, '');
+      cleanSlug = String(effectiveId || '').replace(/[^a-zA-Z0-9._-]/g, '');
       if (!cleanSlug) {
-        const err = new Error('stagingId o targetPath inválido.');
-        err.code = 'ERR_INVALID_STAGING_ID';
+        const err = new Error('modelId, stagingId o targetPath requerido para convertir.');
+        err.code = 'ERR_INVALID_MODEL_ID';
         err.httpStatus = 400;
         throw err;
       }
-      sourceDir = path.join(this.stagingRoot, cleanSlug);
-      stagingInfo = await inspectStagingFolder(sourceDir);
+      sourceDir = sourceDirForModel(this.modelsDir, cleanSlug);
+      stagingInfo = await inspectStagingFolder(sourceDir, cleanSlug);
       if (!stagingInfo) {
-        const err = new Error(`No existe la carpeta descargada models/staging/${cleanSlug}.`);
-        err.code = 'ERR_STAGING_NOT_FOUND';
+        const err = new Error(`No existe la fuente descargada models/${cleanSlug}/source/.`);
+        err.code = 'ERR_SOURCE_NOT_FOUND';
         err.httpStatus = 404;
         throw err;
       }
@@ -281,6 +285,17 @@ export class ModelsService {
           'utf8'
         );
 
+        // Deja una sola fuente (BF16/F16) dentro de models/<slug>/source/.
+        // Nunca se borra el .relic; solo cuantizaciones alternativas y .part.
+        try {
+          const pruned = await pruneAlternateSources(sourceDir);
+          if (pruned.removed.length > 0) {
+            console.log(`[ModelsService] Fuentes podadas en ${cleanSlug}: ${pruned.removed.join(', ')} (se conserva ${pruned.kept})`);
+          }
+        } catch (err) {
+          console.warn('[ModelsService] No se pudieron podar fuentes alternativas:', err.message);
+        }
+
         if (removeStagingAfter) {
           await fsp.rm(sourceDir, { recursive: true, force: true });
         }
@@ -325,20 +340,25 @@ export class ModelsService {
     return this.jobManager.serialize(job);
   }
 
-  async deleteStaging(stagingId) {
-    const cleanSlug = String(stagingId || '').replace(/[^a-zA-Z0-9._-]/g, '');
+  async deleteModelSource(modelId) {
+    const cleanSlug = String(modelId || '').replace(/[^a-zA-Z0-9._-]/g, '');
     if (!cleanSlug) {
-      const err = new Error('stagingId inválido.');
+      const err = new Error('modelId inválido.');
       err.httpStatus = 400;
       throw err;
     }
     if (this.jobManager.hasRunningJobForSlug(cleanSlug)) {
-      const err = new Error('Cancela primero la tarea activa sobre este modelo antes de borrar su carpeta staging.');
+      const err = new Error('Cancela primero la tarea activa sobre este modelo antes de borrar su carpeta source.');
       err.httpStatus = 409;
       throw err;
     }
-    await fsp.rm(path.join(this.stagingRoot, cleanSlug), { recursive: true, force: true });
+    await fsp.rm(sourceDirForModel(this.modelsDir, cleanSlug), { recursive: true, force: true });
     return { deleted: cleanSlug };
+  }
+
+  /** Alias retrocompatible para deleteModelSource */
+  async deleteStaging(stagingId) {
+    return this.deleteModelSource(stagingId);
   }
 
   async activateModel({ modelId, draftModelId = null }) {

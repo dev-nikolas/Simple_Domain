@@ -52,7 +52,7 @@ interface ModelsHubViewProps {
   onActivateModel: (modelId: string) => void;
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
-  onDismissJob: () => void;
+  onDismissJob?: () => void;
 }
 
 export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
