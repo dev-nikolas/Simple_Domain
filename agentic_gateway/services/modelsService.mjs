@@ -12,6 +12,7 @@ import { analyzeModelTarget, browseModelsDirectory, resolveSafeModelsPath } from
 import { ModelJobManager } from './models/modelJobManager.mjs';
 import { ModelRegistryStore } from './models/modelRegistryStore.mjs';
 import { RelicEngineClient } from './models/engineClient.mjs';
+import { detectHardwareProfile, evaluateRecommendedModel } from './models/hardwareProfiler.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -93,6 +94,9 @@ export class ModelsService {
     const installedRepos = new Set(installed.map((m) => (m.sourceRepo || '').toLowerCase()).filter(Boolean));
     const stagingBySlug = new Map(staging.map((s) => [s.stagingId.toLowerCase(), s]));
 
+    const hardwareProfile = detectHardwareProfile();
+    const fitOrder = { optimal: 0, tight: 1, incompatible_ram: 2, no_avx2: 3 };
+
     const recommended = RECOMMENDED_MODELS.map((rec) => {
       const slug = slugifyModelSource(rec.repoId);
       const isInstalled =
@@ -100,13 +104,14 @@ export class ModelsService {
         installedSlugs.has(slug) ||
         installedSlugs.has(rec.id.toLowerCase());
       const stg = stagingBySlug.get(slug);
+      const evaluated = evaluateRecommendedModel(rec, hardwareProfile);
       return {
-        ...rec,
+        ...evaluated,
         slug,
         installState: isInstalled ? 'installed' : stg ? `staging_${stg.status}` : 'not_downloaded',
         stagingId: stg?.stagingId || null,
       };
-    });
+    }).sort((a, b) => (fitOrder[a.fitStatus] ?? 9) - (fitOrder[b.fitStatus] ?? 9));
 
     return {
       activeModelId,
@@ -117,6 +122,7 @@ export class ModelsService {
       freeDiskBytes,
       freeDiskGB: freeDiskBytes !== null ? Math.round((freeDiskBytes / 1024 ** 3) * 100) / 100 : null,
       modelsRootRelative: 'models/',
+      hardwareProfile,
       installed,
       staging,
       recommended,

@@ -5,7 +5,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { streamChatCompletion } from '../services/relicStreamService';
-import { Message } from '../types/relic';
+import { Message, MessagePart } from '../types/relic';
 import { saveActiveSessionMessages } from '../services/sessionStorage';
 
 interface UseChatStreamOptions {
@@ -79,7 +79,23 @@ export function useChatStream({
       });
       setChatError(null);
       let accumulated = '';
+      let parts: MessagePart[] = [];
       let toolEvents: import('../types/relic').ToolEvent[] = [];
+
+      const emitAssistant = () => {
+        updateMessages(
+          [
+            ...messagesForRelic,
+            {
+              role: 'assistant',
+              content: accumulated,
+              parts: parts.length > 0 ? [...parts] : undefined,
+              toolEvents: toolEvents.length > 0 ? toolEvents : undefined,
+            },
+          ],
+          targetSessionId
+        );
+      };
 
       try {
         await streamChatCompletion({
@@ -88,6 +104,55 @@ export function useChatStream({
           cartridge: activeCartridge,
           securityLevel,
           signal: controller.signal,
+          onToolStart: (ev) => {
+            parts = [
+              ...parts,
+              {
+                type: 'tool',
+                id: ev.id,
+                name: ev.name,
+                input: ev.input || {},
+                status: 'running',
+              },
+            ];
+            emitAssistant();
+          },
+          onToolEnd: (ev) => {
+            const idx = parts.findIndex((p) => p.type === 'tool' && p.id === ev.id);
+            if (idx >= 0) {
+              const existing = parts[idx];
+              if (existing.type === 'tool') {
+                parts = parts.map((p, i) =>
+                  i === idx
+                    ? {
+                        ...existing,
+                        status: ev.status,
+                        output: ev.output,
+                        ms: ev.ms,
+                        truncated: ev.truncated,
+                        approvalId: ev.approvalId,
+                      }
+                    : p
+                );
+              }
+            } else {
+              parts = [
+                ...parts,
+                {
+                  type: 'tool',
+                  id: ev.id,
+                  name: ev.name,
+                  input: {},
+                  status: ev.status,
+                  output: ev.output,
+                  ms: ev.ms,
+                  truncated: ev.truncated,
+                  approvalId: ev.approvalId,
+                },
+              ];
+            }
+            emitAssistant();
+          },
           onToolEvent: (ev) => {
             const idx = toolEvents.findIndex((t) =>
               ev.callId ? t.callId === ev.callId : (t.toolName === ev.toolName && t.args?.command === ev.args?.command)
@@ -95,29 +160,34 @@ export function useChatStream({
             toolEvents = idx >= 0
               ? toolEvents.map((t, i) => (i === idx ? { ...t, ...ev } : t))
               : [...toolEvents, ev];
-            updateMessages(
-              [
-                ...messagesForRelic,
-                { role: 'assistant', content: accumulated, toolEvents },
-              ],
-              targetSessionId
-            );
+            emitAssistant();
           },
           onUpdate: (token) => {
-            accumulated += (token ?? '');
-            updateMessages(
-              [
-                ...messagesForRelic,
-                { role: 'assistant', content: accumulated, toolEvents: toolEvents.length > 0 ? toolEvents : undefined },
-              ],
-              targetSessionId
-            );
+            const delta = token ?? '';
+            accumulated += delta;
+            if (delta) {
+              const last = parts[parts.length - 1];
+              if (last && last.type === 'text') {
+                parts = [
+                  ...parts.slice(0, -1),
+                  { type: 'text', text: last.text + delta },
+                ];
+              } else {
+                parts = [...parts, { type: 'text', text: delta }];
+              }
+            }
+            emitAssistant();
           },
         });
 
         const finalMessages: Message[] = [
           ...messagesForRelic,
-          { role: 'assistant', content: accumulated, toolEvents: toolEvents.length > 0 ? toolEvents : undefined },
+          {
+            role: 'assistant',
+            content: accumulated,
+            parts: parts.length > 0 ? parts : undefined,
+            toolEvents: toolEvents.length > 0 ? toolEvents : undefined,
+          },
         ];
         updateMessages(finalMessages, targetSessionId);
 

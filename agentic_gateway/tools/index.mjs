@@ -1,6 +1,23 @@
 // Simple Domain — Módulo Unificado de Herramientas
-// Exporta el catálogo de esquemas y el despachador de ejecución
+// Exporta el catálogo de esquemas, estado activo/inactivo y el despachador de ejecución
 
-export { LOCAL_TOOLS } from './catalog.mjs';
+export {
+  LOCAL_TOOLS,
+  getToolCategory,
+  isToolEnabled,
+  setToolEnabled,
+  getEnabledChatTools,
+} from './catalog.mjs';
 export { executeTool } from './executors.mjs';
-
+export {
+  pingTool,
+  lsTool,
+  readFileTool,
+  findPathTool,
+  portScanTool,
+  resolvePortScanApproval,
+  sshTool,
+  resolveSshApproval,
+  truncateOutput,
+  MAX_TOOL_OUTPUT_CHARS,
+} from './namedTools.mjs';

@@ -8,19 +8,19 @@
     "net11.0": []
   },
   "packageFolders": {
-    "C:\\Users\\Uniminuto\\.nuget\\packages\\": {}
+    "C:\\Users\\AltaPedagogia1\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\ControlPlane.csproj",
+      "projectUniqueName": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
       "projectName": "ControlPlane",
-      "projectPath": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\ControlPlane.csproj",
-      "packagesPath": "C:\\Users\\Uniminuto\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Uniminuto\\Desktop\\proyecto\\Simple_Domain\\control_plane\\obj\\",
+      "projectPath": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
+      "packagesPath": "C:\\Users\\AltaPedagogia1\\.nuget\\packages\\",
+      "outputPath": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Uniminuto\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "C:\\Users\\AltaPedagogia1\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net11.0"
@@ -70,7 +70,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Users\\Uniminuto\\AppData\\Local\\Microsoft\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.AspNetCore": "(,11.0.32767]",
           "Microsoft.AspNetCore.Antiforgery": "(,11.0.32767]",

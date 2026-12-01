@@ -1,6 +1,6 @@
 /**
  * Simple Domain — Servicio de Streaming de Inferencia RELIC Engine
- * Responsabilidad Única (SRP): Manejo de peticiones SSE y decodificación de tokens.
+ * Responsabilidad Única (SRP): Manejo de peticiones SSE (text, tool_start, tool_end, done) y fallback legacy.
  */
 
 import { API_BASE_URL } from '../config/env';
@@ -13,6 +13,8 @@ export async function streamChatCompletion({
   securityLevel = 2,
   onUpdate,
   onToolEvent,
+  onToolStart,
+  onToolEnd,
   signal,
   maxTokens = 2048,
   temperature = 0.1,
@@ -51,6 +53,7 @@ export async function streamChatCompletion({
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
+  let currentEvent = '';
   let inToolCall = false;
   let pendingTag = '';
 
@@ -71,23 +74,11 @@ export async function streamChatCompletion({
         if (pendingTag === '<tool_call>') {
           inToolCall = true;
           pendingTag = '';
-          onToolEvent?.({
-            status: 'preparing' as any,
-            toolName: 'command',
-            args: { command: '' },
-          });
         } else if (!'<tool_call>'.startsWith(pendingTag)) {
           out += pendingTag;
           pendingTag = '';
         }
       }
-    }
-    if (inToolCall && onToolEvent && pendingTag.length > 0) {
-      onToolEvent({
-        status: 'preparing' as any,
-        toolName: 'command',
-        args: { command: pendingTag },
-      });
     }
     return out;
   };
@@ -103,20 +94,41 @@ export async function streamChatCompletion({
 
       for (const line of lines) {
         const trimmed = line.trim();
-        if (!trimmed) continue;
+        if (!trimmed) {
+          currentEvent = '';
+          continue;
+        }
+
+        if (trimmed.startsWith('event: ')) {
+          currentEvent = trimmed.slice(7).trim();
+          continue;
+        }
 
         if (trimmed.startsWith('data: ')) {
           const dataPayload = trimmed.slice(6).trim();
 
-          if (dataPayload === '[DONE]') {
+          if (dataPayload === '[DONE]' || currentEvent === 'done') {
             return;
           }
 
           try {
             const parsed = JSON.parse(dataPayload);
-            if (parsed.error) {
-              throw new Error(parsed.error);
+            if (currentEvent === 'error' || parsed.error) {
+              throw new Error(parsed.error || 'Error en streaming');
             }
+            if (currentEvent === 'tool_start' && onToolStart) {
+              onToolStart(parsed);
+              continue;
+            }
+            if (currentEvent === 'tool_end' && onToolEnd) {
+              onToolEnd(parsed);
+              continue;
+            }
+            if (currentEvent === 'text' && typeof parsed.delta === 'string') {
+              if (parsed.delta) onUpdate(parsed.delta);
+              continue;
+            }
+            // Fallback legacy (choices/tool_event)
             if (parsed.tool_event && onToolEvent) {
               onToolEvent(parsed.tool_event);
             }
@@ -137,4 +149,3 @@ export async function streamChatCompletion({
     reader.releaseLock();
   }
 }
-

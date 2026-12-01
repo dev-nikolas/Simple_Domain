@@ -15,9 +15,40 @@ export interface ToolEvent {
   durationMs?: number;
 }
 
+export type MessagePart =
+  | { type: 'text'; text: string }
+  | {
+      type: 'tool';
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+      status: 'running' | 'done' | 'error' | 'approval_required';
+      output?: string;
+      ms?: number;
+      truncated?: boolean;
+      approvalId?: string;
+    };
+
+export interface ToolStartEvent {
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+}
+
+export interface ToolEndEvent {
+  id: string;
+  name: string;
+  output: string;
+  status: 'done' | 'error' | 'approval_required';
+  ms: number;
+  truncated?: boolean;
+  approvalId?: string;
+}
+
 export interface Message {
   role: Role;
   content: string;
+  parts?: MessagePart[];
   toolEvents?: ToolEvent[];
 }
 
@@ -28,6 +59,8 @@ export interface ChatOptions {
   securityLevel?: number;
   onUpdate: (token: string) => void;
   onToolEvent?: (ev: ToolEvent) => void;
+  onToolStart?: (ev: ToolStartEvent) => void;
+  onToolEnd?: (ev: ToolEndEvent) => void;
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;

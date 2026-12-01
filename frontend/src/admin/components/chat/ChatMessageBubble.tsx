@@ -6,7 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { Brain } from 'lucide-react';
 import { ChatMessage } from '../../../types/conversations';
-import { ToolEvent } from '../../../types/relic';
+import { MessagePart, ToolEvent } from '../../../types/relic';
 import { buildApiUrl } from '../../../config/endpoints';
 import { SandboxFeedbackCard } from './SandboxFeedbackCard';
 import { ToolExecutionCard } from './ToolExecutionCard';
@@ -26,9 +26,10 @@ interface ChatMessageBubbleProps {
 export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
   ({ message, isGenerating = false, isLastAssistantMessage = false, onRegenerate }) => {
     const isUser = message.role === 'user';
+    const rawParts: MessagePart[] = Array.isArray(message.parts) ? message.parts : [];
     const rawToolEvents = ((message as unknown as { toolEvents?: ToolEvent[] }).toolEvents) || [];
-    const [approvedOverrides, setApprovedOverrides] = useState<Record<string, Partial<ToolEvent>>>({});
-    const hasContent = Boolean((message.content && message.content.trim() !== '') || rawToolEvents.length > 0);
+    const [approvedOverrides, setApprovedOverrides] = useState<Record<string, { status: 'running' | 'done' | 'error'; output?: string; ms?: number }>>({});
+    const hasContent = Boolean((message.content && message.content.trim() !== '') || rawToolEvents.length > 0 || rawParts.length > 0);
 
     const handleApproveTool = async (approvalId: string, approved: boolean) => {
       setApprovedOverrides((prev) => ({ ...prev, [approvalId]: { status: 'running' } }));
@@ -39,18 +40,19 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
           body: JSON.stringify({ approvalId, approved }),
         });
         const data = await res.json();
+        const resolvedStatus = data.status === 'rejected' || data.status === 'error' ? 'error' : 'done';
         setApprovedOverrides((prev) => ({
           ...prev,
           [approvalId]: {
-            status: data.status === 'rejected' ? 'error' : (data.status || 'completed'),
-            result: data.stdout || data.stderr || (data.status === 'rejected' ? 'Comando rechazado por el usuario.' : '(sin salida)'),
-            durationMs: data.durationMs || 0,
+            status: resolvedStatus,
+            output: data.stdout || data.output || data.stderr || (data.status === 'rejected' ? 'Operación rechazada por el usuario.' : '(sin salida)'),
+            ms: data.durationMs || 0,
           },
         }));
       } catch (err: any) {
         setApprovedOverrides((prev) => ({
           ...prev,
-          [approvalId]: { status: 'error', result: err?.message || 'Error al aprobar comando' },
+          [approvalId]: { status: 'error', output: err?.message || 'Error al aprobar comando' },
         }));
       }
     };
@@ -121,57 +123,141 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
           />
 
           <div className="leading-relaxed font-sans text-[13px] text-gray-200 select-text cursor-text">
-            {!isUser && rawToolEvents.length > 0 && (
-              <div className="mb-2 space-y-1.5">
-                {rawToolEvents.map((ev, idx) => {
-                  const ov = ev.approvalId ? approvedOverrides[ev.approvalId] : undefined;
-                  const merged = ov ? { ...ev, ...ov } : ev;
-                  return (
-                    <ToolExecutionCard
-                      key={`${ev.toolName}-${ev.approvalId || idx}`}
-                      toolName={merged.toolName}
-                      args={merged.args}
-                      result={merged.result}
-                      status={merged.status}
-                      durationMs={merged.durationMs}
-                      approvalId={merged.approvalId}
-                      onApprove={handleApproveTool}
-                    />
-                  );
-                })}
+            {!isUser && rawParts.length > 0 ? (
+              <div className="space-y-2">
+                {(() => {
+                  const nodes: React.ReactNode[] = [];
+                  let i = 0;
+                  while (i < rawParts.length) {
+                    const part = rawParts[i];
+                    if (part.type === 'tool') {
+                      const run: Extract<MessagePart, { type: 'tool' }>[] = [];
+                      while (i < rawParts.length && rawParts[i].type === 'tool') {
+                        run.push(rawParts[i] as Extract<MessagePart, { type: 'tool' }>);
+                        i++;
+                      }
+                      const renderTool = (t: Extract<MessagePart, { type: 'tool' }>) => {
+                        const ov = t.approvalId ? approvedOverrides[t.approvalId] : undefined;
+                        return (
+                          <ToolExecutionCard
+                            key={t.id}
+                            toolName={t.name}
+                            args={t.input}
+                            result={ov?.output ?? t.output}
+                            status={ov?.status ?? t.status}
+                            durationMs={ov?.ms ?? t.ms}
+                            truncated={t.truncated}
+                            approvalId={t.approvalId}
+                            onApprove={handleApproveTool}
+                          />
+                        );
+                      };
+                      if (run.length === 1) {
+                        nodes.push(renderTool(run[0]));
+                      } else {
+                        const anyActiveOrError = run.some((t) => {
+                          const st = (t.approvalId && approvedOverrides[t.approvalId]?.status) || t.status;
+                          return st === 'running' || st === 'error' || st === 'approval_required';
+                        });
+                        const anyRunning = run.some((t) => t.status === 'running');
+                        nodes.push(
+                          <details
+                            key={`group-${run[0].id}`}
+                            open={anyActiveOrError}
+                            className="my-1.5"
+                          >
+                            <summary className="list-none inline-flex items-center gap-1.5 cursor-pointer text-xs text-gray-400 hover:text-gray-200 select-none py-1">
+                              <span>
+                                {anyRunning ? `Ejecutando ${run.length} comandos…` : `Ejecutó ${run.length} comandos`}
+                              </span>
+                              <span className="text-[10px]">⌄</span>
+                            </summary>
+                            <div className="mt-1 space-y-1.5 pl-2 border-l border-[#232736]">{run.map(renderTool)}</div>
+                          </details>
+                        );
+                      }
+                    } else {
+                      const nextIsTool = i + 1 < rawParts.length && rawParts[i + 1].type === 'tool';
+                      const trimmed = part.text.trim();
+                      if (trimmed) {
+                        if (nextIsTool && trimmed.length <= 140) {
+                          nodes.push(
+                            <p key={`txt-${i}`} className="text-[11px] text-gray-400 font-mono">
+                              {trimmed}
+                            </p>
+                          );
+                        } else {
+                          nodes.push(
+                            <ChatMarkdownRenderer
+                              key={`txt-${i}`}
+                              content={sanitizeStreamingMarkdown(part.text, isStreaming && i === rawParts.length - 1)}
+                            />
+                          );
+                        }
+                      }
+                      i++;
+                    }
+                  }
+                  return nodes;
+                })()}
               </div>
-            )}
-            {thinkingContent && (
-              <details
-                className="mb-3 border border-red-950/60 border-l-2 border-l-cyber-red bg-[#08090f] rounded-none text-xs font-mono group"
-                open={isOnlyThinking}
-              >
-                <summary className="px-3 py-1.5 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
-                  <span className="flex items-center space-x-1.5 text-cyber-red font-bold text-[11px] uppercase tracking-wider">
-                    <Brain className="w-3.5 h-3.5 text-cyber-red" />
-                    <span>
-                      {isOnlyThinking && isGenerating ? '/// PROCESANDO_RAZONAMIENTO...' : '/// TRAZA_DE_RAZONAMIENTO'}
-                    </span>
-                  </span>
-                  <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">▼</span>
-                </summary>
-                <div className="p-3 border-t border-[#232736]/60 text-gray-400 text-[12px] leading-relaxed italic bg-black/40 select-text cursor-text whitespace-pre-wrap">
-                  {thinkingContent}
-                </div>
-              </details>
-            )}
+            ) : (
+              <>
+                {!isUser && rawToolEvents.length > 0 && (
+                  <div className="mb-2 space-y-1.5">
+                    {rawToolEvents.map((ev, idx) => {
+                      const ov = ev.approvalId ? approvedOverrides[ev.approvalId] : undefined;
+                      const merged = ov
+                        ? { ...ev, status: ov.status, result: ov.output, durationMs: ov.ms }
+                        : ev;
+                      return (
+                        <ToolExecutionCard
+                          key={`${ev.toolName}-${ev.approvalId || idx}`}
+                          toolName={merged.toolName}
+                          args={merged.args}
+                          result={merged.result}
+                          status={merged.status}
+                          durationMs={merged.durationMs}
+                          approvalId={merged.approvalId}
+                          onApprove={handleApproveTool}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+                {thinkingContent && (
+                  <details
+                    className="mb-3 border border-red-950/60 border-l-2 border-l-cyber-red bg-[#08090f] rounded-none text-xs font-mono group"
+                    open={isOnlyThinking}
+                  >
+                    <summary className="px-3 py-1.5 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
+                      <span className="flex items-center space-x-1.5 text-cyber-red font-bold text-[11px] uppercase tracking-wider">
+                        <Brain className="w-3.5 h-3.5 text-cyber-red" />
+                        <span>
+                          {isOnlyThinking && isGenerating ? '/// PROCESANDO_RAZONAMIENTO...' : '/// TRAZA_DE_RAZONAMIENTO'}
+                        </span>
+                      </span>
+                      <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">▼</span>
+                    </summary>
+                    <div className="p-3 border-t border-[#232736]/60 text-gray-400 text-[12px] leading-relaxed italic bg-black/40 select-text cursor-text whitespace-pre-wrap">
+                      {thinkingContent}
+                    </div>
+                  </details>
+                )}
 
-            {isThinking ? (
-              <div className="flex items-center space-x-2 py-2 text-gray-400 text-xs font-mono uppercase tracking-wider">
-                <div className="w-2 h-2 rounded-none bg-cyber-red animate-pulse" />
-                <span className="text-cyber-red font-bold">/// EJECUTANDO_INFERENCIA...</span>
-              </div>
-            ) : parsedError ? (
-              <ChatErrorAlert parsedError={parsedError} />
-            ) : sanitizedContent ? (
-              <ChatMarkdownRenderer content={sanitizedContent} />
-            ) : isOnlyThinking ? null : (
-              <div className="text-gray-500 text-xs italic">Sin contenido de respuesta.</div>
+                {isThinking ? (
+                  <div className="flex items-center space-x-2 py-2 text-gray-400 text-xs font-mono uppercase tracking-wider">
+                    <div className="w-2 h-2 rounded-none bg-cyber-red animate-pulse" />
+                    <span className="text-cyber-red font-bold">/// EJECUTANDO_INFERENCIA...</span>
+                  </div>
+                ) : parsedError ? (
+                  <ChatErrorAlert parsedError={parsedError} />
+                ) : sanitizedContent ? (
+                  <ChatMarkdownRenderer content={sanitizedContent} />
+                ) : isOnlyThinking ? null : (
+                  <div className="text-gray-500 text-xs italic">Sin contenido de respuesta.</div>
+                )}
+              </>
             )}
 
             {hasSandboxVerification && (

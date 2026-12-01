@@ -6,6 +6,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  parts?: import('./relic').MessagePart[];
   toolEvents?: import('./relic').ToolEvent[];
   created_at: string;
   archive_id?: string;

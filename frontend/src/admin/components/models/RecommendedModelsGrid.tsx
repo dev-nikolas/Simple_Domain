@@ -68,12 +68,31 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     <h3 className="text-sm sm:text-base font-bold text-white">{rec.displayName}</h3>
                     <p className="text-[11px] font-mono text-gray-400 select-text">{rec.repoId}</p>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-cyber-red/15 border border-cyber-red/40 text-cyber-red text-[10px] font-mono font-bold shrink-0">
-                    {rec.badge}
-                  </span>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <span className="px-2 py-0.5 rounded bg-cyber-red/15 border border-cyber-red/40 text-cyber-red text-[10px] font-mono font-bold">
+                      {rec.badge}
+                    </span>
+                    {rec.fitLabel && (
+                      <span
+                        title={rec.fitReason || ''}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                          rec.fitStatus === 'optimal'
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
+                            : rec.fitStatus === 'tight'
+                            ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
+                            : 'bg-red-950/60 text-red-300 border-red-500/40'
+                        }`}
+                      >
+                        {rec.fitLabel}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <p className="text-xs text-gray-300 leading-relaxed font-sans">{rec.description}</p>
+                {rec.fitReason && (
+                  <p className="text-[11px] font-mono text-gray-400">{rec.fitReason}</p>
+                )}
 
                 <div className="bg-[#111420] border border-[#1f2436] rounded-lg p-2.5 space-y-1 text-[11px] font-mono">
                   <div className="text-gray-100 font-semibold">{rec.benchmarkSummary}</div>
