@@ -1,14 +1,35 @@
 // Simple Domain — RELIC Engine HTTP Client (SRP: comunicación HTTP con el motor RELIC para modelos y warmup)
 
 export class RelicEngineClient {
-  constructor(baseUrl, fetchImpl = globalThis.fetch) {
-    this.baseUrl = String(baseUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+  constructor(baseUrlOrManager, fetchImpl = globalThis.fetch) {
+    if (baseUrlOrManager && typeof baseUrlOrManager === 'object' && typeof baseUrlOrManager.getActiveEngineUrl === 'function') {
+      this.runtimeTargetManager = baseUrlOrManager;
+      this.baseUrl = baseUrlOrManager.getActiveEngineUrl();
+    } else {
+      this.runtimeTargetManager = null;
+      this.baseUrl = String(baseUrlOrManager || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+    }
     this.fetchImpl = fetchImpl;
+  }
+
+  getBaseUrl() {
+    if (this.runtimeTargetManager) {
+      return String(this.runtimeTargetManager.getActiveEngineUrl() || this.baseUrl).replace(/\/+$/, '');
+    }
+    return this.baseUrl;
+  }
+
+  getAuthHeaders() {
+    if (this.runtimeTargetManager && typeof this.runtimeTargetManager.getActiveAuthHeaders === 'function') {
+      return this.runtimeTargetManager.getActiveAuthHeaders();
+    }
+    return {};
   }
 
   async queryModels() {
     try {
-      const res = await this.fetchImpl(`${this.baseUrl}/v1/models`, {
+      const res = await this.fetchImpl(`${this.getBaseUrl()}/v1/models`, {
+        headers: this.getAuthHeaders(),
         signal: AbortSignal.timeout(2500),
       });
       if (!res.ok) return { online: false, activePath: null, draftPath: null, speculativeActive: false };
@@ -29,9 +50,9 @@ export class RelicEngineClient {
 
   async reloadModel(modelRelativePath, draftModelId = '') {
     try {
-      const res = await this.fetchImpl(`${this.baseUrl}/v1/models/reload`, {
+      const res = await this.fetchImpl(`${this.getBaseUrl()}/v1/models/reload`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
         body: JSON.stringify({
           model_path: modelRelativePath,
           draft_model_path: draftModelId || '',
@@ -56,9 +77,9 @@ export class RelicEngineClient {
 
   async warmup() {
     try {
-      const res = await this.fetchImpl(`${this.baseUrl}/v1/models/warmup`, {
+      const res = await this.fetchImpl(`${this.getBaseUrl()}/v1/models/warmup`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
         signal: AbortSignal.timeout(15000),
       });
       if (res.ok) {

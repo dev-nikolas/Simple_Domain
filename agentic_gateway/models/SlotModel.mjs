@@ -5,11 +5,22 @@ import path from 'node:path';
 
 export class SlotModel {
   constructor({ relicEngineBaseUrl, cacheDir, maxBytes, tokenThreshold }) {
-    this.relicEngineBaseUrl = (relicEngineBaseUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+    this._relicEngineBaseUrlProvider = typeof relicEngineBaseUrl === 'function' ? relicEngineBaseUrl : null;
+    this.relicEngineBaseUrl = typeof relicEngineBaseUrl === 'string'
+      ? relicEngineBaseUrl.replace(/\/+$/, '')
+      : 'http://127.0.0.1:8080';
     this.cacheDir = cacheDir;
     this.maxBytes = maxBytes;
     this.tokenThreshold = tokenThreshold;
     this.saveDebounceTimers = new Map();
+    this.slotsSupported = null; // Auto-detected: false when RELIC native prefix cache returns 404
+  }
+
+  getEngineBaseUrl() {
+    if (this._relicEngineBaseUrlProvider) {
+      return String(this._relicEngineBaseUrlProvider() || this.relicEngineBaseUrl).replace(/\/+$/, '');
+    }
+    return this.relicEngineBaseUrl;
   }
 
   async init() {
@@ -101,9 +112,18 @@ export class SlotModel {
   }
 
   async getSlots() {
+    if (this.slotsSupported === false) return [];
     try {
-      const res = await fetch(`${this.relicEngineBaseUrl}/slots`);
+      const res = await fetch(`${this.getEngineBaseUrl()}/slots`, {
+        signal: AbortSignal.timeout(1500),
+      });
+      if (res.status === 404) {
+        // RELIC C99 engine uses native KV prefix cache instead of llama.cpp /slots
+        this.slotsSupported = false;
+        return [];
+      }
       if (!res.ok) return [];
+      this.slotsSupported = true;
       return await res.json();
     } catch {
       return [];
@@ -111,7 +131,7 @@ export class SlotModel {
   }
 
   async restoreIfEvicted(sessionId) {
-    if (!sessionId) return false;
+    if (!sessionId || this.slotsSupported === false) return false;
     const exists = await this.hasSnapshot(sessionId);
     if (!exists) return false;
 
@@ -121,7 +141,7 @@ export class SlotModel {
       if (!idleSlot) return false;
 
       const filename = this.getSnapshotFilename(sessionId);
-      const restoreUrl = `${this.relicEngineBaseUrl}/slots/${idleSlot.id}?action=restore`;
+      const restoreUrl = `${this.getEngineBaseUrl()}/slots/${idleSlot.id}?action=restore`;
       const res = await fetch(restoreUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -135,7 +155,7 @@ export class SlotModel {
   }
 
   scheduleSave(sessionId, approxTokens) {
-    if (!sessionId || approxTokens < this.tokenThreshold) return;
+    if (!sessionId || approxTokens < this.tokenThreshold || this.slotsSupported === false) return;
 
     if (this.saveDebounceTimers.has(sessionId)) {
       clearTimeout(this.saveDebounceTimers.get(sessionId));
@@ -145,6 +165,7 @@ export class SlotModel {
       this.saveDebounceTimers.delete(sessionId);
       try {
         const slots = await this.getSlots();
+        if (this.slotsSupported === false) return;
         if (slots.some((s) => s.is_processing)) {
           this.scheduleSave(sessionId, approxTokens);
           return;
@@ -154,7 +175,7 @@ export class SlotModel {
         if (!targetSlot) return;
 
         const filename = this.getSnapshotFilename(sessionId);
-        const saveUrl = `${this.relicEngineBaseUrl}/slots/${targetSlot.id}?action=save`;
+        const saveUrl = `${this.getEngineBaseUrl()}/slots/${targetSlot.id}?action=save`;
         const res = await fetch(saveUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

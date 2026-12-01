@@ -1,19 +1,100 @@
-version: '3.8'
-
 services:
   relic_ai:
+    profiles: ["local-cpu"]
     build:
       context: ../RELIC-project
       dockerfile: Dockerfile
-    container_name: relic_engine
+    container_name: relic_engine_local
     ports:
       - "8080:8080"
     volumes:
-      - ../RELIC-project/resultados:/app/resultados
+      - ../RELIC-project/models:/app/models
     environment:
       - PORT=8080
-      - MODEL_PATH=/app/resultados/relic_core.relic
-      - TOKENIZER_PATH=/app/resultados/tokenizer.bin
+      - MODEL_PATH=/app/models/relic/relic_core.relic
+      - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
+      - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
+      - RELIC_THREADS=${RELIC_THREADS:-0}
+      - RELIC_SPIN_US=${RELIC_SPIN_US:-200}
+      - RELIC_PREFIX_CACHE=${RELIC_PREFIX_CACHE:-1}
+      - RELIC_KV_QUANT=${RELIC_KV_QUANT:-q8_0}
+      - RELIC_SPEC_K=${RELIC_SPEC_K:-4}
+      - RELIC_SAM_ENABLED=${RELIC_SAM_ENABLED:-1}
+      - RELIC_DETERMINISTIC_STRICT=${RELIC_DETERMINISTIC_STRICT:-0}
+      - RELIC_SANDBOX_TIER=${RELIC_SANDBOX_TIER:-kernel-t2}
+      - RELIC_FABRIC_MODE=${RELIC_FABRIC_MODE:-standalone}
+      - RELIC_FABRIC_TRANSPORT=${RELIC_FABRIC_TRANSPORT:-http}
+      - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
+    restart: unless-stopped
+
+  relic_cloud_node:
+    profiles: ["cloud-cluster"]
+    build:
+      context: ../RELIC-project
+      dockerfile: Dockerfile
+    container_name: relic_engine_cloud
+    ports:
+      - "8082:8080"
+    volumes:
+      - ../RELIC-project/models:/app/models
+    environment:
+      - PORT=8080
+      - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
+      - RELIC_PROFILE=${RELIC_CLOUD_PROFILE:-max}
+      - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
+      - RELIC_THREADS=${RELIC_CLOUD_THREADS:-0}
+      - RELIC_SPIN_US=${RELIC_CLOUD_SPIN_US:-200}
+      - RELIC_PREFIX_CACHE=${RELIC_PREFIX_CACHE:-1}
+      - RELIC_KV_QUANT=${RELIC_KV_QUANT:-q4_fwht}
+      - RELIC_SPEC_K=${RELIC_SPEC_K:-4}
+      - RELIC_SAM_ENABLED=${RELIC_SAM_ENABLED:-1}
+      - RELIC_DETERMINISTIC_STRICT=${RELIC_DETERMINISTIC_STRICT:-0}
+      - RELIC_SANDBOX_TIER=${RELIC_CLOUD_SANDBOX_TIER:-kernel-t2}
+      - RELIC_FABRIC_MODE=${RELIC_FABRIC_MODE:-cluster}
+      - RELIC_FABRIC_TRANSPORT=${RELIC_FABRIC_TRANSPORT:-http}
+      - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
+    restart: unless-stopped
+
+  relic_microvm_node:
+    profiles: ["microvm-kvm"]
+    build:
+      context: ../RELIC-project
+      dockerfile: Dockerfile
+    container_name: relic_engine_microvm
+    ports:
+      - "8082:8080"
+    devices:
+      - /dev/kvm:/dev/kvm
+    volumes:
+      - ../RELIC-project/models:/app/models
+    environment:
+      - PORT=8080
+      - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
+      - RELIC_PROFILE=max
+      - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
+      - RELIC_PREFIX_CACHE=1
+      - RELIC_KV_QUANT=${RELIC_KV_QUANT:-q4_fwht}
+      - RELIC_SPEC_K=${RELIC_SPEC_K:-4}
+      - RELIC_SAM_ENABLED=${RELIC_SAM_ENABLED:-1}
+      - RELIC_DETERMINISTIC_STRICT=${RELIC_DETERMINISTIC_STRICT:-0}
+      - RELIC_SANDBOX_TIER=microvm-t3
+      - RELIC_FABRIC_MODE=${RELIC_FABRIC_MODE:-cluster}
+      - RELIC_FABRIC_TRANSPORT=${RELIC_FABRIC_TRANSPORT:-http}
+      - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
+    restart: unless-stopped
+
+  control_plane:
+    image: ${CONTROL_PLANE_DOTNET_IMAGE:-mcr.microsoft.com/dotnet/sdk:11.0-preview}
+    container_name: relic_control_plane
+    working_dir: /src
+    command: ["dotnet", "run", "--urls", "http://0.0.0.0:4100"]
+    ports:
+      - "4100:4100"
+    volumes:
+      - ./control_plane:/src
+    environment:
+      - PORT=4100
+      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:-relic-control-plane-dev-secret-key-change-me}
     restart: unless-stopped
 
   agentic_gateway:
@@ -23,11 +104,16 @@ services:
     container_name: agentic_gateway
     ports:
       - "3000:3000"
+    volumes:
+      - ../RELIC-project/models:/app/models
     environment:
       - PORT=3000
-      - RELIC_SERVER_URL=http://relic_ai:8080
+      - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
+      - CONTROL_PLANE_URL=http://control_plane:4100
+      - RELIC_MODELS_DIR=/app/models
+      - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
     depends_on:
-      - relic_ai
+      - control_plane
     restart: unless-stopped
 
   frontend:
@@ -39,6 +125,7 @@ services:
       - "5173:5173"
     environment:
       - VITE_GATEWAY_URL=http://localhost:3000
+      - VITE_CONTROL_PLANE_URL=http://localhost:4100
     depends_on:
       - agentic_gateway
     restart: unless-stopped

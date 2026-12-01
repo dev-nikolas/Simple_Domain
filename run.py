@@ -257,6 +257,11 @@ def run_relic_engine() -> None:
 
     rel_model = model_file.relative_to(RELIC_PROJECT_ROOT).as_posix() if model_file.is_relative_to(RELIC_PROJECT_ROOT) else str(model_file)
     cmd = [str(server_bin), "--model", rel_model, "--server", "--port", str(engine_port)]
+    runtime_cfg_file = RELIC_PROJECT_ROOT / "models" / "runtime.json"
+    if runtime_cfg_file.exists():
+        rel_cfg = runtime_cfg_file.relative_to(RELIC_PROJECT_ROOT).as_posix()
+        cmd.extend(["--config", rel_cfg])
+        log_line(service_id, f"[CONFIG] Cargando perfil runtime desde {rel_cfg}")
     if preferred_draft is not None:
         rel_draft = preferred_draft.relative_to(RELIC_PROJECT_ROOT).as_posix() if preferred_draft.is_relative_to(RELIC_PROJECT_ROOT) else str(preferred_draft)
         cmd.extend(["--draft-model", rel_draft])

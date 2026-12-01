@@ -49,7 +49,7 @@ export function buildChatHandler(sessionStore, memoryStore) {
  * Adaptador de compatibilidad para el enrutador MVC y tests de integración.
  */
 export function handleChatCompletion(reqOrParams, maybeRes) {
-  let req, res, sessionStore, memoryStore, relicEngineUrl, conversationalEngineUrl;
+  let req, res, sessionStore, memoryStore, relicEngineUrl, conversationalEngineUrl, runtimeTargetManager;
 
   if (reqOrParams && reqOrParams.req && reqOrParams.res) {
     req = reqOrParams.req;
@@ -58,12 +58,13 @@ export function handleChatCompletion(reqOrParams, maybeRes) {
     memoryStore = reqOrParams.relicMemoryStore;
     relicEngineUrl = reqOrParams.relicEngineUrl;
     conversationalEngineUrl = reqOrParams.conversationalEngineUrl;
+    runtimeTargetManager = reqOrParams.runtimeTargetManager;
   } else {
     req = reqOrParams;
     res = maybeRes;
   }
 
-  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore);
+  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, { runtimeTargetManager });
 
   return parseJsonBody(req, res, 1024 * 512, async (payload) => {
     if (!payload) return;
