@@ -1,11 +1,9 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
-import { CommandInput, CommandMode } from '../../components/chat/CommandInput';
+import { CommandInput } from '../../components/chat/CommandInput';
 import { InstalledRelicModel } from '../../../types/models';
 
 interface HomeEmptyHeroSectionProps {
-  commandMode: CommandMode;
-  onModeChange: (mode: CommandMode) => void;
   isGenerating: boolean;
   onSendMessage: (text: string) => void;
   onStopGeneration: () => void;
@@ -14,6 +12,9 @@ interface HomeEmptyHeroSectionProps {
   activeModel: InstalledRelicModel | null;
   activeDraftModelId: string | null;
   engineOnline: boolean;
+  engineWarmedUp?: boolean;
+  isWarmingUp?: boolean;
+  onWarmupModel?: () => void;
   isSwitchingModel: boolean;
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
@@ -22,8 +23,6 @@ interface HomeEmptyHeroSectionProps {
 }
 
 export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
-  commandMode,
-  onModeChange,
   isGenerating,
   onSendMessage,
   onStopGeneration,
@@ -33,6 +32,9 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
   activeDraftModelId,
   isSwitchingModel,
   engineOnline,
+  engineWarmedUp = true,
+  isWarmingUp = false,
+  onWarmupModel,
   onSelectModel,
   onOpenModelsHub,
   onQuickDownloadRecommended,
@@ -72,14 +74,16 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
           onStopGeneration={onStopGeneration}
           isProcessing={isGenerating}
           isGatewayOffline={isGatewayOffline}
+          engineOnline={engineOnline}
+          engineWarmedUp={engineWarmedUp}
+          isWarmingUp={isWarmingUp}
+          onWarmupModel={onWarmupModel}
           models={models}
           activeModel={activeModel}
           activeDraftModelId={activeDraftModelId}
           isSwitchingModel={isSwitchingModel}
           onSelectModel={onSelectModel}
           onOpenModelsHub={onOpenModelsHub}
-          mode={commandMode}
-          onModeChange={onModeChange}
         />
       </div>
     </div>

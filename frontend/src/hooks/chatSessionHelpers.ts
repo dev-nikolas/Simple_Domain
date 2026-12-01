@@ -8,13 +8,7 @@ import {
   saveSessionsBackup,
 } from '../services/sessionStorage';
 
-export function deriveSessionTitle(currentTitle: string, messages: Message[]): string {
-  if (currentTitle !== 'Nueva Conversación') return currentTitle;
-  const firstUser = messages.find((m) => m.role === 'user');
-  if (firstUser?.content.trim()) {
-    const clean = firstUser.content.trim().replace(/\n+/g, ' ');
-    return clean.length > 36 ? clean.substring(0, 36) + '...' : clean;
-  }
+export function deriveSessionTitle(currentTitle: string, _messages: Message[]): string {
   return currentTitle;
 }
 

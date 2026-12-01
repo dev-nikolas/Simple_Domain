@@ -77,7 +77,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
     <nav className="mb-2.5 flex flex-col gap-1.5 shrink-0" aria-label="Navegación principal">
       {onOpenModels && (
         <button type="button" onClick={() => { onOpenModels(); onClose(); }} className={`${navBtnCls} justify-between`} title="Gestionar, descargar y convertir modelos .relic">
-          <span className="flex items-center gap-2"><Cpu className="h-3.5 w-3.5 text-cyber-red" /><span>Modelos (.relic)</span></span>
+          <span className="flex items-center gap-2"><Cpu className="h-3.5 w-3.5 text-cyber-red" /><span>Modelos de IA</span></span>
           <span className="px-1.5 py-0.5 bg-[#050508] border border-[#232736] text-cyber-red text-[10px] font-mono font-bold">{installedModelsCount}</span>
         </button>
       )}

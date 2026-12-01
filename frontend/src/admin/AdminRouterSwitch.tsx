@@ -142,6 +142,9 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
       activeModel={modelsManager.activeModel}
       activeDraftModelId={modelsManager.activeDraftModelId}
       engineOnline={modelsManager.engineOnline}
+      engineWarmedUp={modelsManager.engineWarmedUp}
+      isWarmingUp={modelsManager.isWarmingUp}
+      onWarmupModel={modelsManager.warmupActiveModel}
       isSwitchingModel={modelsManager.isSwitching}
       onSelectModel={modelsManager.selectModel}
       onOpenModelsHub={() => navigate('/admin/models')}

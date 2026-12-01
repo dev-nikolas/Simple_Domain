@@ -4,9 +4,9 @@
  * Orquesta el hero táctico HUD, selector de modo [CHAT] // [TASK], directivas rápidas, ChatFeed y CommandInput.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Terminal } from 'lucide-react';
-import { CommandInput, CommandMode } from '../components/chat/CommandInput';
+import { CommandInput } from '../components/chat/CommandInput';
 import { Conversation, ChatMessage } from '../../types/conversations';
 import { Message } from '../../types/relic';
 import { InstalledRelicModel } from '../../types/models';
@@ -25,6 +25,9 @@ interface HomeViewProps {
   activeModel?: InstalledRelicModel | null;
   activeDraftModelId?: string | null;
   engineOnline?: boolean;
+  engineWarmedUp?: boolean;
+  isWarmingUp?: boolean;
+  onWarmupModel?: () => void;
   isSwitchingModel?: boolean;
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
@@ -44,14 +47,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   activeModel = null,
   activeDraftModelId = null,
   engineOnline = true,
+  engineWarmedUp = true,
+  isWarmingUp = false,
+  onWarmupModel,
   isSwitchingModel = false,
   onSelectModel,
   onOpenModelsHub,
   onQuickDownloadRecommended,
   onRetryEngine,
 }) => {
-  const [commandMode, setCommandMode] = useState<CommandMode>('chat');
-
   const displayMessages: ChatMessage[] = streamMessages.map((m, idx) => ({
     id: `msg-${idx}`,
     conversation_id: activeConversation?.id || 'relic-stream',
@@ -112,21 +116,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onStopGeneration={onStopGeneration}
               isProcessing={isGenerating}
               isGatewayOffline={isGatewayOffline}
+              engineOnline={engineOnline}
+              engineWarmedUp={engineWarmedUp}
+              isWarmingUp={isWarmingUp}
+              onWarmupModel={onWarmupModel}
               models={models}
               activeModel={activeModel}
               activeDraftModelId={activeDraftModelId}
               isSwitchingModel={isSwitchingModel}
               onSelectModel={onSelectModel}
               onOpenModelsHub={onOpenModelsHub}
-              mode={commandMode}
-              onModeChange={setCommandMode}
             />
           </section>
         </>
       ) : (
         <HomeEmptyHeroSection
-          commandMode={commandMode}
-          onModeChange={setCommandMode}
           isGenerating={isGenerating}
           onSendMessage={onSendMessage}
           onStopGeneration={onStopGeneration}
@@ -135,6 +139,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
           activeModel={activeModel}
           activeDraftModelId={activeDraftModelId}
           engineOnline={engineOnline}
+          engineWarmedUp={engineWarmedUp}
+          isWarmingUp={isWarmingUp}
+          onWarmupModel={onWarmupModel}
           isSwitchingModel={isSwitchingModel}
           onSelectModel={onSelectModel}
           onOpenModelsHub={onOpenModelsHub}

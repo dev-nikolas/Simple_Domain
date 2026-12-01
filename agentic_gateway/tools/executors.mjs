@@ -13,12 +13,14 @@ import {
   truncateOutput,
 } from './namedTools.mjs';
 import { docSearchTool, docReadSectionTool, docStatsTool } from './docTools.mjs';
+import { runCodeTool, editFileTool } from './codeTools.mjs';
+import { writeFileTool, createFolderTool } from './fileTools.mjs';
 import { executeShellTool } from './shellExecutor.mjs';
 
 export async function executeTool(
   name,
   args = {},
-  { mcpClient, relicMemoryStore, quarantineDir, workspaceRoot, allowedPaths, abortSignal, requestedBy } = {}
+  { mcpClient, relicMemoryStore, quarantineDir, workspaceRoot, allowedPaths, requireAllowedPaths = false, abortSignal, requestedBy } = {}
 ) {
   if (name === 'ping') {
     const res = await pingTool(args, { abortSignal });
@@ -34,11 +36,12 @@ export async function executeTool(
   }
 
   if (name === 'ls') {
-    const res = await lsTool(args, { workspaceRoot, allowedPaths });
+    const res = await lsTool(args, { workspaceRoot, allowedPaths, requireAllowedPaths });
     return {
       content: [{ type: 'text', text: res.output }],
       isError: res.status === 'error',
       status: res.status,
+      code: res.code,
       output: res.output,
       truncated: res.truncated,
       ms: res.ms,
@@ -46,11 +49,12 @@ export async function executeTool(
   }
 
   if (name === 'read_file') {
-    const res = await readFileTool(args, { workspaceRoot, allowedPaths });
+    const res = await readFileTool(args, { workspaceRoot, allowedPaths, requireAllowedPaths });
     return {
       content: [{ type: 'text', text: res.output }],
       isError: res.status === 'error',
       status: res.status,
+      code: res.code,
       output: res.output,
       truncated: res.truncated,
       ms: res.ms,
@@ -58,11 +62,65 @@ export async function executeTool(
   }
 
   if (name === 'find_path') {
-    const res = await findPathTool(args, { workspaceRoot, allowedPaths });
+    const res = await findPathTool(args, { workspaceRoot, allowedPaths, requireAllowedPaths });
     return {
       content: [{ type: 'text', text: res.output }],
       isError: res.status === 'error',
       status: res.status,
+      code: res.code,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'run_code') {
+    const res = await runCodeTool(args);
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      approvalId: res.approvalId,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'write_file') {
+    const res = await writeFileTool(args, { allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      code: res.code,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'create_folder') {
+    const res = await createFolderTool(args, { allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      code: res.code,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'edit_file') {
+    const res = await editFileTool(args, { allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      code: res.code,
+      approvalId: res.approvalId,
       output: res.output,
       truncated: res.truncated,
       ms: res.ms,

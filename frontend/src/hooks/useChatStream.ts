@@ -13,6 +13,7 @@ interface UseChatStreamOptions {
   activeCartridge: string;
   securityLevel: number;
   updateMessages: (messages: Message[], targetId?: string) => void;
+  onSessionTitle?: (sessionId: string, title: string) => void;
 }
 
 function classifyChatError(error: any): { tag: string; message: string } {
@@ -57,6 +58,7 @@ export function useChatStream({
   activeCartridge,
   securityLevel,
   updateMessages,
+  onSessionTitle,
 }: UseChatStreamOptions) {
   const [generatingSessionIds, setGeneratingSessionIds] = useState<Set<string>>(() => new Set());
   const [chatError, setChatError] = useState<string | null>(null);
@@ -116,6 +118,11 @@ export function useChatStream({
               },
             ];
             emitAssistant();
+          },
+          onSessionTitle: (ev) => {
+            if (onSessionTitle && ev.sessionId && ev.title) {
+              onSessionTitle(ev.sessionId, ev.title);
+            }
           },
           onToolEnd: (ev) => {
             const idx = parts.findIndex((p) => p.type === 'tool' && p.id === ev.id);

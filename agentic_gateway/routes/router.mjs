@@ -25,7 +25,12 @@ import {
   setToolEnabled,
   resolvePortScanApproval,
   resolveSshApproval,
+  resolveCodeApproval,
+  listActiveProcesses,
+  killActiveProcess,
 } from '../tools/index.mjs';
+import { discoverModelsForHardware } from '../services/models/modelDiscoverer.mjs';
+import { McpRegistryStore } from '../services/mcpRegistry.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleChatCompletion } from '../controllers/chatController.mjs';
 import {
@@ -86,6 +91,8 @@ export function createRouter({
       slotPersistence,
     });
   const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
+  const mcpRegistry = new McpRegistryStore();
+  mcpRegistry.init().catch(() => {});
 
   return async (req, res) => {
     setCorsHeaders(res);
@@ -200,6 +207,48 @@ export function createRouter({
     }
     if (pathname === '/v1/tools/execute' && req.method === 'POST') {
       return handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir });
+    }
+    if (pathname === '/v1/tools/active' && req.method === 'GET') {
+      return sendJson(res, 200, { processes: listActiveProcesses() });
+    }
+    const killProcMatch = pathname.match(/^\/v1\/tools\/active\/([^/]+)\/kill$/);
+    if (killProcMatch && req.method === 'POST') {
+      const ok = killActiveProcess(decodeURIComponent(killProcMatch[1]));
+      return sendJson(res, ok ? 200 : 404, { killed: ok });
+    }
+    if (pathname === '/v1/mcp/servers' && req.method === 'GET') {
+      return sendJson(res, 200, mcpRegistry.list());
+    }
+    if (pathname === '/v1/mcp/servers' && req.method === 'POST') {
+      return parseJsonBody(req, res, 32 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const created = await mcpRegistry.add(body);
+          sendJson(res, 201, created);
+        } catch (err) {
+          sendError(res, 400, err.message);
+        }
+      });
+    }
+    const mcpDelMatch = pathname.match(/^\/v1\/mcp\/servers\/([^/]+)$/);
+    if (mcpDelMatch && req.method === 'DELETE') {
+      const removed = await mcpRegistry.remove(decodeURIComponent(mcpDelMatch[1]));
+      return sendJson(res, removed ? 200 : 404, { removed });
+    }
+    if (pathname === '/v1/feedback' && req.method === 'POST') {
+      return parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body || !body.rating) return sendError(res, 400, 'Campo rating requerido');
+        if (relicMemoryStore && body.note) {
+          await relicMemoryStore.add(`Feedback:${body.rating}`, String(body.note).slice(0, 300)).catch(() => {});
+        }
+        sendJson(res, 200, { ok: true, rating: body.rating });
+      });
+    }
+    if (pathname === '/v1/models/discover' && req.method === 'GET') {
+      const task = parsedUrl.searchParams.get('task') || 'all';
+      const q = parsedUrl.searchParams.get('q') || '';
+      const result = await discoverModelsForHardware({ task, query: q });
+      return sendJson(res, 200, result);
     }
 
     // 4.5. Gestión Universal de Modelos RELIC (.relic, Descarga en 2 pasos, Conversión y Hot-Swap)
@@ -361,6 +410,10 @@ export function createRouter({
           const sshOut = await resolveSshApproval(body.approvalId, Boolean(body.approved));
           if (sshOut) {
             return sendJson(res, 200, sshOut);
+          }
+          const codeOut = await resolveCodeApproval(body.approvalId, Boolean(body.approved));
+          if (codeOut) {
+            return sendJson(res, 200, codeOut);
           }
           const out = await resolveShellApproval(body.approvalId, Boolean(body.approved));
           sendJson(res, 200, out);

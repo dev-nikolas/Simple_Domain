@@ -1,15 +1,13 @@
 /**
  * Simple Domain — CommandInput (RELIC Cyberpunk HUD Command Console)
- * Principio de Responsabilidad Única (SRP): Entrada táctica de usuario, selector de modo [CHAT] // [TASK] y despacho de instrucciones.
+ * Principio de Responsabilidad Única (SRP): Entrada táctica de usuario, estado de calentamiento y despacho de instrucciones.
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowUp, Square, Terminal } from 'lucide-react';
+import { ArrowUp, Flame, Loader2, Square, Terminal } from 'lucide-react';
 import { OperationsMenu } from '../settings/OperationsMenu';
 import { ModelSelector } from './ModelSelector';
 import { InstalledRelicModel } from '../../../types/models';
-
-export type CommandMode = 'chat' | 'task';
 
 interface CommandInputProps {
   onSubmitCommand?: (text: string) => void;
@@ -17,14 +15,16 @@ interface CommandInputProps {
   onFileSelected?: (file: File) => void;
   isProcessing?: boolean;
   isGatewayOffline?: boolean;
+  engineOnline?: boolean;
+  engineWarmedUp?: boolean;
+  isWarmingUp?: boolean;
+  onWarmupModel?: () => void;
   models?: InstalledRelicModel[];
   activeModel?: InstalledRelicModel | null;
   activeDraftModelId?: string | null;
   isSwitchingModel?: boolean;
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
-  mode?: CommandMode;
-  onModeChange?: (mode: CommandMode) => void;
 }
 
 export const CommandInput: React.FC<CommandInputProps> = ({
@@ -33,21 +33,21 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   onFileSelected,
   isProcessing = false,
   isGatewayOffline = false,
+  engineOnline = true,
+  engineWarmedUp = true,
+  isWarmingUp = false,
+  onWarmupModel,
   models = [],
   activeModel = null,
   activeDraftModelId = null,
   isSwitchingModel = false,
   onSelectModel,
   onOpenModelsHub,
-  mode: controlledMode,
-  onModeChange,
 }) => {
   const [inputVal, setInputVal] = useState<string>('');
-  const [internalMode, setInternalMode] = useState<CommandMode>('chat');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const activeMode = controlledMode ?? internalMode;
-  const setMode = (next: CommandMode) => (onModeChange ? onModeChange(next) : setInternalMode(next));
+  const isWarmupBlocking = isWarmingUp || (engineOnline && !engineWarmedUp);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -59,7 +59,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = inputVal.trim();
-    if (!trimmed || isProcessing || !onSubmitCommand) return;
+    if (!trimmed || isProcessing || isWarmupBlocking || !onSubmitCommand) return;
     onSubmitCommand(trimmed);
     setInputVal('');
     if (textareaRef.current) {
@@ -76,7 +76,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
     }
   };
 
-  const canSubmit = inputVal.trim().length > 0 && !isProcessing;
+  const canSubmit = inputVal.trim().length > 0 && !isProcessing && !isWarmupBlocking;
 
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 py-2 relative z-30 font-sans">
@@ -92,7 +92,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
         <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-gray-500 pb-1.5 mb-1 border-b border-[#232736]/70 select-none">
           <span className="flex items-center gap-1.5 text-cyber-red font-bold">
             <Terminal className="w-3 h-3 text-cyber-red shrink-0" />
-            <span>/// RELIC_CMD_CONSOLE // {activeMode === 'task' ? 'MODO_TAREA_AUTONOMA' : 'MODO_INFERENCIA_CHAT'}</span>
+            <span>/// RELIC_CMD_CONSOLE // CHAT</span>
           </span>
           <span className="hidden sm:inline text-[9px] text-gray-500">
             {isGatewayOffline ? '[LINK: OFFLINE :3000]' : '[SHIFT+ENTER // NUEVA LÍNEA]'}
@@ -106,37 +106,42 @@ export const CommandInput: React.FC<CommandInputProps> = ({
           value={inputVal}
           onChange={(e) => setInputVal(e.target.value)}
           onKeyDown={handleKeyDown}
+          disabled={isWarmupBlocking}
           rows={1}
           placeholder={
             isGatewayOffline
               ? '>>> GATEWAY DESCONECTADO (:3000) — ESPERANDO ENLACE...'
-              : activeMode === 'task'
-              ? '>>> INGRESA DIRECTIVA DE TAREA AUTÓNOMA PARA RELIC...'
+              : isWarmupBlocking
+              ? '>>> CALENTANDO MODELO — ESPERA UN MOMENTO...'
               : '>>> INGRESA CONSULTA O COMANDO PARA RELIC...'
           }
-          className="w-full bg-transparent px-1.5 py-1.5 font-mono text-xs sm:text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto"
+          className="w-full bg-transparent px-1.5 py-1.5 font-mono text-xs sm:text-sm text-gray-100 placeholder:text-gray-500 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-wait"
         />
 
         <div className="flex items-center justify-between pt-2 mt-1 gap-2 border-t border-[#232736]/60">
           <div className="flex items-center gap-2 min-w-0">
             <OperationsMenu onFileSelected={onFileSelected} isProcessing={isProcessing} />
-            <div role="group" aria-label="Modo de interacción" className="inline-flex items-center bg-[#050508] border border-[#232736] rounded-none text-[11px] font-mono uppercase tracking-wider">
+            {isWarmupBlocking ? (
               <button
                 type="button"
-                onClick={() => setMode('chat')}
-                className={`px-2.5 py-1 rounded-none transition-all cursor-pointer font-bold ${activeMode === 'chat' ? 'bg-cyber-red text-white shadow-cyber-red-sm' : 'text-gray-400 hover:text-white hover:bg-[#141724]'}`}
+                onClick={onWarmupModel}
+                disabled={isWarmingUp || !onWarmupModel}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-950/30 border border-amber-500/40 text-amber-300 text-[11px] font-mono font-semibold cursor-wait disabled:opacity-90"
               >
-                [CHAT]
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>Calentando modelo…</span>
               </button>
-              <span className="px-1 text-[10px] text-gray-600 select-none">//</span>
+            ) : engineOnline && onWarmupModel ? (
               <button
                 type="button"
-                onClick={() => setMode('task')}
-                className={`px-2.5 py-1 rounded-none transition-all cursor-pointer font-bold ${activeMode === 'task' ? 'bg-cyber-red text-white shadow-cyber-red-sm' : 'text-gray-400 hover:text-white hover:bg-[#141724]'}`}
+                onClick={onWarmupModel}
+                title="Recalentar el modelo en memoria"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#050508] border border-[#232736] hover:border-emerald-500/50 text-emerald-400 text-[11px] font-mono transition-colors cursor-pointer"
               >
-                [TASK]
+                <Flame className="w-3 h-3" />
+                <span>Listo</span>
               </button>
-            </div>
+            ) : null}
           </div>
 
           <div className="shrink-0 flex items-center gap-2">

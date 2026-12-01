@@ -13,6 +13,7 @@ interface ModelSettingsEditorProps {
   availableCartridges: Array<{ id: string; name: string; chunkCount: number }>;
   savingSettings: boolean;
   onSave: () => void;
+  onAutoSavePaths?: (nextPaths: string[]) => Promise<void>;
 }
 
 export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
@@ -21,23 +22,36 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
   availableCartridges,
   savingSettings,
   onSave,
+  onAutoSavePaths,
 }) => {
   const [newFolderPath, setNewFolderPath] = useState('');
   const [pickingFolder, setPickingFolder] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
+  const [pathsSavedBadge, setPathsSavedBadge] = useState(false);
   const allowedPaths = draftSettings.allowedPaths || [];
+
+  const commitPaths = async (nextPaths: string[]) => {
+    if (onAutoSavePaths) {
+      await onAutoSavePaths(nextPaths);
+      setPathsSavedBadge(true);
+      setTimeout(() => setPathsSavedBadge(false), 2000);
+    } else {
+      setDraftSettings({ ...draftSettings, allowedPaths: nextPaths });
+    }
+  };
 
   const handleAddFolder = (folderToAdd?: string) => {
     setPickError(null);
     const cleaned = (folderToAdd ?? newFolderPath).trim();
     if (!cleaned) return;
     if (!allowedPaths.includes(cleaned)) {
-      setDraftSettings({
-        ...draftSettings,
-        allowedPaths: [...allowedPaths, cleaned],
-      });
+      void commitPaths([...allowedPaths, cleaned]);
     }
     if (!folderToAdd) setNewFolderPath('');
+  };
+
+  const handleRemoveFolder = (target: string) => {
+    void commitPaths(allowedPaths.filter((p) => p !== target));
   };
 
   const handlePickNativeFolder = async () => {
@@ -58,13 +72,6 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
     } finally {
       setPickingFolder(false);
     }
-  };
-
-  const handleRemoveFolder = (target: string) => {
-    setDraftSettings({
-      ...draftSettings,
-      allowedPaths: allowedPaths.filter((p) => p !== target),
-    });
   };
 
   return (
@@ -134,10 +141,10 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
     <div className="pt-2 border-t border-[#1e2336] space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="block text-[11px] text-gray-300 font-bold">
-          Carpetas donde actúa el modelo (allowedPaths)
+          Carpetas donde actúa el modelo
         </span>
-        <span className="text-[10px] text-gray-500">
-          Vacío = solo workspace del gateway
+        <span className="text-[10px] text-emerald-400">
+          {pathsSavedBadge ? 'Guardado automáticamente ✓' : 'Se guarda al instante · puedes agregar varias'}
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -160,7 +167,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
               handleAddFolder();
             }
           }}
-          placeholder="O escribe ruta: D:\AltaPedagogia2\Desktop"
+          placeholder="O escribe una ruta de ejemplo: C:\Proyectos\mi-carpeta"
           className="flex-1 min-w-[200px] bg-[#070910] border border-[#262c42] rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-cyber-red"
         />
         <button

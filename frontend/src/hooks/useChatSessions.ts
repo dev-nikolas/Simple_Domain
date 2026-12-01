@@ -114,6 +114,23 @@ export function useChatSessions() {
     return detail;
   }, []);
 
+  const applySessionTitle = useCallback((id: string, newTitle: string) => {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return;
+    setSessions((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, title: trimmed } : s));
+      saveSessionsBackup(next);
+      return next;
+    });
+    if (activeSessionRef.current?.id === id) {
+      setActiveSession((prev) => {
+        const next = prev ? { ...prev, title: trimmed } : null;
+        activeSessionRef.current = next;
+        return next;
+      });
+    }
+  }, []);
+
   const renameSession = useCallback(async (id: string, newTitle: string) => {
     const trimmed = newTitle.trim();
     if (!trimmed) return;
@@ -181,6 +198,7 @@ export function useChatSessions() {
     searchQuery,
     setSearchQuery,
     createNewSession,
+    applySessionTitle,
     renameSession,
     deleteSession,
     updateActiveSessionMessages,

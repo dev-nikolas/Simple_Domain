@@ -61,6 +61,7 @@ export interface ChatOptions {
   onToolEvent?: (ev: ToolEvent) => void;
   onToolStart?: (ev: ToolStartEvent) => void;
   onToolEnd?: (ev: ToolEndEvent) => void;
+  onSessionTitle?: (ev: { sessionId: string; title: string }) => void;
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;

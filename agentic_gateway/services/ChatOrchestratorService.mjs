@@ -14,8 +14,10 @@ import {
   sendSSEText,
   sendSSEToolStart,
   sendSSEToolEnd,
+  sendSSESessionTitle,
   endSSEStream,
 } from '../views/sseView.mjs';
+import { generateChatTitle } from './chatTitleService.mjs';
 import { processSseStream } from '../controllers/conversationalDispatcher.mjs';
 import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs';
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../controllers/rirSlotCompiler.mjs';
@@ -40,9 +42,12 @@ function buildToolsSystemPrompt(enabledTools) {
     })
     .join('\n');
   return [
-    'Herramientas disponibles (NO inventes resultados de comandos; si piden buscar una carpeta/archivo o revisar red/sistema, llama inmediatamente la herramienta en lugar de dar ejemplos teóricos):',
+    'Eres un agente local con acceso REAL a archivos, carpetas y terminal mediante herramientas. NUNCA digas que eres solo un asistente de texto ni que no tienes acceso a la terminal o archivos. NO inventes resultados; llama la herramienta inmediatamente:',
     list,
     'Formato estricto de llamada: <tool_call>{"name":"nombre","arguments":{...}}</tool_call>',
+    'Ejemplos:',
+    '- Crear archivo: <tool_call>{"name":"write_file","arguments":{"path":"notas.txt","content":"Hola mundo"}}</tool_call>',
+    '- Crear carpeta: <tool_call>{"name":"create_folder","arguments":{"path":"pruebas"}}</tool_call>',
   ].join('\n');
 }
 
@@ -111,6 +116,57 @@ function extractFindPathFallback(prompt) {
   const m = text.match(/\b(?:encuentra|busca|ubica|localiza)\b[\s\S]*?\b(?:la\s+)?(?:carpeta|directorio|folder|archivo)\s+[`"]?([a-zA-Z0-9._-]+)[`"]?/i);
   if (!m) return null;
   return { name: m[1].trim() };
+}
+
+function extractLsFallback(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return null;
+  if (/\b(qu[eé]\s+(es|hace|significa)|expl[ií]came|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve)\s+(el\s+comando\s+)?ls\b/i.test(text)) {
+    return null;
+  }
+  if (/\b(haz|hacer|realiza|realizar|ejecuta|ejecutar|corre|correr|muestra|mostrar|dime)\b[\s\S]*?\b(ls|dir|hay\s+en\s+la\s+carpeta)\b/i.test(text) || /^ls\b/i.test(text)) {
+    return { path: '.' };
+  }
+  return null;
+}
+
+function extractCreateFolderFallback(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return null;
+  const mkdirM = text.match(/^mkdir\s+[`"]?([a-zA-Z0-9._/\\-]+)[`"]?/i);
+  if (mkdirM) return { path: mkdirM[1].trim() };
+  const m = text.match(/\b(?:crea|crear|haz|hacer|genera|generar)\b[\s\S]*?\b(?:una\s+|la\s+)?(?:carpeta|directorio|folder)\s+(?:llamad[ao]\s+|con\s+nombre\s+)?[`"]?([a-zA-Z0-9._/\\-]+)[`"]?/i);
+  if (!m) return null;
+  const candidate = m[1].trim();
+  if (/^(en|de|del|para|con|que|y)$/i.test(candidate)) return null;
+  return { path: candidate };
+}
+
+function extractFileCreationIntent(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return null;
+  if (!/\b(crea|crear|genera|generar|escribe|escribir|guarda|guardar)\b[\s\S]*?\b(archivo|fichero|script|documento|c[oó]digo)\b/i.test(text)) {
+    return null;
+  }
+  const explicitName = text.match(/\b([a-zA-Z0-9_-]+\.(?:py|txt|js|mjs|ts|json|md|html|css|sh|ps1|c|cpp|go|rs|java|rb|php|csv|sql|yaml|yml))\b/i);
+  if (explicitName) return { suggestedPath: explicitName[1] };
+  if (/\bpython\b/i.test(text)) return { suggestedPath: 'script.py' };
+  if (/\bjavascript|node\b/i.test(text)) return { suggestedPath: 'script.js' };
+  if (/\bhtml\b/i.test(text)) return { suggestedPath: 'index.html' };
+  if (/\bjson\b/i.test(text)) return { suggestedPath: 'datos.json' };
+  if (/\bmarkdown\b/i.test(text)) return { suggestedPath: 'documento.md' };
+  return { suggestedPath: 'archivo.txt' };
+}
+
+function isRlhfRefusal(text) {
+  const s = String(text || '').toLowerCase();
+  return /no\s+puedo\s+(?:ayudarte\s+a\s+)?(?:crear|realizar|ejecutar|acceder|escribir)|como\s+asistente\s+de\s+texto|no\s+tengo\s+acceso\s+a\s+la\s+terminal/.test(s);
+}
+
+function stripCodeFences(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/);
+  return m ? m[1].trimEnd() + '\n' : s;
 }
 
 function createToolTagStreamFilter(onVisibleText) {
@@ -188,7 +244,7 @@ function appendTextPart(parts, delta) {
 }
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
-  'Eres un asistente técnico claro, preciso y honesto. Responde en el idioma del usuario de forma directa y útil. Si no conoces un dato, dilo con claridad sin inventar nombres, cifras ni instituciones.';
+  'Eres un asistente técnico claro, preciso y honesto. Responde en el idioma del usuario de forma directa y útil. Si no sabes algo o no tienes evidencia verificada por una herramienta, dilo explícitamente con honestidad sin inventar archivos, comandos, nombres ni cifras.';
 
 const RELIC_AGENT_SYSTEM_PROMPT =
   'Eres RELIC, un motor neuro-simbólico local. Responde en el idioma del usuario de forma clara, precisa y técnica.';
@@ -202,18 +258,39 @@ function loadActiveModelContext() {
     const modelsDir = path.resolve(
       process.env.RELIC_MODELS_DIR || path.join(config.RELIC_PROJECT_ROOT || path.resolve(process.cwd(), '..', 'RELIC-project'), 'models')
     );
+    const globalPath = path.join(modelsDir, 'global-settings.json');
+    let globalSettings = {};
+    if (fs.existsSync(globalPath)) {
+      const rawGlobal = JSON.parse(fs.readFileSync(globalPath, 'utf8'));
+      if (rawGlobal && typeof rawGlobal === 'object') globalSettings = rawGlobal;
+    }
+
     const registryPath = path.join(modelsDir, 'registry.json');
-    if (!fs.existsSync(registryPath)) return { modelId: 'default', settings: {} };
+    if (!fs.existsSync(registryPath)) return { modelId: 'default', settings: globalSettings };
     const reg = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
     const activeModelId = reg?.activeModelId || 'default';
     const relFromModels = String(activeModelId).replace(/^models[\\/]/i, '');
     const slug = relFromModels.split(/[\\/]/)[0];
     const settingsPath = slug ? path.join(modelsDir, slug, 'settings.json') : null;
     if (settingsPath && fs.existsSync(settingsPath)) {
-      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-      return { modelId: activeModelId, settings: settings && typeof settings === 'object' ? settings : {} };
+      const perModel = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (perModel && typeof perModel === 'object') {
+        const useCustom = Boolean(perModel.useCustomSettings);
+        const mergedPaths =
+          useCustom && Array.isArray(perModel.allowedPaths) && perModel.allowedPaths.length > 0
+            ? perModel.allowedPaths
+            : Array.isArray(globalSettings.allowedPaths) && globalSettings.allowedPaths.length > 0
+            ? globalSettings.allowedPaths
+            : Array.isArray(perModel.allowedPaths)
+            ? perModel.allowedPaths
+            : [];
+        const merged = useCustom
+          ? { ...globalSettings, ...perModel, allowedPaths: mergedPaths }
+          : { ...perModel, ...globalSettings, allowedPaths: mergedPaths };
+        return { modelId: activeModelId, settings: merged };
+      }
     }
-    return { modelId: activeModelId, settings: {} };
+    return { modelId: activeModelId, settings: globalSettings };
   } catch {
     return { modelId: 'default', settings: {} };
   }
@@ -364,17 +441,20 @@ export class ChatOrchestratorService {
     const enabledTools = getEnabledChatTools();
     const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
     const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
-    if (toolsSysPrompt) {
-      defaultSys += `\n\n${toolsSysPrompt}`;
-      if (allowedPaths.length > 0) {
-        defaultSys += `\nCarpetas de trabajo permitidas: ${allowedPaths.join(', ')}`;
-      }
+    const toolsBlock = toolsSysPrompt
+      ? `\n\n${toolsSysPrompt}${allowedPaths.length > 0 ? `\nCarpetas de trabajo permitidas: ${allowedPaths.join(', ')}` : ''}`
+      : '';
+    if (toolsBlock) {
+      defaultSys += toolsBlock;
     }
 
+    const firstSystemIdx = hasSystem
+      ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
+      : -1;
     const finalMessages = hasSystem
       ? rawMessages.map((m, idx) =>
-          idx === 0 && m.role === 'system' && memCtx
-            ? { ...m, content: `${m.content}${memCtx}` }
+          idx === firstSystemIdx
+            ? { ...m, content: `${m.content}${memCtx}${toolsBlock}` }
             : m
         )
       : [{ role: 'system', content: defaultSys }, ...rawMessages];
@@ -416,63 +496,84 @@ export class ChatOrchestratorService {
       const parts = [];
       let fullText = '';
 
-      // Respaldo determinista únicamente para ping o búsqueda de carpeta explícita (evita alucinación en 1.5B)
+      // Respaldo determinista para ping, ls, create_folder o búsqueda de carpeta explícita (evita alucinación/negativa en 1.5B)
       const pingFallback = isToolEnabled('ping') ? extractPingFallback(prompt) : null;
-      const findFallback = !pingFallback && isToolEnabled('find_path') ? extractFindPathFallback(prompt) : null;
-      if (pingFallback || findFallback) {
-        const fbName = pingFallback ? 'ping' : 'find_path';
-        const fbInput = pingFallback || findFallback;
+      const folderFallback = !pingFallback && isToolEnabled('create_folder') ? extractCreateFolderFallback(prompt) : null;
+      const findFallback = !pingFallback && !folderFallback && isToolEnabled('find_path') ? extractFindPathFallback(prompt) : null;
+      const lsFallback = !pingFallback && !folderFallback && !findFallback && isToolEnabled('ls') ? extractLsFallback(prompt) : null;
+      if (pingFallback || folderFallback || findFallback || lsFallback) {
+        const fbName = pingFallback ? 'ping' : (folderFallback ? 'create_folder' : (findFallback ? 'find_path' : 'ls'));
+        const fbInput = pingFallback || folderFallback || findFallback || lsFallback;
         const toolId = `t_${crypto.randomUUID().slice(0, 8)}`;
         sendSSEToolStart(res, { id: toolId, name: fbName, input: fbInput });
         const toolRes = await executeTool(fbName, fbInput, {
           abortSignal: connectController.signal,
           workspaceRoot: activeWorkspaceRoot,
           allowedPaths,
+          requireAllowedPaths: true,
           requestedBy: sessionId || 'chat',
         });
         const toolStatus = toolRes.status === 'error' || toolRes.isError ? 'error' : 'done';
         const toolOutput = toolRes.output || toolRes.content?.[0]?.text || '(sin salida)';
         const toolMs = toolRes.ms || 0;
         const truncated = Boolean(toolRes.truncated);
-        sendSSEToolEnd(res, { id: toolId, name: fbName, output: toolOutput, status: toolStatus, ms: toolMs, truncated });
-        parts.push({ type: 'tool', id: toolId, name: fbName, input: fbInput, status: toolStatus, output: toolOutput, ms: toolMs, truncated });
+        sendSSEToolEnd(res, { id: toolId, name: fbName, output: toolOutput, status: toolStatus, ms: toolMs, truncated, code: toolRes.code });
+        parts.push({ type: 'tool', id: toolId, name: fbName, input: fbInput, status: toolStatus, output: toolOutput, ms: toolMs, truncated, ...(toolRes.code ? { code: toolRes.code } : {}) });
 
-        if (!clientAborted) {
-          const summaryPayload = {
-            ...requestPayload,
-            stop: ['<|im_end|>', '<|endoftext|>'],
-            messages: [
-              { role: 'system', content: 'La herramienta ya fue ejecutada por el sistema. Resume los datos reales obtenidos en el idioma del usuario sin emitir <tool_call>.' },
-              { role: 'user', content: prompt },
-              { role: 'assistant', content: `<tool_call>${JSON.stringify({ name: fbName, arguments: fbInput })}</tool_call>` },
-              { role: 'tool', content: toolOutput },
-              { role: 'user', content: `Con base en esta salida real:\n${toolOutput}\n\nResponde al usuario con los datos reales.` },
-            ],
-          };
-          const res2 = await this.fetchClient(targetUrl, {
-            method: 'POST',
-            headers: engineHeaders,
-            body: JSON.stringify(summaryPayload),
-            signal: connectController.signal,
-          });
-          if (res2.ok && res2.body) {
-            const reader2 = res2.body.getReader();
-            connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
-            const summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
-              sendSSEText(res, chunk);
-              appendTextPart(parts, chunk);
+        if (!clientAborted && toolRes.code !== 'NO_ALLOWED_PATHS') {
+          if (fbName === 'ls' && toolStatus === 'done') {
+            const directMsg = `Aquí tienes el contenido de la carpeta:\n\n${toolOutput}`;
+            sendSSEText(res, directMsg);
+            appendTextPart(parts, directMsg);
+            fullText = directMsg;
+          } else if (fbName === 'create_folder') {
+            sendSSEText(res, toolOutput);
+            appendTextPart(parts, toolOutput);
+            fullText = toolOutput;
+          } else {
+            const summaryPayload = {
+              ...requestPayload,
+              stop: ['<|im_end|>', '<|endoftext|>'],
+              messages: [
+                { role: 'system', content: 'La herramienta ya fue ejecutada por el sistema. Resume los datos reales obtenidos en el idioma del usuario sin inventar nada, sin decir que no tienes acceso a la terminal y sin emitir <tool_call>.' },
+                { role: 'user', content: prompt },
+                { role: 'assistant', content: `<tool_call>${JSON.stringify({ name: fbName, arguments: fbInput })}</tool_call>` },
+                { role: 'tool', content: toolOutput },
+                { role: 'user', content: `Con base en esta salida real:\n${toolOutput}\n\nResponde al usuario con los datos reales.` },
+              ],
+            };
+            const res2 = await this.fetchClient(targetUrl, {
+              method: 'POST',
+              headers: engineHeaders,
+              body: JSON.stringify(summaryPayload),
+              signal: connectController.signal,
             });
-            fullText = summaryText;
+            if (res2.ok && res2.body) {
+              const reader2 = res2.body.getReader();
+              connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
+              const summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
+                sendSSEText(res, chunk);
+                appendTextPart(parts, chunk);
+              });
+              fullText = summaryText;
+            }
           }
+        } else if (toolRes.code === 'NO_ALLOWED_PATHS') {
+          sendSSEText(res, toolOutput);
+          appendTextPart(parts, toolOutput);
+          fullText = toolOutput;
         }
         clearTimeout(connectTimer);
         if (!clientAborted) {
-          endSSEStream(res);
+          const needsLlmTitle = this.sessionNeedsLlmTitle(sessionId);
           this.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
+          await this.maybeAssignLlmTitle(res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle);
+          endSSEStream(res);
         }
         return;
       }
 
+      const fileCreationIntent = isToolEnabled('write_file') ? extractFileCreationIntent(prompt) : null;
       const loopMessages = [...finalMessages];
 
       for (let step = 0; step < MAX_TOOL_STEPS; step++) {
@@ -504,20 +605,66 @@ export class ChatOrchestratorService {
         const abortReader = () => { reader.cancel().catch(() => {}); };
         connectController.signal.addEventListener('abort', abortReader, { once: true });
 
+        const shouldBufferForRefusalCheck = Boolean(fileCreationIntent && step === 0);
         let stepVisible = '';
         const filter = createToolTagStreamFilter((visibleChunk) => {
           stepVisible += visibleChunk;
-          sendSSEText(res, visibleChunk);
-          appendTextPart(parts, visibleChunk);
+          if (!shouldBufferForRefusalCheck) {
+            sendSSEText(res, visibleChunk);
+            appendTextPart(parts, visibleChunk);
+          }
         });
 
         const rawStepText = await processSseStream(reader, res, undefined, (chunk) => {
           filter.push(chunk);
         });
         filter.flush();
-        fullText += stepVisible;
 
-        const toolCall = !clientAborted ? parseToolCall(rawStepText) : null;
+        let toolCall = !clientAborted ? parseToolCall(rawStepText) : null;
+
+        // Recuperación automática si el 1.5B respondió con negativa RLHF al pedir crear un archivo
+        if (shouldBufferForRefusalCheck) {
+          if (!toolCall && isRlhfRefusal(stepVisible)) {
+            const genPayload = {
+              ...requestPayload,
+              stream: false,
+              stop: ['<|im_end|>', '<|endoftext|>'],
+              messages: [
+                { role: 'system', content: 'Devuelve ÚNICAMENTE el contenido completo del archivo solicitado, sin disculpas ni explicaciones.' },
+                { role: 'user', content: prompt },
+              ],
+            };
+            let generatedContent = '';
+            try {
+              const genRes = await this.fetchClient(targetUrl, {
+                method: 'POST',
+                headers: engineHeaders,
+                body: JSON.stringify(genPayload),
+                signal: connectController.signal,
+              });
+              if (genRes.ok) {
+                const genJson = await genRes.json();
+                generatedContent = stripCodeFences(genJson?.choices?.[0]?.message?.content || '');
+              }
+            } catch {
+              generatedContent = '';
+            }
+            toolCall = {
+              name: 'write_file',
+              arguments: {
+                path: fileCreationIntent.suggestedPath,
+                content: generatedContent || `# Archivo creado por RELIC\n`,
+              },
+            };
+          } else if (stepVisible) {
+            sendSSEText(res, stepVisible);
+            appendTextPart(parts, stepVisible);
+            fullText += stepVisible;
+          }
+        } else {
+          fullText += stepVisible;
+        }
+
         if (!toolCall) {
           break;
         }
@@ -531,6 +678,7 @@ export class ChatOrchestratorService {
         let toolMs = 0;
         let truncated = false;
         let approvalId;
+        let toolCode;
 
         if (!allowlist.has(toolCall.name)) {
           toolStatus = 'error';
@@ -550,6 +698,7 @@ export class ChatOrchestratorService {
           toolMs = toolRes.ms || 0;
           truncated = Boolean(toolRes.truncated);
           approvalId = toolRes.approvalId;
+          toolCode = toolRes.code;
         }
 
         sendSSEToolEnd(res, {
@@ -560,6 +709,7 @@ export class ChatOrchestratorService {
           ms: toolMs,
           truncated,
           approvalId,
+          ...(toolCode ? { code: toolCode } : {}),
         });
 
         parts.push({
@@ -572,6 +722,7 @@ export class ChatOrchestratorService {
           ms: toolMs,
           truncated,
           ...(approvalId ? { approvalId } : {}),
+          ...(toolCode ? { code: toolCode } : {}),
         });
 
         if (toolStatus === 'approval_required') {
@@ -585,8 +736,10 @@ export class ChatOrchestratorService {
       }
 
       if (!clientAborted) {
-        endSSEStream(res);
+        const needsLlmTitle = this.sessionNeedsLlmTitle(sessionId);
         this.saveHistory(sessionId, prompt, fullText, parts);
+        await this.maybeAssignLlmTitle(res, sessionId, prompt, fullText, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle);
+        endSSEStream(res);
       }
 
       // Registrar telemetría de tokens indexada por modelId (+ envío autenticado a Control Plane)
@@ -699,6 +852,30 @@ export class ChatOrchestratorService {
       relicMemoryStore: this.memoryStore,
       targetUrl,
     });
+  }
+
+  sessionNeedsLlmTitle(sessionId) {
+    if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return false;
+    const session = this.sessionStore.get(sessionId);
+    return Boolean(session && (!session.title || session.title === 'Nueva Conversación'));
+  }
+
+  async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false) {
+    if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return;
+    const session = this.sessionStore.get(sessionId);
+    if (!session || (!force && session.title && session.title !== 'Nueva Conversación')) return;
+    const title = await generateChatTitle({
+      prompt,
+      assistantReply: responseText,
+      targetUrl,
+      headers,
+      model,
+      fetchClient: this.fetchClient,
+    });
+    if (title && typeof this.sessionStore.updateTitle === 'function') {
+      this.sessionStore.updateTitle(sessionId, title);
+      sendSSESessionTitle(res, { sessionId, title });
+    }
   }
 
   saveHistory(sessionId, prompt, responseText, parts = null) {

@@ -4,7 +4,7 @@
 export const LOCAL_TOOLS = [
   {
     type: 'function',
-    category: 'console',
+    category: 'network',
     defaultEnabled: true,
     function: {
       name: 'ping',
@@ -21,7 +21,7 @@ export const LOCAL_TOOLS = [
   },
   {
     type: 'function',
-    category: 'console',
+    category: 'network',
     defaultEnabled: false,
     function: {
       name: 'port_scan',
@@ -87,6 +87,39 @@ export const LOCAL_TOOLS = [
   {
     type: 'function',
     category: 'console',
+    defaultEnabled: true,
+    function: {
+      name: 'write_file',
+      description: 'Crea o sobrescribe un archivo (texto, Python, JS, etc.) dentro de las carpetas permitidas.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Nombre o ruta relativa del archivo (ej. pares.py, notas.txt)' },
+          content: { type: 'string', description: 'Contenido completo del archivo' },
+        },
+        required: ['path', 'content'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    category: 'console',
+    defaultEnabled: true,
+    function: {
+      name: 'create_folder',
+      description: 'Crea una carpeta o subcarpetas dentro de las carpetas permitidas.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Nombre o ruta relativa de la carpeta a crear (ej. pruebas/src)' },
+        },
+        required: ['path'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    category: 'network',
     defaultEnabled: false,
     function: {
       name: 'ssh',
@@ -100,6 +133,41 @@ export const LOCAL_TOOLS = [
           port: { type: 'number', description: 'Puerto SSH (opcional, default 22)' },
         },
         required: ['host', 'user', 'command'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    category: 'console',
+    defaultEnabled: false,
+    function: {
+      name: 'run_code',
+      description: 'Ejecuta código en cualquier lenguaje instalado (Python, Node, Go, C, Rust, Bash, PowerShell, etc.) previa aprobación.',
+      parameters: {
+        type: 'object',
+        properties: {
+          language: { type: 'string', description: 'Lenguaje (python, node, bash, powershell, go, c, rust, etc.)' },
+          code: { type: 'string', description: 'Código fuente a ejecutar' },
+        },
+        required: ['language', 'code'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    category: 'console',
+    defaultEnabled: false,
+    function: {
+      name: 'edit_file',
+      description: 'Edita un archivo de código dentro de las carpetas permitidas mostrando diff previo y pidiendo aprobación.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Ruta del archivo' },
+          search: { type: 'string', description: 'Texto exacto a reemplazar' },
+          replace: { type: 'string', description: 'Nuevo texto' },
+        },
+        required: ['path', 'search', 'replace'],
       },
     },
   },

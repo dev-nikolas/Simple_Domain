@@ -10,7 +10,6 @@ import { CustomModelSourceForm } from '../../components/models/CustomModelSource
 import { StagingModelsSection } from '../../components/models/StagingModelsSection';
 import { InstalledModelsList } from '../../components/models/InstalledModelsList';
 import { ModelFilesBrowser } from '../../components/models/ModelFilesBrowser';
-import { TokenConsumptionSection } from '../../components/models/TokenConsumptionSection';
 import { UserRole } from '../../../services/controlPlaneService';
 import { ModelsTab } from './ModelsHubHeaderSection';
 
@@ -23,8 +22,6 @@ interface ModelsHubTabsContentProps {
   recommended: RecommendedModelItem[];
   activeModelId: string | null;
   activeDraftModelId: string | null;
-  engineOnline: boolean;
-  engineWarmedUp: boolean;
   isSwitching: boolean;
   isWarmingUp: boolean;
   activeJob: ModelJobSnapshot | null;
@@ -43,6 +40,7 @@ interface ModelsHubTabsContentProps {
   onDeleteInstalledModel?: (modelId: string) => void;
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
+  autoOpenGlobalConfig?: boolean;
 }
 
 export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
@@ -54,8 +52,6 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   recommended,
   activeModelId,
   activeDraftModelId,
-  engineOnline,
-  engineWarmedUp,
   isSwitching,
   isWarmingUp,
   activeJob,
@@ -67,16 +63,11 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   onDeleteInstalledModel,
   onDeleteStaging,
   onCancelJob,
+  autoOpenGlobalConfig = false,
 }) => (
   <>
     {activeTab === 'installed' && (
       <div className="space-y-4">
-        <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl flex items-center justify-between text-xs text-gray-400">
-          <p>
-            Modelos listos en formato binario nativo <code className="text-cyber-red">.relic</code> cargados en memoria y listos para inferencia AVX.
-          </p>
-          <span className="text-[11px] font-mono text-gray-500">models/</span>
-        </div>
         <InstalledModelsList
           models={installed}
           activeModelId={activeModelId}
@@ -84,15 +75,15 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           isSwitching={isSwitching}
           onActivate={onActivateModel}
           onDeleteModel={onDeleteInstalledModel}
+          onWarmup={onWarmup}
+          isWarmingUp={isWarmingUp}
+          autoOpenGlobalConfig={autoOpenGlobalConfig}
         />
       </div>
     )}
 
     {activeTab === 'recommended' && (
       <div className="space-y-4">
-        <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
-          <p>Puntos de control verificados de la familia Qwen2.5 con cuantización calibrada (q4_0_4x4 y Hadamard FWHT) para CPU local.</p>
-        </div>
         <RecommendedModelsGrid
           items={recommended}
           isBusy={isJobRunning}
@@ -143,21 +134,6 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}
           onActivateModel={onActivateModel}
           onJumpToRecommended={() => onSelectTab('recommended')}
-        />
-      </div>
-    )}
-
-    {activeTab === 'consumption' && (
-      <div className="space-y-4">
-        <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
-          <p>Métricas de latencia token a token, estado de memoria de caché KV y telemetría de inferencia local.</p>
-        </div>
-        <TokenConsumptionSection
-          userRole={userRole}
-          engineOnline={engineOnline}
-          engineWarmedUp={engineWarmedUp}
-          onWarmup={onWarmup}
-          isWarmingUp={isWarmingUp}
         />
       </div>
     )}

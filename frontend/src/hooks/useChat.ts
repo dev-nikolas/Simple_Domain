@@ -24,6 +24,7 @@ export function useChat() {
     activeCartridge,
     securityLevel,
     updateMessages: sessionManager.updateActiveSessionMessages,
+    onSessionTitle: sessionManager.applySessionTitle,
   });
 
   const sendMessage = useCallback(

@@ -3,7 +3,7 @@
  * Coordina detección de modelos .relic, flujo en 2 pasos (descarga + conversión) y cambio estilo Gemini.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   InstalledRelicModel,
   ModelsOverviewResponse,
@@ -102,6 +102,8 @@ export function useModels() {
     [refreshModels]
   );
 
+  const autoWarmupKeyRef = useRef<string | null>(null);
+
   const warmupActiveModel = useCallback(async () => {
     setIsWarmingUp(true);
     setActionError(null);
@@ -115,6 +117,16 @@ export function useModels() {
       setIsWarmingUp(false);
     }
   }, [refreshModels]);
+
+  useEffect(() => {
+    const online = overview?.engineOnline ?? false;
+    const warmed = overview?.engineWarmedUp ?? false;
+    const key = overview?.activeModelId || 'default';
+    if (online && !warmed && !isWarmingUp && autoWarmupKeyRef.current !== key) {
+      autoWarmupKeyRef.current = key;
+      warmupActiveModel();
+    }
+  }, [overview?.engineOnline, overview?.engineWarmedUp, overview?.activeModelId, isWarmingUp, warmupActiveModel]);
 
   const installed: InstalledRelicModel[] = overview?.installed || [];
   const staging: StagingModelItem[] = overview?.staging || [];

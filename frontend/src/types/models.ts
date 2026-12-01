@@ -123,6 +123,7 @@ export interface ModelSettings {
   temperature: number;
   maxTokens: number;
   autoWarmup: boolean;
+  useCustomSettings?: boolean;
   cartridges?: string[];
   allowedPaths?: string[];
   updatedAt?: string;
