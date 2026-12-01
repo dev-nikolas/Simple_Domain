@@ -40,6 +40,7 @@ import {
 } from '../controllers/modelsController.mjs';
 import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
+import { RuntimeTargetManager } from '../services/RuntimeTargetManager.mjs';
 import { CartridgeService } from '../services/cartridges/cartridgeService.mjs';
 import {
   handleListCartridges,
@@ -53,6 +54,7 @@ export function createRouter({
   relicMemoryStore,
   slotPersistence,
   modelsService,
+  runtimeTargetManager,
   mcpClient,
   allTools,
   executeTool,
@@ -61,10 +63,18 @@ export function createRouter({
   relicEngineUrl,
   conversationalEngineUrl,
 }) {
+  const defaultLocalBase = (relicEngineUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '').split('/v1')[0];
+  const activeRuntimeManager =
+    runtimeTargetManager ||
+    new RuntimeTargetManager({
+      localUrl: defaultLocalBase,
+    });
+
   const activeModelsService =
     modelsService ||
     new ModelsService({
-      relicEngineBaseUrl: (relicEngineUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '').split('/v1')[0],
+      relicEngineBaseUrl: defaultLocalBase,
+      runtimeTargetManager: activeRuntimeManager,
       slotPersistence,
     });
   const activeCartridgeService = new CartridgeService({ modelsDir: activeModelsService.modelsDir });
@@ -158,13 +168,79 @@ export function createRouter({
         allTools,
         sessionStore,
         relicMemoryStore,
-        relicEngineUrl,
+        relicEngineUrl: activeRuntimeManager.getActiveEngineUrl(),
         res,
       });
     }
     if (pathname === '/v1/telemetry/consumption/reset' && req.method === 'POST') {
       tokenUsageTracker.reset();
       return sendJson(res, 200, tokenUsageTracker.getSnapshot());
+    }
+
+    // 4.55. Control Dinámico Local <-> Cloud & Runtime Config (/v1/gateway/*, /v1/runtime/config)
+    if (pathname === '/v1/gateway/runtime' && req.method === 'GET') {
+      try {
+        const status = await activeRuntimeManager.getRuntimeStatus();
+        return sendJson(res, 200, status);
+      } catch (err) {
+        return sendError(res, err.httpStatus || 500, err.message || 'Error consultando estado runtime');
+      }
+    }
+    if (pathname === '/v1/runtime/config' && req.method === 'PUT') {
+      return parseJsonBody(req, res, 32 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const result = await activeRuntimeManager.updateEngineRuntimeConfig(body);
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err.httpStatus || 400, {
+            error: { code: err.code || 'ERR_RUNTIME_CONFIG', message: err.message },
+          });
+        }
+      });
+    }
+    if (pathname === '/v1/gateway/cloud/activate' && req.method === 'POST') {
+      return parseJsonBody(req, res, 32 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const result = await activeRuntimeManager.activateCloud(body, {
+            authHeader: req.headers?.authorization || '',
+          });
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err.httpStatus || 400, {
+            error: { code: err.code || 'ERR_CLOUD_ACTIVATE', message: err.message },
+          });
+        }
+      });
+    }
+    if (pathname === '/v1/gateway/cloud/deactivate' && req.method === 'POST') {
+      return parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const result = await activeRuntimeManager.deactivateCloud(body);
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err.httpStatus || 400, {
+            error: { code: err.code || 'ERR_CLOUD_DEACTIVATE', message: err.message },
+          });
+        }
+      });
+    }
+    if (pathname === '/v1/fabric/status' && req.method === 'GET') {
+      try {
+        const status = await activeRuntimeManager.getFabricStatus();
+        return sendJson(res, 200, status);
+      } catch (err) {
+        return sendError(res, err.httpStatus || 500, err.message || 'Error consultando estado Fabric');
+      }
+    }
+    if (pathname === '/v1/verify' && req.method === 'POST') {
+      return parseJsonBody(req, res, 256 * 1024, async (body) => {
+        if (!body) return;
+        const out = await activeRuntimeManager.proxyVerify(body);
+        sendJson(res, out.status, out.data);
+      });
     }
 
     const jobStreamMatch = pathname.match(/^\/v1\/models\/jobs\/([^/]+)\/stream$/);
@@ -242,8 +318,9 @@ export function createRouter({
         sessionStore,
         allTools,
         defaultSystemPrompt,
-        relicEngineUrl,
-        conversationalEngineUrl,
+        relicEngineUrl: activeRuntimeManager.getActiveChatUrl(),
+        conversationalEngineUrl: process.env.CONVERSATIONAL_ENGINE_URL || activeRuntimeManager.getActiveChatUrl(),
+        runtimeTargetManager: activeRuntimeManager,
       });
     }
 

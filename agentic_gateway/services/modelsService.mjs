@@ -21,6 +21,7 @@ export class ModelsService {
     relicProjectRoot,
     modelsDir,
     relicEngineBaseUrl = 'http://127.0.0.1:8080',
+    runtimeTargetManager = null,
     slotPersistence = null,
     fetchImpl = globalThis.fetch,
     statfsFn = fsp.statfs,
@@ -33,6 +34,7 @@ export class ModelsService {
     this.modelsDir = path.resolve(modelsDir || process.env.RELIC_MODELS_DIR || path.join(this.relicProjectRoot, 'models'));
     this.exportScriptPath = path.join(this.relicProjectRoot, 'tools', 'export_base_and_golden.py');
 
+    this.runtimeTargetManager = runtimeTargetManager;
     this.slotPersistence = slotPersistence;
     this.fetchImpl = fetchImpl;
     this.statfsFn = statfsFn;
@@ -41,7 +43,7 @@ export class ModelsService {
 
     this.jobManager = new ModelJobManager();
     this.registryStore = new ModelRegistryStore(this.modelsDir);
-    this.engineClient = new RelicEngineClient(relicEngineBaseUrl, fetchImpl);
+    this.engineClient = new RelicEngineClient(runtimeTargetManager || relicEngineBaseUrl, fetchImpl);
     this.writingPaths = new Set();
   }
 

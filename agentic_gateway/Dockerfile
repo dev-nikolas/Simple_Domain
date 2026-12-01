@@ -19,6 +19,8 @@ RUN npm install --omit=dev || true
 COPY config.mjs server.mjs mcpClient.mjs ./
 COPY controllers/ ./controllers/
 COPY models/ ./models/
+COPY services/ ./services/
+COPY utils/ ./utils/
 COPY views/ ./views/
 COPY routes/ ./routes/
 COPY tools/ ./tools/

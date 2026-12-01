@@ -152,12 +152,14 @@ export class ChatOrchestratorService {
     if (sessionStoreOrDeps && typeof sessionStoreOrDeps === 'object' && ('sessionStore' in sessionStoreOrDeps)) {
       this.sessionStore = sessionStoreOrDeps.sessionStore;
       this.memoryStore = sessionStoreOrDeps.memoryStore;
+      this.runtimeTargetManager = sessionStoreOrDeps.runtimeTargetManager || null;
       this.conversationalEngineUrl = sessionStoreOrDeps.conversationalEngineUrl || config.CONVERSATIONAL_ENGINE_URL || 'http://127.0.0.1:8081/v1/chat/completions';
       this.relicCoreUrl = sessionStoreOrDeps.relicCoreUrl || config.RELIC_CORE_URL || 'http://127.0.0.1:8080/v1/chat/completions';
       this.fetchClient = sessionStoreOrDeps.fetchClient || globalThis.fetch;
     } else {
       this.sessionStore = sessionStoreOrDeps;
       this.memoryStore = maybeMemoryStore;
+      this.runtimeTargetManager = options.runtimeTargetManager || null;
       this.conversationalEngineUrl = options.conversationalEngineUrl || config.CONVERSATIONAL_ENGINE_URL || 'http://127.0.0.1:8081/v1/chat/completions';
       this.relicCoreUrl = options.relicCoreUrl || config.RELIC_CORE_URL || 'http://127.0.0.1:8080/v1/chat/completions';
       this.fetchClient = options.fetchClient || globalThis.fetch;
@@ -196,21 +198,28 @@ export class ChatOrchestratorService {
     // ──────────────────────────────────────────────────────────────────────────
     if (intent === INTENT.RIR_SLOTS) {
       initSSEStream(res);
-      await this.routeToRelicCore(res, prompt, sessionId, payload, relicEngineUrl);
+      const rirTarget = this.runtimeTargetManager?.getActiveChatUrl() || relicEngineUrl;
+      await this.routeToRelicCore(res, prompt, sessionId, payload, rirTarget);
       return;
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // CAPA 3: Inferencia Generativa & Conversacional (RELIC C99 Engine)
+    // CAPA 3: Inferencia Generativa & Conversacional (RELIC C99 Engine / Cloud)
     // ──────────────────────────────────────────────────────────────────────────
     initSSEStream(res);
-    const targetUrl = conversationalEngineUrl || relicEngineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
+    const dynamicChatUrl = this.runtimeTargetManager?.getActiveChatUrl() || null;
+    const targetUrl = dynamicChatUrl || conversationalEngineUrl || relicEngineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
     await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, modelSettings);
   }
 
-  async routeToConversationalEngine(req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}) {
-    const targetUrl = engineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
-    if (this.circuitConv.isOpen()) {
+  async routeToConversationalEngine(req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, _isLocalFallbackRetry = false) {
+    const usingCloud = !_isLocalFallbackRetry && Boolean(this.runtimeTargetManager?.isUsingCloud());
+    const targetUrl = engineUrl || this.runtimeTargetManager?.getActiveChatUrl() || this.conversationalEngineUrl || this.relicCoreUrl;
+    const engineHeaders = {
+      'Content-Type': 'application/json',
+      ...(usingCloud ? (this.runtimeTargetManager?.getActiveAuthHeaders() || {}) : {}),
+    };
+    if (!usingCloud && this.circuitConv.isOpen()) {
       console.warn(`[Orchestrator] CircuitBreaker (${targetUrl}) ABIERTO. Cortocircuitando a fallback inmediato.`);
       await this.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl);
       return;
@@ -330,7 +339,7 @@ export class ChatOrchestratorService {
 
       const response = await this.fetchClient(targetUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: engineHeaders,
         body: JSON.stringify(requestPayload),
         signal: connectController.signal,
       });
@@ -340,7 +349,11 @@ export class ChatOrchestratorService {
         throw new Error(`HTTP Error: ${response.status}`);
       }
 
-      this.circuitConv.recordSuccess();
+      if (usingCloud) {
+        this.runtimeTargetManager?.recordCloudSuccess();
+      } else {
+        this.circuitConv.recordSuccess();
+      }
       streamStarted = true;
       const reader = response.body.getReader();
       const abortReader = () => { reader.cancel().catch(() => {}); };
@@ -401,15 +414,19 @@ export class ChatOrchestratorService {
         this.saveHistory(sessionId, prompt, fullText);
       }
 
-      // Registrar telemetría de tokens indexada por modelId
+      // Registrar telemetría de tokens indexada por modelId (+ envío autenticado a Control Plane)
       const elapsedMs = Date.now() - startTimeMs;
       const estPromptTokens = Math.max(1, Math.round(prompt.length / 3.8));
       const estCompletionTokens = Math.max(1, Math.round((fullText || '').length / 3.8));
+      const userId = payload.userId || payload.user_id || req?.headers?.['x-user-id'] || null;
+      const authHeader = req?.headers?.authorization || null;
       tokenUsageTracker.recordInference({
         modelId: activeModelId || requestPayload.model,
         promptTokens: estPromptTokens,
         completionTokens: estCompletionTokens,
         durationMs: elapsedMs,
+        userId,
+        authHeader,
       });
     } catch (err) {
       clearTimeout(connectTimer);
@@ -417,7 +434,19 @@ export class ChatOrchestratorService {
         if (!res.writableEnded) res.end();
         return;
       }
-      this.circuitConv.recordFailure();
+      if (usingCloud) {
+        this.runtimeTargetManager?.recordCloudFailure();
+        const canFallbackLocal = !streamStarted && Boolean(this.runtimeTargetManager?.state?.cloud?.fallbackToLocal);
+        if (canFallbackLocal) {
+          const localChatUrl = `${this.runtimeTargetManager.getLocalEngineUrl()}/v1/chat/completions`;
+          console.warn(`[Orchestrator] Nodo cloud (${targetUrl}) falló (${err.message}). Reintentando en motor local (${localChatUrl}).`);
+          res?.off?.('close', onClientClose);
+          await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, localChatUrl, activeModelId, modelSettings, true);
+          return;
+        }
+      } else {
+        this.circuitConv.recordFailure();
+      }
       console.warn(`[Orchestrator] Motor de inferencia (${targetUrl}) inaccesible. Activando Fallback:`, err.message);
       if (!streamStarted) {
         await this.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl);

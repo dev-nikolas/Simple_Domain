@@ -24,13 +24,17 @@ import { SlotModel } from './models/SlotModel.mjs';
 import { LOCAL_TOOLS, executeTool } from './tools/index.mjs';
 import { RelicMcpClient } from './mcpClient.mjs';
 import { createRouter } from './routes/router.mjs';
+import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
 
 async function startServer() {
-  // 1. Inicializar Modelos de Dominio y Persistencia
+  // 1. Inicializar Gestor Dinámico Local <-> Cloud y Modelos de Dominio
+  const runtimeTargetManager = new RuntimeTargetManager({
+    localUrl: RELIC_ENGINE_BASE_URL,
+  });
   const sessionModel = new SessionModel(SESSIONS_FILE, DEFAULT_SYSTEM_PROMPT);
   const memoryModel = new MemoryModel(MEMORY_FILE);
   const slotModel = new SlotModel({
-    relicEngineBaseUrl: RELIC_ENGINE_BASE_URL,
+    relicEngineBaseUrl: () => runtimeTargetManager.getActiveEngineUrl(),
     cacheDir: SLOTS_CACHE_DIR,
     maxBytes: MAX_SLOTS_CACHE_BYTES,
     tokenThreshold: KV_SAVE_TOKEN_THRESHOLD,
@@ -59,12 +63,13 @@ async function startServer() {
   // 3. Catálogo unificado de herramientas (Rust MCP + Locales)
   const allTools = [...LOCAL_TOOLS, ...mcpClient.getOpenAiToolsSchema()];
 
-  // 4. Enrutador MVC (Motor C99 unificado como endpoint principal)
-  const engineTargetUrl = process.env.CONVERSATIONAL_ENGINE_URL || RELIC_ENGINE_URL;
+  // 4. Enrutador MVC (Motor C99 dinámico Local <-> Cloud)
+  const engineTargetUrl = process.env.CONVERSATIONAL_ENGINE_URL || runtimeTargetManager.getActiveChatUrl();
   const requestHandler = createRouter({
     sessionStore: sessionModel,
     relicMemoryStore: memoryModel,
     slotPersistence: slotModel,
+    runtimeTargetManager,
     mcpClient,
     allTools,
     executeTool,

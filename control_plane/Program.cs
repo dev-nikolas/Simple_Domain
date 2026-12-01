@@ -146,6 +146,59 @@ app.MapPut("/api/admin/models/policy", async (HttpContext ctx, AuthService auth,
     return ToResult(admin.UpdatePolicy(caller, body, GetClientIp(ctx)));
 });
 
+var cloudPolicyPath = Path.Combine(dataDir, "cloud_policy.json");
+static CloudPolicy DefaultCloudPolicy() => new(
+    new List<string> { "pro", "enterprise" },
+    true,
+    new List<string>());
+
+// GET /api/admin/cloud/policy
+app.MapGet("/api/admin/cloud/policy", (HttpContext ctx, AuthService auth, JsonStorage storage) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+
+    var policy = storage.ReadOrDefault(cloudPolicyPath, DefaultCloudPolicy);
+    return Results.Ok(policy);
+});
+
+// PUT /api/admin/cloud/policy
+app.MapPut("/api/admin/cloud/policy", async (HttpContext ctx, AuthService auth, JsonStorage storage, IAuditRepository audit) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    if (!AdminService.IsAdmin(caller)) return Results.Json(new { error = "Forbidden." }, statusCode: 403);
+
+    var body = await ctx.Request.ReadFromJsonAsync<CloudPolicy>();
+    if (body is null) return Results.BadRequest(new { error = "Invalid cloud policy payload." });
+
+    var validPlans = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "none", "pro", "enterprise" };
+    var normalizedPlans = (body.AllowedPlans ?? new List<string>())
+        .Select(p => p.Trim().ToLowerInvariant())
+        .Where(p => validPlans.Contains(p))
+        .Distinct()
+        .ToList();
+    var normalizedHosts = (body.AllowedRemoteHosts ?? new List<string>())
+        .Select(h => h.Trim().ToLowerInvariant())
+        .Where(h => h.Length > 0)
+        .Distinct()
+        .ToList();
+
+    var saved = new CloudPolicy(normalizedPlans, body.AllowDockerCompose, normalizedHosts);
+    storage.WriteAtomic(cloudPolicyPath, saved);
+    audit.Append(new AuditEntry
+    {
+        Id = $"aud_{Guid.NewGuid():N}"[..16],
+        Timestamp = DateTimeOffset.UtcNow,
+        Action = "admin.cloud_policy.update",
+        ActorId = caller.Id,
+        IpAddress = GetClientIp(ctx),
+        Success = true,
+        Detail = $"plans={string.Join(",", saved.AllowedPlans)}, dockerCompose={saved.AllowDockerCompose}, hosts={saved.AllowedRemoteHosts.Count}"
+    });
+    return Results.Ok(saved);
+});
+
 // GET /api/admin/hf/search?q=...
 app.MapGet("/api/admin/hf/search", async (HttpContext ctx, AuthService auth, IHttpClientFactory httpFactory) =>
 {
@@ -271,3 +324,4 @@ record LoginRequest(string Email, string Password);
 record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan);
 record UpgradePlanRequest(string? Plan, string? PlanId);
 record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec);
+record CloudPolicy(List<string> AllowedPlans, bool AllowDockerCompose, List<string> AllowedRemoteHosts);

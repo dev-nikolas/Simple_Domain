@@ -62,7 +62,14 @@ class TokenUsageTracker {
     }
   }
 
-  recordInference({ modelId = 'default', promptTokens = 0, completionTokens = 0, durationMs = 0, userId = null }) {
+  recordInference({
+    modelId = 'default',
+    promptTokens = 0,
+    completionTokens = 0,
+    durationMs = 0,
+    userId = null,
+    authHeader = null,
+  }) {
     const mKey = String(modelId || 'default').trim() || 'default';
     const pTokens = Math.max(0, Number(promptTokens) || 0);
     const cTokens = Math.max(0, Number(completionTokens) || 0);
@@ -106,17 +113,22 @@ class TokenUsageTracker {
 
     this.saveToDisk();
 
-    if (userId) {
-      const cpUrl = process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100';
+    const bearer = authHeader || (process.env.CONTROL_PLANE_SERVICE_TOKEN ? `Bearer ${process.env.CONTROL_PLANE_SERVICE_TOKEN}` : null);
+    if (bearer && (userId || authHeader)) {
+      const cpUrl = String(process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
       fetch(`${cpUrl}/api/usage/record`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: bearer,
+        },
         body: JSON.stringify({
-          userId,
+          userId: userId || undefined,
           modelId: mKey,
           promptTokens: pTokens,
           completionTokens: cTokens,
-          durationMs: dur,
+          latencyMs: dur,
+          tokPerSec: tps,
         }),
       }).catch(() => {});
     }
