@@ -18,6 +18,15 @@
 
 ---
 
+## Descarga Directa (Sin Compilar Código)
+
+Para usar **RELIC Desktop** directamente en Windows sin ver ni compilar código:
+
+1. Descarga **`RELIC-Desktop-v1.0.0-win64.zip`** desde la sección de **[Releases](https://github.com/dev-nikolas/Simple_Domain/releases/latest)**.
+2. Descomprime el archivo y ejecuta **`RELIC-Desktop.bat`** (abre la interfaz web en el primer puerto libre entre `8080` y `8099`) o usa **`relic_cli.exe`** directamente en terminal.
+
+---
+
 ## Arquitectura del Ecosistema
 
 1. **RELIC Model & Engine (`../RELIC-project`)**:
