@@ -106,4 +106,32 @@ public sealed class AnalyticsService
             perUser
         });
     }
+
+    public ServiceResult GetUserAnalyticsMe(User caller)
+    {
+        var mine = _usage.GetAll().Where(e => e.UserId == caller.Id).ToList();
+        var byModel = mine
+            .GroupBy(e => string.IsNullOrWhiteSpace(e.ModelId) ? "default" : e.ModelId)
+            .Select(g => new
+            {
+                modelId = g.Key,
+                requests = g.Count(),
+                promptTokens = g.Sum(x => x.PromptTokens),
+                completionTokens = g.Sum(x => x.CompletionTokens),
+                totalTokens = g.Sum(x => x.PromptTokens + x.CompletionTokens),
+                avgTokPerSec = Math.Round(g.Average(x => x.TokPerSec), 2)
+            })
+            .OrderByDescending(x => x.totalTokens)
+            .ToList();
+
+        return new ServiceResult(200, new
+        {
+            totalRequests = mine.Count,
+            promptTokens = mine.Sum(e => e.PromptTokens),
+            completionTokens = mine.Sum(e => e.CompletionTokens),
+            totalTokens = mine.Sum(e => e.PromptTokens + e.CompletionTokens),
+            avgTokPerSec = mine.Count > 0 ? Math.Round(mine.Average(e => e.TokPerSec), 2) : 0,
+            byModel
+        });
+    }
 }

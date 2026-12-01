@@ -254,7 +254,10 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      window.history.pushState({}, '', '/admin/models?configure=global');
+                      const target = window.location.pathname.startsWith('/user')
+                        ? '/user/models?configure=global'
+                        : '/admin/models?configure=global';
+                      window.history.pushState({}, '', target);
                       window.dispatchEvent(new PopStateEvent('popstate'));
                     }}
                     className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer"

@@ -150,7 +150,7 @@ export function createRouter({
 
     // 2. Sesiones
     if (pathname === '/v1/sessions' && req.method === 'GET') {
-      return handleListSessions(sessionStore, res);
+      return handleListSessions(sessionStore, res, req);
     }
     if (pathname === '/v1/sessions' && req.method === 'POST') {
       return handleCreateSession(sessionStore, req, res);

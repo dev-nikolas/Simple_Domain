@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Hook de Enrutamiento SPA (Namespace Exclusivo Administrador /admin/*)
+ * Simple Domain — Hook de Enrutamiento SPA (Namespaces /admin/* y /user/*)
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -11,12 +11,23 @@ export function useRouter() {
     const p = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     if (params.get('c')) return `/admin/c/${params.get('c')}`;
-    if (p.startsWith('/admin/c/')) return p;
-    if (p.startsWith('/c/')) return `/admin/c/${p.replace('/c/', '')}`;
 
     if (p === '/login') return '/login';
     if (p === '/register') return '/register';
+    if (p === '/home' || p === '/' || p === '') return '/home';
 
+    // Namespace /user/*
+    if (p.startsWith('/user/c/')) return p;
+    if (p.startsWith('/user/chat') || p === '/user' || p === '/user/') return '/user/chat';
+    if (p.startsWith('/user/models')) return '/user/models';
+    if (p.startsWith('/user/abilities')) return '/user/abilities';
+    if (p.startsWith('/user/memory')) return '/user/memory';
+    if (p.startsWith('/user/analytics')) return '/user/analytics';
+    if (p.startsWith('/user/config')) return '/user/config';
+
+    // Namespace /admin/*
+    if (p.startsWith('/admin/c/')) return p;
+    if (p.startsWith('/c/')) return `/admin/c/${p.replace('/c/', '')}`;
     if (p.startsWith('/admin/users')) return '/admin/users';
     if (p.startsWith('/admin/chat') || p === '/chat' || p === '/new') return '/admin/chat';
     if (p.startsWith('/admin/models') || p.startsWith('/models')) return '/admin/models';
@@ -27,11 +38,13 @@ export function useRouter() {
       return '/admin/versions';
     }
     if (p === '/admin' || p === '/admin/') return '/admin';
-    if (p === '/home' || p === '/' || p === '') return '/home';
     return '/admin';
   };
 
   const extractConversationId = (route: string): string | null => {
+    if (route.startsWith('/user/c/')) {
+      return route.replace('/user/c/', '').trim() || null;
+    }
     if (route.startsWith('/admin/c/')) {
       return route.replace('/admin/c/', '').trim() || null;
     }

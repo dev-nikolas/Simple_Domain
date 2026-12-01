@@ -280,3 +280,23 @@ test('ChatOrchestratorService - recupera automáticamente si el 1.5B responde ne
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});
 });
+
+test('SessionModel - aísla conversaciones por ownerId sin mezclar admin y usuario', async () => {
+  const tmpSessions = path.join(process.cwd(), 'data', `test_owner_isolation_${Date.now()}.json`);
+  const store = new SessionModel(tmpSessions, '');
+  await store.init();
+
+  store.create({ title: 'Chat Admin', ownerId: 'usr_admin_001' });
+  store.create({ title: 'Chat Usuario', ownerId: 'usr_usuario_001' });
+
+  const adminList = store.list('usr_admin_001');
+  const userList = store.list('usr_usuario_001');
+
+  assert.ok(adminList.some((s) => s.title === 'Chat Admin'));
+  assert.ok(!adminList.some((s) => s.title === 'Chat Usuario'));
+  assert.equal(userList.length, 1);
+  assert.equal(userList[0].title, 'Chat Usuario');
+
+  store.close();
+  await fs.rm(tmpSessions, { force: true }).catch(() => {});
+});

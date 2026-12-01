@@ -59,15 +59,16 @@ public sealed class AuthService
             Name = string.IsNullOrWhiteSpace(name) ? trimmedEmail : name.Trim(),
             PasswordHash = _hasher.Hash(password),
             Role = "user",
-            Plan = "none",
-            ActiveAccount = false,
+            Plan = "free",
+            ActiveAccount = true,
             CreatedAt = DateTimeOffset.UtcNow
         };
         all.Add(user);
         _users.SaveAll(all);
 
+        var token = _tokens.CreateToken(user);
         LogAudit("auth.register", user.Id, user.Id, ipAddress, true, null);
-        return new ServiceResult(201, new { user = PublicUser(user) });
+        return new ServiceResult(201, new { token, user = PublicUser(user) });
     }
 
     public ServiceResult Login(string? email, string? password, string? ipAddress)

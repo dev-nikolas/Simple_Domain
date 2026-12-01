@@ -16,12 +16,13 @@ public sealed class HmacTokenService : ITokenService
 
     public string CreateToken(User user)
     {
+        var ttlHours = string.Equals(user.Role, "admin", StringComparison.OrdinalIgnoreCase) ? 4 : 12;
         var payload = JsonSerializer.Serialize(new
         {
             sub = user.Id,
             email = user.Email,
             role = user.Role,
-            exp = DateTimeOffset.UtcNow.AddDays(7).ToUnixTimeSeconds()
+            exp = DateTimeOffset.UtcNow.AddHours(ttlHours).ToUnixTimeSeconds()
         });
         var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(payload));
         using var hmac = new HMACSHA256(_secret);

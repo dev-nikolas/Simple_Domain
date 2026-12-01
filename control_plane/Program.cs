@@ -37,6 +37,7 @@ builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
 builder.Services.AddSingleton<AnalyticsService>();
+builder.Services.AddSingleton(sp => new QuotaService(dataDir, sp.GetRequiredService<JsonStorage>()));
 
 var app = builder.Build();
 app.UseCors();
@@ -287,6 +288,68 @@ app.MapGet("/api/analytics/summary", (HttpContext ctx, AuthService auth, Analyti
     return ToResult(analytics.GetSummary(caller));
 });
 
+// GET /api/user/analytics/me (acotado estrictamente al token del usuario)
+app.MapGet("/api/user/analytics/me", (HttpContext ctx, AuthService auth, AnalyticsService analytics) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    return ToResult(analytics.GetUserAnalyticsMe(caller));
+});
+
+// GET /api/models/published (modelos publicados explícitamente por el admin)
+app.MapGet("/api/models/published", (HttpContext ctx, AuthService auth, IModelPolicyRepository policies) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    var policy = policies.Get();
+    return Results.Ok(new { enabledModels = policy.EnabledModels ?? new List<string>() });
+});
+
+// GET /api/user/subscription/me
+app.MapGet("/api/user/subscription/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    return ToResult(quota.GetSubscriptionMe(caller));
+});
+
+// POST /api/user/quota/check
+app.MapPost("/api/user/quota/check", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    var body = await ctx.Request.ReadFromJsonAsync<QuotaCheckRequest>();
+    return ToResult(quota.CheckAndCapQuota(caller, body?.MaxTokens ?? 512));
+});
+
+// POST /api/user/quota/consume
+app.MapPost("/api/user/quota/consume", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    var body = await ctx.Request.ReadFromJsonAsync<QuotaConsumeRequest>();
+    return ToResult(quota.ConsumeTokensAtomic(caller, body?.TotalTokens ?? 0));
+});
+
+// PUT /api/admin/users/{id}/quota
+app.MapPut("/api/admin/users/{id}/quota", async (string id, HttpContext ctx, AuthService auth, QuotaService quota) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    var body = await ctx.Request.ReadFromJsonAsync<AdminQuotaRequest>();
+    return ToResult(quota.AdjustUserQuota(caller, id, body?.CustomQuotaLimit, body?.ResetUsed ?? false));
+});
+
+// POST /api/webhooks/billing (firma HMAC verificada + idempotente, sin datos de tarjeta)
+var billingWebhookSecret = Environment.GetEnvironmentVariable("BILLING_WEBHOOK_SECRET") ?? hmacSecret;
+app.MapPost("/api/webhooks/billing", async (HttpContext ctx, QuotaService quota) =>
+{
+    using var reader = new StreamReader(ctx.Request.Body);
+    var rawBody = await reader.ReadToEndAsync();
+    var sig = ctx.Request.Headers["X-Webhook-Signature"].FirstOrDefault();
+    return ToResult(quota.ProcessBillingWebhook(rawBody, sig, billingWebhookSecret));
+});
+
 // GET /api/plans
 app.MapGet("/api/plans", () => Results.Ok(new
 {
@@ -325,3 +388,6 @@ record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan);
 record UpgradePlanRequest(string? Plan, string? PlanId);
 record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec);
 record CloudPolicy(List<string> AllowedPlans, bool AllowDockerCompose, List<string> AllowedRemoteHosts);
+record QuotaCheckRequest(int MaxTokens);
+record QuotaConsumeRequest(long TotalTokens);
+record AdminQuotaRequest(long? CustomQuotaLimit, bool? ResetUsed);

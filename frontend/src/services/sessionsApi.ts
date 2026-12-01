@@ -5,6 +5,7 @@
 
 import { API_BASE_URL } from '../config/env';
 import { Message } from '../types/relic';
+import { getStoredUser } from './controlPlaneService';
 
 export interface ChatSessionSummary {
   id: string;
@@ -37,11 +38,13 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   const url = `${API_BASE_URL}${path}`;
+  const currentUserId = getStoredUser()?.id || '';
   try {
     const response = await fetch(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...(currentUserId ? { 'x-user-id': currentUserId } : {}),
         ...((options?.headers as Record<string, string>) || {}),
       },
     });

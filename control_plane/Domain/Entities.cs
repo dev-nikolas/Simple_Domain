@@ -43,3 +43,36 @@ public sealed class AuditEntry
     public bool Success { get; set; }
     public string? Detail { get; set; }
 }
+
+public sealed class Plan
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public long TokensPerPeriod { get; set; }
+    public long PriceCents { get; set; }
+    public string Currency { get; set; } = "USD";
+    public bool Active { get; set; } = true;
+}
+
+public sealed class Subscription
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string PlanId { get; set; } = "none";
+    public string Status { get; set; } = "inactive"; // active | inactive | canceled
+    public DateTimeOffset PeriodStart { get; set; }
+    public DateTimeOffset PeriodEnd { get; set; }
+    public long TokensUsed { get; set; }
+    public long? CustomQuotaLimit { get; set; }
+}
+
+public sealed class TokenUsage
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string ModelId { get; set; } = string.Empty;
+    public long PromptTokens { get; set; }
+    public long CompletionTokens { get; set; }
+    public string PeriodKey { get; set; } = string.Empty;
+    public DateTimeOffset Timestamp { get; set; }
+}
