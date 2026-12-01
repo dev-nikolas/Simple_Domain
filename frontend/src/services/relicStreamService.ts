@@ -15,6 +15,7 @@ export async function streamChatCompletion({
   onToolEvent,
   onToolStart,
   onToolEnd,
+  onSessionTitle,
   signal,
   maxTokens = 2048,
   temperature = 0.1,
@@ -122,6 +123,10 @@ export async function streamChatCompletion({
             }
             if (currentEvent === 'tool_end' && onToolEnd) {
               onToolEnd(parsed);
+              continue;
+            }
+            if (currentEvent === 'session_title' && onSessionTitle && parsed.title) {
+              onSessionTitle(parsed);
               continue;
             }
             if (currentEvent === 'text' && typeof parsed.delta === 'string') {

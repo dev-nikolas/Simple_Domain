@@ -21,3 +21,11 @@ export {
   truncateOutput,
   MAX_TOOL_OUTPUT_CHARS,
 } from './namedTools.mjs';
+export {
+  runCodeTool,
+  editFileTool,
+  resolveCodeApproval,
+  listActiveProcesses,
+  killActiveProcess,
+} from './codeTools.mjs';
+export { writeFileTool, createFolderTool } from './fileTools.mjs';

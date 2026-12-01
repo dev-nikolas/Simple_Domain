@@ -4,7 +4,7 @@
  * [Instalados | Recomendados | Explorador & Conversión | Telemetría & Consumo]
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import {
   InstalledRelicModel,
@@ -84,7 +84,27 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   onCancelJob,
 }) => {
   const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
+  const [autoOpenGlobalConfig, setAutoOpenGlobalConfig] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('configure') === 'global';
+    } catch {
+      return false;
+    }
+  });
   const isJobRunning = activeJob?.status === 'running';
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('configure') === 'global') {
+        setActiveTab('installed');
+        setAutoOpenGlobalConfig(true);
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    } catch {
+      // Ignora si no hay window.location
+    }
+  }, []);
 
   return (
     <main className="flex-1 overflow-y-auto bg-[#050508] p-3 sm:p-8 font-mono pb-20 sm:pb-8">
@@ -133,8 +153,6 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           recommended={recommended}
           activeModelId={activeModelId}
           activeDraftModelId={activeDraftModelId}
-          engineOnline={engineOnline}
-          engineWarmedUp={engineWarmedUp}
           isSwitching={isSwitching}
           isWarmingUp={isWarmingUp}
           activeJob={activeJob}
@@ -146,6 +164,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           onDeleteInstalledModel={onDeleteInstalledModel}
           onDeleteStaging={onDeleteStaging}
           onCancelJob={onCancelJob}
+          autoOpenGlobalConfig={autoOpenGlobalConfig}
         />
       </div>
     </main>

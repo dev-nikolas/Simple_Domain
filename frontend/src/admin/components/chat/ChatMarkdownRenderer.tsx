@@ -17,7 +17,7 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
     components={{
       code({ node, inline, className, children, ...props }: any) {
         const match = /language-(\w+)/.exec(className || '');
-        const codeString = String(children).replace(/\n$/, '');
+        const codeString = String(children ?? '').replace(/\n$/, '');
 
         return !inline && match ? (
           <CodeBlock language={match[1]} codeString={codeString} props={props} />
@@ -36,16 +36,16 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
       },
       table({ children }) {
         return (
-          <div className="overflow-x-auto my-3 border border-[#232736] rounded-none">
-            <table className="min-w-full divide-y divide-[#232736] text-left text-xs font-mono">{children}</table>
+          <div className="overflow-x-auto my-4">
+            <table className="w-full border-collapse text-left font-sans text-[13px] tabular-nums">{children}</table>
           </div>
         );
       },
       th({ children }) {
-        return <th className="bg-[#12131d] px-3 py-2 font-bold text-cyber-red uppercase tracking-wider text-[10px] border-b border-[#232736]">{children}</th>;
+        return <th className="py-2.5 pr-6 pl-1 font-semibold text-white border-b border-white/20">{children}</th>;
       },
       td({ children }) {
-        return <td className="px-3 py-2 border-b border-[#232736]/40 text-gray-300 text-[11px]">{children}</td>;
+        return <td className="py-2.5 pr-6 pl-1 border-b border-white/10 text-gray-200">{children}</td>;
       },
       blockquote({ children }) {
         return <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-none">{children}</blockquote>;

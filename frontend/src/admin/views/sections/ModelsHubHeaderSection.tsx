@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Activity,
   ArrowLeft,
   CheckCircle2,
   Cpu,
@@ -12,7 +11,7 @@ import {
 import { InstalledRelicModel, StagingModelItem } from '../../../types/models';
 import { UserRole } from '../../../services/controlPlaneService';
 
-export type ModelsTab = 'installed' | 'recommended' | 'explorer' | 'consumption';
+export type ModelsTab = 'installed' | 'recommended' | 'explorer';
 
 export const ModelsHubHeader: React.FC<{
   onBackToChat: () => void;
@@ -48,7 +47,7 @@ export const ModelsHubHeader: React.FC<{
         </div>
         <div className="min-w-0">
           <h1 className="font-tech text-base sm:text-xl font-black text-white uppercase tracking-wider truncate">
-            Modelos & Checkpoints
+            Configuración de Modelos
           </h1>
           <p className="text-[11px] sm:text-xs text-gray-400 truncate">
             Activo:{' '}
@@ -56,8 +55,8 @@ export const ModelsHubHeader: React.FC<{
               {activeModel ? activeModel.displayName : 'Ninguno'}
             </strong>{' '}
             ·{' '}
-            <span className={engineOnline ? 'text-green-400 font-semibold' : 'text-gray-400'}>
-              {engineOnline ? (engineWarmedUp ? 'KV Caliente' : 'Requiere Warmup') : 'STANDBY'}
+            <span className={engineOnline ? (engineWarmedUp ? 'text-emerald-400 font-semibold' : 'text-amber-300 font-semibold') : 'text-gray-400'}>
+              {engineOnline ? (engineWarmedUp ? 'Listo' : 'Calentando…') : 'En espera'}
             </span>
           </p>
         </div>
@@ -138,18 +137,5 @@ export const ModelsHubTabBar: React.FC<{
         )}
       </button>
     )}
-
-    <button
-      type="button"
-      onClick={() => onSelectTab('consumption')}
-      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-        activeTab === 'consumption'
-          ? 'bg-cyber-red text-white shadow-sm shadow-cyber-red/30'
-          : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
-      }`}
-    >
-      <Activity className="w-3.5 h-3.5" />
-      <span>Telemetría & Consumo</span>
-    </button>
   </div>
 );

@@ -41,6 +41,18 @@ function formatInputCommand(toolName: string, args?: Record<string, any>): { lan
   if (toolName === 'find_path') {
     return { lang: 'fs', cmd: `find_path "${args.name || args.query || ''}"` };
   }
+  if (toolName === 'run_code') {
+    return { lang: String(args.language || 'code'), cmd: String(args.code || '') };
+  }
+  if (toolName === 'edit_file') {
+    return { lang: 'diff', cmd: `edit_file ${args.path || ''}` };
+  }
+  if (toolName === 'write_file') {
+    return { lang: 'fs', cmd: `write_file ${args.path || ''}` };
+  }
+  if (toolName === 'create_folder') {
+    return { lang: 'fs', cmd: `mkdir ${args.path || args.name || ''}` };
+  }
   if (toolName === 'doc_search') {
     return { lang: 'bm25', cmd: `doc_search "${args.query || ''}" en ${args.path || ''}` };
   }
@@ -59,14 +71,22 @@ function formatInputCommand(toolName: string, args?: Record<string, any>): { lan
 function getNaturalTitle(toolName: string, status: string, args?: Record<string, any>): string {
   const isRun = status === 'running' || status === 'preparing';
   if (toolName === 'relic_web_search') {
-    const q = args?.query ? ` ${args.query}` : '';
-    return isRun ? `Buscando en la web${q}…` : `Ha buscado en la web${q ? ` · ${args.query}` : ''}`;
+    const query = args?.query ? String(args.query) : '';
+    return isRun ? `Buscando en la web${query ? ` ${query}` : ''}…` : `Ha buscado en la web${query ? ` · ${query}` : ''}`;
   }
   if (toolName === 'doc_search' || toolName === 'doc_read_section' || toolName === 'doc_stats') {
     return isRun ? `Analizando documento…` : `Analizó documento`;
   }
   if (toolName === 'port_scan') {
     return isRun ? `Escaneando puertos de ${args?.host || 'host'}…` : `Escaneó puertos de ${args?.host || 'host'}`;
+  }
+  if (toolName === 'write_file') {
+    const p = args?.path ? String(args.path) : 'archivo';
+    return isRun ? `Creando ${p}…` : `Creó archivo ${p}`;
+  }
+  if (toolName === 'create_folder') {
+    const p = args?.path || args?.name ? String(args?.path || args?.name) : 'carpeta';
+    return isRun ? `Creando carpeta ${p}…` : `Creó carpeta ${p}`;
   }
   if (status === 'approval_required') return `Requiere aprobación · ${toolName}`;
   if (status === 'error') return `Falló ${toolName}`;
@@ -215,8 +235,33 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
                       : 'bg-[#07080d] border-[#1d2130] text-gray-300'
                   }`}
                 >
-                  {outputStr || 'Esperando salida…'}
+                  {outputStr
+                    ? outputStr.split('\n').map((line, i) => {
+                        const isAdd = line.startsWith('+ ');
+                        const isDel = line.startsWith('- ');
+                        return (
+                          <span
+                            key={i}
+                            className={`block ${isAdd ? 'bg-emerald-950/50 text-emerald-300' : isDel ? 'bg-red-950/50 text-red-300' : ''}`}
+                          >
+                            {line}
+                          </span>
+                        );
+                      })
+                    : 'Esperando salida…'}
                 </pre>
+                {isError && outputStr.includes('No se ha establecido ninguna carpeta') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.history.pushState({}, '', '/admin/models?configure=global');
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }}
+                    className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer"
+                  >
+                    Configurar ruta →
+                  </button>
+                )}
               </div>
             )}
           </>

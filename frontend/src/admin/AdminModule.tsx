@@ -125,6 +125,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
           onBackToActiveChat={handleBackToActiveChat}
           showBackToChat={!isChatRoute}
           activeModelName={modelsManager.activeModel?.displayName || null}
+          engineWarmedUp={modelsManager.engineWarmedUp}
           activeJob={modelsManager.activeJob}
           showJobPill={currentRoute !== '/admin/models'}
           onOpenModels={() => navigate('/admin/models')}

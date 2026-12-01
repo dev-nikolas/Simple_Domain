@@ -16,6 +16,7 @@ interface TopBarProps {
   onBackToActiveChat?: () => void;
   showBackToChat?: boolean;
   activeModelName?: string | null;
+  engineWarmedUp?: boolean;
   activeJob?: ModelJobSnapshot | null;
   showJobPill?: boolean;
   onOpenModels?: () => void;
@@ -28,6 +29,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onBackToActiveChat,
   showBackToChat = false,
   activeModelName,
+  engineWarmedUp = true,
   activeJob = null,
   showJobPill = false,
   onOpenModels,
@@ -49,11 +51,33 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Cpu className="w-3.5 h-3.5 text-cyber-red shrink-0" />
           <span className="text-[10px] font-tech uppercase tracking-wider text-cyber-red">ENGINE:</span>
           <span className="truncate max-w-[180px] sm:max-w-[240px] font-semibold text-gray-100">
-            {activeModelName || 'SIN CARTUCHO ACTIVO'}
+            {activeModelName || 'SIN MODELO ACTIVO'}
           </span>
+          {activeModelName && (
+            <span
+              className={`ml-1 text-[9px] px-1.5 py-0.5 rounded ${
+                engineWarmedUp
+                  ? 'bg-emerald-950/60 text-emerald-300'
+                  : 'bg-amber-950/60 text-amber-300 animate-pulse'
+              }`}
+            >
+              {engineWarmedUp ? 'LISTO' : 'CALENTANDO'}
+            </span>
+          )}
         </button>
 
-        {showBackToChat && onBackToActiveChat && (
+        {activeSessionTitle ? (
+          <button
+            type="button"
+            onClick={onBackToActiveChat}
+            className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-300 hover:text-white truncate max-w-[300px] pl-2.5 border-l border-[#232736] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-xs"
+            title="Volver a esta conversación"
+          >
+            {showBackToChat && <ArrowLeft className="w-3.5 h-3.5 text-cyber-red shrink-0" />}
+            <Terminal className="w-3.5 h-3.5 text-cyber-red/80 shrink-0" />
+            <span className="truncate">{activeSessionTitle}</span>
+          </button>
+        ) : showBackToChat && onBackToActiveChat ? (
           <button
             type="button"
             onClick={onBackToActiveChat}
@@ -63,19 +87,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <ArrowLeft className="w-3.5 h-3.5 text-cyber-red shrink-0" />
             <span>Chat</span>
           </button>
-        )}
-
-        {activeSessionTitle && (
-          <button
-            type="button"
-            onClick={onBackToActiveChat}
-            className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-300 hover:text-white truncate max-w-[300px] pl-2.5 border-l border-[#232736] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-xs"
-            title="Volver a esta conversación"
-          >
-            <Terminal className="w-3.5 h-3.5 text-cyber-red/80 shrink-0" />
-            <span className="truncate">{activeSessionTitle}</span>
-          </button>
-        )}
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -103,10 +115,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             <RefreshCw className="w-3 h-3 text-red-300 shrink-0" />
           </button>
         ) : (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#0b0d14] border border-[#232736] cut-corner-xs text-[11px] font-mono text-gray-300">
-            <span className="w-1.5 h-1.5 bg-cyber-red animate-pulse shrink-0" />
-            <span className="font-tech tracking-wider text-[10px] text-gray-200">
-              LOCAL <span className="text-cyber-red">//</span> ONLINE
+          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-950/30 border border-emerald-500/35 cut-corner-xs text-[11px] font-mono text-emerald-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="font-tech tracking-wider text-[10px]">
+              LOCAL <span className="text-emerald-500/80">//</span> ONLINE
             </span>
           </div>
         )}

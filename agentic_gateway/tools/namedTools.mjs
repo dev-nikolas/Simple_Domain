@@ -166,26 +166,36 @@ export function pingTool(args = {}, { abortSignal = null } = {}) {
   });
 }
 
-export async function lsTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [] } = {}) {
+const NO_ALLOWED_PATHS_MSG =
+  'No se ha establecido ninguna carpeta de trabajo para este modelo. Configura al menos una ruta en Modelos de IA > Instalados > Configurar.';
+
+export async function lsTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [], requireAllowedPaths = false } = {}) {
   const t0 = Date.now();
+  if (requireAllowedPaths && (!Array.isArray(allowedPaths) || allowedPaths.length === 0)) {
+    return { status: 'error', code: 'NO_ALLOWED_PATHS', output: NO_ALLOWED_PATHS_MSG, truncated: false, ms: Date.now() - t0 };
+  }
   try {
     const target = resolveInsideRoot(args.path ?? '.', workspaceRoot, allowedPaths);
     const entries = await fs.readdir(target, { withFileTypes: true });
-    const lines = entries
+    const rows = entries
       .slice(0, 200)
-      .map((e) => `${e.isDirectory() ? '[dir] ' : '[file]'} ${e.name}`);
-    if (entries.length > 200) {
-      lines.push(`... (${entries.length - 200} entradas adicionales)`);
-    }
-    const { text, truncated } = truncateOutput(lines.join('\n') || '(directorio vacío)');
+      .map((e) => `| ${e.name.replace(/\|/g, '\\|')} | ${e.isDirectory() ? 'Carpeta' : 'Archivo'} |`);
+    const extra = entries.length > 200 ? `\n\n_... (${entries.length - 200} elementos adicionales)_` : '';
+    const formatted = rows.length > 0
+      ? `| Nombre | Tipo |\n| --- | --- |\n${rows.join('\n')}${extra}`
+      : '(directorio vacío)';
+    const { text, truncated } = truncateOutput(formatted);
     return { status: 'done', output: text, truncated, ms: Date.now() - t0 };
   } catch (err) {
     return { status: 'error', output: `Error listando directorio: ${err.message}`, truncated: false, ms: Date.now() - t0 };
   }
 }
 
-export async function readFileTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [] } = {}) {
+export async function readFileTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [], requireAllowedPaths = false } = {}) {
   const t0 = Date.now();
+  if (requireAllowedPaths && (!Array.isArray(allowedPaths) || allowedPaths.length === 0)) {
+    return { status: 'error', code: 'NO_ALLOWED_PATHS', output: NO_ALLOWED_PATHS_MSG, truncated: false, ms: Date.now() - t0 };
+  }
   try {
     if (!args.path || typeof args.path !== 'string') {
       throw new Error('Parámetro "path" requerido.');
@@ -201,8 +211,11 @@ export async function readFileTool(args = {}, { workspaceRoot = process.cwd(), a
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'appdata', '$recycle.bin', 'windows', 'programdata', '__pycache__', '.venv']);
 
-export async function findPathTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [] } = {}) {
+export async function findPathTool(args = {}, { workspaceRoot = process.cwd(), allowedPaths = [], requireAllowedPaths = false } = {}) {
   const t0 = Date.now();
+  if (requireAllowedPaths && (!Array.isArray(allowedPaths) || allowedPaths.length === 0)) {
+    return { status: 'error', code: 'NO_ALLOWED_PATHS', output: NO_ALLOWED_PATHS_MSG, truncated: false, ms: Date.now() - t0 };
+  }
   try {
     const query = String(args.name ?? args.query ?? '').trim().toLowerCase();
     if (!query) throw new Error('Parámetro "name" requerido.');

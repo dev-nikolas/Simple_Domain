@@ -152,3 +152,4 @@ D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debu
 D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\audit_log.json
 D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\models_policy.json
 D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\users.json
+D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\usage_events.json

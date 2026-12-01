@@ -26,10 +26,15 @@ export function sendSSEToolStart(res, { id, name, input }) {
   sendSSEEvent(res, 'tool_start', { id, name, input });
 }
 
-export function sendSSEToolEnd(res, { id, name, output, status, ms, truncated = false, approvalId }) {
+export function sendSSEToolEnd(res, { id, name, output, status, ms, truncated = false, approvalId, code }) {
   const payload = { id, name, output, status, ms, truncated };
   if (approvalId) payload.approvalId = approvalId;
+  if (code) payload.code = code;
   sendSSEEvent(res, 'tool_end', payload);
+}
+
+export function sendSSESessionTitle(res, { sessionId, title }) {
+  sendSSEEvent(res, 'session_title', { sessionId, title });
 }
 
 export function sendSSEDelta(res, text) {
