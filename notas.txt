@@ -1,2 +1,15 @@
 https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF
 Probar
+
+
+============================================================
+DECISIONES DE NEGOCIO PENDIENTES (ANTES DE ABRIR PAGOS REALES)
+============================================================
+1. Unidad de cobro: definir si se cobra por tokens totales (1:1 por defecto en v1) o por prompt y completion con pesos separados.
+2. Comportamiento al agotar la cuota (100 %): bloquear hasta el reinicio mensual, ofrecer paquete extra, o sugerir pasar a Modo Local (sin servidor).
+3. Precios por plan: definir segun el costo real por token del servidor (GPU/CPU, energia, ancho de banda).
+4. Pasarela de pago y marco legal: elegir pasarela segun el mercado (ej. Wompi, MercadoPago, Stripe) y revisar facturacion y tratamiento de datos personales (en Colombia, Ley 1581 de 2012) antes de habilitar pagos en produccion.
+
+IDEAS PENDIENTES DE PRODUCTO:
+- Al terminar el registro, si el usuario no ha pagado un plan, ofrecerle directamente la descarga de la version gratuita local desde la pantalla post-registro.
+- Permitir desde las opciones de administrador anadir o quitar tokens a cualquier persona o usuario de forma manual.
