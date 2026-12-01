@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Folder, FileCode2, RefreshCw, ChevronRight, HardDrive } from 'lucide-react';
+import { Folder, FolderOpen, FileCode2, RefreshCw, ChevronRight, HardDrive, RotateCcw } from 'lucide-react';
 import { buildApiUrl } from '../../../config/endpoints';
 import { AnalysisResult, ModelAnalysisCard } from './ModelAnalysisCard';
 
@@ -40,15 +40,20 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
   onJumpToRecommended,
 }) => {
   const [currentPath, setCurrentPath] = useState<string>('');
+  const [customRoot, setCustomRoot] = useState<string>('');
+  const [pickingFolder, setPickingFolder] = useState<boolean>(false);
   const [browseData, setBrowseData] = useState<BrowseResult | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const loadDir = useCallback(async (relPath: string) => {
+  const loadDir = useCallback(async (relPath: string, rootOverride?: string) => {
+    const activeRoot = rootOverride !== undefined ? rootOverride : customRoot;
     setIsLoading(true);
     setAnalysis(null);
     try {
-      const res = await fetch(buildApiUrl(`/v1/models/browse?path=${encodeURIComponent(relPath)}`));
+      const qs = new URLSearchParams({ path: relPath });
+      if (activeRoot) qs.set('root', activeRoot);
+      const res = await fetch(buildApiUrl(`/v1/models/browse?${qs.toString()}`));
       const data = await res.json();
       if (res.ok) {
         setBrowseData(data);
@@ -59,9 +64,28 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [customRoot]);
 
   useEffect(() => { loadDir(''); }, [loadDir]);
+
+  const handlePickFolder = async () => {
+    setPickingFolder(true);
+    try {
+      const res = await fetch(buildApiUrl('/v1/system/pick-folder'), { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.path) {
+        setCustomRoot(data.path);
+        await loadDir('', data.path);
+      }
+    } finally {
+      setPickingFolder(false);
+    }
+  };
+
+  const handleResetRoot = () => {
+    setCustomRoot('');
+    void loadDir('', '');
+  };
 
   const analyzeTarget = async (targetRelPath: string) => {
     setIsLoading(true);
@@ -69,7 +93,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
       const res = await fetch(buildApiUrl('/v1/models/analyze'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetPath: targetRelPath }),
+        body: JSON.stringify({ targetPath: targetRelPath, ...(customRoot ? { rootDir: customRoot } : {}) }),
       });
       setAnalysis((await res.json()) as AnalysisResult);
     } catch (err) {
@@ -96,25 +120,49 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
         <div>
           <h2 id="files-browser-heading" className="font-tech text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
             <HardDrive className="w-4 h-4 text-cyber-red" />
-            <span>Explorador de Archivos en models/</span>
+            <span>Explorador de Modelos Locales</span>
           </h2>
-          <p className="text-xs text-gray-400">
-            Navega por tus carpetas clonadas o descargas manuales y analízalas en O(1) antes de convertir a <code>.relic</code>.
+          <p className="text-xs text-gray-400 font-sans">
+            Selecciona una carpeta de tu computador para revisar y agregar modelos de IA locales.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => loadDir(currentPath)}
-          disabled={isLoading}
-          className="px-3 py-1.5 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-cyber-red' : ''}`} />
-          <span>Actualizar</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePickFolder}
+            disabled={pickingFolder || isLoading}
+            className="px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span>{pickingFolder ? 'Abriendo…' : 'Seleccionar carpeta…'}</span>
+          </button>
+          {customRoot && (
+            <button
+              type="button"
+              onClick={handleResetRoot}
+              title="Volver a la carpeta por defecto models/"
+              className="px-2.5 py-1.5 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-xs text-gray-300 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>models/</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => loadDir(currentPath)}
+            disabled={isLoading}
+            className="px-3 py-1.5 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-cyber-red' : ''}`} />
+            <span>Actualizar</span>
+          </button>
+        </div>
       </div>
 
       <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs bg-[#07080d] border border-[#1f2436] rounded-lg px-3 py-2">
-        <button type="button" onClick={() => loadDir('')} className="text-cyber-red hover:underline font-bold cursor-pointer">models</button>
+        <button type="button" onClick={() => loadDir('')} className="text-cyber-red hover:underline font-bold cursor-pointer">
+          {customRoot || 'models'}
+        </button>
         {parts.map((p, idx) => {
           const sub = parts.slice(0, idx + 1).join('/');
           return (

@@ -44,8 +44,9 @@ export function handleStartModelDownload(modelsService, req, res) {
 
 export function handleBrowseModels(modelsService, parsedUrl, res) {
   const relPath = parsedUrl.searchParams.get('path') || '';
+  const rootDir = parsedUrl.searchParams.get('root') || '';
   return modelsService
-    .browseModels(relPath)
+    .browseModels(relPath, rootDir)
     .then((data) => sendJson(res, 200, data))
     .catch((err) => {
       sendJson(res, err.httpStatus || 400, {
@@ -64,7 +65,7 @@ export function handleAnalyzeModelTarget(modelsService, req, res) {
   return parseJsonBody(req, res, 16 * 1024, async (body) => {
     if (!body) return;
     try {
-      const analysis = await modelsService.analyzeTarget(body.targetPath || '');
+      const analysis = await modelsService.analyzeTarget(body.targetPath || '', body.rootDir || '');
       sendJson(res, analysis.ok ? 200 : 422, analysis);
     } catch (err) {
       sendJson(res, err.httpStatus || 400, {

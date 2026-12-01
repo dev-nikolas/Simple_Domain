@@ -182,15 +182,18 @@ export class ModelsService {
     return this.jobManager.serialize(job);
   }
 
-  async browseModels(relPath = '') {
+  async browseModels(relPath = '', customRoot = '') {
     await this.ensureDirectories();
     const ov = await this.engineClient.queryModels();
-    return browseModelsDirectory(this.modelsDir, relPath, ov.activePath || '');
+    const effectiveRoot = customRoot && String(customRoot).trim() ? path.resolve(String(customRoot).trim()) : this.modelsDir;
+    const data = await browseModelsDirectory(effectiveRoot, relPath, ov.activePath || '');
+    return { ...data, rootPath: effectiveRoot };
   }
 
-  async analyzeTarget(targetPath = '') {
+  async analyzeTarget(targetPath = '', customRoot = '') {
     await this.ensureDirectories();
-    return analyzeModelTarget(this.modelsDir, targetPath, { statfsFn: this.statfsFn });
+    const effectiveRoot = customRoot && String(customRoot).trim() ? path.resolve(String(customRoot).trim()) : this.modelsDir;
+    return analyzeModelTarget(effectiveRoot, targetPath, { statfsFn: this.statfsFn });
   }
 
   async startConversion({ modelId = null, stagingId = null, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = false, autoWarmup = false }) {

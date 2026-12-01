@@ -102,7 +102,9 @@ export const ModelsHubTabBar: React.FC<{
       }`}
     >
       <CheckCircle2 className="w-3.5 h-3.5" />
-      <span>Instalados ({installedCount})</span>
+      <span>
+        {userRole === 'user' ? `En este dispositivo (${installedCount})` : `Instalados en servidor (${installedCount})`}
+      </span>
     </button>
 
     <button

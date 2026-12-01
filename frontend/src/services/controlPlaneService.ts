@@ -56,7 +56,9 @@ async function cpFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
     } catch {
       // ignore json parse error
     }
-    throw new Error(message);
+    const err = new Error(message) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
 
   return (await res.json()) as T;
@@ -82,12 +84,49 @@ export const controlPlaneService = {
   },
 
   async getMe(): Promise<ControlPlaneUser> {
-    const user = await cpFetch<ControlPlaneUser>('/api/auth/me');
+    const raw = await cpFetch<{ user?: ControlPlaneUser } & ControlPlaneUser>('/api/auth/me');
+    const user = raw.user ?? raw;
     const token = getStoredToken();
     if (token) {
       saveSession(token, user);
     }
     return user;
+  },
+
+  async getMyAnalytics(): Promise<{
+    totalRequests: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    avgTokPerSec: number;
+    byModel: Array<{
+      modelId: string;
+      requests: number;
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+      avgTokPerSec: number;
+    }>;
+  }> {
+    return cpFetch('/api/user/analytics/me');
+  },
+
+  async getMySubscription(): Promise<{
+    plan: string;
+    status: string;
+    used: number;
+    limit: number;
+    remaining: number;
+    pctUsed: number;
+    resetAt: string;
+    exempt: boolean;
+  }> {
+    return cpFetch('/api/user/subscription/me');
+  },
+
+  async getPublishedModels(): Promise<string[]> {
+    const data = await cpFetch<{ enabledModels?: string[] }>('/api/models/published');
+    return Array.isArray(data.enabledModels) ? data.enabledModels : [];
   },
 
   async getAdminUsers(): Promise<ControlPlaneUser[]> {

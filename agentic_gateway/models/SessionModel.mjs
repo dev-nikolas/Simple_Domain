@@ -71,11 +71,19 @@ export class SessionModel {
     }
   }
 
-  list() {
+  list(ownerId = null) {
+    const cleanOwner = ownerId ? String(ownerId).trim() : '';
     return Array.from(this.sessions.values())
+      .filter((s) => {
+        if (!cleanOwner) return true;
+        const sOwner = s.ownerId ? String(s.ownerId).trim() : '';
+        if (!sOwner) return cleanOwner === 'usr_admin_001' || cleanOwner === 'default';
+        return sOwner === cleanOwner;
+      })
       .map((s) => ({
         id: s.id,
         title: s.title || 'Nueva Conversación',
+        ownerId: s.ownerId || null,
         updatedAt: s.updatedAt || Date.now(),
         messageCount: (s.messages || []).filter((m) => m.role !== 'system').length,
       }))
@@ -101,7 +109,8 @@ export class SessionModel {
       ? data.messages
       : (this.defaultSystemPrompt ? [{ role: 'system', content: this.defaultSystemPrompt }] : []);
 
-    const session = { id, title, messages, updatedAt: Date.now() };
+    const ownerId = data.ownerId ? String(data.ownerId).trim() : null;
+    const session = { id, title, ...(ownerId ? { ownerId } : {}), messages, updatedAt: Date.now() };
     this.sessions.set(id, session);
     this.scheduleSave();
     return session;

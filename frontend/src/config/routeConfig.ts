@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Configuración declarativa de rutas (Modo Exclusivo Administrador).
+ * Simple Domain — Configuración declarativa de rutas por Rol (admin vs user).
  */
 
 export type UserRole = 'admin' | 'analyst' | 'user';
@@ -11,29 +11,45 @@ export interface RouteConfigEntry {
 }
 
 export const ADMIN_DEFAULT_ROUTE = '/admin';
+export const USER_DEFAULT_ROUTE = '/user/chat';
 
-export const ROUTE_CONFIG: RouteConfigEntry[] = [
+export const ADMIN_ROUTE_CONFIG: RouteConfigEntry[] = [
   { path: '/admin', label: 'Panel Admin' },
   { path: '/admin/users', label: 'Gestión de Usuarios' },
-  { path: '/admin/chat', label: 'Terminal de Chat' },
+  { path: '/admin/chat', label: 'Chat' },
   { path: '/admin/c/', label: 'Conversación Activa', matchPrefix: true },
-  { path: '/admin/models', label: 'Modelos RELIC' },
+  { path: '/admin/models', label: 'Modelos de IA' },
   { path: '/admin/abilities', label: 'Habilidades y MCP' },
-  { path: '/admin/memory', label: 'Memoria Episódica' },
+  { path: '/admin/memory', label: 'Memoria' },
   { path: '/admin/analytics', label: 'Analítica y Telemetría' },
-  { path: '/admin/versions', label: 'Versiones RELIC-OS' },
+  { path: '/admin/versions', label: 'Versiones' },
+  { path: '/plans', label: 'Planes' },
 ];
 
-export function normalizeRole(_role?: string): UserRole {
-  return 'admin';
+export const USER_ROUTE_CONFIG: RouteConfigEntry[] = [
+  { path: '/user/chat', label: 'Chat' },
+  { path: '/user/c/', label: 'Conversación Activa', matchPrefix: true },
+  { path: '/user/models', label: 'Modelos de IA' },
+  { path: '/user/abilities', label: 'Habilidades' },
+  { path: '/user/memory', label: 'Memoria' },
+  { path: '/user/analytics', label: 'Telemetría / Analítica' },
+  { path: '/user/config', label: 'Configuración' },
+];
+
+export const ROUTE_CONFIG = ADMIN_ROUTE_CONFIG;
+
+export function normalizeRole(role?: string): UserRole {
+  const clean = String(role || 'user').trim().toLowerCase();
+  if (clean === 'admin') return 'admin';
+  if (clean === 'analyst') return 'analyst';
+  return 'user';
 }
 
-export function getDefaultRouteForRole(_role?: string): string {
-  return ADMIN_DEFAULT_ROUTE;
+export function getDefaultRouteForRole(role?: string): string {
+  return normalizeRole(role) === 'admin' ? ADMIN_DEFAULT_ROUTE : USER_DEFAULT_ROUTE;
 }
 
-export function isRouteAllowedForRole(route: string, _role?: string): boolean {
-  return ROUTE_CONFIG.some((item) =>
-    item.matchPrefix ? route.startsWith(item.path) : route === item.path
-  );
+export function isRouteAllowedForRole(route: string, role?: string): boolean {
+  const list = normalizeRole(role) === 'admin' ? ADMIN_ROUTE_CONFIG : USER_ROUTE_CONFIG;
+  return list.some((item) => (item.matchPrefix ? route.startsWith(item.path) : route === item.path));
 }

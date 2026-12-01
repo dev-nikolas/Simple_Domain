@@ -1,0 +1,152 @@
+/**
+ * Simple Domain — Configuración del Usuario (/user/config)
+ * Muestra modo (Local vs Nube), estado de token/sesión, plan/cuota con avisos al 80%/100% y carpetas de trabajo.
+ */
+
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Cloud, Cpu, LogIn, ShieldCheck } from 'lucide-react';
+import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../../services/controlPlaneService';
+import { GlobalModelsSettingsCard } from '../../admin/components/models/GlobalModelsSettingsCard';
+
+interface UserConfigViewProps {
+  currentUser: ControlPlaneUser;
+  isLocalMode: boolean;
+  onBackToChat: () => void;
+  onOpenCloudLogin?: () => void;
+  onLogout: () => void;
+}
+
+export const UserConfigView: React.FC<UserConfigViewProps> = ({
+  currentUser,
+  isLocalMode,
+  onBackToChat,
+  onOpenCloudLogin,
+  onLogout,
+}) => {
+  const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
+  const hasToken = Boolean(getStoredToken());
+
+  useEffect(() => {
+    if (isLocalMode || !hasToken) return;
+    controlPlaneService.getMySubscription().then(setSub).catch(() => setSub(null));
+  }, [isLocalMode, hasToken]);
+
+  return (
+    <main className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-4 sm:p-8 font-mono">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-between border-b border-[#232736] pb-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBackToChat}
+              className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-cyber-red" />
+              <span>VOLVER AL CHAT</span>
+            </button>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-white">Configuración de Usuario</h1>
+              <p className="text-xs text-gray-400 font-sans">
+                Modo de ejecución, estado de sesión en la nube, cuota de tokens y carpetas locales.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              {isLocalMode ? (
+                <Cpu className="w-5 h-5 text-emerald-400" />
+              ) : (
+                <Cloud className="w-5 h-5 text-sky-400" />
+              )}
+              <div className="font-sans">
+                <div className="text-sm font-semibold text-white">
+                  {isLocalMode ? 'Modo Local (sin servidor)' : 'Modo Nube / Servidor'}
+                </div>
+                <div className="text-xs text-gray-400">
+                  {isLocalMode
+                    ? 'Tus chats y modelos corren 100% en este dispositivo, gratis y sin cuota.'
+                    : `Sesión verificada: ${currentUser.name} (${currentUser.email})`}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className={`px-2.5 py-1 text-[11px] border flex items-center gap-1.5 ${
+                hasToken && !isLocalMode
+                  ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                  : 'bg-white/5 border-white/10 text-gray-300'
+              }`}>
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{hasToken && !isLocalMode ? 'TOKEN VERIFICADO' : 'SIN SESIÓN EN NUBE'}</span>
+              </span>
+
+              {isLocalMode && onOpenCloudLogin ? (
+                <button
+                  type="button"
+                  onClick={onOpenCloudLogin}
+                  className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Iniciar sesión en nube</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="px-3 py-1.5 bg-[#16080c] hover:bg-cyber-red/20 border border-cyber-red/60 text-red-200 text-xs font-bold cursor-pointer"
+                >
+                  Cerrar sesión
+                </button>
+              )}
+            </div>
+          </div>
+
+          {!isLocalMode && sub && !sub.exempt && (
+            <div className="pt-3 border-t border-[#1e2232] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-300">
+                  Plan actual: <strong className="text-white uppercase">{sub.plan === 'none' ? 'Sin plan activo' : sub.plan}</strong>
+                </span>
+                <span className="text-gray-300">
+                  {sub.used.toLocaleString()} / {sub.limit.toLocaleString()} tokens ({sub.pctUsed}%)
+                </span>
+              </div>
+              <div className="h-2 bg-[#171b29] overflow-hidden">
+                <div
+                  className={`h-full ${
+                    sub.pctUsed >= 100 ? 'bg-red-500' : sub.pctUsed >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                  }`}
+                  style={{ width: `${Math.min(100, sub.pctUsed)}%` }}
+                />
+              </div>
+              <div className="text-[11px] text-gray-400">
+                Reinicio mensual: {new Date(sub.resetAt).toLocaleDateString()} · Restantes: {sub.remaining.toLocaleString()} tokens
+              </div>
+              {sub.pctUsed >= 80 && (
+                <div className={`p-2.5 border text-xs flex items-center gap-2 ${
+                  sub.pctUsed >= 100
+                    ? 'bg-red-950/40 border-red-500/40 text-red-200'
+                    : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+                }`}>
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    {sub.pctUsed >= 100
+                      ? 'Has agotado el 100% de tu cuota mensual en la nube. Puedes esperar el reinicio o usar Modo Local sin cuota.'
+                      : 'Has superado el 80% de tu cuota mensual de tokens en la nube.'}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <GlobalModelsSettingsCard autoOpen={false} />
+      </div>
+    </main>
+  );
+};
+
+export default UserConfigView;

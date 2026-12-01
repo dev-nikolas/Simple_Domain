@@ -4,14 +4,16 @@
 import { sendJson, sendError, sendNoContent } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 
-export function handleListSessions(sessionStore, res) {
-  return sendJson(res, 200, sessionStore.list());
+export function handleListSessions(sessionStore, res, req = null) {
+  const ownerId = req?.headers?.['x-user-id'] ? String(req.headers['x-user-id']).trim() : null;
+  return sendJson(res, 200, sessionStore.list(ownerId));
 }
 
 export async function handleCreateSession(sessionStore, req, res) {
   const payload = await parseJsonBody(req, res);
   if (!payload) return;
-  const created = sessionStore.create(payload);
+  const headerOwner = req?.headers?.['x-user-id'] ? String(req.headers['x-user-id']).trim() : null;
+  const created = sessionStore.create({ ...payload, ...(headerOwner && !payload.ownerId ? { ownerId: headerOwner } : {}) });
   return sendJson(res, 201, created);
 }
 
