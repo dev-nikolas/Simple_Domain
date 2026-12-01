@@ -9,6 +9,7 @@ const DEFAULT_MODEL_SETTINGS = {
   maxTokens: 512,
   autoWarmup: false,
   cartridges: [],
+  allowedPaths: [],
 };
 
 export class ModelRegistryStore {
@@ -59,6 +60,9 @@ export class ModelRegistryStore {
       maxTokens: patch.maxTokens !== undefined ? Math.max(32, Math.min(4096, Number(patch.maxTokens) || 512)) : current.maxTokens,
       autoWarmup: patch.autoWarmup !== undefined ? Boolean(patch.autoWarmup) : current.autoWarmup,
       cartridges: Array.isArray(patch.cartridges) ? patch.cartridges.map(String) : current.cartridges,
+      allowedPaths: Array.isArray(patch.allowedPaths)
+        ? [...new Set(patch.allowedPaths.map((p) => String(p || '').trim()).filter(Boolean).map((p) => path.resolve(p)))].slice(0, 20)
+        : current.allowedPaths,
       updatedAt: new Date().toISOString(),
     };
     const modelFolder = path.join(this.modelsDir, current.slug);

@@ -2,9 +2,10 @@
  * Simple Domain — Editor Colapsable de Configuración por Modelo .relic
  */
 
-import React from 'react';
-import { Save } from 'lucide-react';
+import React, { useState } from 'react';
+import { FolderOpen, FolderPlus, Save, Trash2 } from 'lucide-react';
 import { ModelSettings } from '../../../types/models';
+import { buildApiUrl } from '../../../config/endpoints';
 
 interface ModelSettingsEditorProps {
   draftSettings: ModelSettings;
@@ -20,7 +21,53 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
   availableCartridges,
   savingSettings,
   onSave,
-}) => (
+}) => {
+  const [newFolderPath, setNewFolderPath] = useState('');
+  const [pickingFolder, setPickingFolder] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const allowedPaths = draftSettings.allowedPaths || [];
+
+  const handleAddFolder = (folderToAdd?: string) => {
+    setPickError(null);
+    const cleaned = (folderToAdd ?? newFolderPath).trim();
+    if (!cleaned) return;
+    if (!allowedPaths.includes(cleaned)) {
+      setDraftSettings({
+        ...draftSettings,
+        allowedPaths: [...allowedPaths, cleaned],
+      });
+    }
+    if (!folderToAdd) setNewFolderPath('');
+  };
+
+  const handlePickNativeFolder = async () => {
+    setPickingFolder(true);
+    setPickError(null);
+    try {
+      const res = await fetch(buildApiUrl('/v1/system/pick-folder'), { method: 'POST' });
+      if (!res.ok) {
+        setPickError(`Error ${res.status} al abrir selector (reinicia el gateway para activar /v1/system/pick-folder).`);
+        return;
+      }
+      const data = await res.json();
+      if (data?.path) {
+        handleAddFolder(data.path);
+      }
+    } catch {
+      setPickError('No se pudo conectar con el gateway para abrir el selector.');
+    } finally {
+      setPickingFolder(false);
+    }
+  };
+
+  const handleRemoveFolder = (target: string) => {
+    setDraftSettings({
+      ...draftSettings,
+      allowedPaths: allowedPaths.filter((p) => p !== target),
+    });
+  };
+
+  return (
   <div className="mt-2 p-3.5 rounded-xl bg-[#0e111b] border border-[#2b3148] space-y-3 text-xs font-mono">
     <div className="space-y-1">
       <label className="block text-[11px] text-gray-400">
@@ -84,6 +131,73 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         <span>{savingSettings ? 'Guardando...' : 'Guardar'}</span>
       </button>
     </div>
+    <div className="pt-2 border-t border-[#1e2336] space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="block text-[11px] text-gray-300 font-bold">
+          Carpetas donde actúa el modelo (allowedPaths)
+        </span>
+        <span className="text-[10px] text-gray-500">
+          Vacío = solo workspace del gateway
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={pickingFolder}
+          onClick={handlePickNativeFolder}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 hover:bg-cyber-red/30 border border-cyber-red/60 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+        >
+          <FolderOpen className="w-3.5 h-3.5 text-cyber-red" />
+          <span>{pickingFolder ? 'Abriendo selector...' : 'Seleccionar carpeta…'}</span>
+        </button>
+        <input
+          type="text"
+          value={newFolderPath}
+          onChange={(e) => setNewFolderPath(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAddFolder();
+            }
+          }}
+          placeholder="O escribe ruta: D:\AltaPedagogia2\Desktop"
+          className="flex-1 min-w-[200px] bg-[#070910] border border-[#262c42] rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-cyber-red"
+        />
+        <button
+          type="button"
+          onClick={() => handleAddFolder()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161a2b] hover:bg-[#1e243a] border border-[#2b3148] text-gray-200 text-xs cursor-pointer"
+        >
+          <FolderPlus className="w-3.5 h-3.5 text-cyber-red" />
+          <span>Agregar</span>
+        </button>
+      </div>
+      {pickError && (
+        <p role="alert" className="text-[11px] text-red-400">
+          {pickError}
+        </p>
+      )}
+      {allowedPaths.length > 0 && (
+        <ul className="space-y-1">
+          {allowedPaths.map((folder) => (
+            <li
+              key={folder}
+              className="flex items-center justify-between gap-2 px-2.5 py-1 rounded bg-[#070910] border border-[#1d2233] text-gray-300"
+            >
+              <span className="truncate">{folder}</span>
+              <button
+                type="button"
+                onClick={() => handleRemoveFolder(folder)}
+                className="text-gray-500 hover:text-red-400 cursor-pointer shrink-0"
+                title="Quitar carpeta"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
     {availableCartridges.length > 0 && (
       <div className="pt-2 border-t border-[#1e2336] space-y-1.5">
         <span className="block text-[11px] text-gray-400">
@@ -119,4 +233,5 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
       </div>
     )}
   </div>
-);
+  );
+};

@@ -9,6 +9,7 @@ import { exec, spawn } from 'node:child_process';
 
 const MAX_OUTPUT_BYTES = 8 * 1024; // 8 KB
 const SHELL_TIMEOUT_MS = 10000; // 10 s
+const SHELL_APPROVAL_TTL_MS = 60000; // 60 s
 
 function killProcessTree(pid) {
   if (!pid) return;
@@ -155,16 +156,24 @@ export async function executeShellTool(command, { cwd = process.cwd(), env = pro
 
   if (verdict.tier === 2) {
     const approvalId = `apr_${crypto.randomUUID().slice(0, 8)}`;
-    pendingApprovals.set(approvalId, { command: String(command).trim(), cwd, createdAt: Date.now() });
+    const expiresAt = Date.now() + SHELL_APPROVAL_TTL_MS;
+    const timer = setTimeout(() => {
+      pendingApprovals.delete(approvalId);
+      console.info(`[Audit:shell] approvalId=${approvalId} expired (auto-rejected after ${SHELL_APPROVAL_TTL_MS}ms)`);
+    }, SHELL_APPROVAL_TTL_MS);
+    timer.unref?.();
+    pendingApprovals.set(approvalId, { command: String(command).trim(), cwd, createdAt: Date.now(), expiresAt, timer });
     return {
       status: 'approval_required',
       tier: 2,
       approvalId,
+      expiresInMs: SHELL_APPROVAL_TTL_MS,
       command: String(command).trim(),
-      reason: verdict.reason,
+      reason: `${verdict.reason} (expira en 60s)`,
     };
   }
 
+  console.info(`[ToolExec] spawn shell: ${String(command).trim()}`);
   return runRawCommand(String(command).trim(), cwd, { onOutput, abortSignal });
 }
 
@@ -180,10 +189,15 @@ export async function resolveShellApproval(approvalId, approved, { env = process
     err.httpStatus = 404;
     throw err;
   }
+  clearTimeout(entry.timer);
   pendingApprovals.delete(approvalId);
+  if (entry.expiresAt && Date.now() > entry.expiresAt) {
+    return { status: 'rejected', approvalId, command: entry.command, reason: 'Expirada (60s).' };
+  }
   if (!approved) {
     return { status: 'rejected', approvalId, command: entry.command };
   }
+  console.info(`[ToolExec] spawn approved shell: ${entry.command}`);
   const out = await runRawCommand(entry.command, entry.cwd);
   return { ...out, approvalId };
 }

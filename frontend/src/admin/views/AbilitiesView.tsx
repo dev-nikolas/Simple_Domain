@@ -55,6 +55,28 @@ export const AbilitiesView: React.FC = () => {
     void fetchMcpTools();
   }, []);
 
+  const handleToggleTool = async (name: string, enabled: boolean) => {
+    const res = await fetch(buildApiUrl(`/v1/tools/${encodeURIComponent(name)}`), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    if (res.ok) {
+      setMcpTools((prev) => prev.map((t) => (t.name === name ? { ...t, enabled } : t)));
+    }
+  };
+
+  const handleRunTest = async (name: string, args: Record<string, unknown>) => {
+    const res = await fetch(buildApiUrl('/v1/tools/execute'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, arguments: args }),
+    });
+    const data = await res.json();
+    const output = data.output || data.content?.[0]?.text || JSON.stringify(data, null, 2);
+    return { output, isError: Boolean(data.isError), ms: data.ms };
+  };
+
   const normalizedSearch = search.trim().toLowerCase();
 
   const filteredConnectors = SYSTEM_CONNECTORS.filter(
@@ -159,6 +181,8 @@ export const AbilitiesView: React.FC = () => {
             tools={filteredTools}
             isLoading={isToolsLoading}
             search={search}
+            onToggle={handleToggleTool}
+            onRunTest={handleRunTest}
           />
         )}
       </div>

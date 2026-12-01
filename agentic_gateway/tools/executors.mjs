@@ -1,10 +1,153 @@
 // Simple Domain — Ejecutores de Herramientas Locales
-// Despacho seguro de herramientas con fallback MCP y aislamiento en cuarentena
+// Despacho seguro de herramientas con validación, timeout, truncado y fallback MCP.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {
+  pingTool,
+  lsTool,
+  readFileTool,
+  findPathTool,
+  portScanTool,
+  sshTool,
+  truncateOutput,
+} from './namedTools.mjs';
+import { docSearchTool, docReadSectionTool, docStatsTool } from './docTools.mjs';
+import { executeShellTool } from './shellExecutor.mjs';
 
-export async function executeTool(name, args, { mcpClient, relicMemoryStore, quarantineDir }) {
+export async function executeTool(
+  name,
+  args = {},
+  { mcpClient, relicMemoryStore, quarantineDir, workspaceRoot, allowedPaths, abortSignal, requestedBy } = {}
+) {
+  if (name === 'ping') {
+    const res = await pingTool(args, { abortSignal });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+      command: res.command,
+    };
+  }
+
+  if (name === 'ls') {
+    const res = await lsTool(args, { workspaceRoot, allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'read_file') {
+    const res = await readFileTool(args, { workspaceRoot, allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'find_path') {
+    const res = await findPathTool(args, { workspaceRoot, allowedPaths });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'port_scan') {
+    const res = await portScanTool(args, { requestedBy: requestedBy || 'chat' });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      approvalId: res.approvalId,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'ssh') {
+    const res = await sshTool(args, { requestedBy: requestedBy || 'chat' });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      approvalId: res.approvalId,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'doc_search') {
+    const res = await docSearchTool(args, { workspaceRoot });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'doc_read_section') {
+    const res = await docReadSectionTool(args, { workspaceRoot });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'doc_stats') {
+    const res = await docStatsTool(args, { workspaceRoot });
+    return {
+      content: [{ type: 'text', text: res.output }],
+      isError: res.status === 'error',
+      status: res.status,
+      output: res.output,
+      truncated: res.truncated,
+      ms: res.ms,
+    };
+  }
+
+  if (name === 'relic_shell_exec') {
+    const res = await executeShellTool(args.command || '', { cwd: workspaceRoot, abortSignal });
+    const raw = res.status === 'completed' || res.status === 'error'
+      ? (res.stdout || res.stderr || '(sin salida)')
+      : (res.reason || res.error || '');
+    const { text, truncated } = truncateOutput(raw);
+    return {
+      content: [{ type: 'text', text }],
+      isError: res.status === 'error' || res.status === 'blocked',
+      status: res.status === 'completed' ? 'done' : res.status,
+      approvalId: res.approvalId,
+      output: text,
+      truncated,
+      ms: res.durationMs || 0,
+    };
+  }
+
   if (mcpClient && mcpClient.isInitialized) {
     try {
       const mcpResult = await mcpClient.callTool(name, args);
@@ -35,14 +178,15 @@ export async function executeTool(name, args, { mcpClient, relicMemoryStore, qua
     return handleMemorize(args, relicMemoryStore);
   }
 
-  return { content: [{ type: 'text', text: `Herramienta desconocida: '${name}'` }], isError: true };
+  return { content: [{ type: 'text', text: `Herramienta desconocida: '${name}'` }], isError: true, status: 'error' };
 }
 
 async function handleReadFile(args) {
   try {
     const filePath = path.resolve(args.path);
     const content = await fs.readFile(filePath, 'utf-8');
-    return { content: [{ type: 'text', text: content }], isError: false };
+    const { text, truncated } = truncateOutput(content);
+    return { content: [{ type: 'text', text }], isError: false, output: text, truncated };
   } catch (e) {
     return { content: [{ type: 'text', text: `Error leyendo archivo: ${e.message}` }], isError: true };
   }
@@ -54,7 +198,7 @@ async function handleMemorize(args, relicMemoryStore) {
     return {
       content: [{
         type: 'text',
-        text: `[MEMORIZADO] Conclusión guardada en memoria persistente:\n- Tema: ${entry.topic}\n- Conclusión: ${entry.conclusion}\n- ID: ${entry.id}`
+        text: `[MEMORIZADO] Conclusión guardada en memoria persistente:\n- Tema: ${entry.topic}\n- Conclusión: ${entry.conclusion}\n- ID: ${entry.id}`,
       }],
       isError: false,
       entry,
@@ -140,16 +284,16 @@ async function handleWebSearch(args) {
 
       const title = titleM ? titleM[1].replace(/<[^>]+>/g, '').trim() : '';
       const snippet = snippetM ? snippetM[1].replace(/<[^>]+>/g, '').trim() : '';
-      let url = urlM ? urlM[1].trim() : '';
+      const url = urlM ? urlM[1].trim() : '';
 
       if (title || snippet) results.push({ title, snippet, url });
     }
 
     let formatted = `Resultados de búsqueda para "${args.query}":\n\n`;
     formatted += results.length === 0 ? 'Sin resultados inmediatos.' : results.map((r, i) => `### ${i + 1}. ${r.title}\n- **URL:** ${r.url}\n- **Resumen:** ${r.snippet}`).join('\n\n');
-    return { content: [{ type: 'text', text: formatted }], isError: false, results };
+    const { text, truncated } = truncateOutput(formatted);
+    return { content: [{ type: 'text', text }], isError: false, results, output: text, truncated };
   } catch (err) {
     return { content: [{ type: 'text', text: `Error en búsqueda web: ${err.message}` }], isError: true };
   }
 }
-

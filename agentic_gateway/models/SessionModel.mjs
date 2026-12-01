@@ -128,7 +128,9 @@ export class SessionModel {
   }
 
   addMessage(id, message) {
-    if (!message || (message.role === 'assistant' && (!message.content || !message.content.trim()))) {
+    const hasContent = Boolean(message?.content && String(message.content).trim());
+    const hasParts = Array.isArray(message?.parts) && message.parts.length > 0;
+    if (!message || (message.role === 'assistant' && !hasContent && !hasParts)) {
       return this.sessions.get(id) || null;
     }
     let s = this.sessions.get(id) || this.create({ id });

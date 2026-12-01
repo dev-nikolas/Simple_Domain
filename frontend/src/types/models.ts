@@ -58,6 +58,10 @@ export interface RecommendedModelItem {
   badge: string;
   recommendedQuant: 'q4_0_4x4' | 'int8_row';
   recommendedFwht: boolean;
+  estimatedRamGB?: number;
+  fitStatus?: 'optimal' | 'tight' | 'incompatible_ram' | 'no_avx2';
+  fitLabel?: string;
+  fitReason?: string;
   estimatedRawSizeMB: number;
   estimatedRelicSizeMB: number;
   benchmarkSummary: string;
@@ -120,6 +124,7 @@ export interface ModelSettings {
   maxTokens: number;
   autoWarmup: boolean;
   cartridges?: string[];
+  allowedPaths?: string[];
   updatedAt?: string;
 }
 

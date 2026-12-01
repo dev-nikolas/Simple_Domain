@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { AlertCircle, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
+import { AlertCircle, ArrowLeft, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
 import { ModelJobSnapshot } from '../../../types/models';
 
 interface TopBarProps {
@@ -13,6 +13,8 @@ interface TopBarProps {
   isGatewayOffline?: boolean;
   onRetryConnection?: () => void;
   activeSessionTitle?: string | null;
+  onBackToActiveChat?: () => void;
+  showBackToChat?: boolean;
   activeModelName?: string | null;
   activeJob?: ModelJobSnapshot | null;
   showJobPill?: boolean;
@@ -23,6 +25,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   isGatewayOffline = false,
   onRetryConnection,
   activeSessionTitle,
+  onBackToActiveChat,
+  showBackToChat = false,
   activeModelName,
   activeJob = null,
   showJobPill = false,
@@ -49,11 +53,28 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
+        {showBackToChat && onBackToActiveChat && (
+          <button
+            type="button"
+            onClick={onBackToActiveChat}
+            className="inline-flex items-center gap-1 px-2 py-1 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red text-[11px] text-gray-200 transition-colors cursor-pointer cut-corner-xs shrink-0"
+            title="Volver al chat"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+            <span>Chat</span>
+          </button>
+        )}
+
         {activeSessionTitle && (
-          <div className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-400 truncate max-w-[300px] pl-2.5 border-l border-[#232736]">
+          <button
+            type="button"
+            onClick={onBackToActiveChat}
+            className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-300 hover:text-white truncate max-w-[300px] pl-2.5 border-l border-[#232736] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-xs"
+            title="Volver a esta conversación"
+          >
             <Terminal className="w-3.5 h-3.5 text-cyber-red/80 shrink-0" />
-            <span className="truncate text-gray-300">{activeSessionTitle}</span>
-          </div>
+            <span className="truncate">{activeSessionTitle}</span>
+          </button>
         )}
       </div>
 

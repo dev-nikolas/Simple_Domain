@@ -8,77 +8,183 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from '../config.mjs';
-import { initSSEStream, sendSSEDelta, endSSEStream } from '../views/sseView.mjs';
+import {
+  initSSEStream,
+  sendSSEDelta,
+  sendSSEText,
+  sendSSEToolStart,
+  sendSSEToolEnd,
+  endSSEStream,
+} from '../views/sseView.mjs';
 import { processSseStream } from '../controllers/conversationalDispatcher.mjs';
 import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs';
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../controllers/rirSlotCompiler.mjs';
 import { dispatchLocalAutonomousChat } from '../controllers/localCognitiveDispatcher.mjs';
 import { tokenUsageTracker } from './tokenUsageTracker.mjs';
 import { CartridgeService } from './cartridges/cartridgeService.mjs';
-import { executeShellTool, isShellEnabled } from '../tools/shellExecutor.mjs';
+import {
+  executeTool,
+  getEnabledChatTools,
+  isToolEnabled,
+} from '../tools/index.mjs';
 
-function buildShellToolPrompt() {
-  const osLabel = process.platform === 'win32'
-    ? 'Windows (usa sintaxis cmd/PowerShell, ej. ping -n 3 google.com, dir)'
-    : 'Linux (usa sintaxis bash, ej. ping -c 3 google.com, ls)';
+const MAX_TOOL_STEPS = 5;
+
+function buildToolsSystemPrompt(enabledTools) {
+  if (!Array.isArray(enabledTools) || enabledTools.length === 0) return '';
+  const list = enabledTools
+    .map((t) => {
+      const fn = t.function || t;
+      const params = Object.keys(fn.parameters?.properties || {}).join(', ');
+      return `- ${fn.name}(${params}): ${fn.description}`;
+    })
+    .join('\n');
   return [
-    `SO: ${osLabel}.`,
-    'Tienes acceso a consola local mediante <tool_call>{"name":"relic_shell_exec","args":{"command":"COMANDO"}}</tool_call>.',
-    'Puedes ejecutar cualquier comando de consola necesario; si el usuario pide ejecutar uno, responde ÚNICAMENTE con <tool_call>...</tool_call>.',
-  ].join(' ');
+    'Herramientas disponibles (NO inventes resultados de comandos; si piden buscar una carpeta/archivo o revisar red/sistema, llama inmediatamente la herramienta en lugar de dar ejemplos teóricos):',
+    list,
+    'Formato estricto de llamada: <tool_call>{"name":"nombre","arguments":{...}}</tool_call>',
+  ].join('\n');
 }
 
-function parseFirstToolCall(text) {
-  const m = String(text || '').match(/<tool_call>\s*(\{[\s\S]*?\})\s*<\/tool_call>/i);
-  if (!m) return null;
+function parseToolCall(text) {
+  const raw = String(text || '');
+  const tagIdx = raw.search(/<tool_call>/i);
+  let candidate = '';
+  if (tagIdx !== -1) {
+    const afterTag = raw.slice(tagIdx).replace(/^<tool_call>\s*/i, '');
+    const endIdx = afterTag.search(/<\/tool_call>/i);
+    candidate = (endIdx !== -1 ? afterTag.slice(0, endIdx) : afterTag).trim();
+  } else {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{')) return null;
+    candidate = trimmed;
+  }
+  const jsonMatch = candidate.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
   try {
-    const parsed = JSON.parse(m[1]);
-    if (parsed && typeof parsed.name === 'string') return parsed;
+    const parsed = JSON.parse(jsonMatch[0]);
+    const toolName = parsed?.name ?? parsed?.tool;
+    if (parsed && typeof toolName === 'string' && toolName.trim()) {
+      const args = parsed.arguments ?? parsed.args ?? {};
+      return {
+        name: toolName.trim(),
+        arguments: typeof args === 'object' && args !== null ? args : {},
+      };
+    }
   } catch {
     return null;
   }
   return null;
 }
 
-function extractImperativeShellCommand(prompt) {
+function ensureClosedToolCall(rawText) {
+  const str = String(rawText || '');
+  if (/<tool_call>/i.test(str) && !/<\/tool_call>/i.test(str)) {
+    return `${str}</tool_call>`;
+  }
+  return str;
+}
+
+function extractPingFallback(prompt) {
   const text = String(prompt || '').trim();
   if (!text) return null;
-  // Nunca disparar en preguntas teóricas ("¿qué hace...?", "explícame...", "cómo funciona...")
   if (/^(¿|\?|qu[eé]\s+(es|hace|significa)|expl[ií]came|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve)/i.test(text)) {
     return null;
   }
-  const hasImperative = /\b(haz|realiza|ejecuta|corre|lanza|manda|usa|muestra|corre|run)\b/i.test(text);
-  if (!hasImperative) return null;
-
-  // 1) Ping imperativo: "realiza ping 3 veces a google" / "haz un ping a 8.8.8.8"
-  if (/\bping\b/i.test(text)) {
-    const countMatch = text.match(/\b(\d{1,2})\s*(?:veces|paquetes|pings)\b/i);
-    const count = countMatch ? Math.max(1, Math.min(10, Number(countMatch[1]))) : 3;
-    const hostMatch = text.match(/\ba\s+([a-zA-Z0-9.-]+)/i);
-    let host = hostMatch ? hostMatch[1].replace(/[.,;?!]+$/, '') : 'google.com';
-    if (!host.includes('.') && host.toLowerCase() !== 'localhost') host = `${host}.com`;
-    const flag = process.platform === 'win32' ? '-n' : '-c';
-    return `ping ${flag} ${count} ${host}`;
+  if (!/\b(haz|realiza|ejecuta|corre|lanza|manda|usa|run)\b/i.test(text) || !/\bping\b/i.test(text)) {
+    return null;
   }
-
-  // 2) curl imperativo: "usa curl http://..."
-  const curlMatch = text.match(/\bcurl\s+(https?:\/\/[^\s]+)/i);
-  if (curlMatch) return `curl ${curlMatch[1]}`;
-
-  // 3) git status/log/diff imperativo
-  const gitMatch = text.match(/\b(git\s+(?:status|log|diff|branch)(?:\s+[^\n;]+)?)/i);
-  if (gitMatch) return gitMatch[1].trim();
-
-  // 4) "ejecuta <comando>" explícito
-  const execMatch = text.match(/^(?:ejecuta|corre|run)\s+(?:el\s+comando\s+)?[`"]?([^`"\n]+)[`"]?$/i);
-  if (execMatch) return execMatch[1].trim();
-
-  return null;
+  const countMatch = text.match(/\b(\d{1,2})\s*(?:veces|paquetes|pings)\b/i);
+  const count = countMatch ? Math.max(1, Math.min(5, Number(countMatch[1]))) : 3;
+  const hostMatch = text.match(/\ba\s+([a-zA-Z0-9.-]+)/i);
+  let host = hostMatch ? hostMatch[1].replace(/[.,;?!]+$/, '') : 'google.com';
+  if (!host.includes('.') && host.toLowerCase() !== 'localhost') host = `${host}.com`;
+  return { host, count };
 }
 
-function sendSseToolEvent(res, toolEvent) {
-  if (!res || res.writableEnded) return;
-  res.write(`data: ${JSON.stringify({ tool_event: toolEvent })}\n\n`);
+function extractFindPathFallback(prompt) {
+  const text = String(prompt || '').trim();
+  if (!text) return null;
+  if (/^(¿|\?|qu[eé]\s+(es|hace|significa)|expl[ií]came|c[oó]mo\s+funciona)/i.test(text)) {
+    return null;
+  }
+  const m = text.match(/\b(?:encuentra|busca|ubica|localiza)\b[\s\S]*?\b(?:la\s+)?(?:carpeta|directorio|folder|archivo)\s+[`"]?([a-zA-Z0-9._-]+)[`"]?/i);
+  if (!m) return null;
+  return { name: m[1].trim() };
+}
+
+function createToolTagStreamFilter(onVisibleText) {
+  let inToolCall = false;
+  let inRawJson = false;
+  let seenVisible = false;
+  let pending = '';
+  let rawJsonBuf = '';
+  const OPEN_TAG = '<tool_call>';
+  const CLOSE_TAG = '</tool_call>';
+
+  return {
+    push(chunk) {
+      for (let i = 0; i < chunk.length; i++) {
+        const ch = chunk[i];
+        if (inRawJson) {
+          rawJsonBuf += ch;
+          if (rawJsonBuf.length > 4096) {
+            onVisibleText(rawJsonBuf);
+            seenVisible = true;
+            inRawJson = false;
+            rawJsonBuf = '';
+          }
+          continue;
+        }
+        if (!seenVisible && !inToolCall && pending === '' && (ch === '{' || /\s/.test(ch))) {
+          if (ch === '{') {
+            inRawJson = true;
+            rawJsonBuf = '{';
+            continue;
+          }
+        }
+        pending += ch;
+        if (inToolCall) {
+          if (pending.toLowerCase().endsWith(CLOSE_TAG)) {
+            inToolCall = false;
+            pending = '';
+          } else if (pending.length > 4096) {
+            pending = pending.slice(-32);
+          }
+        } else if (pending.toLowerCase() === OPEN_TAG) {
+          inToolCall = true;
+          pending = '';
+        } else if (!OPEN_TAG.startsWith(pending.toLowerCase())) {
+          if (pending.trim()) seenVisible = true;
+          onVisibleText(pending);
+          pending = '';
+        }
+      }
+    },
+    flush() {
+      if (inRawJson && rawJsonBuf) {
+        if (!parseToolCall(rawJsonBuf)) {
+          onVisibleText(rawJsonBuf);
+        }
+        rawJsonBuf = '';
+        inRawJson = false;
+      }
+      if (!inToolCall && pending.length > 0) {
+        onVisibleText(pending);
+      }
+      pending = '';
+    },
+  };
+}
+
+function appendTextPart(parts, delta) {
+  if (!delta) return;
+  const last = parts[parts.length - 1];
+  if (last && last.type === 'text') {
+    last.text += delta;
+  } else {
+    parts.push({ type: 'text', text: delta });
+  }
 }
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
@@ -245,12 +351,32 @@ export class ChatOrchestratorService {
       }
     }
 
-    if (isShellEnabled()) {
-      defaultSys += `\n\n${buildShellToolPrompt()}`;
+    const memCtx = this.memoryStore?.getSystemPromptMemoryContext?.() || '';
+    if (memCtx) {
+      defaultSys += memCtx;
+    }
+
+    const allowedPaths = Array.isArray(modelSettings.allowedPaths)
+      ? modelSettings.allowedPaths.map(String).filter(Boolean)
+      : [];
+    const activeWorkspaceRoot = allowedPaths[0] || process.cwd();
+
+    const enabledTools = getEnabledChatTools();
+    const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
+    const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
+    if (toolsSysPrompt) {
+      defaultSys += `\n\n${toolsSysPrompt}`;
+      if (allowedPaths.length > 0) {
+        defaultSys += `\nCarpetas de trabajo permitidas: ${allowedPaths.join(', ')}`;
+      }
     }
 
     const finalMessages = hasSystem
-      ? rawMessages
+      ? rawMessages.map((m, idx) =>
+          idx === 0 && m.role === 'system' && memCtx
+            ? { ...m, content: `${m.content}${memCtx}` }
+            : m
+        )
       : [{ role: 'system', content: defaultSys }, ...rawMessages];
 
     const requestPayload = {
@@ -264,6 +390,11 @@ export class ChatOrchestratorService {
       max_tokens: payload.max_tokens !== undefined
         ? payload.max_tokens
         : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 512),
+      ...(enabledTools.length > 0
+        ? {
+            stop: ['</tool_call>', '<|im_end|>', '<|endoftext|>'],
+          }
+        : {}),
     };
 
     const connectController = new AbortController();
@@ -282,136 +413,180 @@ export class ChatOrchestratorService {
     res?.on?.('close', onClientClose);
 
     try {
-      // Atajo determinista imperativo (evita que modelos 1.5B fallen al emitir <tool_call>)
-      const imperativeCmd = isShellEnabled() ? extractImperativeShellCommand(prompt) : null;
-      if (imperativeCmd) {
-        const callId = `call_${crypto.randomUUID().slice(0, 8)}`;
-        sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: imperativeCmd }, result: '' });
-        const toolOut = await executeShellTool(imperativeCmd, {
-          abortSignal: connectController.signal,
-          onOutput: (liveText) => {
-            sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: imperativeCmd }, result: liveText });
-          },
-        });
-        const finalOut = toolOut.status === 'completed' || toolOut.status === 'error'
-          ? (toolOut.stdout || toolOut.stderr || '(sin salida)')
-          : (toolOut.reason || toolOut.error);
-        sendSseToolEvent(res, {
-          callId,
-          toolName: 'relic_shell_exec',
-          status: toolOut.status,
-          approvalId: toolOut.approvalId,
-          args: { command: imperativeCmd },
-          result: finalOut,
-          durationMs: toolOut.durationMs || 0,
-        });
+      const parts = [];
+      let fullText = '';
 
-        let summaryText = '';
-        if ((toolOut.status === 'completed' || toolOut.status === 'error') && !clientAborted) {
+      // Respaldo determinista únicamente para ping o búsqueda de carpeta explícita (evita alucinación en 1.5B)
+      const pingFallback = isToolEnabled('ping') ? extractPingFallback(prompt) : null;
+      const findFallback = !pingFallback && isToolEnabled('find_path') ? extractFindPathFallback(prompt) : null;
+      if (pingFallback || findFallback) {
+        const fbName = pingFallback ? 'ping' : 'find_path';
+        const fbInput = pingFallback || findFallback;
+        const toolId = `t_${crypto.randomUUID().slice(0, 8)}`;
+        sendSSEToolStart(res, { id: toolId, name: fbName, input: fbInput });
+        const toolRes = await executeTool(fbName, fbInput, {
+          abortSignal: connectController.signal,
+          workspaceRoot: activeWorkspaceRoot,
+          allowedPaths,
+          requestedBy: sessionId || 'chat',
+        });
+        const toolStatus = toolRes.status === 'error' || toolRes.isError ? 'error' : 'done';
+        const toolOutput = toolRes.output || toolRes.content?.[0]?.text || '(sin salida)';
+        const toolMs = toolRes.ms || 0;
+        const truncated = Boolean(toolRes.truncated);
+        sendSSEToolEnd(res, { id: toolId, name: fbName, output: toolOutput, status: toolStatus, ms: toolMs, truncated });
+        parts.push({ type: 'tool', id: toolId, name: fbName, input: fbInput, status: toolStatus, output: toolOutput, ms: toolMs, truncated });
+
+        if (!clientAborted) {
           const summaryPayload = {
             ...requestPayload,
+            stop: ['<|im_end|>', '<|endoftext|>'],
             messages: [
-              { role: 'system', content: 'Ya se ejecutó el comando; resume este resultado de forma clara y concisa en el idioma del usuario sin volver a emitir <tool_call>.' },
+              { role: 'system', content: 'La herramienta ya fue ejecutada por el sistema. Resume los datos reales obtenidos en el idioma del usuario sin emitir <tool_call>.' },
               { role: 'user', content: prompt },
-              { role: 'assistant', content: `Resultado del comando "${imperativeCmd}":\n${finalOut}` },
-              { role: 'user', content: 'Informa el resultado anterior al usuario.' },
+              { role: 'assistant', content: `<tool_call>${JSON.stringify({ name: fbName, arguments: fbInput })}</tool_call>` },
+              { role: 'tool', content: toolOutput },
+              { role: 'user', content: `Con base en esta salida real:\n${toolOutput}\n\nResponde al usuario con los datos reales.` },
             ],
           };
           const res2 = await this.fetchClient(targetUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: engineHeaders,
             body: JSON.stringify(summaryPayload),
             signal: connectController.signal,
           });
           if (res2.ok && res2.body) {
             const reader2 = res2.body.getReader();
             connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
-            summaryText = await processSseStream(reader2, res);
+            const summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
+              sendSSEText(res, chunk);
+              appendTextPart(parts, chunk);
+            });
+            fullText = summaryText;
           }
         }
         clearTimeout(connectTimer);
         if (!clientAborted) {
           endSSEStream(res);
-          this.saveHistory(sessionId, prompt, summaryText || finalOut);
+          this.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
         }
         return;
       }
 
-      const response = await this.fetchClient(targetUrl, {
-        method: 'POST',
-        headers: engineHeaders,
-        body: JSON.stringify(requestPayload),
-        signal: connectController.signal,
-      });
-      clearTimeout(connectTimer);
+      const loopMessages = [...finalMessages];
 
-      if (!response.ok || !response.body) {
-        throw new Error(`HTTP Error: ${response.status}`);
-      }
+      for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+        if (clientAborted) break;
 
-      if (usingCloud) {
-        this.runtimeTargetManager?.recordCloudSuccess();
-      } else {
-        this.circuitConv.recordSuccess();
-      }
-      streamStarted = true;
-      const reader = response.body.getReader();
-      const abortReader = () => { reader.cancel().catch(() => {}); };
-      connectController.signal.addEventListener('abort', abortReader, { once: true });
-
-      let fullText = await processSseStream(reader, res);
-
-      // Si el modelo emitió <tool_call>, ejecutar la herramienta y hacer segunda vuelta sin intercepción
-      const toolCall = !clientAborted && isShellEnabled() ? parseFirstToolCall(fullText) : null;
-      if (toolCall && toolCall.name === 'relic_shell_exec' && toolCall.args?.command) {
-        const callId = `call_${crypto.randomUUID().slice(0, 8)}`;
-        const cmd = String(toolCall.args.command);
-        sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: cmd }, result: '' });
-        const toolOut = await executeShellTool(cmd, {
-          abortSignal: connectController.signal,
-          onOutput: (liveText) => {
-            sendSseToolEvent(res, { callId, toolName: 'relic_shell_exec', status: 'running', args: { command: cmd }, result: liveText });
-          },
+        const stepPayload = { ...requestPayload, messages: loopMessages };
+        const response = await this.fetchClient(targetUrl, {
+          method: 'POST',
+          headers: engineHeaders,
+          body: JSON.stringify(stepPayload),
+          signal: connectController.signal,
         });
-        sendSseToolEvent(res, {
-          callId,
-          toolName: 'relic_shell_exec',
-          status: toolOut.status,
-          approvalId: toolOut.approvalId,
-          args: { command: cmd },
-          result: toolOut.status === 'completed' || toolOut.status === 'error'
-            ? (toolOut.stdout || toolOut.stderr || '(sin salida)')
-            : (toolOut.reason || toolOut.error),
-          durationMs: toolOut.durationMs || 0,
-        });
+        clearTimeout(connectTimer);
 
-        if (toolOut.status === 'completed' || toolOut.status === 'error') {
-          const summaryPayload = {
-            ...requestPayload,
-            messages: [
-              { role: 'system', content: 'Ya se ejecutó el comando; resume este resultado de forma clara en el idioma del usuario sin volver a emitir <tool_call>.' },
-              { role: 'user', content: prompt },
-              { role: 'assistant', content: `Resultado del comando "${cmd}":\n${toolOut.stdout || toolOut.stderr || '(sin salida)'}` },
-              { role: 'user', content: 'Resume el resultado anterior para el usuario.' },
-            ],
-          };
-          const res2 = await this.fetchClient(targetUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(summaryPayload),
-            signal: connectController.signal,
-          });
-          if (res2.ok && res2.body) {
-            const reader2 = res2.body.getReader();
-            connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
-            fullText = await processSseStream(reader2, res);
-          }
+        if (!response.ok || !response.body) {
+          throw new Error(`HTTP Error: ${response.status}`);
         }
+
+        if (step === 0) {
+          if (usingCloud) {
+            this.runtimeTargetManager?.recordCloudSuccess();
+          } else {
+            this.circuitConv.recordSuccess();
+          }
+          streamStarted = true;
+        }
+
+        const reader = response.body.getReader();
+        const abortReader = () => { reader.cancel().catch(() => {}); };
+        connectController.signal.addEventListener('abort', abortReader, { once: true });
+
+        let stepVisible = '';
+        const filter = createToolTagStreamFilter((visibleChunk) => {
+          stepVisible += visibleChunk;
+          sendSSEText(res, visibleChunk);
+          appendTextPart(parts, visibleChunk);
+        });
+
+        const rawStepText = await processSseStream(reader, res, undefined, (chunk) => {
+          filter.push(chunk);
+        });
+        filter.flush();
+        fullText += stepVisible;
+
+        const toolCall = !clientAborted ? parseToolCall(rawStepText) : null;
+        if (!toolCall) {
+          break;
+        }
+
+        const toolId = `t_${crypto.randomUUID().slice(0, 8)}`;
+        const input = toolCall.arguments || {};
+        sendSSEToolStart(res, { id: toolId, name: toolCall.name, input });
+
+        let toolStatus = 'done';
+        let toolOutput = '';
+        let toolMs = 0;
+        let truncated = false;
+        let approvalId;
+
+        if (!allowlist.has(toolCall.name)) {
+          toolStatus = 'error';
+          toolOutput = `error: herramienta no permitida (${toolCall.name})`;
+        } else {
+          const toolRes = await executeTool(toolCall.name, input, {
+            abortSignal: connectController.signal,
+            workspaceRoot: activeWorkspaceRoot,
+            allowedPaths,
+            requestedBy: sessionId || 'chat',
+            relicMemoryStore: this.memoryStore,
+          });
+          toolStatus = toolRes.status === 'approval_required'
+            ? 'approval_required'
+            : (toolRes.status === 'error' || toolRes.isError ? 'error' : 'done');
+          toolOutput = toolRes.output || toolRes.content?.[0]?.text || '(sin salida)';
+          toolMs = toolRes.ms || 0;
+          truncated = Boolean(toolRes.truncated);
+          approvalId = toolRes.approvalId;
+        }
+
+        sendSSEToolEnd(res, {
+          id: toolId,
+          name: toolCall.name,
+          output: toolOutput,
+          status: toolStatus,
+          ms: toolMs,
+          truncated,
+          approvalId,
+        });
+
+        parts.push({
+          type: 'tool',
+          id: toolId,
+          name: toolCall.name,
+          input,
+          status: toolStatus,
+          output: toolOutput,
+          ms: toolMs,
+          truncated,
+          ...(approvalId ? { approvalId } : {}),
+        });
+
+        if (toolStatus === 'approval_required') {
+          break;
+        }
+
+        loopMessages.push(
+          { role: 'assistant', content: ensureClosedToolCall(rawStepText) },
+          { role: 'tool', content: toolOutput }
+        );
       }
 
       if (!clientAborted) {
         endSSEStream(res);
-        this.saveHistory(sessionId, prompt, fullText);
+        this.saveHistory(sessionId, prompt, fullText, parts);
       }
 
       // Registrar telemetría de tokens indexada por modelId (+ envío autenticado a Control Plane)
@@ -526,10 +701,15 @@ export class ChatOrchestratorService {
     });
   }
 
-  saveHistory(sessionId, prompt, responseText) {
-    if (sessionId && this.sessionStore && responseText && responseText.trim()) {
+  saveHistory(sessionId, prompt, responseText, parts = null) {
+    const hasParts = Array.isArray(parts) && parts.length > 0;
+    if (sessionId && this.sessionStore && ((responseText && responseText.trim()) || hasParts)) {
       this.sessionStore.addMessage(sessionId, { role: 'user', content: prompt });
-      this.sessionStore.addMessage(sessionId, { role: 'assistant', content: responseText });
+      this.sessionStore.addMessage(sessionId, {
+        role: 'assistant',
+        content: responseText || '',
+        ...(hasParts ? { parts } : {}),
+      });
     }
   }
 }

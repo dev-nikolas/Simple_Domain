@@ -2,6 +2,7 @@
 // Principio de Responsabilidad Única: Mapeo de rutas a controladores MVC.
 
 import { setCorsHeaders, sendNoContent, sendError, sendJson } from '../views/jsonView.mjs';
+import { spawn } from 'node:child_process';
 import { handleHealth, handleServicesTelemetry } from '../controllers/healthController.mjs';
 import {
   handleListSessions,
@@ -18,6 +19,13 @@ import {
 } from '../controllers/memoryController.mjs';
 import { handleExecuteTool } from '../controllers/toolController.mjs';
 import { resolveShellApproval } from '../tools/shellExecutor.mjs';
+import {
+  getToolCategory,
+  isToolEnabled,
+  setToolEnabled,
+  resolvePortScanApproval,
+  resolveSshApproval,
+} from '../tools/index.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleChatCompletion } from '../controllers/chatController.mjs';
 import {
@@ -91,6 +99,48 @@ export function createRouter({
       return handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore, res);
     }
 
+    if (pathname === '/v1/system/pick-folder' && req.method === 'POST') {
+      const pickFolderNative = () =>
+        new Promise((resolve) => {
+          if (process.platform === 'win32') {
+            const psScript = [
+              'Add-Type -AssemblyName System.Windows.Forms',
+              '$owner = New-Object System.Windows.Forms.Form',
+              '$owner.TopMost = $true',
+              '$owner.StartPosition = "Manual"',
+              '$owner.Location = New-Object System.Drawing.Point(-2000, -2000)',
+              '$owner.Size = New-Object System.Drawing.Size(1, 1)',
+              '$owner.ShowInTaskbar = $false',
+              '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
+              '$d.Description = "Selecciona una carpeta donde pueda actuar el modelo RELIC"',
+              '$d.ShowNewFolderButton = $true',
+              'if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }',
+              '$owner.Dispose()',
+            ].join('; ');
+            const child = spawn('powershell', ['-NoProfile', '-STA', '-Command', psScript], { windowsHide: true });
+            let out = '';
+            child.stdout?.on('data', (d) => { out += d.toString('utf8'); });
+            child.on('error', () => resolve({ path: null, cancelled: true }));
+            child.on('close', () => {
+              const selected = out.trim();
+              resolve(selected ? { path: selected, cancelled: false } : { path: null, cancelled: true });
+            });
+            return;
+          }
+          const child = spawn('zenity', ['--file-selection', '--directory', '--title=Seleccionar carpeta']);
+          let out = '';
+          child.stdout?.on('data', (d) => { out += d.toString('utf8'); });
+          child.on('error', () => resolve({ path: null, cancelled: true }));
+          child.on('close', (code) => {
+            const selected = out.trim();
+            resolve(code === 0 && selected ? { path: selected, cancelled: false } : { path: null, cancelled: true });
+          });
+        });
+
+      const result = await pickFolderNative();
+      return sendJson(res, 200, result);
+    }
+
     // 2. Sesiones
     if (pathname === '/v1/sessions' && req.method === 'GET') {
       return handleListSessions(sessionStore, res);
@@ -127,8 +177,26 @@ export function createRouter({
 
     // 4. Herramientas MCP
     if (pathname === '/v1/tools' && req.method === 'GET') {
-      const normalizedTools = (allTools || []).map((t) => (t && t.function ? t.function : t));
+      const normalizedTools = (allTools || []).map((t) => {
+        const fn = t && t.function ? t.function : t;
+        return {
+          ...fn,
+          category: (t && t.category) || getToolCategory(fn?.name),
+          enabled: isToolEnabled(fn?.name),
+        };
+      });
       return sendJson(res, 200, { tools: normalizedTools });
+    }
+    const toolToggleMatch = pathname.match(/^\/v1\/tools\/([^/]+)$/);
+    if (toolToggleMatch && req.method === 'PATCH') {
+      const toolName = decodeURIComponent(toolToggleMatch[1]);
+      return parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body || typeof body.enabled !== 'boolean') {
+          return sendError(res, 400, 'Campo booleano "enabled" requerido');
+        }
+        const enabled = setToolEnabled(toolName, body.enabled);
+        return sendJson(res, 200, { name: toolName, enabled });
+      });
     }
     if (pathname === '/v1/tools/execute' && req.method === 'POST') {
       return handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir });
@@ -286,6 +354,14 @@ export function createRouter({
       return parseJsonBody(req, res, 16 * 1024, async (body) => {
         if (!body) return;
         try {
+          const portScanOut = await resolvePortScanApproval(body.approvalId, Boolean(body.approved));
+          if (portScanOut) {
+            return sendJson(res, 200, portScanOut);
+          }
+          const sshOut = await resolveSshApproval(body.approvalId, Boolean(body.approved));
+          if (sshOut) {
+            return sendJson(res, 200, sshOut);
+          }
           const out = await resolveShellApproval(body.approvalId, Boolean(body.approved));
           sendJson(res, 200, out);
         } catch (err) {

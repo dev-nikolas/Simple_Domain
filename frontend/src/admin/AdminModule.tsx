@@ -72,6 +72,19 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
   };
 
   const isAdmin = currentUser.role === 'admin';
+  const isChatRoute =
+    currentRoute === '/admin/chat' ||
+    currentRoute === '/chat' ||
+    currentRoute === '/home' ||
+    currentRoute.startsWith('/admin/c/') ||
+    currentRoute.startsWith('/c/');
+  const handleBackToActiveChat = () => {
+    if (chat.activeSessionId) {
+      navigate(isAdmin ? `/admin/c/${chat.activeSessionId}` : `/c/${chat.activeSessionId}`);
+    } else {
+      navigate(isAdmin ? '/admin/chat' : '/chat');
+    }
+  };
   const conversations = mapSessionsToConversations(chat.sessions);
   const activeConversation = mapSessionDetailToConversation(chat.activeSession);
 
@@ -109,6 +122,8 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
           isGatewayOffline={chat.isGatewayOffline}
           onRetryConnection={chat.retryConnection}
           activeSessionTitle={chat.activeSession?.title}
+          onBackToActiveChat={handleBackToActiveChat}
+          showBackToChat={!isChatRoute}
           activeModelName={modelsManager.activeModel?.displayName || null}
           activeJob={modelsManager.activeJob}
           showJobPill={currentRoute !== '/admin/models'}

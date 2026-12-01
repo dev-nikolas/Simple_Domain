@@ -51,6 +51,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
         maxTokens: 512,
         autoWarmup: false,
         cartridges: [],
+        allowedPaths: [],
       });
     }
   };
@@ -152,14 +153,15 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleSettings(m.slug)}
-                      className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-colors cursor-pointer ${
                         openSlug === m.slug
                           ? 'bg-cyber-red/20 border-cyber-red text-white'
                           : 'bg-[#121521] hover:bg-[#1a1e2e] border-[#2d334a] text-gray-300 hover:text-white'
                       }`}
-                      title="Configurar rol y parámetros de este modelo"
+                      title="Configurar rol, carpetas y parámetros de este modelo"
                     >
-                      <Settings className="w-4 h-4" />
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>Configurar</span>
                     </button>
                     {isActive ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 border border-cyber-red text-cyber-red text-xs font-mono font-bold">

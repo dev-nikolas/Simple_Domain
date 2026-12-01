@@ -57,6 +57,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     conversation_id: activeConversation?.id || 'relic-stream',
     role: (m.role === 'tool' ? 'assistant' : m.role) as 'user' | 'assistant' | 'system',
     content: m.content,
+    parts: m.parts,
+    toolEvents: m.toolEvents,
     created_at: new Date().toISOString(),
   }));
 

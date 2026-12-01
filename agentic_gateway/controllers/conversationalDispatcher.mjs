@@ -23,19 +23,20 @@ const STOP_SEQUENCES = [
  * @param {string[]} [stopSequences]
  * @returns {Promise<string>}
  */
-export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES) {
+export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES, onDelta = null) {
   let accumulatedTotal = '';
   const decoder = new TextDecoder('utf-8');
   let sseLineBuffer = '';
   let streamBuffer = '';
   const MAX_STOP_LEN = 36;
+  const emitDelta = onDelta || ((chunk) => sendSSEDelta(res, chunk));
 
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) {
         if (streamBuffer.length > 0) {
-          sendSSEDelta(res, streamBuffer);
+          emitDelta(streamBuffer);
           accumulatedTotal += streamBuffer;
           streamBuffer = '';
         }
@@ -74,7 +75,7 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
             if (stopIdx !== -1) {
               const finalPiece = streamBuffer.substring(0, stopIdx);
               if (finalPiece.length > 0) {
-                sendSSEDelta(res, finalPiece);
+                emitDelta(finalPiece);
                 accumulatedTotal += finalPiece;
               }
               streamBuffer = '';
@@ -95,7 +96,7 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
 
             const safeToEmit = streamBuffer.slice(0, streamBuffer.length - holdBack);
             if (safeToEmit.length > 0) {
-              sendSSEDelta(res, safeToEmit);
+              emitDelta(safeToEmit);
               accumulatedTotal += safeToEmit;
               streamBuffer = streamBuffer.slice(safeToEmit.length);
             }
