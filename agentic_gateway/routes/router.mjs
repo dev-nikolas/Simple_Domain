@@ -423,7 +423,7 @@ export function createRouter({
       });
     }
     if (pathname === '/v1/cartridges' && req.method === 'GET') {
-      return handleListCartridges(activeCartridgeService, res);
+      return handleListCartridges(activeCartridgeService, res, req);
     }
     if (pathname === '/v1/cartridges' && req.method === 'POST') {
       return handleCreateCartridge(activeCartridgeService, req, res);
