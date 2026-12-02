@@ -22,7 +22,7 @@ export const ModelsHubHeader: React.FC<{
   isLoading: boolean;
   onRefresh: () => void;
 }> = ({
-  onBackToChat,
+  onBackToChat: _onBackToChat,
   activeModel,
   engineOnline,
   engineWarmedUp,
@@ -32,15 +32,6 @@ export const ModelsHubHeader: React.FC<{
 }) => (
   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#232736] pb-4">
     <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-      <button
-        type="button"
-        onClick={onBackToChat}
-        className="p-2 sm:px-3 sm:py-2 bg-[#101117] hover:bg-[#1a1b24] border border-[#232736] hover:border-cyber-red text-gray-200 hover:text-white rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red active:scale-95"
-      >
-        <ArrowLeft className="w-4 h-4 text-cyber-red shrink-0" />
-        <span>VOLVER AL CHAT</span>
-      </button>
-
       <div className="flex items-center gap-2 min-w-0">
         <div className="p-1.5 sm:p-2 bg-[#101117] border border-cyber-red/50 rounded-lg shrink-0">
           <Cpu className="w-4 h-4 sm:w-5 sm:h-5 text-cyber-red" />
