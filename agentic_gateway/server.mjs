@@ -25,6 +25,7 @@ import { LOCAL_TOOLS, executeTool } from './tools/index.mjs';
 import { RelicMcpClient } from './mcpClient.mjs';
 import { createRouter } from './routes/router.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
+import { startGatewayHeartbeat } from './middleware/securityGuard.mjs';
 
 async function startServer() {
   // 1. Inicializar Gestor Dinámico Local <-> Cloud y Modelos de Dominio
@@ -90,6 +91,10 @@ async function startServer() {
     }
     console.log(`[Agentic Gateway] Endpoint de inferencia: ${engineTargetUrl}`);
     console.log(`[Agentic Gateway] Sesiones: ${SESSIONS_FILE} | Memoria: ${MEMORY_FILE}`);
+    startGatewayHeartbeat({
+      engineUrl: runtimeTargetManager.getActiveEngineUrl(),
+      mcpClient,
+    });
   });
 }
 

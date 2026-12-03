@@ -20,7 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Conversation } from '../../types/conversations';
-import { RelicLogo } from '../../admin/components/layout/RelicLogo';
+import { RelicLogo } from '../../components/layout/RelicLogo';
 import { UserSettingsPopover } from './UserSettingsPopover';
 
 interface UserSidebarProps {

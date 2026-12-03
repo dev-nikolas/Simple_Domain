@@ -5,6 +5,7 @@
 
 import { API_BASE_URL } from '../config/env';
 import { ChatOptions } from '../types/relic';
+import { getStoredToken, getStoredUser } from './controlPlaneAuth';
 
 export async function streamChatCompletion({
   messages,
@@ -21,9 +22,19 @@ export async function streamChatCompletion({
   temperature = 0.1,
 }: ChatOptions): Promise<void> {
   const url = `${API_BASE_URL}/v1/chat/completions`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = getStoredToken();
+  const user = getStoredUser();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (user?.id) {
+    headers['x-user-id'] = user.id;
+  }
+
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       messages,
       session_id: sessionId,

@@ -7,8 +7,8 @@ import React, { useState, useEffect } from 'react';
 import { Database, Plus, RefreshCw, ArrowLeft, Search } from 'lucide-react';
 import { getEpisodicMemories, recordEpisodicMemory, deleteEpisodicMemory } from '../../services/relicMemoryService';
 import { EpisodicMemoryRule } from '../../types/relic';
-import { EpisodicRuleItem } from '../components/memory/EpisodicRuleItem';
-import { EpisodicRuleForm } from '../components/memory/EpisodicRuleForm';
+import { EpisodicRuleItem } from '../../components/memory/EpisodicRuleItem';
+import { EpisodicRuleForm } from '../../components/memory/EpisodicRuleForm';
 
 interface EpisodicMemoryViewProps {
   onBackToChat: () => void;

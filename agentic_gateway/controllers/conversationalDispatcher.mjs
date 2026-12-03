@@ -21,9 +21,11 @@ const STOP_SEQUENCES = [
  * @param {ReadableStreamDefaultReader} reader
  * @param {import('node:http').ServerResponse} res
  * @param {string[]} [stopSequences]
+ * @param {Function|null} [onDelta]
+ * @param {Function|null} [onUsage]
  * @returns {Promise<string>}
  */
-export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES, onDelta = null) {
+export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES, onDelta = null, onUsage = null) {
   let accumulatedTotal = '';
   const decoder = new TextDecoder('utf-8');
   let sseLineBuffer = '';
@@ -60,6 +62,9 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
 
         try {
           const parsed = JSON.parse(dataStr);
+          if (parsed.usage && typeof onUsage === 'function') {
+            onUsage(parsed.usage);
+          }
           const delta = parsed.choices?.[0]?.delta;
           if (delta?.content) {
             streamBuffer += (delta.content ?? '');

@@ -48,7 +48,7 @@ export const AnalystUserUsageTable: React.FC<{
   summary: AnalyticsSummary | null;
   isLoading: boolean;
 }> = ({ summary, isLoading }) => {
-  const perUser = summary?.perUserUsage ?? [];
+  const perUser = summary?.perUser ?? [];
 
   return (
     <div className="rounded-lg bg-[#0B0D14] border border-[#232736] overflow-hidden">
@@ -97,7 +97,7 @@ export const AnalystUserUsageTable: React.FC<{
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right text-gray-300">{u.requestsCount}</td>
+                  <td className="px-4 py-3 text-right text-gray-300">{u.totalRequests}</td>
                   <td className="px-4 py-3 text-right text-gray-400">
                     {u.promptTokens.toLocaleString()}
                   </td>

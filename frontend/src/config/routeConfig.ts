@@ -16,6 +16,7 @@ export const USER_DEFAULT_ROUTE = '/user/chat';
 export const ADMIN_ROUTE_CONFIG: RouteConfigEntry[] = [
   { path: '/admin', label: 'Panel Admin' },
   { path: '/admin/users', label: 'Gestión de Usuarios' },
+  { path: '/admin/servers', label: 'Servidores & Salud' },
   { path: '/admin/chat', label: 'Chat' },
   { path: '/admin/c/', label: 'Conversación Activa', matchPrefix: true },
   { path: '/admin/models', label: 'Modelos de IA' },

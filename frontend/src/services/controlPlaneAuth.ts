@@ -58,9 +58,8 @@ export const getStoredUser = (): ControlPlaneUser | null => {
     const parsed = JSON.parse(raw) as ControlPlaneUser;
     return {
       ...parsed,
-      role: 'admin',
-      activeAccount: true,
-      name: parsed.name && parsed.name !== 'Operador Local' ? parsed.name : 'Administrador',
+      role: parsed.role ?? 'user',
+      activeAccount: parsed.activeAccount ?? true,
     };
   } catch {
     clearSession();
@@ -70,14 +69,13 @@ export const getStoredUser = (): ControlPlaneUser | null => {
 
 export const saveSession = (token: string, user: ControlPlaneUser): void => {
   try {
-    const adminUser: ControlPlaneUser = {
+    const normalizedUser: ControlPlaneUser = {
       ...user,
-      role: 'admin',
-      activeAccount: true,
-      name: user.name && user.name !== 'Operador Local' ? user.name : 'Administrador',
+      role: user.role ?? 'user',
+      activeAccount: user.activeAccount ?? true,
     };
     localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(adminUser));
+    localStorage.setItem(USER_KEY, JSON.stringify(normalizedUser));
   } catch {
     // ignore storage errors
   }

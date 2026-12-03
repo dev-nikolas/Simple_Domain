@@ -1,0 +1,174 @@
+-- ============================================================================
+-- Simple_Domain — Esquema PostgreSQL 16 (Alineado con ControlPlane C#)
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ----------------------------------------------------------------------------
+-- Tablas principales
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS users (
+    id             TEXT PRIMARY KEY,
+    email          TEXT NOT NULL UNIQUE,
+    name           TEXT NOT NULL DEFAULT '',
+    password_hash  TEXT NOT NULL,
+    role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'user')),
+    plan           TEXT NOT NULL DEFAULT 'free',
+    active_account BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at   TIMESTAMPTZ NULL
+);
+CREATE INDEX IF NOT EXISTS idx_users_active_email
+    ON users (email)
+    WHERE active_account = TRUE;
+
+CREATE TABLE IF NOT EXISTS user_configs (
+    user_id            TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    enable_relic_agent BOOLEAN NOT NULL DEFAULT TRUE,
+    system_prompt      TEXT NOT NULL DEFAULT '',
+    max_tokens         INTEGER NOT NULL DEFAULT 1024 CHECK (max_tokens BETWEEN 64 AND 32768),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS models_policy (
+    id                  INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    enabled_models      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    global_recommended  JSONB NOT NULL DEFAULT '[]'::jsonb,
+    recommended_by_user JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_models_policy_enabled_gin
+    ON models_policy USING GIN (enabled_models);
+
+CREATE TABLE IF NOT EXISTS usage_events (
+    id                TEXT PRIMARY KEY,
+    user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    model_id          TEXT NOT NULL,
+    prompt_tokens     BIGINT NOT NULL DEFAULT 0,
+    completion_tokens BIGINT NOT NULL DEFAULT 0,
+    latency_ms        DOUBLE PRECISION NOT NULL DEFAULT 0,
+    tok_per_sec       DOUBLE PRECISION NOT NULL DEFAULT 0,
+    timestamp         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_usage_events_ts_brin
+    ON usage_events USING BRIN (timestamp);
+CREATE INDEX IF NOT EXISTS idx_usage_events_user_ts
+    ON usage_events (user_id, timestamp DESC)
+    INCLUDE (prompt_tokens, completion_tokens, latency_ms, tok_per_sec);
+CREATE INDEX IF NOT EXISTS idx_usage_model
+    ON usage_events (model_id);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id                 TEXT PRIMARY KEY,
+    user_id            TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    plan_id            TEXT NOT NULL DEFAULT 'none',
+    status             TEXT NOT NULL DEFAULT 'inactive',
+    period_start       TIMESTAMPTZ NOT NULL,
+    period_end         TIMESTAMPTZ NOT NULL,
+    tokens_used        BIGINT NOT NULL DEFAULT 0,
+    custom_quota_limit BIGINT NULL
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+    event_id     TEXT PRIMARY KEY,
+    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS chat_sessions (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL DEFAULT 'Nuevo chat',
+    model_id   TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user_updated
+    ON chat_sessions (user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id         BIGSERIAL PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+    role       TEXT NOT NULL CHECK (role IN ('system', 'user', 'assistant', 'tool')),
+    content    TEXT NOT NULL,
+    tokens     INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_messages_session
+    ON chat_messages (session_id, id ASC);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id         TEXT PRIMARY KEY,
+    timestamp  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    action     TEXT NOT NULL,
+    actor_id   TEXT NOT NULL,
+    target_id  TEXT NULL,
+    ip_address TEXT NULL,
+    success    BOOLEAN NOT NULL,
+    detail     TEXT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created
+    ON audit_logs (timestamp DESC);
+
+CREATE TABLE IF NOT EXISTS server_nodes (
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    role            TEXT NOT NULL CHECK (role IN ('control_plane', 'gateway', 'engine', 'worker')),
+    base_url        TEXT NOT NULL DEFAULT '',
+    region          TEXT NOT NULL DEFAULT 'local',
+    max_concurrency INTEGER NOT NULL DEFAULT 4,
+    token_hash      TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL DEFAULT 'offline',
+    last_seen_at    TIMESTAMPTZ NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_server_nodes_online
+    ON server_nodes (status)
+    WHERE status = 'online';
+
+-- ----------------------------------------------------------------------------
+-- Triggers para actualización automática de updated_at
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION fn_touch_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_user_configs_touch_updated_at
+    BEFORE UPDATE ON user_configs
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_touch_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_models_policy_touch_updated_at
+    BEFORE UPDATE ON models_policy
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_touch_updated_at();
+
+CREATE OR REPLACE TRIGGER trg_chat_sessions_touch_updated_at
+    BEFORE UPDATE ON chat_sessions
+    FOR EACH ROW
+    EXECUTE FUNCTION fn_touch_updated_at();
+
+-- ----------------------------------------------------------------------------
+-- Vistas de resumen
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE VIEW v_user_usage_summary AS
+SELECT
+    u.id AS user_id,
+    u.email,
+    u.role,
+    u.plan,
+    COUNT(ue.id)::BIGINT AS total_requests,
+    COALESCE(SUM(ue.prompt_tokens), 0)::BIGINT AS prompt_tokens,
+    COALESCE(SUM(ue.completion_tokens), 0)::BIGINT AS completion_tokens,
+    COALESCE(SUM(ue.prompt_tokens + ue.completion_tokens), 0)::BIGINT AS total_tokens,
+    COALESCE(AVG(ue.latency_ms), 0)::DOUBLE PRECISION AS avg_latency_ms,
+    COALESCE(AVG(ue.tok_per_sec), 0)::DOUBLE PRECISION AS avg_tok_per_sec
+FROM users u
+LEFT JOIN usage_events ue ON ue.user_id = u.id
+GROUP BY u.id, u.email, u.role, u.plan;

@@ -3,9 +3,12 @@ import { Shield, ArrowLeft, RefreshCw } from 'lucide-react';
 import {
   ControlPlaneUser,
   ModelsPolicy,
+  PlanId,
   UserRole,
   controlPlaneService,
 } from '../../services/controlPlaneService';
+import { fetchModelsOverview } from '../../services/modelsApi';
+import { InstalledRelicModel } from '../../types/models';
 import {
   AdminModelsPolicySection,
   AdminUsersTableSection,
@@ -21,6 +24,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   onBackToChat,
 }) => {
   const [users, setUsers] = useState<ControlPlaneUser[]>([]);
+  const [installedModels, setInstalledModels] = useState<InstalledRelicModel[]>([]);
   const [policy, setPolicy] = useState<ModelsPolicy>({
     enabledModels: [],
     globalRecommended: [],
@@ -35,12 +39,14 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     setIsLoading(true);
     setError(null);
     try {
-      const [usersData, policyData] = await Promise.all([
+      const [usersData, policyData, modelsOverview] = await Promise.all([
         controlPlaneService.getAdminUsers(),
         controlPlaneService.getModelsPolicy(),
+        fetchModelsOverview().catch(() => ({ installed: [] as InstalledRelicModel[] })),
       ]);
       setUsers(usersData);
       setPolicy(policyData);
+      setInstalledModels(modelsOverview.installed ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar datos de administración');
     } finally {
@@ -99,7 +105,11 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     setError(null);
     setStatusMsg(null);
     try {
-      const updated = await controlPlaneService.updateAdminUser(user.id, patch);
+      const { plan, ...rest } = patch;
+      const updated = await controlPlaneService.updateAdminUser(
+        user.id,
+        plan !== undefined ? { ...rest, plan: plan as PlanId } : rest
+      );
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
       setStatusMsg(
         patch.password
@@ -193,6 +203,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
         <AdminModelsPolicySection
           policy={policy}
+          installedModels={installedModels}
+          users={users}
           isSavingPolicy={isSavingPolicy}
           onChangePolicy={setPolicy}
           onSavePolicy={() => void handleSavePolicy()}

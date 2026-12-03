@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ControlPlane")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+da0d5ac46a03f1f4f37ecb086fc4b7acf917e061")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+df952a9d0cd2ef3b4a5eb9199e96762129b7d488")]
 [assembly: System.Reflection.AssemblyProductAttribute("ControlPlane")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ControlPlane")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

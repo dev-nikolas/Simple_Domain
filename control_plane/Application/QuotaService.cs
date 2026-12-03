@@ -2,16 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ControlPlane.Domain;
-using ControlPlane.Infrastructure;
 
 namespace ControlPlane.Application;
 
 public sealed class QuotaService
 {
-    private readonly string _subsPath;
-    private readonly string _webhooksPath;
-    private readonly JsonStorage _storage;
-    private readonly object _quotaLock = new();
+    private readonly IQuotaStore _store;
 
     private static readonly Dictionary<string, Plan> Plans = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -19,30 +15,26 @@ public sealed class QuotaService
         ["enterprise"] = new Plan { Id = "enterprise", Name = "Enterprise", TokensPerPeriod = 5_000_000, PriceCents = 7900, Currency = "USD" }
     };
 
-    public QuotaService(string dataDir, JsonStorage storage)
+    public QuotaService(IQuotaStore store)
     {
-        _subsPath = Path.Combine(dataDir, "subscriptions.json");
-        _webhooksPath = Path.Combine(dataDir, "webhook_events.json");
-        _storage = storage;
+        _store = store;
     }
 
     private static bool IsAdmin(User u) => string.Equals(u.Role, "admin", StringComparison.OrdinalIgnoreCase);
 
-    private long ResolveLimit(Subscription sub)
+    private static long ResolveLimit(Subscription sub)
     {
         if (sub.CustomQuotaLimit.HasValue) return Math.Max(0, sub.CustomQuotaLimit.Value);
         return Plans.TryGetValue(sub.PlanId, out var plan) ? plan.TokensPerPeriod : 0;
     }
 
-    private Subscription EnsureCurrentPeriod(List<Subscription> all, User user, out bool changed)
+    private Subscription EnsureCurrentPeriod(User user)
     {
-        changed = false;
         var now = DateTimeOffset.UtcNow;
-        var sub = all.FirstOrDefault(s => s.UserId == user.Id);
-        if (sub is null)
+        return _store.EnsureAndGet(user, () =>
         {
             var hasPlan = Plans.ContainsKey(user.Plan ?? string.Empty);
-            sub = new Subscription
+            return new Subscription
             {
                 Id = $"sub_{Guid.NewGuid():N}"[..16],
                 UserId = user.Id,
@@ -52,42 +44,26 @@ public sealed class QuotaService
                 PeriodEnd = now.AddMonths(1),
                 TokensUsed = 0
             };
-            all.Add(sub);
-            changed = true;
-        }
-        else if (now >= sub.PeriodEnd)
-        {
-            sub.PeriodStart = now;
-            sub.PeriodEnd = now.AddMonths(1);
-            sub.TokensUsed = 0; // Sin acumulación de saldo no usado
-            changed = true;
-        }
-        return sub;
+        });
     }
 
     public ServiceResult GetSubscriptionMe(User caller)
     {
-        lock (_quotaLock)
+        var sub = EnsureCurrentPeriod(caller);
+        var limit = ResolveLimit(sub);
+        var remaining = Math.Max(0, limit - sub.TokensUsed);
+        var pctUsed = limit > 0 ? Math.Min(100, Math.Round((double)sub.TokensUsed * 100.0 / limit, 1)) : 0;
+        return new ServiceResult(200, new
         {
-            var all = _storage.ReadOrDefault(_subsPath, () => new List<Subscription>());
-            var sub = EnsureCurrentPeriod(all, caller, out var changed);
-            if (changed) _storage.WriteAtomic(_subsPath, all);
-
-            var limit = ResolveLimit(sub);
-            var remaining = Math.Max(0, limit - sub.TokensUsed);
-            var pctUsed = limit > 0 ? Math.Min(100, Math.Round((double)sub.TokensUsed * 100.0 / limit, 1)) : 0;
-            return new ServiceResult(200, new
-            {
-                plan = sub.PlanId,
-                status = IsAdmin(caller) ? "active" : sub.Status,
-                used = sub.TokensUsed,
-                limit,
-                remaining = IsAdmin(caller) ? long.MaxValue : remaining,
-                pctUsed,
-                resetAt = sub.PeriodEnd,
-                exempt = IsAdmin(caller)
-            });
-        }
+            plan = sub.PlanId,
+            status = IsAdmin(caller) ? "active" : sub.Status,
+            used = sub.TokensUsed,
+            limit,
+            remaining = IsAdmin(caller) ? long.MaxValue : remaining,
+            pctUsed,
+            resetAt = sub.PeriodEnd,
+            exempt = IsAdmin(caller)
+        });
     }
 
     public ServiceResult CheckAndCapQuota(User caller, int requestedMaxTokens)
@@ -95,52 +71,37 @@ public sealed class QuotaService
         if (IsAdmin(caller))
             return new ServiceResult(200, new { allowed = true, exempt = true, cappedMaxTokens = Math.Max(1, requestedMaxTokens) });
 
-        lock (_quotaLock)
+        var sub = EnsureCurrentPeriod(caller);
+        var limit = ResolveLimit(sub);
+        if (!string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase) || limit <= 0)
         {
-            var all = _storage.ReadOrDefault(_subsPath, () => new List<Subscription>());
-            var sub = EnsureCurrentPeriod(all, caller, out var changed);
-            if (changed) _storage.WriteAtomic(_subsPath, all);
-
-            var limit = ResolveLimit(sub);
-            if (!string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase) || limit <= 0)
-            {
-                return new ServiceResult(402, new { code = "no_active_plan", error = "Se requiere un plan activo para usar modelos en la nube.", resetAt = sub.PeriodEnd });
-            }
-            var remaining = Math.Max(0, limit - sub.TokensUsed);
-            if (remaining <= 0)
-            {
-                return new ServiceResult(402, new { code = "quota_exceeded", error = "Has alcanzado el 100% de tu cuota mensual de tokens.", resetAt = sub.PeriodEnd });
-            }
-            var capped = (int)Math.Min(Math.Max(1, requestedMaxTokens), remaining);
-            return new ServiceResult(200, new { allowed = true, exempt = false, remaining, cappedMaxTokens = capped, resetAt = sub.PeriodEnd });
+            return new ServiceResult(402, new { code = "no_active_plan", error = "Se requiere un plan activo para usar modelos en la nube.", resetAt = sub.PeriodEnd });
         }
+        var remaining = Math.Max(0, limit - sub.TokensUsed);
+        if (remaining <= 0)
+        {
+            return new ServiceResult(402, new { code = "quota_exceeded", error = "Has alcanzado el 100% de tu cuota mensual de tokens.", resetAt = sub.PeriodEnd });
+        }
+        var capped = (int)Math.Min(Math.Max(1, requestedMaxTokens), remaining);
+        return new ServiceResult(200, new { allowed = true, exempt = false, remaining, cappedMaxTokens = capped, resetAt = sub.PeriodEnd });
     }
 
     public ServiceResult ConsumeTokensAtomic(User caller, long totalTokens)
     {
         var delta = Math.Max(0, totalTokens);
-        lock (_quotaLock)
+        var sub = EnsureCurrentPeriod(caller);
+        var limit = ResolveLimit(sub);
+        var admin = IsAdmin(caller);
+
+        if (!admin && (!string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase) || limit <= 0))
+            return new ServiceResult(402, new { code = "no_active_plan", error = "Plan inactivo.", resetAt = sub.PeriodEnd });
+
+        if (!_store.TryConsumeTokensAtomic(caller.Id, delta, limit, admin, out var updated))
         {
-            var all = _storage.ReadOrDefault(_subsPath, () => new List<Subscription>());
-            var sub = EnsureCurrentPeriod(all, caller, out _);
-            var limit = ResolveLimit(sub);
-
-            if (!IsAdmin(caller))
-            {
-                if (!string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase) || limit <= 0)
-                    return new ServiceResult(402, new { code = "no_active_plan", error = "Plan inactivo.", resetAt = sub.PeriodEnd });
-                if (sub.TokensUsed + delta > limit)
-                {
-                    sub.TokensUsed = limit;
-                    _storage.WriteAtomic(_subsPath, all);
-                    return new ServiceResult(402, new { code = "quota_exceeded", error = "Cuota mensual agotada.", used = sub.TokensUsed, limit, resetAt = sub.PeriodEnd });
-                }
-            }
-
-            sub.TokensUsed += delta;
-            _storage.WriteAtomic(_subsPath, all);
-            return new ServiceResult(200, new { used = sub.TokensUsed, limit, remaining = Math.Max(0, limit - sub.TokensUsed), resetAt = sub.PeriodEnd });
+            return new ServiceResult(402, new { code = "quota_exceeded", error = "Cuota mensual agotada.", used = updated.TokensUsed, limit, resetAt = updated.PeriodEnd });
         }
+
+        return new ServiceResult(200, new { used = updated.TokensUsed, limit, remaining = Math.Max(0, limit - updated.TokensUsed), resetAt = updated.PeriodEnd });
     }
 
     public ServiceResult AdjustUserQuota(User caller, string targetUserId, long? customLimit, bool resetUsed)
@@ -148,21 +109,24 @@ public sealed class QuotaService
         if (!IsAdmin(caller))
             return new ServiceResult(403, new { error = "Admin role required." });
 
-        lock (_quotaLock)
+        var sub = _store.GetByUserId(targetUserId);
+        if (sub is null)
         {
-            var all = _storage.ReadOrDefault(_subsPath, () => new List<Subscription>());
-            var sub = all.FirstOrDefault(s => s.UserId == targetUserId);
-            if (sub is null)
+            var now = DateTimeOffset.UtcNow;
+            sub = new Subscription
             {
-                var now = DateTimeOffset.UtcNow;
-                sub = new Subscription { Id = $"sub_{Guid.NewGuid():N}"[..16], UserId = targetUserId, PlanId = "pro", Status = "active", PeriodStart = now, PeriodEnd = now.AddMonths(1) };
-                all.Add(sub);
-            }
-            if (customLimit.HasValue) sub.CustomQuotaLimit = Math.Max(0, customLimit.Value);
-            if (resetUsed) sub.TokensUsed = 0;
-            _storage.WriteAtomic(_subsPath, all);
-            return new ServiceResult(200, sub);
+                Id = $"sub_{Guid.NewGuid():N}"[..16],
+                UserId = targetUserId,
+                PlanId = "pro",
+                Status = "active",
+                PeriodStart = now,
+                PeriodEnd = now.AddMonths(1)
+            };
         }
+        if (customLimit.HasValue) sub.CustomQuotaLimit = Math.Max(0, customLimit.Value);
+        if (resetUsed) sub.TokensUsed = 0;
+        _store.Save(sub);
+        return new ServiceResult(200, sub);
     }
 
     public ServiceResult ProcessBillingWebhook(string rawBody, string? signatureHeader, string webhookSecret)
@@ -185,28 +149,22 @@ public sealed class QuotaService
         if (string.IsNullOrWhiteSpace(eventId) || string.IsNullOrWhiteSpace(userId))
             return new ServiceResult(400, new { error = "eventId and userId are required." });
 
-        lock (_quotaLock)
+        if (!_store.TryMarkWebhookProcessed(eventId))
+            return new ServiceResult(200, new { ok = true, duplicate = true });
+
+        var now = DateTimeOffset.UtcNow;
+        var sub = _store.GetByUserId(userId) ?? new Subscription
         {
-            var seen = _storage.ReadOrDefault(_webhooksPath, () => new HashSet<string>());
-            if (seen.Contains(eventId))
-                return new ServiceResult(200, new { ok = true, duplicate = true });
+            Id = $"sub_{Guid.NewGuid():N}"[..16],
+            UserId = userId,
+            PeriodStart = now,
+            PeriodEnd = now.AddMonths(1)
+        };
+        if (!string.IsNullOrWhiteSpace(planId)) sub.PlanId = planId.Trim().ToLowerInvariant();
+        sub.Status = string.IsNullOrWhiteSpace(status) ? "active" : status.Trim().ToLowerInvariant();
+        if (sub.Status == "active") { sub.PeriodStart = now; sub.PeriodEnd = now.AddMonths(1); sub.TokensUsed = 0; }
 
-            var all = _storage.ReadOrDefault(_subsPath, () => new List<Subscription>());
-            var now = DateTimeOffset.UtcNow;
-            var sub = all.FirstOrDefault(s => s.UserId == userId);
-            if (sub is null)
-            {
-                sub = new Subscription { Id = $"sub_{Guid.NewGuid():N}"[..16], UserId = userId, PeriodStart = now, PeriodEnd = now.AddMonths(1) };
-                all.Add(sub);
-            }
-            if (!string.IsNullOrWhiteSpace(planId)) sub.PlanId = planId.Trim().ToLowerInvariant();
-            sub.Status = string.IsNullOrWhiteSpace(status) ? "active" : status.Trim().ToLowerInvariant();
-            if (sub.Status == "active") { sub.PeriodStart = now; sub.PeriodEnd = now.AddMonths(1); sub.TokensUsed = 0; }
-
-            seen.Add(eventId);
-            _storage.WriteAtomic(_subsPath, all);
-            _storage.WriteAtomic(_webhooksPath, seen);
-            return new ServiceResult(200, new { ok = true, duplicate = false, subscription = sub });
-        }
+        _store.Save(sub);
+        return new ServiceResult(200, new { ok = true, duplicate = false, subscription = sub });
     }
 }

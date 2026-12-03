@@ -28,6 +28,17 @@ export const KV_SAVE_TOKEN_THRESHOLD = parseInt(process.env.KV_SAVE_TOKEN_THRESH
 
 export const DEFAULT_SYSTEM_PROMPT = process.env.DEFAULT_SYSTEM_PROMPT || '';
 
+export const CONTROL_PLANE_URL = process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100';
+export const CONTROL_PLANE_SERVICE_TOKEN = process.env.CONTROL_PLANE_SERVICE_TOKEN || '';
+
+export const REDIS_URL = process.env.REDIS_URL || '';
+export const MAX_BODY_BYTES = parseInt(process.env.MAX_BODY_BYTES || '1048576', 10); // 1 MB
+export const MAX_CONCURRENT_STREAMS_PER_USER = parseInt(process.env.MAX_CONCURRENT_STREAMS_PER_USER || '3', 10);
+export const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 export const config = {
   PORT,
   HOST,
@@ -44,4 +55,10 @@ export const config = {
   MAX_SLOTS_CACHE_BYTES,
   KV_SAVE_TOKEN_THRESHOLD,
   DEFAULT_SYSTEM_PROMPT,
+  CONTROL_PLANE_URL,
+  CONTROL_PLANE_SERVICE_TOKEN,
+  REDIS_URL,
+  MAX_BODY_BYTES,
+  MAX_CONCURRENT_STREAMS_PER_USER,
+  ALLOWED_ORIGINS,
 };

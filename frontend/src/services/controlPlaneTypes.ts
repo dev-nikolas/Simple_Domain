@@ -62,21 +62,125 @@ export interface UserUsageSummary {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
-  requestsCount: number;
+  totalRequests: number;
   avgTokPerSec: number;
   avgLatencyMs: number;
 }
 
 export interface AnalyticsSummary {
-  totalPromptTokens?: number;
-  totalCompletionTokens?: number;
+  promptTokens?: number;
+  completionTokens?: number;
   totalTokens?: number;
   totalRequests?: number;
   avgTokPerSec?: number;
   avgLatencyMs?: number;
   activeUsersCount?: number;
-  perUserUsage?: UserUsageSummary[];
+  perUser?: UserUsageSummary[];
   myUsage?: UserUsageSummary;
+}
+
+export interface ServerMetricsSnapshot {
+  cpuPercent: number;
+  memoryUsedMb: number;
+  memoryTotalMb: number;
+  diskUsedGb: number;
+  diskTotalGb: number;
+  latencyMs: number;
+  recordedAt: string;
+}
+
+export interface ServerNode {
+  id: string;
+  name: string;
+  host: string;
+  port?: number;
+  role: string;
+  status: 'online' | 'offline' | 'degraded' | string;
+  lastSeenAt?: string;
+  nodeToken?: string;
+  metrics?: ServerMetricsSnapshot | null;
+  cpuPercent?: number;
+  memoryUsedMb?: number;
+  memoryTotalMb?: number;
+  diskUsedGb?: number;
+  diskTotalGb?: number;
+  latencyMs?: number;
+}
+
+export interface ServiceHealthInfo {
+  name: string;
+  status: 'online' | 'offline' | 'degraded' | string;
+  latencyMs?: number | null;
+  details?: string;
+}
+
+export interface InterServiceLatencyEntry {
+  from: string;
+  to: string;
+  label?: string;
+  latencyMs: number | null;
+  status?: 'ok' | 'warn' | 'critical' | 'offline' | string;
+}
+
+export interface InterServiceLatencies {
+  gatewayToControlPlaneMs?: number | null;
+  gatewayToEngineMs?: number | null;
+  gatewayToRedisMs?: number | null;
+  gatewayToMcpMs?: number | null;
+  controlPlaneToPostgresMs?: number | null;
+  controlPlaneToRedisMs?: number | null;
+  links?: InterServiceLatencyEntry[];
+}
+
+export interface ServiceConsumptionBreakdown {
+  postgres?: {
+    dbSizeMb?: number | null;
+    activeConnections?: number | null;
+    maxConnections?: number | null;
+    reason?: string;
+  };
+  redis?: {
+    usedMemoryMb?: number | null;
+    maxMemoryMb?: number | null;
+    keysCount?: number | null;
+    hitRatePercent?: number | null;
+    reason?: string;
+  };
+  gateway?: {
+    activeSseStreams?: number | null;
+    mcpToolsCount?: number | null;
+    rssMemoryMb?: number | null;
+    cpuPercent?: number | null;
+    reason?: string;
+  };
+  engine?: {
+    activeModel?: string | null;
+    kvCacheMb?: number | null;
+    rssMemoryMb?: number | null;
+    tokensPerSec?: number | null;
+    reason?: string;
+  };
+  controlPlane?: {
+    cpuPercent?: number | null;
+    rssMemoryMb?: number | null;
+    activeRequests?: number | null;
+    reason?: string;
+  };
+}
+
+export interface ServersOverviewResponse {
+  services: {
+    postgres?: ServiceHealthInfo;
+    redis?: ServiceHealthInfo;
+    controlPlane?: ServiceHealthInfo;
+    gateway?: ServiceHealthInfo;
+    engine?: ServiceHealthInfo;
+    [key: string]: ServiceHealthInfo | undefined;
+  };
+  nodes: ServerNode[];
+  interServiceLatencies?: InterServiceLatencies;
+  serviceBreakdown?: ServiceConsumptionBreakdown;
+  timestamp?: string;
 }
 
 export interface JwtPayload {
@@ -84,4 +188,12 @@ export interface JwtPayload {
   email?: string;
   role?: UserRole;
   exp?: number;
+}
+
+export interface UserConfig {
+  userId: string;
+  enableRelicAgent: boolean;
+  systemPrompt: string;
+  maxTokens: number;
+  updatedAt?: string;
 }

@@ -1,11 +1,26 @@
 // Simple Domain — JSON View / Serializer
-// Principio de Responsabilidad Única (SRP): Serialización y encabezados HTTP/CORS con validación de Origin local.
+// Principio de Responsabilidad Única (SRP): Serialización y encabezados HTTP/CORS con validación de Origin local o ALLOWED_ORIGINS.
+
+import { ALLOWED_ORIGINS } from '../config.mjs';
 
 const LOCAL_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
+function getAllowedOrigins() {
+  const envRaw = process.env.ALLOWED_ORIGINS;
+  if (typeof envRaw === 'string' && envRaw.trim().length > 0) {
+    return envRaw.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return Array.isArray(ALLOWED_ORIGINS) ? ALLOWED_ORIGINS : [];
+}
+
 export function isAllowedLocalOrigin(origin) {
   if (!origin) return true;
-  return LOCAL_ORIGIN_RE.test(String(origin).trim());
+  const trimmed = String(origin).trim();
+  const configured = getAllowedOrigins();
+  if (configured.length > 0) {
+    return configured.includes('*') || configured.includes(trimmed);
+  }
+  return LOCAL_ORIGIN_RE.test(trimmed);
 }
 
 export function setCorsHeaders(res, req = null) {

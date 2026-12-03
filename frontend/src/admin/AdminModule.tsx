@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/sidebar/Sidebar';
-import { TopBar } from './components/layout/TopBar';
+import { Sidebar } from '../components/sidebar/Sidebar';
+import { TopBar } from '../components/layout/TopBar';
 import { AdminRouterSwitch } from './AdminRouterSwitch';
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser } from '../services/controlPlaneService';
@@ -105,6 +105,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         onOpenPlans={() => navigate('/plans')}
         onOpenVersions={() => navigate('/admin/versions')}
         onOpenAdmin={() => navigate('/admin')}
+        onOpenServers={() => navigate('/admin/servers')}
         onOpenAnalytics={() => navigate(isAdmin ? '/admin/analytics' : '/analytics')}
         onLogout={onLogout}
         currentUser={currentUser}

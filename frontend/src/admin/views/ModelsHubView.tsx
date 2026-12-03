@@ -54,6 +54,9 @@ interface ModelsHubViewProps {
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
   onDismissJob?: () => void;
+  enabledModels?: string[];
+  onTogglePublishModel?: (modelId: string) => void;
+  togglingPublishModelId?: string | null;
 }
 
 export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
@@ -82,6 +85,9 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   onDeleteInstalledModel,
   onDeleteStaging,
   onCancelJob,
+  enabledModels = [],
+  onTogglePublishModel,
+  togglingPublishModelId = null,
 }) => {
   const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
   const [autoOpenGlobalConfig, setAutoOpenGlobalConfig] = useState<boolean>(() => {
@@ -165,6 +171,9 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           onDeleteStaging={onDeleteStaging}
           onCancelJob={onCancelJob}
           autoOpenGlobalConfig={autoOpenGlobalConfig}
+          enabledModels={enabledModels}
+          onTogglePublishModel={onTogglePublishModel}
+          togglingPublishModelId={togglingPublishModelId}
         />
       </div>
     </main>

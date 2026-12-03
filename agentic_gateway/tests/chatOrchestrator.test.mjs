@@ -104,3 +104,84 @@ test('buildChatHandler - fabrica un adaptador HTTP funcional con inyección de d
   assert.ok(res.output().includes('¡Hola! Soy RELIC'));
 });
 
+test('ToolLoopRunner - captura parsed.usage del stream SSE para tokenUsageTracker', async () => {
+  const { ToolLoopRunner } = await import('../services/chat/ToolLoopRunner.mjs');
+  const { IntentRouter, CircuitBreaker } = await import('../services/chat/IntentRouter.mjs');
+  const { tokenUsageTracker } = await import('../services/tokenUsageTracker.mjs');
+
+  const encoder = new TextEncoder();
+  const sseBody = [
+    'data: {"choices":[{"delta":{"content":"Hola"}}]}\n\n',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":42,"completion_tokens":13,"total_tokens":55}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+
+  const mockFetch = async () => ({
+    ok: true,
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(sseBody));
+        controller.close();
+      },
+    }),
+  });
+
+  const sessionStore = createMockSessionStore();
+  const intentRouter = new IntentRouter({ sessionStore, fetchClient: mockFetch });
+  const runner = new ToolLoopRunner({
+    fetchClient: mockFetch,
+    circuitConv: new CircuitBreaker('test-conv'),
+    intentRouter,
+    conversationalEngineUrl: 'http://127.0.0.1:59995/v1/chat/completions',
+  });
+
+  const prevSnap = tokenUsageTracker.getSnapshot();
+  const res = createMockResponse();
+  await runner.run({
+    req: null,
+    res,
+    prompt: 'Explícame qué hace RELIC en detalle',
+    sessionId: null,
+    activeModelId: 'relic_test_model',
+  });
+
+  const afterSnap = tokenUsageTracker.getSnapshot();
+  assert.equal(afterSnap.promptTokens - prevSnap.promptTokens, 42);
+  assert.equal(afterSnap.completionTokens - prevSnap.completionTokens, 13);
+});
+
+test('IntentRouter - routeToRelicCore captura parsed.usage en SSE y usa fallback si no hay usage', async () => {
+  const { IntentRouter } = await import('../services/chat/IntentRouter.mjs');
+  const { tokenUsageTracker } = await import('../services/tokenUsageTracker.mjs');
+
+  const encoder = new TextEncoder();
+  const sseWithUsage = [
+    'data: {"choices":[{"delta":{"content":"{\\"action\\":\\"ping\\",\\"slots\\":{}}"}}]}\n\n',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":19,"completion_tokens":7,"total_tokens":26}}\n\n',
+    'data: [DONE]\n\n',
+  ].join('');
+
+  const mockFetchWithUsage = async () => ({
+    ok: true,
+    headers: new Headers({ 'content-type': 'text/event-stream' }),
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(sseWithUsage));
+        controller.close();
+      },
+    }),
+  });
+
+  const router1 = new IntentRouter({
+    sessionStore: createMockSessionStore(),
+    fetchClient: mockFetchWithUsage,
+  });
+
+  const snapBefore = tokenUsageTracker.getSnapshot();
+  await router1.routeToRelicCore(createMockResponse(), 'diagnostica red', null, {}, 'http://127.0.0.1:59994/v1/chat/completions');
+  const snapAfter = tokenUsageTracker.getSnapshot();
+
+  assert.equal(snapAfter.promptTokens - snapBefore.promptTokens, 19);
+  assert.equal(snapAfter.completionTokens - snapBefore.completionTokens, 7);
+});
+

@@ -30,6 +30,7 @@ COPY utils/ ./utils/
 COPY views/ ./views/
 COPY routes/ ./routes/
 COPY tools/ ./tools/
+COPY middleware/ ./middleware/
 
 ENV NODE_ENV=production
 ENV PORT=3000

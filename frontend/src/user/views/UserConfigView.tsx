@@ -4,9 +4,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Cloud, Cpu, LogIn, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, LogIn, Save, ShieldCheck, Sliders } from 'lucide-react';
 import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../../services/controlPlaneService';
-import { GlobalModelsSettingsCard } from '../../admin/components/models/GlobalModelsSettingsCard';
 
 interface UserConfigViewProps {
   currentUser: ControlPlaneUser;
@@ -24,12 +23,57 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
   onLogout,
 }) => {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
+  const [enableRelicAgent, setEnableRelicAgent] = useState<boolean>(true);
+  const [systemPrompt, setSystemPrompt] = useState<string>('');
+  const [maxTokens, setMaxTokens] = useState<number>(2048);
+  const [isLoadingConfig, setIsLoadingConfig] = useState<boolean>(false);
+  const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [configSaved, setConfigSaved] = useState<boolean>(false);
   const hasToken = Boolean(getStoredToken());
 
   useEffect(() => {
     if (isLocalMode || !hasToken) return;
     controlPlaneService.getMySubscription().then(setSub).catch(() => setSub(null));
+    setIsLoadingConfig(true);
+    setConfigError(null);
+    controlPlaneService
+      .getUserConfig()
+      .then((cfg) => {
+        setEnableRelicAgent(Boolean(cfg.enableRelicAgent));
+        setSystemPrompt(cfg.systemPrompt ?? '');
+        setMaxTokens(typeof cfg.maxTokens === 'number' ? cfg.maxTokens : 2048);
+      })
+      .catch((err) => {
+        setConfigError(err instanceof Error ? err.message : 'No se pudo cargar tu configuración.');
+      })
+      .finally(() => setIsLoadingConfig(false));
   }, [isLocalMode, hasToken]);
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isLocalMode || !hasToken) return;
+    const clampedMaxTokens = Math.min(32768, Math.max(64, Number(maxTokens) || 2048));
+    setMaxTokens(clampedMaxTokens);
+    setIsSavingConfig(true);
+    setConfigError(null);
+    setConfigSaved(false);
+    try {
+      const updated = await controlPlaneService.updateUserConfig({
+        enableRelicAgent,
+        systemPrompt,
+        maxTokens: clampedMaxTokens,
+      });
+      setEnableRelicAgent(Boolean(updated.enableRelicAgent));
+      setSystemPrompt(updated.systemPrompt ?? systemPrompt);
+      setMaxTokens(typeof updated.maxTokens === 'number' ? updated.maxTokens : clampedMaxTokens);
+      setConfigSaved(true);
+    } catch (err) {
+      setConfigError(err instanceof Error ? err.message : 'No se pudo guardar tu configuración.');
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
 
   return (
     <main className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-4 sm:p-8 font-mono">
@@ -143,7 +187,106 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
           )}
         </section>
 
-        <GlobalModelsSettingsCard autoOpen={false} />
+        <section className="border border-[#232736] bg-[#0b0d14] p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[#1e2232] pb-3">
+            <div className="flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-cyber-red" />
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                Preferencias de Inferencia
+              </h2>
+            </div>
+            {isLoadingConfig && <span className="text-[11px] text-gray-400">Cargando…</span>}
+          </div>
+
+          {isLocalMode || !hasToken ? (
+            <p className="text-xs text-gray-400 font-sans">
+              Inicia sesión en la nube para sincronizar y guardar tu configuración personal de inferencia.
+            </p>
+          ) : (
+            <form onSubmit={handleSaveConfig} className="space-y-4">
+              <div className="flex items-center justify-between gap-3 border border-[#1e2232] bg-[#10131f] p-3">
+                <div className="font-sans">
+                  <label htmlFor="user-config-relic-agent" className="text-xs font-semibold text-white block">
+                    Usar RelicAgent
+                  </label>
+                  <span className="text-[11px] text-gray-400">
+                    Habilita capacidades agénticas en tus conversaciones.
+                  </span>
+                </div>
+                <input
+                  id="user-config-relic-agent"
+                  type="checkbox"
+                  checked={enableRelicAgent}
+                  onChange={(e) => {
+                    setEnableRelicAgent(e.target.checked);
+                    setConfigSaved(false);
+                  }}
+                  className="h-4 w-4 accent-cyber-red cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="user-config-system-prompt" className="block text-xs font-bold text-gray-300">
+                  System Prompt
+                </label>
+                <textarea
+                  id="user-config-system-prompt"
+                  rows={4}
+                  value={systemPrompt}
+                  onChange={(e) => {
+                    setSystemPrompt(e.target.value);
+                    setConfigSaved(false);
+                  }}
+                  placeholder="Instrucciones base personalizadas para el asistente..."
+                  className="w-full bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none p-2.5 text-xs text-gray-100 font-sans"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="user-config-max-tokens" className="block text-xs font-bold text-gray-300">
+                  Máximo de tokens (64 - 32768)
+                </label>
+                <input
+                  id="user-config-max-tokens"
+                  type="number"
+                  min={64}
+                  max={32768}
+                  step={64}
+                  value={maxTokens}
+                  onChange={(e) => {
+                    setMaxTokens(Number(e.target.value));
+                    setConfigSaved(false);
+                  }}
+                  className="w-44 bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none px-3 py-2 text-xs text-gray-100"
+                />
+              </div>
+
+              {configError && (
+                <div className="border border-red-500/40 bg-red-950/30 p-2.5 text-xs text-red-200">
+                  {configError}
+                </div>
+              )}
+
+              {configSaved && (
+                <div className="border border-emerald-500/40 bg-emerald-950/30 p-2.5 text-xs text-emerald-200 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Configuración guardada correctamente.</span>
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingConfig || isLoadingConfig}
+                  className="px-4 py-2 bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{isSavingConfig ? 'Guardando...' : 'Guardar configuración'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
       </div>
     </main>
   );

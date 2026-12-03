@@ -36,3 +36,34 @@ public interface ITokenService
     string CreateToken(User user);
     string? ValidateTokenAndGetUserId(string token);
 }
+
+public interface IUserConfigRepository
+{
+    UserConfig? GetByUserId(string userId);
+    UserConfig Upsert(UserConfig config);
+}
+
+public interface IServerNodeRepository
+{
+    List<ServerNode> GetAll();
+    ServerNode? GetById(string id);
+    ServerNode? GetByTokenHash(string tokenHash);
+    void Upsert(ServerNode node);
+    bool Delete(string id);
+    void UpdateLastSeen(string id, string status, DateTimeOffset lastSeenAt);
+}
+
+public interface IQuotaStore
+{
+    Subscription EnsureAndGet(User user, Func<Subscription> defaultFactory);
+    Subscription? GetByUserId(string userId);
+    void Save(Subscription subscription);
+    bool TryConsumeTokensAtomic(string userId, long delta, long limit, bool isAdmin, out Subscription updated);
+    bool TryMarkWebhookProcessed(string eventId);
+}
+
+public interface ICloudPolicyRepository
+{
+    CloudPolicy Get();
+    void Save(CloudPolicy policy);
+}

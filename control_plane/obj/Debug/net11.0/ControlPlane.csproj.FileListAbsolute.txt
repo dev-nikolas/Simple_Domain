@@ -1,155 +1,201 @@
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.runtime.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.endpoints.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.exe
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.deps.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.dev.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.pdb
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.public.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.private.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\rpswa.dswa.cache.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfoInputs.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfo.cs
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.csproj.CoreCompileInputs.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.MvcApplicationPartsAssemblyInfo.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.sourcelink.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\rjimswa.dswa.cache.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmrazor.dswa.cache.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmcshtml.dswa.cache.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\jsmodules\jsmodules.build.manifest.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\scopedcss.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\bundle\ControlPlane.styles.css
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.development.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.endpoints.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\swae.build.ex.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\refint\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.pdb
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.genruntimeconfig.cache
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ref\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlP.16C3F2A3.Up2Date
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\data\models_policy.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\data\usage_events.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\data\users.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\data\models_policy.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\data\usage_events.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\data\users.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.staticwebassets.runtime.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.staticwebassets.endpoints.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.exe
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.deps.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.runtimeconfig.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.runtimeconfig.dev.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\ControlPlane.pdb
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify\data\audit_log.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\data\audit_log.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\data\models_policy.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\data\usage_events.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\data\users.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.staticwebassets.runtime.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.staticwebassets.endpoints.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.exe
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.deps.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.runtimeconfig.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.runtimeconfig.dev.json
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.dll
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\verify2\ControlPlane.pdb
-C:\Users\Nicolas Pachon\Desktop\Seis Ojos\Simple_Domain\control_plane\bin\Debug\net11.0\data\audit_log.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.runtime.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.endpoints.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.exe
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.deps.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.dev.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.dll
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.pdb
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.public.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.private.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rpswa.dswa.cache.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfoInputs.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfo.cs
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.csproj.CoreCompileInputs.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.MvcApplicationPartsAssemblyInfo.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.sourcelink.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjimswa.dswa.cache.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmrazor.dswa.cache.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmcshtml.dswa.cache.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\jsmodules\jsmodules.build.manifest.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\scopedcss.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\bundle\ControlPlane.styles.css
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.development.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.endpoints.json
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\swae.build.ex.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.dll
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\refint\ControlPlane.dll
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.pdb
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.genruntimeconfig.cache
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ref\ControlPlane.dll
-C:\Users\Uniminuto\Desktop\proyecto\Simple_Domain\control_plane\obj\Debug\net11.0\ControlP.16C3F2A3.Up2Date
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.runtime.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.staticwebassets.endpoints.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.exe
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.deps.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.runtimeconfig.dev.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.dll
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\ControlPlane.pdb
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.public.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\HotReload\browser-tools-key.private.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\rpswa.dswa.cache.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfoInputs.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.AssemblyInfo.cs
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.csproj.CoreCompileInputs.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.MvcApplicationPartsAssemblyInfo.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.sourcelink.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\rjimswa.dswa.cache.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmrazor.dswa.cache.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\rjsmcshtml.dswa.cache.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\jsmodules\jsmodules.build.manifest.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\scopedcss.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\scopedcss\bundle\ControlPlane.styles.css
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\compressed\l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.json.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.development.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\staticwebassets.build.endpoints.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\swae.build.ex.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.dll
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\refint\ControlPlane.dll
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.pdb
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlPlane.genruntimeconfig.cache
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ref\ControlPlane.dll
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\obj\Debug\net11.0\ControlP.16C3F2A3.Up2Date
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\audit_log.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\models_policy.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\users.json
-D:\AltaPedagogia2\Desktop\Nicolas\Proyectos\Simple_Domain\control_plane\bin\Debug\net11.0\data\usage_events.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.runtime.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.endpoints.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.exe
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.deps.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.dev.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.pdb
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.public.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.private.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/rpswa.dswa.cache.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfoInputs.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfo.cs
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.csproj.CoreCompileInputs.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.MvcApplicationPartsAssemblyInfo.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.sourcelink.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/rjimswa.dswa.cache.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmrazor.dswa.cache.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmcshtml.dswa.cache.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/jsmodules/jsmodules.build.manifest.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/scopedcss.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/bundle/ControlPlane.styles.css
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.development.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.endpoints.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/swae.build.ex.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/refint/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.pdb
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.genruntimeconfig.cache
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ref/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlP.16C3F2A3.Up2Date
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/data/models_policy.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/data/usage_events.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/data/users.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/data/models_policy.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/data/usage_events.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/data/users.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.staticwebassets.runtime.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.staticwebassets.endpoints.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.exe
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.deps.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.runtimeconfig.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.runtimeconfig.dev.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/ControlPlane.pdb
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify/data/audit_log.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/data/audit_log.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/data/models_policy.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/data/usage_events.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/data/users.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.staticwebassets.runtime.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.staticwebassets.endpoints.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.exe
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.deps.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.runtimeconfig.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.runtimeconfig.dev.json
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.dll
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/verify2/ControlPlane.pdb
+C:/Users/Nicolas Pachon/Desktop/Seis Ojos/Simple_Domain/control_plane/bin/Debug/net11.0/data/audit_log.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.runtime.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.endpoints.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.exe
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.deps.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.dev.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.dll
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.pdb
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.public.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.private.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/rpswa.dswa.cache.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfoInputs.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfo.cs
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.csproj.CoreCompileInputs.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.MvcApplicationPartsAssemblyInfo.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.sourcelink.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/rjimswa.dswa.cache.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmrazor.dswa.cache.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmcshtml.dswa.cache.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/jsmodules/jsmodules.build.manifest.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/scopedcss.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/bundle/ControlPlane.styles.css
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.development.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.endpoints.json
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/swae.build.ex.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.dll
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/refint/ControlPlane.dll
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.pdb
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.genruntimeconfig.cache
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ref/ControlPlane.dll
+C:/Users/Uniminuto/Desktop/proyecto/Simple_Domain/control_plane/obj/Debug/net11.0/ControlP.16C3F2A3.Up2Date
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.runtime.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.endpoints.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.exe
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.deps.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.dev.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.dll
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.pdb
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.public.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/HotReload/browser-tools-key.private.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/rpswa.dswa.cache.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfoInputs.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfo.cs
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.csproj.CoreCompileInputs.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.MvcApplicationPartsAssemblyInfo.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.sourcelink.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/rjimswa.dswa.cache.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmrazor.dswa.cache.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmcshtml.dswa.cache.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/jsmodules/jsmodules.build.manifest.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/scopedcss.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/bundle/ControlPlane.styles.css
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/440p7ru4t0-{0}-tchfgznwy8-tchfgznwy8.gz
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/gz2ayf9skd-{0}-v0u8jw3wuj-v0u8jw3wuj.gz
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/95anoaduqx-{0}-v1vy2to33n-v1vy2to33n.gz
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/l7itnbq44b-{0}-ysew0n4kjn-ysew0n4kjn.gz
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.development.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.endpoints.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/swae.build.ex.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.dll
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/refint/ControlPlane.dll
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.pdb
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.genruntimeconfig.cache
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ref/ControlPlane.dll
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/obj/Debug/net11.0/ControlP.16C3F2A3.Up2Date
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/data/audit_log.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/data/models_policy.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/data/users.json
+D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/data/usage_events.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.runtime.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.endpoints.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.deps.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.dev.json
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.dll
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.pdb
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/BCrypt.Net-Next.dll
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/Npgsql.dll
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/Pipelines.Sockets.Unofficial.dll
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/StackExchange.Redis.dll
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.csproj.AssemblyReference.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/dotnet-watch/Microsoft.NET.Sdk.BlazorWeb.DotNetWatch.lib.module.js
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/dotnet-watch/Microsoft.NET.Sdk.BlazorWeb.DotNetWatch.BrowserTools.js
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/dotnet-watch/Microsoft.NET.Sdk.BlazorWeb.DotNetWatch.BrowserTools.Config.js
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/dotnet-watch/browser-tools-key.public.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/dotnet-watch/browser-tools-key.private.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/rpswa.dswa.cache.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.GeneratedMSBuildEditorConfig.editorconfig
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfoInputs.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.AssemblyInfo.cs
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.csproj.CoreCompileInputs.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.MvcApplicationPartsAssemblyInfo.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.sourcelink.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/rjimswa.dswa.cache.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmrazor.dswa.cache.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/rjsmcshtml.dswa.cache.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/jsmodules/jsmodules.build.manifest.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/scopedcss.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/scopedcss/bundle/ControlPlane.styles.css
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/n30ifxikkr-{0}-hqo693b3q6-hqo693b3q6.gz
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/cgjijawcze-{0}-1g8s2vyuus-1g8s2vyuus.gz
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/qo8w5555u8-{0}-jwlm3nvk20-jwlm3nvk20.gz
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/compressed/l7itnbq44b-{0}-4bxsclt4mp-4bxsclt4mp.gz
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.json.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.development.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/staticwebassets.build.endpoints.json
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/swae.build.ex.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlP.16C3F2A3.Up2Date
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.dll
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/refint/ControlPlane.dll
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.pdb
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.genruntimeconfig.cache
+/home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ref/ControlPlane.dll

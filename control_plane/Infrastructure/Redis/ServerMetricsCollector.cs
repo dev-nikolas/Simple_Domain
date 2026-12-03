@@ -1,0 +1,289 @@
+using System.Diagnostics;
+using ControlPlane.Domain;
+using Npgsql;
+
+namespace ControlPlane.Infrastructure.Redis;
+
+public sealed class ServerMetricsCollector : BackgroundService
+{
+    private readonly RedisCacheService _redis;
+    private readonly IServerNodeRepository _nodes;
+    private readonly NpgsqlDataSource? _pgDataSource;
+    private readonly ILogger<ServerMetricsCollector> _logger;
+
+    private (long Idle, long Total)? _prevCpuSample;
+
+    public ServerMetricsCollector(
+        RedisCacheService redis,
+        IServerNodeRepository nodes,
+        ILogger<ServerMetricsCollector> logger,
+        NpgsqlDataSource? pgDataSource = null)
+    {
+        _redis = redis;
+        _nodes = nodes;
+        _logger = logger;
+        _pgDataSource = pgDataSource;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await CollectOnceAsync(stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug(ex, "ServerMetricsCollector tick failed");
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task CollectOnceAsync(CancellationToken ct)
+    {
+        var cpuPct = ReadCpuUsagePercent();
+        var (memTotalMb, memUsedMb, memUsedPct) = ReadMemoryInfo();
+        var (diskTotalGb, diskFreeGb, diskUsedPct) = ReadDiskInfo();
+
+        var redisLatencyMs = await _redis.PingLatencyMsAsync();
+        var (redisUsedMemoryHuman, redisDbSize) = await _redis.GetMemoryAndDbSizeAsync();
+        var pgStats = await CollectPostgresStatsAsync(ct);
+        var now = DateTimeOffset.UtcNow;
+
+        var payload = new
+        {
+            nodeId = "control_plane",
+            status = "online",
+            cpuPercent = cpuPct,
+            memoryTotalMb = memTotalMb,
+            memoryUsedMb = memUsedMb,
+            memoryUsedPercent = memUsedPct,
+            diskTotalGb = diskTotalGb,
+            diskFreeGb = diskFreeGb,
+            diskUsedPercent = diskUsedPct,
+            postgresLatencyMs = pgStats.LatencyMs,
+            redisLatencyMs = redisLatencyMs,
+            collectedAt = now
+        };
+
+        var serviceBreakdown = new
+        {
+            controlPlane = new
+            {
+                status = "online",
+                cpuPercent = cpuPct,
+                memoryUsedMb = memUsedMb,
+                memoryTotalMb = memTotalMb,
+                memoryUsedPercent = memUsedPct,
+                diskUsedPercent = diskUsedPct,
+                reason = "ASP.NET Core (.NET 11) orchestration API, RBAC/JWT/HMAC auth, AES-256-GCM secrets, quota enforcement, and telemetry aggregation."
+            },
+            postgres = new
+            {
+                configured = _pgDataSource is not null,
+                status = pgStats.Online ? "online" : (_pgDataSource is null ? "unconfigured" : "offline"),
+                latencyMs = pgStats.LatencyMs,
+                database = "relic_db",
+                databaseSizeBytes = pgStats.DatabaseSizeBytes,
+                databaseSizeMb = pgStats.DatabaseSizeMb,
+                activeConnections = pgStats.ActiveConnections,
+                usersCount = pgStats.UsersCount,
+                usageEventsCount = pgStats.UsageEventsCount,
+                reason = "Primary relational store for users, subscriptions, quotas, model/cloud policies, server nodes, usage events, and audit logs."
+            },
+            redis = new
+            {
+                configured = _redis.IsConfigured,
+                status = redisLatencyMs.HasValue ? "online" : (_redis.IsConfigured ? "offline" : "unconfigured"),
+                latencyMs = redisLatencyMs,
+                usedMemoryHuman = redisUsedMemoryHuman ?? "unknown",
+                dbSize = redisDbSize ?? 0,
+                reason = "Low-latency distributed cache for sliding-window rate limiting, live node heartbeats, and cluster telemetry."
+            },
+            collectedAt = now
+        };
+
+        await _redis.SetJsonAsync("node:metrics:control_plane", payload, TimeSpan.FromSeconds(30));
+        await _redis.SetJsonAsync("cluster:breakdown", serviceBreakdown, TimeSpan.FromSeconds(30));
+        if (_nodes.GetById("control_plane") is null)
+        {
+            _nodes.Upsert(new ServerNode
+            {
+                Id = "control_plane",
+                Name = "control_plane",
+                Role = "control_plane",
+                BaseUrl = "http://control_plane:4100",
+                Region = "local",
+                MaxConcurrency = 16,
+                Status = "online",
+                LastSeenAt = now,
+                CreatedAt = now
+            });
+        }
+        else
+        {
+            _nodes.UpdateLastSeen("control_plane", "online", now);
+        }
+    }
+
+    private sealed record PostgresStats(
+        bool Online,
+        double? LatencyMs,
+        long DatabaseSizeBytes,
+        double DatabaseSizeMb,
+        long ActiveConnections,
+        long UsersCount,
+        long UsageEventsCount);
+
+    private async Task<PostgresStats> CollectPostgresStatsAsync(CancellationToken ct)
+    {
+        if (_pgDataSource is null)
+            return new PostgresStats(false, null, 0, 0, 0, 0, 0);
+
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            await using var conn = await _pgDataSource.OpenConnectionAsync(ct);
+            await using (var pingCmd = new NpgsqlCommand("SELECT 1", conn))
+            {
+                await pingCmd.ExecuteScalarAsync(ct);
+            }
+            sw.Stop();
+            var latencyMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
+
+            await using var statsCmd = new NpgsqlCommand("""
+                SELECT
+                    COALESCE((SELECT pg_database_size(datname) FROM pg_database WHERE datname = 'relic_db'), pg_database_size(current_database())),
+                    (SELECT COUNT(*) FROM pg_stat_activity WHERE state = 'active'),
+                    (SELECT COUNT(*) FROM users),
+                    (SELECT COUNT(*) FROM usage_events)
+                """, conn);
+            await using var reader = await statsCmd.ExecuteReaderAsync(ct);
+            if (await reader.ReadAsync(ct))
+            {
+                var dbBytes = reader.IsDBNull(0) ? 0L : reader.GetInt64(0);
+                var activeConns = reader.IsDBNull(1) ? 0L : reader.GetInt64(1);
+                var usersCount = reader.IsDBNull(2) ? 0L : reader.GetInt64(2);
+                var usageCount = reader.IsDBNull(3) ? 0L : reader.GetInt64(3);
+                var dbMb = Math.Round(dbBytes / (1024.0 * 1024.0), 2);
+                return new PostgresStats(true, latencyMs, dbBytes, dbMb, activeConns, usersCount, usageCount);
+            }
+
+            return new PostgresStats(true, latencyMs, 0, 0, 0, 0, 0);
+        }
+        catch
+        {
+            return new PostgresStats(false, null, 0, 0, 0, 0, 0);
+        }
+    }
+
+    private double ReadCpuUsagePercent()
+    {
+        try
+        {
+            if (!File.Exists("/proc/stat")) return 0;
+            var firstLine = File.ReadLines("/proc/stat").FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(firstLine) || !firstLine.StartsWith("cpu ", StringComparison.Ordinal))
+                return 0;
+
+            var parts = firstLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 5) return 0;
+
+            long total = 0;
+            for (var i = 1; i < parts.Length; i++)
+            {
+                if (long.TryParse(parts[i], out var v)) total += v;
+            }
+            var idle = long.TryParse(parts[4], out var idleVal) ? idleVal : 0;
+            if (parts.Length > 5 && long.TryParse(parts[5], out var ioWait)) idle += ioWait;
+
+            var current = (Idle: idle, Total: total);
+            if (_prevCpuSample is null)
+            {
+                _prevCpuSample = current;
+                return 0;
+            }
+
+            var prev = _prevCpuSample.Value;
+            _prevCpuSample = current;
+
+            var totalDelta = current.Total - prev.Total;
+            var idleDelta = current.Idle - prev.Idle;
+            if (totalDelta <= 0) return 0;
+
+            var usage = (1.0 - (double)idleDelta / totalDelta) * 100.0;
+            return Math.Round(Math.Clamp(usage, 0, 100), 1);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static (double TotalMb, double UsedMb, double UsedPct) ReadMemoryInfo()
+    {
+        try
+        {
+            if (!File.Exists("/proc/meminfo")) return (0, 0, 0);
+            long totalKb = 0;
+            long availKb = 0;
+            foreach (var line in File.ReadLines("/proc/meminfo"))
+            {
+                if (line.StartsWith("MemTotal:", StringComparison.Ordinal))
+                {
+                    totalKb = ParseMemInfoKb(line);
+                }
+                else if (line.StartsWith("MemAvailable:", StringComparison.Ordinal))
+                {
+                    availKb = ParseMemInfoKb(line);
+                }
+                if (totalKb > 0 && availKb > 0) break;
+            }
+            if (totalKb <= 0) return (0, 0, 0);
+            var usedKb = Math.Max(0, totalKb - availKb);
+            var totalMb = Math.Round(totalKb / 1024.0, 1);
+            var usedMb = Math.Round(usedKb / 1024.0, 1);
+            var pct = Math.Round((double)usedKb * 100.0 / totalKb, 1);
+            return (totalMb, usedMb, pct);
+        }
+        catch
+        {
+            return (0, 0, 0);
+        }
+    }
+
+    private static long ParseMemInfoKb(string line)
+    {
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2 && long.TryParse(parts[1], out var val) ? val : 0;
+    }
+
+    private static (double TotalGb, double FreeGb, double UsedPct) ReadDiskInfo()
+    {
+        try
+        {
+            var drive = DriveInfo.GetDrives().FirstOrDefault(d => d.IsReady && d.Name == "/")
+                ?? DriveInfo.GetDrives().FirstOrDefault(d => d.IsReady);
+            if (drive is null || drive.TotalSize <= 0) return (0, 0, 0);
+
+            var totalGb = Math.Round(drive.TotalSize / (1024.0 * 1024.0 * 1024.0), 2);
+            var freeGb = Math.Round(drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0), 2);
+            var usedPct = Math.Round((double)(drive.TotalSize - drive.AvailableFreeSpace) * 100.0 / drive.TotalSize, 1);
+            return (totalGb, freeGb, usedPct);
+        }
+        catch
+        {
+            return (0, 0, 0);
+        }
+    }
+}

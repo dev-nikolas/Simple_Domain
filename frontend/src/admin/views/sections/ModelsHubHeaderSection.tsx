@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowLeft,
   CheckCircle2,
   Cpu,
   FolderSearch,

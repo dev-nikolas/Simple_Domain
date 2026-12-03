@@ -2,6 +2,41 @@
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
+import { config } from '../config.mjs';
+
+function getControlPlaneUrl() {
+  return String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+}
+
+export async function requireAdminRole(req, res) {
+  const authHeader = req?.headers?.authorization || '';
+  if (!authHeader || !/^Bearer\s+\S+/i.test(authHeader)) {
+    sendError(res, 401, 'Token de autorización requerido');
+    return false;
+  }
+  const cpUrl = getControlPlaneUrl();
+  try {
+    const resp = await fetch(`${cpUrl}/api/auth/me`, {
+      method: 'GET',
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) {
+      sendError(res, 401, 'Token inválido o expirado');
+      return false;
+    }
+    const data = await resp.json();
+    const role = String(data?.user?.role || data?.role || '').toLowerCase();
+    if (role !== 'admin') {
+      sendError(res, 403, 'Acceso denegado: se requiere rol admin');
+      return false;
+    }
+    return true;
+  } catch {
+    sendError(res, 401, 'No se pudo verificar la autenticación con Control Plane');
+    return false;
+  }
+}
 
 export function handleInspectHfModel(req, res) {
   return parseJsonBody(req, res, 16 * 1024, async (body) => {
@@ -15,14 +50,56 @@ export function handleInspectHfModel(req, res) {
   });
 }
 
-export function handleGetModelsOverview(modelsService, res) {
-  return modelsService
-    .getOverview()
-    .then((data) => sendJson(res, 200, data))
-    .catch((err) => {
-      console.error('[ModelsController] Error consultando modelos:', err);
-      sendError(res, err.httpStatus || 500, err.message || 'Error consultando catálogo de modelos');
-    });
+export async function handleGetModelsOverview(modelsService, res, req = null) {
+  try {
+    const data = await modelsService.getOverview();
+    const authHeader = req?.headers?.authorization || '';
+    if (authHeader && /^Bearer\s+\S+/i.test(authHeader) && Array.isArray(data?.installed)) {
+      const cpUrl = getControlPlaneUrl();
+      try {
+        const meResp = await fetch(`${cpUrl}/api/auth/me`, {
+          method: 'GET',
+          headers: { Authorization: authHeader },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (meResp.ok) {
+          const meData = await meResp.json();
+          const role = String(meData?.user?.role || meData?.role || '').toLowerCase();
+          if (role && role !== 'admin') {
+            const pubResp = await fetch(`${cpUrl}/api/models/published`, {
+              method: 'GET',
+              headers: { Authorization: authHeader },
+              signal: AbortSignal.timeout(3000),
+            });
+            if (pubResp.ok) {
+              const pubData = await pubResp.json();
+              const rawPub = Array.isArray(pubData)
+                ? pubData
+                : (pubData?.enabledModels ?? pubData?.models ?? []);
+              const pubList = Array.isArray(rawPub) ? rawPub : [];
+              const allowed = new Set(
+                pubList
+                  .map((m) => (typeof m === 'string' ? m : m?.modelId || m?.id || m?.slug || ''))
+                  .map((s) => String(s).trim().toLowerCase())
+                  .filter(Boolean)
+              );
+              data.installed = data.installed.filter(
+                (m) =>
+                  allowed.has(String(m?.id || '').toLowerCase()) ||
+                  allowed.has(String(m?.slug || '').toLowerCase())
+              );
+            }
+          }
+        }
+      } catch {
+        // Si Control Plane no está disponible, devolver catálogo local sin filtrar
+      }
+    }
+    sendJson(res, 200, data);
+  } catch (err) {
+    console.error('[ModelsController] Error consultando modelos:', err);
+    sendError(res, err.httpStatus || 500, err.message || 'Error consultando catálogo de modelos');
+  }
 }
 
 export function handleStartModelDownload(modelsService, req, res) {

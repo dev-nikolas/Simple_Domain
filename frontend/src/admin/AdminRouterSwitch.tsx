@@ -1,13 +1,18 @@
-import React from 'react';
-import { HomeView } from './views/HomeView';
-import { AbilitiesView } from './views/AbilitiesView';
-import { MemoryView } from './views/MemoryView';
-import { PlansView } from './views/PlansView';
+import React, { useEffect, useState } from 'react';
+import { HomeView } from '../views/HomeView';
+import { AbilitiesView } from '../views/AbilitiesView';
+import { MemoryView } from '../views/MemoryView';
+import { PlansView } from '../views/PlansView';
 import { ModelsHubView } from './views/ModelsHubView';
 import { AnalystDashboardView } from './views/AnalystDashboardView';
 import { AdminUsersView } from './views/AdminUsersView';
 import { AdminDashboardView } from './views/AdminDashboardView';
-import { ControlPlaneUser } from '../services/controlPlaneService';
+import { AdminServersView } from './views/AdminServersView';
+import {
+  ControlPlaneUser,
+  ModelsPolicy,
+  controlPlaneService,
+} from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { Message } from '../types/relic';
 import { AppRoute } from '../hooks/useRouter';
@@ -44,6 +49,48 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   onStopGeneration,
   onRegenerate,
 }) => {
+  const [modelsPolicy, setModelsPolicy] = useState<ModelsPolicy | null>(null);
+  const [togglingPublishModelId, setTogglingPublishModelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (currentRoute !== '/admin/models') return;
+    let cancelled = false;
+    controlPlaneService
+      .getModelsPolicy()
+      .then((policy) => {
+        if (!cancelled) setModelsPolicy(policy);
+      })
+      .catch(() => {
+        // Ignorar si control-plane no está disponible
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentRoute]);
+
+  const handleTogglePublishModel = async (modelId: string) => {
+    const basePolicy: ModelsPolicy = modelsPolicy ?? {
+      enabledModels: [],
+      globalRecommended: [],
+      recommendedByUser: {},
+    };
+    const exists = basePolicy.enabledModels.includes(modelId);
+    const nextEnabled = exists
+      ? basePolicy.enabledModels.filter((id) => id !== modelId)
+      : [...basePolicy.enabledModels, modelId];
+    const nextPolicy: ModelsPolicy = {
+      ...basePolicy,
+      enabledModels: nextEnabled,
+    };
+    setTogglingPublishModelId(modelId);
+    try {
+      const saved = await controlPlaneService.updateModelsPolicy(nextPolicy);
+      setModelsPolicy(saved);
+    } finally {
+      setTogglingPublishModelId(null);
+    }
+  };
+
   if (currentRoute === '/admin') {
     return (
       <AdminDashboardView
@@ -63,6 +110,9 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         onBackToChat={() => navigate('/admin/chat')}
       />
     );
+  }
+  if (currentRoute === '/admin/servers') {
+    return <AdminServersView onBackToChat={() => navigate('/admin/chat')} />;
   }
   if (currentRoute === '/admin/analytics') {
     return (
@@ -111,6 +161,9 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         onDeleteStaging={modelsManager.removeStaging}
         onCancelJob={modelsManager.cancelActiveJob}
         onDismissJob={modelsManager.dismissJobModal}
+        enabledModels={modelsPolicy?.enabledModels ?? []}
+        onTogglePublishModel={(id) => void handleTogglePublishModel(id)}
+        togglingPublishModelId={togglingPublishModelId}
       />
     );
   }

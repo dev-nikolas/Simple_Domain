@@ -1,0 +1,405 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { Readable } from 'node:stream';
+import { createRouter } from '../routes/router.mjs';
+import { TokenUsageTracker, tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
+import { ChatOrchestratorService } from '../services/ChatOrchestratorService.mjs';
+import { SessionModel } from '../models/SessionModel.mjs';
+import { MemoryModel } from '../models/MemoryModel.mjs';
+
+function createMockResponse() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: '',
+    chunks: [],
+    writableEnded: false,
+    setHeader(key, val) {
+      this.headers[key.toLowerCase()] = val;
+    },
+    writeHead(code, hdrs) {
+      this.statusCode = code;
+      if (hdrs) Object.entries(hdrs).forEach(([k, v]) => { this.headers[k.toLowerCase()] = v; });
+    },
+    write(chunk) {
+      this.chunks.push(String(chunk));
+      this.body += String(chunk);
+    },
+    end(chunk) {
+      if (chunk) {
+        this.chunks.push(String(chunk));
+        this.body += String(chunk);
+      }
+      this.writableEnded = true;
+    },
+    on() {},
+    off() {},
+  };
+}
+
+function createJsonRequest(method, url, bodyObj = null, headers = {}) {
+  const raw = bodyObj !== null ? JSON.stringify(bodyObj) : '';
+  const stream = Readable.from(raw ? [Buffer.from(raw)] : []);
+  stream.method = method;
+  stream.url = url;
+  stream.headers = { host: 'localhost', 'content-type': 'application/json', ...headers };
+  return stream;
+}
+
+test('Router - requireAdminRole en POST /v1/models/activate (401, 403, 200) y filtrado GET /v1/models', async (t) => {
+  const mockControlPlane = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    if (req.url === '/api/auth/me') {
+      if (auth === 'Bearer admin-token') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'u_admin', role: 'admin' } }));
+        return;
+      }
+      if (auth === 'Bearer user-token') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'u_user', role: 'user' } }));
+        return;
+      }
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unauthorized' }));
+      return;
+    }
+    if (req.url === '/api/models/published') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ models: [{ id: 'model-published', slug: 'model-published' }] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockControlPlane.listen(0, '127.0.0.1', resolve));
+  const { port } = mockControlPlane.address();
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+
+  t.after(() => {
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    mockControlPlane.close();
+  });
+
+  const mockModelsService = {
+    modelsDir: path.join(os.tmpdir(), 'relic-test-models'),
+    async activateModel({ modelId }) {
+      return { ok: true, activeModelId: modelId };
+    },
+    async getOverview() {
+      return {
+        installed: [
+          { id: 'model-published', slug: 'model-published' },
+          { id: 'model-private', slug: 'model-private' },
+        ],
+      };
+    },
+  };
+
+  const router = createRouter({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `sess_${Date.now()}.json`), 'sys'),
+    relicMemoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_${Date.now()}.json`)),
+    modelsService: mockModelsService,
+    mcpClient: { isAvailable: () => false, getTools: () => [] },
+    allTools: [],
+  });
+
+  // 1. Sin token -> 401
+  const resNoAuth = createMockResponse();
+  await router(createJsonRequest('POST', '/v1/models/activate', { modelId: 'm1' }), resNoAuth);
+  assert.equal(resNoAuth.statusCode, 401);
+
+  // 2. Token usuario normal -> 403
+  const resUser = createMockResponse();
+  await router(
+    createJsonRequest('POST', '/v1/models/activate', { modelId: 'm1' }, { authorization: 'Bearer user-token' }),
+    resUser
+  );
+  assert.equal(resUser.statusCode, 403);
+
+  // 3. Token admin -> 200
+  const resAdmin = createMockResponse();
+  await router(
+    createJsonRequest('POST', '/v1/models/activate', { modelId: 'm1' }, { authorization: 'Bearer admin-token' }),
+    resAdmin
+  );
+  assert.equal(resAdmin.statusCode, 200);
+  assert.equal(JSON.parse(resAdmin.body).activeModelId, 'm1');
+
+  // 4. GET /v1/models con token non-admin filtra por /api/models/published
+  const resModelsUser = createMockResponse();
+  await router(
+    createJsonRequest('GET', '/v1/models', null, { authorization: 'Bearer user-token' }),
+    resModelsUser
+  );
+  assert.equal(resModelsUser.statusCode, 200);
+  const userOverview = JSON.parse(resModelsUser.body);
+  assert.deepEqual(userOverview.installed.map((m) => m.id), ['model-published']);
+});
+
+test('TokenUsageTracker - recordInference acumula usageByUser en memoria sin persistencia en disco y registra console.warn si Control Plane falla', async (t) => {
+  const tracker = new TokenUsageTracker();
+
+  const warnings = [];
+  const origWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+
+  const mockCp = http.createServer((req, res) => {
+    res.writeHead(500);
+    res.end('fail');
+  });
+  await new Promise((resolve) => mockCp.listen(0, '127.0.0.1', resolve));
+  const { port } = mockCp.address();
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+
+  t.after(() => {
+    console.warn = origWarn;
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    mockCp.close();
+  });
+
+  tracker.recordInference({
+    modelId: 'relic-1.5b',
+    promptTokens: 100,
+    completionTokens: 50,
+    durationMs: 500,
+    userId: 'user-42',
+    authHeader: 'Bearer tok-42',
+  });
+
+  const snap = tracker.recordInference({
+    modelId: 'relic-1.5b',
+    promptTokens: 20,
+    completionTokens: 30,
+    durationMs: 250,
+    userId: 'user-42',
+  });
+
+  assert.deepEqual(snap.usageByUser['user-42'], {
+    requests: 2,
+    promptTokens: 120,
+    completionTokens: 80,
+    totalTokens: 200,
+  });
+
+  // Sin persistencia local en disco: una nueva instancia comienza vacía
+  const trackerFresh = new TokenUsageTracker();
+  assert.equal(trackerFresh.getSnapshot().usageByUser['user-42'], undefined);
+  assert.equal(trackerFresh.getSnapshot().totalRequests, 0);
+
+  // Esperar un tick para que el fetch async registre console.warn
+  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(warnings.some((w) => w.includes('HTTP 500')));
+});
+
+test('ChatOrchestratorService - _fetchUserConfig cachea por 10s y aplica overrides por usuario', async (t) => {
+  let configCalls = 0;
+  const mockFetch = async (url) => {
+    if (String(url).endsWith('/api/user/config')) {
+      configCalls += 1;
+      return {
+        ok: true,
+        async json() {
+          return {
+            role: 'user',
+            enableRelicAgent: false,
+            systemPrompt: 'Custom user prompt',
+            maxTokens: 256,
+          };
+        },
+      };
+    }
+    return {
+      ok: true,
+      headers: new Headers({ 'content-type': 'application/json' }),
+      async json() {
+        return { choices: [{ message: { content: '{"action":"ping","slots":{}}' } }] };
+      },
+    };
+  };
+
+  const prevUsage = tokenUsageTracker.getSnapshot().totalRequests;
+  const orchestrator = new ChatOrchestratorService({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `orch_sess_${Date.now()}.json`), 'sys'),
+    memoryStore: new MemoryModel(path.join(os.tmpdir(), `orch_mem_${Date.now()}.json`)),
+    fetchClient: mockFetch,
+  });
+
+  const cfg1 = await orchestrator._fetchUserConfig('Bearer user-abc');
+  const cfg2 = await orchestrator._fetchUserConfig('Bearer user-abc');
+  assert.equal(configCalls, 1);
+  assert.equal(cfg1.systemPrompt, 'Custom user prompt');
+  assert.equal(cfg2.maxTokens, 256);
+
+  const res = createMockResponse();
+  await orchestrator.routeToRelicCore(
+    res,
+    'extrae rir',
+    null,
+    { userId: 'u_rir' },
+    'http://127.0.0.1:8080/v1/chat/completions',
+    { userId: 'u_rir', authHeader: null }
+  );
+
+  const afterSnap = tokenUsageTracker.getSnapshot();
+  assert.ok(afterSnap.totalRequests >= prevUsage + 1);
+  assert.ok((afterSnap.usageByUser['u_rir']?.requests || 0) >= 1);
+});
+
+test('modelsController - handleGetModelsOverview lee pubData.enabledModels y requireAdminRole normaliza role', async (t) => {
+  const mockCp = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    if (req.url === '/api/auth/me') {
+      if (auth === 'Bearer admin-upper') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'u_a', role: 'Admin' } }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ user: { id: 'u_u', role: 'USER' } }));
+      return;
+    }
+    if (req.url === '/api/models/published') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ enabledModels: ['model-alpha'] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockCp.listen(0, '127.0.0.1', resolve));
+  const { port } = mockCp.address();
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+  t.after(() => {
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    mockCp.close();
+  });
+
+  const router = createRouter({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `sess_em_${Date.now()}.json`), 'sys'),
+    relicMemoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_em_${Date.now()}.json`)),
+    modelsService: {
+      modelsDir: path.join(os.tmpdir(), 'relic-test-models-em'),
+      async activateModel({ modelId }) { return { ok: true, activeModelId: modelId }; },
+      async getOverview() {
+        return {
+          installed: [
+            { id: 'model-alpha', slug: 'model-alpha' },
+            { id: 'model-beta', slug: 'model-beta' },
+          ],
+        };
+      },
+    },
+    mcpClient: { isAvailable: () => false, getTools: () => [] },
+    allTools: [],
+  });
+
+  const resAdmin = createMockResponse();
+  await router(
+    createJsonRequest('POST', '/v1/models/activate', { modelId: 'model-alpha' }, { authorization: 'Bearer admin-upper' }),
+    resAdmin
+  );
+  assert.equal(resAdmin.statusCode, 200);
+
+  const resOverview = createMockResponse();
+  await router(
+    createJsonRequest('GET', '/v1/models', null, { authorization: 'Bearer user-token' }),
+    resOverview
+  );
+  assert.equal(resOverview.statusCode, 200);
+  const overview = JSON.parse(resOverview.body);
+  assert.deepEqual(overview.installed.map((m) => m.id), ['model-alpha']);
+});
+
+test('ChatOrchestratorService.dispatch() devuelve 409 si enabledModels está vacío o no hay modelo activo (incluso para "hola")', async () => {
+  let publishedCalls = 0;
+  const mockFetch = async (url) => {
+    if (String(url).endsWith('/api/user/config')) {
+      return {
+        ok: true,
+        async json() {
+          return { role: 'user', enableRelicAgent: true };
+        },
+      };
+    }
+    if (String(url).endsWith('/api/models/published')) {
+      publishedCalls += 1;
+      return {
+        ok: true,
+        async json() {
+          return { enabledModels: [] };
+        },
+      };
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  };
+
+  // Caso 1: enabledModels vacío para usuario no-admin con prompt "hola"
+  const orchEmptyPub = new ChatOrchestratorService({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `orch_gate1_${Date.now()}.json`), 'sys'),
+    memoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_gate1_${Date.now()}.json`)),
+    modelsService: {
+      async getOverview() {
+        return {
+          activeModelId: 'model-alpha',
+          installed: [{ id: 'model-alpha', slug: 'model-alpha' }],
+          engine: { online: true },
+        };
+      },
+    },
+    fetchClient: mockFetch,
+  });
+
+  const res1 = createMockResponse();
+  await orchEmptyPub.dispatch({
+    req: { headers: { authorization: 'Bearer tok-user-gate' } },
+    res: res1,
+    payload: { prompt: 'hola', enableRelicAgent: true },
+  });
+  assert.equal(res1.statusCode, 409);
+  assert.equal(JSON.parse(res1.body).error, 'No hay ningún modelo activo o habilitado por el administrador.');
+  assert.equal(publishedCalls, 1);
+
+  // Verificar cache de 10s en _fetchPublishedModels
+  const res1Cached = createMockResponse();
+  await orchEmptyPub.dispatch({
+    req: { headers: { authorization: 'Bearer tok-user-gate' } },
+    res: res1Cached,
+    payload: { prompt: 'hola', enableRelicAgent: true },
+  });
+  assert.equal(res1Cached.statusCode, 409);
+  assert.equal(publishedCalls, 1);
+
+  // Caso 2: no hay modelo activo instalado (even for "hola")
+  const orchNoModel = new ChatOrchestratorService({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `orch_gate2_${Date.now()}.json`), 'sys'),
+    memoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_gate2_${Date.now()}.json`)),
+    modelsService: {
+      async getOverview() {
+        return { activeModelId: null, installed: [], engine: { online: false } };
+      },
+    },
+    fetchClient: mockFetch,
+  });
+
+  const res2 = createMockResponse();
+  await orchNoModel.dispatch({
+    req: { headers: {} },
+    res: res2,
+    payload: { prompt: 'hola', enableRelicAgent: true },
+  });
+  assert.equal(res2.statusCode, 409);
+  assert.equal(JSON.parse(res2.body).error, 'No hay ningún modelo activo o habilitado por el administrador.');
+});
