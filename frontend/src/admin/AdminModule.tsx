@@ -110,8 +110,8 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         onNewConversation={() => navigate(isAdmin ? '/admin/chat' : '/chat')}
         onOpenModels={() => navigate(isAdmin ? '/admin/models' : '/models')}
         installedModelsCount={modelsManager.installed.length}
-        onOpenAbilities={() => navigate(isAdmin ? '/admin/abilities' : '/abilities')}
-        onOpenMemory={() => navigate(isAdmin ? '/admin/memory' : '/memory')}
+        onOpenConnectors={() => navigate('/admin/connectors')}
+        onOpenSkills={() => navigate('/admin/skills')}
         onOpenPlans={() => navigate('/plans')}
         onOpenVersions={() => navigate('/admin/versions')}
         onOpenAdmin={() => navigate('/admin')}

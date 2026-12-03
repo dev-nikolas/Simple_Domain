@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from '../../config.mjs';
+import { relicFileExplorer } from '../fs/RelicFileExplorerService.mjs';
+import { fetchActiveSkillsForChat } from '../skills/SkillSeederAndLoader.mjs';
 
 export function loadActiveModelContext() {
   try {
@@ -202,9 +204,15 @@ export class ModelPolicyGuard {
       }
       const rawRole = userCfg.role || cfg.role || userCfg.user?.role || null;
       userRole = rawRole ? String(rawRole).toLowerCase() : null;
-      if (userRole !== 'admin') {
-        effectiveSettings.cartridges = [];
-      }
+    }
+
+    const resolvedRole = userRole || 'user';
+    const effectiveUserId = userId || userCfg?.userId || userCfg?.id || userCfg?.user?.id || null;
+    if (resolvedRole !== 'admin') {
+      effectiveSettings.cartridges = [];
+      effectiveSettings.allowedPaths = effectiveUserId
+        ? [await relicFileExplorer.ensureUserSandbox(effectiveUserId)]
+        : [];
     }
 
     const shouldEnforceModelGate = Boolean(authHeader || this.modelsService || this.modelRegistryStore);
@@ -237,13 +245,93 @@ export class ModelPolicyGuard {
         ? Boolean(payload.enableRelicAgent)
         : Boolean(effectiveSettings.enableRelicAgent);
 
+    const skillsBlock = authHeader
+      ? await fetchActiveSkillsForChat({
+          authHeader,
+          modelId: payload.model || activeModelId,
+          fetchClient: this.fetchClient,
+        })
+      : '';
+    if (skillsBlock) {
+      effectiveSettings.skillsPrompt = skillsBlock;
+    }
+
     return {
       allowed: true,
       authHeader,
       userId,
+      userRole: userRole || 'user',
       activeModelId,
       effectiveSettings,
       enableRelicAgent,
+      skillsBlock,
     };
+  }
+
+  /**
+   * Verifica cuota de tokens en Control Plane cuando ENABLE_CLOUD_BILLING está activo.
+   */
+  async checkCloudQuota({ authHeader, maxTokens } = {}) {
+    const cloudBillingEnabled = process.env.ENABLE_CLOUD_BILLING !== undefined
+      ? String(process.env.ENABLE_CLOUD_BILLING).toLowerCase() === 'true'
+      : Boolean(config.ENABLE_CLOUD_BILLING);
+
+    if (!cloudBillingEnabled || !authHeader || typeof authHeader !== 'string') {
+      return { allowed: true };
+    }
+
+    const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+    const estimatedMaxTokens = Number.isFinite(Number(maxTokens)) && Number(maxTokens) > 0
+      ? Number(maxTokens)
+      : 512;
+
+    try {
+      const resp = await this.fetchClient(`${cpUrl}/api/user/quota/check`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authHeader,
+        },
+        body: JSON.stringify({ estimatedMaxTokens }),
+        signal: AbortSignal.timeout(3000),
+      });
+
+      if (resp.status === 402) {
+        return {
+          allowed: false,
+          status: 402,
+          error: 'Cuota de tokens agotada o plan inactivo.',
+        };
+      }
+
+      if (resp.status === 429) {
+        let errorMsg = 'Demasiadas solicitudes. Cuota temporalmente excedida.';
+        try {
+          const errBody = await resp.json();
+          if (errBody && typeof errBody.error === 'string' && errBody.error.trim()) {
+            errorMsg = errBody.error;
+          } else if (errBody && typeof errBody.message === 'string' && errBody.message.trim()) {
+            errorMsg = errBody.message;
+          }
+        } catch {
+          // Mantener mensaje por defecto si el cuerpo 429 no es JSON
+        }
+        return {
+          allowed: false,
+          status: 429,
+          error: errorMsg,
+        };
+      }
+
+      if (!resp.ok) {
+        console.warn(`[ModelPolicyGuard] /api/user/quota/check respondió HTTP ${resp.status}`);
+        return { allowed: true };
+      }
+
+      return { allowed: true };
+    } catch (err) {
+      console.warn(`[ModelPolicyGuard] Error verificando cuota cloud: ${err?.message || err}`);
+      return { allowed: true };
+    }
   }
 }

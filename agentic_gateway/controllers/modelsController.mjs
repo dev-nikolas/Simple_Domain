@@ -2,6 +2,7 @@
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
+import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
 import { config } from '../config.mjs';
 
 function getControlPlaneUrl() {
@@ -219,6 +220,20 @@ export function handleWarmupModel(modelsService, res) {
         },
       });
     });
+}
+
+export async function handleRunBenchmark(modelsService, res) {
+  try {
+    const hardwareProfile = detectHardwareProfile();
+    const result = await runShortBenchmark({
+      engineClient: modelsService?.engineClient || null,
+      hardwareProfile,
+    });
+    sendJson(res, 200, result);
+  } catch (err) {
+    console.error('[ModelsController] Error ejecutando benchmark:', err);
+    sendError(res, err.httpStatus || 500, err.message || 'Error ejecutando benchmark de hardware');
+  }
 }
 
 export function handleGetModelJob(modelsService, jobId, res) {

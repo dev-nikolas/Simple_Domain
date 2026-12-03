@@ -19,10 +19,15 @@ import {
   handleGetModelSettings,
   handleUpdateModelSettings,
   handleInspectHfModel,
+  handleRunBenchmark,
   requireAdminRole,
 } from '../controllers/modelsController.mjs';
 
 export async function handleModelsRoutes({ pathname, parsedUrl, req, res, activeModelsService }) {
+  if (pathname === '/v1/system/benchmark' && req.method === 'POST') {
+    await handleRunBenchmark(activeModelsService, res);
+    return true;
+  }
   if (pathname === '/v1/models/discover' && req.method === 'GET') {
     const task = parsedUrl.searchParams.get('task') || 'all';
     const q = parsedUrl.searchParams.get('q') || '';

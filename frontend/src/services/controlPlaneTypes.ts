@@ -55,12 +55,39 @@ export interface PlanInfo {
 export interface AuthResponse {
   token: string;
   user: ControlPlaneUser;
+  verificationToken?: string;
+  emailVerificationRequired?: boolean;
+}
+
+export interface EmailVerificationResponse {
+  ok?: boolean;
+  verified?: boolean;
+  emailVerified?: boolean;
+  user?: ControlPlaneUser;
+  message?: string;
+}
+
+export interface AdjustUserQuotaPayload {
+  deltaTokens?: number;
+  customQuotaLimit?: number | null;
+  resetUsed?: boolean;
+  reason?: string;
+  idempotencyKey?: string;
 }
 
 export interface ModelsPolicy {
   enabledModels: string[];
   globalRecommended: string[];
   recommendedByUser: Record<string, string[]>;
+}
+
+export type ModelPolicyToggleScope = 'enabled' | 'recommended' | 'userRecommended';
+
+export interface ToggleModelPolicyPayload {
+  modelId: string;
+  scope: ModelPolicyToggleScope;
+  enabled: boolean;
+  userId?: string;
 }
 
 export interface AvailableModelsResponse {
@@ -224,6 +251,20 @@ export interface ServiceConsumptionBreakdown {
   };
 }
 
+export interface DockerContainerStats {
+  id: string;
+  name: string;
+  status: string;
+  cpuPercent: number | null;
+  memoryUsedMb: number | null;
+  memoryLimitMb: number | null;
+  netRxMb: number | null;
+  netTxMb: number | null;
+  blockReadMb: number | null;
+  blockWriteMb: number | null;
+  pids: number | null;
+}
+
 export interface ServersOverviewResponse {
   services: {
     postgres?: ServiceHealthInfo;
@@ -234,6 +275,7 @@ export interface ServersOverviewResponse {
     [key: string]: ServiceHealthInfo | undefined;
   };
   nodes: ServerNode[];
+  dockerContainers?: DockerContainerStats[];
   interServiceLatencies?: InterServiceLatencies;
   serviceBreakdown?: ServiceConsumptionBreakdown;
   timestamp?: string;

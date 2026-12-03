@@ -21,8 +21,11 @@ interface InstalledModelsListProps {
   isWarmingUp?: boolean;
   autoOpenGlobalConfig?: boolean;
   enabledModels?: string[];
+  globalRecommended?: string[];
   onTogglePublishModel?: (modelId: string) => void;
+  onToggleRecommendModel?: (modelId: string) => void;
   togglingPublishModelId?: string | null;
+  togglingRecommendModelId?: string | null;
 }
 
 export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
@@ -36,8 +39,11 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
   isWarmingUp = false,
   autoOpenGlobalConfig = false,
   enabledModels = [],
+  globalRecommended = [],
   onTogglePublishModel,
+  onToggleRecommendModel,
   togglingPublishModelId = null,
+  togglingRecommendModelId = null,
 }) => {
   const [openSlug, setOpenSlug] = useState<string | null>(null);
   const [menuSlug, setMenuSlug] = useState<string | null>(null);
@@ -147,10 +153,13 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
               isMenuOpen={menuSlug === m.slug}
               isEditorOpen={openSlug === m.slug}
               isPublished={enabledModels.includes(m.id)}
+              isRecommended={globalRecommended.includes(m.id)}
               isTogglingPublish={togglingPublishModelId === m.id}
+              isTogglingRecommend={togglingRecommendModelId === m.id}
               isSwitching={isSwitching}
               isWarmingUp={isWarmingUp}
               hasPublishToggle={Boolean(onTogglePublishModel)}
+              hasRecommendToggle={Boolean(onToggleRecommendModel)}
               hasWarmup={Boolean(onWarmup)}
               hasDelete={Boolean(onDeleteModel)}
               draftSettings={draftSettings}
@@ -165,6 +174,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
               onActivate={() => onActivate(m.id)}
               onRequestDelete={() => setModelToDelete(m)}
               onTogglePublish={onTogglePublishModel ? () => onTogglePublishModel(m.id) : undefined}
+              onToggleRecommend={onToggleRecommendModel ? () => onToggleRecommendModel(m.id) : undefined}
               onSaveSettings={() => void handleSaveSettings()}
               onAutoSavePaths={handleAutoSavePaths}
             />

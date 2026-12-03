@@ -83,12 +83,26 @@ public sealed class TokenUsage
     public DateTimeOffset Timestamp { get; set; }
 }
 
+public sealed class TokenLedgerEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public long Delta { get; set; }
+    public long BalanceBefore { get; set; }
+    public long BalanceAfter { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public string ActorId { get; set; } = string.Empty;
+    public string ReferenceId { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public sealed class UserConfig
 {
     public string UserId { get; set; } = string.Empty;
     public bool EnableRelicAgent { get; set; } = true;
     public string SystemPrompt { get; set; } = string.Empty;
     public int MaxTokens { get; set; } = 1024;
+    public List<string> AllowedPaths { get; set; } = new();
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

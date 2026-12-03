@@ -119,7 +119,7 @@ export async function editFileTool(args = {}, { allowedPaths = [] } = {}) {
   const search = String(args.search ?? '');
   const replace = String(args.replace ?? '');
   if (!rawPath || !search) return { status: 'error', output: 'Se requieren "path" y "search".', truncated: false, ms: Date.now() - t0 };
-  const check = resolveAllowedPath(rawPath, allowedPaths);
+  const check = await resolveAllowedPath(rawPath, allowedPaths);
   if (check.error) return { status: 'error', code: check.code, output: check.error, truncated: false, ms: Date.now() - t0 };
   const { resolved } = check;
   try {

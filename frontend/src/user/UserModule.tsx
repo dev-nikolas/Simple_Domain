@@ -147,8 +147,8 @@ export const UserModule: React.FC<UserModuleProps> = ({
         onDeleteConversation={handleDeleteConversation}
         onOpenModels={() => navigate('/user/models')}
         installedModelsCount={modelsManager.installed.length}
-        onOpenAbilities={() => navigate('/user/abilities')}
-        onOpenMemory={() => navigate('/user/memory')}
+        onOpenConnectors={() => navigate('/user/connectors')}
+        onOpenSkills={() => navigate('/user/skills')}
         onOpenAnalytics={() => navigate('/user/analytics')}
         onOpenConfig={() => navigate('/user/config')}
         onOpenProfile={() => navigate('/user/profile')}

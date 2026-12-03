@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { CheckCircle2, KeyRound, Save, Trash2, UserPlus, X, XCircle } from 'lucide-react';
-import { ControlPlaneUser, UserRole } from '../../../services/controlPlaneService';
+import { CheckCircle2, Coins, KeyRound, Save, Trash2, UserPlus, X, XCircle } from 'lucide-react';
+import { AdjustUserQuotaPayload, ControlPlaneUser, UserRole } from '../../../services/controlPlaneService';
 import { AdminCreateUserCard } from './AdminCreateUserCard';
+import { AdminAdjustQuotaCard } from './AdminAdjustQuotaCard';
 
 export const AdminUsersTableSection: React.FC<{
   users: ControlPlaneUser[];
@@ -17,10 +18,11 @@ export const AdminUsersTableSection: React.FC<{
     user: ControlPlaneUser,
     patch: { name?: string; email?: string; plan?: string; password?: string }
   ) => Promise<boolean>;
+  onAdjustQuota: (user: ControlPlaneUser, payload: AdjustUserQuotaPayload) => Promise<boolean>;
   onRoleChange: (user: ControlPlaneUser, role: UserRole) => void;
   onToggleActive: (user: ControlPlaneUser) => void;
   onDeleteUser: (user: ControlPlaneUser) => void;
-}> = ({ users, currentUserId, onCreateUser, onUpdateUser, onRoleChange, onToggleActive, onDeleteUser }) => {
+}> = ({ users, currentUserId, onCreateUser, onUpdateUser, onAdjustQuota, onRoleChange, onToggleActive, onDeleteUser }) => {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingUser, setEditingUser] = useState<ControlPlaneUser | null>(null);
   const [editName, setEditName] = useState('');
@@ -28,13 +30,20 @@ export const AdminUsersTableSection: React.FC<{
   const [editPlan, setEditPlan] = useState('free');
   const [editPassword, setEditPassword] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [quotaUser, setQuotaUser] = useState<ControlPlaneUser | null>(null);
 
   const openEdit = (user: ControlPlaneUser) => {
+    setQuotaUser(null);
     setEditingUser(user);
     setEditName(user.name);
     setEditEmail(user.email);
     setEditPlan(user.plan || 'free');
     setEditPassword('');
+  };
+
+  const openQuota = (user: ControlPlaneUser) => {
+    setEditingUser(null);
+    setQuotaUser(user);
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -143,6 +152,14 @@ export const AdminUsersTableSection: React.FC<{
         </form>
       )}
 
+      {quotaUser && (
+        <AdminAdjustQuotaCard
+          user={quotaUser}
+          onAdjustQuota={onAdjustQuota}
+          onClose={() => setQuotaUser(null)}
+        />
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#050508] text-gray-400 uppercase text-[10px] border-b border-[#232736]">
@@ -185,6 +202,14 @@ export const AdminUsersTableSection: React.FC<{
                   )}
                 </td>
                 <td className="px-4 py-3 text-right space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => openQuota(u)}
+                    className="px-2.5 py-1 rounded text-[11px] border border-cyan-500/40 text-cyan-300 hover:bg-cyan-950/40 inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Coins className="w-3 h-3" />
+                    <span>Ajustar tokens</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => openEdit(u)}

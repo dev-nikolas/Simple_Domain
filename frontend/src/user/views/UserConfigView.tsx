@@ -4,8 +4,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, LogIn, Save, ShieldCheck, Sliders } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, FolderOpen, LogIn, Save, ShieldCheck, Sliders } from 'lucide-react';
 import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../../services/controlPlaneService';
+import { RelicFileExplorerModal } from '../../components/fs/RelicFileExplorerModal';
 
 interface UserConfigViewProps {
   currentUser: ControlPlaneUser;
@@ -15,13 +16,7 @@ interface UserConfigViewProps {
   onLogout: () => void;
 }
 
-export const UserConfigView: React.FC<UserConfigViewProps> = ({
-  currentUser,
-  isLocalMode,
-  onBackToChat,
-  onOpenCloudLogin,
-  onLogout,
-}) => {
+export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isLocalMode, onBackToChat, onOpenCloudLogin, onLogout }) => {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
   const [enableRelicAgent, setEnableRelicAgent] = useState<boolean>(true);
   const [systemPrompt, setSystemPrompt] = useState<string>('');
@@ -30,7 +25,9 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
   const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
   const [configError, setConfigError] = useState<string | null>(null);
   const [configSaved, setConfigSaved] = useState<boolean>(false);
+  const [isSandboxOpen, setIsSandboxOpen] = useState<boolean>(false);
   const hasToken = Boolean(getStoredToken());
+  const sandboxPath = `/app/workspaces/${currentUser.id}`;
 
   useEffect(() => {
     if (isLocalMode || !hasToken) return;
@@ -80,19 +77,13 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center justify-between border-b border-[#232736] pb-4">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBackToChat}
-              className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer"
-            >
+            <button type="button" onClick={onBackToChat} className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer">
               <ArrowLeft className="w-3.5 h-3.5 text-cyber-red" />
               <span>VOLVER AL CHAT</span>
             </button>
             <div>
               <h1 className="text-base sm:text-lg font-bold text-white">Configuración de Usuario</h1>
-              <p className="text-xs text-gray-400 font-sans">
-                Modo de ejecución, estado de sesión en la nube, cuota de tokens y carpetas locales.
-              </p>
+              <p className="text-xs text-gray-400 font-sans">Modo de ejecución, estado de sesión en la nube, cuota de tokens y carpetas locales.</p>
             </div>
           </div>
         </div>
@@ -128,20 +119,12 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
               </span>
 
               {isLocalMode && onOpenCloudLogin ? (
-                <button
-                  type="button"
-                  onClick={onOpenCloudLogin}
-                  className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                >
+                <button type="button" onClick={onOpenCloudLogin} className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Iniciar sesión en nube</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="px-3 py-1.5 bg-[#16080c] hover:bg-cyber-red/20 border border-cyber-red/60 text-red-200 text-xs font-bold cursor-pointer"
-                >
+                <button type="button" onClick={onLogout} className="px-3 py-1.5 bg-[#16080c] hover:bg-cyber-red/20 border border-cyber-red/60 text-red-200 text-xs font-bold cursor-pointer">
                   Cerrar sesión
                 </button>
               )}
@@ -206,46 +189,32 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
             <form onSubmit={handleSaveConfig} className="space-y-4">
               <div className="flex items-center justify-between gap-3 border border-[#1e2232] bg-[#10131f] p-3">
                 <div className="font-sans">
-                  <label htmlFor="user-config-relic-agent" className="text-xs font-semibold text-white block">
-                    Usar RelicAgent
-                  </label>
-                  <span className="text-[11px] text-gray-400">
-                    Habilita capacidades agénticas en tus conversaciones.
-                  </span>
+                  <label htmlFor="user-config-relic-agent" className="text-xs font-semibold text-white block">Usar RelicAgent</label>
+                  <span className="text-[11px] text-gray-400">Habilita capacidades agénticas en tus conversaciones.</span>
                 </div>
                 <input
                   id="user-config-relic-agent"
                   type="checkbox"
                   checked={enableRelicAgent}
-                  onChange={(e) => {
-                    setEnableRelicAgent(e.target.checked);
-                    setConfigSaved(false);
-                  }}
+                  onChange={(e) => { setEnableRelicAgent(e.target.checked); setConfigSaved(false); }}
                   className="h-4 w-4 accent-cyber-red cursor-pointer"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="user-config-system-prompt" className="block text-xs font-bold text-gray-300">
-                  System Prompt
-                </label>
+                <label htmlFor="user-config-system-prompt" className="block text-xs font-bold text-gray-300">System Prompt</label>
                 <textarea
                   id="user-config-system-prompt"
                   rows={4}
                   value={systemPrompt}
-                  onChange={(e) => {
-                    setSystemPrompt(e.target.value);
-                    setConfigSaved(false);
-                  }}
+                  onChange={(e) => { setSystemPrompt(e.target.value); setConfigSaved(false); }}
                   placeholder="Instrucciones base personalizadas para el asistente..."
                   className="w-full bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none p-2.5 text-xs text-gray-100 font-sans"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="user-config-max-tokens" className="block text-xs font-bold text-gray-300">
-                  Máximo de tokens (64 - 32768)
-                </label>
+                <label htmlFor="user-config-max-tokens" className="block text-xs font-bold text-gray-300">Máximo de tokens (64 - 32768)</label>
                 <input
                   id="user-config-max-tokens"
                   type="number"
@@ -253,27 +222,20 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
                   max={32768}
                   step={64}
                   value={maxTokens}
-                  onChange={(e) => {
-                    setMaxTokens(Number(e.target.value));
-                    setConfigSaved(false);
-                  }}
+                  onChange={(e) => { setMaxTokens(Number(e.target.value)); setConfigSaved(false); }}
                   className="w-44 bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none px-3 py-2 text-xs text-gray-100"
                 />
               </div>
 
               {configError && (
-                <div className="border border-red-500/40 bg-red-950/30 p-2.5 text-xs text-red-200">
-                  {configError}
-                </div>
+                <div className="border border-red-500/40 bg-red-950/30 p-2.5 text-xs text-red-200">{configError}</div>
               )}
-
               {configSaved && (
                 <div className="border border-emerald-500/40 bg-emerald-950/30 p-2.5 text-xs text-emerald-200 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>Configuración guardada correctamente.</span>
                 </div>
               )}
-
               <div className="flex justify-end">
                 <button
                   type="submit"
@@ -287,7 +249,35 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({
             </form>
           )}
         </section>
+
+        <section className="border border-[#232736] bg-[#0b0d14] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FolderOpen className="w-4 h-4 text-cyber-red shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-white uppercase tracking-wider">Sandbox de Trabajo</h2>
+                <p className="text-xs text-gray-400 truncate">
+                  Ruta aislada: <code className="text-gray-200">{sandboxPath}</code>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsSandboxOpen(true)}
+              className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Explorar mi Sandbox</span>
+            </button>
+          </div>
+        </section>
       </div>
+      <RelicFileExplorerModal
+        isOpen={isSandboxOpen}
+        onClose={() => setIsSandboxOpen(false)}
+        initialPath={sandboxPath}
+        title="Explorar mi Sandbox"
+      />
     </main>
   );
 };

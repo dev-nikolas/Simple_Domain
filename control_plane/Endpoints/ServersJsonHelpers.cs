@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ControlPlane.Infrastructure.Docker;
 using ControlPlane.Infrastructure.Redis;
 
 namespace ControlPlane.Endpoints;
@@ -8,11 +9,15 @@ public static partial class ServersEndpoints
 {
     private static JsonObject BuildServiceBreakdown(
         JsonElement? breakdown,
+        List<DockerContainerStat> dockerContainers,
         string pgStatus,
         double? pgLatencyMs,
         RedisCacheService redis,
         string redisStatus,
         double? redisLatencyMs,
+        string gatewayStatus,
+        double? gwToCpMs,
+        JsonElement gatewayMetric,
         string relicEngineStatus,
         double? gwToEngMs,
         EngineHeartbeatMetrics engineMetrics,
@@ -50,7 +55,36 @@ public static partial class ServersEndpoints
             };
         }
 
-        root["relicEngine"] = new JsonObject
+        var engineContainer = dockerContainers.FirstOrDefault(c =>
+            string.Equals(c.Name, "relic_engine_local", StringComparison.OrdinalIgnoreCase) ||
+            c.Name.Contains("relic_engine", StringComparison.OrdinalIgnoreCase));
+        var gatewayContainer = dockerContainers.FirstOrDefault(c =>
+            string.Equals(c.Name, "agentic_gateway", StringComparison.OrdinalIgnoreCase) ||
+            c.Name.Contains("gateway", StringComparison.OrdinalIgnoreCase));
+
+        var activeSseStreams = ExtractInt(gatewayMetric, "activeSseStreams", "gateway")
+            ?? ExtractInt(gatewayMetric, "active_sse_streams", "gateway");
+        var mcpToolsCount = ExtractInt(gatewayMetric, "mcpToolsCount", "gateway")
+            ?? ExtractInt(gatewayMetric, "mcp_tools_count", "gateway");
+        var gwCpuPercent = gatewayContainer?.CpuPercent
+            ?? ExtractDouble(gatewayMetric, "cpuPercent", "gateway");
+        var gwRssMemoryMb = gatewayContainer?.MemoryUsedMb
+            ?? ExtractDouble(gatewayMetric, "rssMemoryMb", "gateway")
+            ?? ExtractDouble(gatewayMetric, "memoryUsedMb", "gateway");
+
+        root["gateway"] = new JsonObject
+        {
+            ["status"] = gatewayStatus,
+            ["activeSseStreams"] = ToJsonInt(activeSseStreams),
+            ["mcpToolsCount"] = ToJsonInt(mcpToolsCount),
+            ["cpuPercent"] = ToJsonNum(gwCpuPercent),
+            ["rssMemoryMb"] = ToJsonNum(gwRssMemoryMb),
+            ["latencyMs"] = ToJsonNum(gwToCpMs),
+            ["lastCheckedAt"] = nowIso,
+            ["reason"] = "Agentic SSE/MCP gateway active streams, MCP tool registry, and container resource usage."
+        };
+
+        var engineBreakdown = new JsonObject
         {
             ["status"] = relicEngineStatus,
             ["activeModel"] = engineMetrics.ActiveModel is not null ? JsonValue.Create(engineMetrics.ActiveModel) : null,
@@ -59,10 +93,13 @@ public static partial class ServersEndpoints
             ["slotsBusy"] = ToJsonInt(engineMetrics.SlotsBusy),
             ["slotsTotal"] = ToJsonInt(engineMetrics.SlotsTotal),
             ["tokPerSec"] = ToJsonNum(engineMetrics.TokPerSec),
+            ["rssMemoryMb"] = ToJsonNum(engineContainer?.MemoryUsedMb),
             ["latencyMs"] = ToJsonNum(gwToEngMs),
             ["lastCheckedAt"] = nowIso,
-            ["reason"] = "RELIC C99/GGUF inference engine VRAM, queue depth, active slots, and token throughput reported by gateway heartbeat."
+            ["reason"] = "RELIC C99/GGUF inference engine VRAM, queue depth, active slots, and token throughput reported by heartbeat."
         };
+        root["engine"] = engineBreakdown;
+        root["relicEngine"] = engineBreakdown.DeepClone();
 
         return root;
     }

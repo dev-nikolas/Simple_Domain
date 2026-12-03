@@ -26,6 +26,7 @@ import { RelicMcpClient } from './mcpClient.mjs';
 import { createRouter } from './routes/router.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
 import { startGatewayHeartbeat } from './middleware/securityGuard.mjs';
+import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
 
 async function startServer() {
   // 1. Inicializar Gestor Dinámico Local <-> Cloud y Modelos de Dominio
@@ -94,6 +95,9 @@ async function startServer() {
     startGatewayHeartbeat({
       engineUrl: runtimeTargetManager.getActiveEngineUrl(),
       mcpClient,
+    });
+    seedDefaultSkillsToControlPlane().catch((err) => {
+      console.warn('[Skills] Error en seed inicial:', err?.message || err);
     });
   });
 }

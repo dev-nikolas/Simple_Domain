@@ -240,4 +240,47 @@ public sealed class AdminService
 
         return new ServiceResult(200, policy);
     }
+
+    public ServiceResult TogglePolicy(
+        User caller,
+        string? modelId,
+        string? scope,
+        bool enabled,
+        string? targetUserId,
+        string? ipAddress)
+    {
+        if (!IsAdmin(caller)) return new ServiceResult(403, new { error = "Forbidden." });
+
+        if (string.IsNullOrWhiteSpace(modelId))
+            return new ServiceResult(400, new { error = "modelId is required." });
+
+        var normalizedScope = scope?.Trim().ToLowerInvariant();
+        if (normalizedScope is not ("enabled" or "recommended"))
+            return new ServiceResult(400, new { error = "scope must be 'enabled' or 'recommended'." });
+
+        var trimmedModelId = modelId.Trim();
+        ModelsPolicy updated;
+        try
+        {
+            updated = _policies.TogglePolicyAtomic(trimmedModelId, normalizedScope, enabled, targetUserId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new ServiceResult(400, new { error = ex.Message });
+        }
+
+        _audit.Append(new AuditEntry
+        {
+            Id = $"aud_{Guid.NewGuid():N}"[..16],
+            Timestamp = DateTimeOffset.UtcNow,
+            Action = "admin.policy.toggle",
+            ActorId = caller.Id,
+            TargetId = string.IsNullOrWhiteSpace(targetUserId) ? trimmedModelId : targetUserId.Trim(),
+            IpAddress = ipAddress,
+            Success = true,
+            Detail = $"model={trimmedModelId}, scope={normalizedScope}, enabled={enabled}, userId={(string.IsNullOrWhiteSpace(targetUserId) ? "global" : targetUserId.Trim())}"
+        });
+
+        return new ServiceResult(200, updated);
+    }
 }

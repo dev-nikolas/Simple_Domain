@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     name           TEXT NOT NULL DEFAULT '',
     password_hash  TEXT NOT NULL,
     role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'user')),
-    plan           TEXT NOT NULL DEFAULT 'free',
+    plan           TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('none', 'free', 'pro', 'enterprise')),
     active_account           BOOLEAN NOT NULL DEFAULT FALSE,
     must_change_password     BOOLEAN NOT NULL DEFAULT FALSE,
     token_version            INT NOT NULL DEFAULT 1,
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS user_configs (
     enable_relic_agent BOOLEAN NOT NULL DEFAULT TRUE,
     system_prompt      TEXT NOT NULL DEFAULT '',
     max_tokens         INTEGER NOT NULL DEFAULT 1024 CHECK (max_tokens BETWEEN 64 AND 32768),
+    allowed_paths      JSONB NOT NULL DEFAULT '[]'::jsonb,
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -80,6 +81,20 @@ CREATE TABLE IF NOT EXISTS webhook_events (
     event_id     TEXT PRIMARY KEY,
     processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS token_ledger (
+    id             TEXT PRIMARY KEY,
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    delta          BIGINT NOT NULL,
+    balance_before BIGINT NOT NULL,
+    balance_after  BIGINT NOT NULL,
+    reason         TEXT NOT NULL,
+    actor_id       TEXT NOT NULL,
+    reference_id   TEXT NOT NULL UNIQUE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_token_ledger_user
+    ON token_ledger (user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS chat_sessions (
     id         TEXT PRIMARY KEY,
@@ -131,6 +146,42 @@ CREATE TABLE IF NOT EXISTS server_nodes (
 CREATE INDEX IF NOT EXISTS idx_server_nodes_online
     ON server_nodes (status)
     WHERE status = 'online';
+
+CREATE TABLE IF NOT EXISTS connectors_state (
+    connector_id TEXT PRIMARY KEY,
+    enabled      BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by   TEXT NULL,
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS skills (
+    id              TEXT PRIMARY KEY,
+    owner_user_id   TEXT NULL REFERENCES users(id) ON DELETE CASCADE,
+    slug            TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    description     TEXT NOT NULL DEFAULT '',
+    instructions_md TEXT NOT NULL DEFAULT '',
+    allowed_models  JSONB NOT NULL DEFAULT '["*"]'::jsonb,
+    is_default      BOOLEAN NOT NULL DEFAULT FALSE,
+    enabled         BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_default_slug
+    ON skills (slug)
+    WHERE owner_user_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_user_slug
+    ON skills (owner_user_id, slug)
+    WHERE owner_user_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_skill_overrides (
+    user_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    skill_id       TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+    enabled        BOOLEAN NOT NULL DEFAULT TRUE,
+    allowed_models JSONB NULL,
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, skill_id)
+);
 
 -- ----------------------------------------------------------------------------
 -- Triggers para actualización automática de updated_at

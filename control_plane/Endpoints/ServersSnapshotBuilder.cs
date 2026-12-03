@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Docker;
 using ControlPlane.Infrastructure.Redis;
 using Npgsql;
 
@@ -23,6 +24,8 @@ public static partial class ServersEndpoints
 
         var liveMetrics = await redis.GetAllMetricsByPrefixAsync("node:metrics:");
         var breakdown = await redis.GetJsonAsync<JsonElement?>("cluster:breakdown");
+        var dockerContainers = await redis.GetJsonAsync<List<DockerContainerStat>>("cluster:docker_stats")
+            ?? new List<DockerContainerStat>();
         var now = DateTimeOffset.UtcNow;
         var nowIso = now.UtcDateTime.ToString("O");
 
@@ -31,6 +34,7 @@ public static partial class ServersEndpoints
             string.Equals(n.Id, "agentic_gateway", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n.Role, "gateway", StringComparison.OrdinalIgnoreCase));
         var engineNode = dbNodes.FirstOrDefault(n =>
+            string.Equals(n.Id, "relic_engine_local", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n.Id, "relic_engine", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n.Role, "engine", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(n.Role, "relic_engine", StringComparison.OrdinalIgnoreCase));
@@ -38,6 +42,9 @@ public static partial class ServersEndpoints
         var gatewayKey = gatewayNode?.Id ?? "agentic_gateway";
         if (!liveMetrics.TryGetValue(gatewayKey, out var gatewayMetric))
             liveMetrics.TryGetValue("agentic_gateway", out gatewayMetric);
+
+        liveMetrics.TryGetValue("relic_engine_local", out var localEngineMetric);
+        var hasLocalEngineMetric = localEngineMetric.ValueKind == JsonValueKind.Object;
 
         var hasGatewayMetric = gatewayMetric.ValueKind == JsonValueKind.Object;
         var isGatewayRecent = gatewayNode?.LastSeenAt is { } gwSeen && (now - gwSeen).TotalSeconds <= 35;
@@ -47,7 +54,10 @@ public static partial class ServersEndpoints
         var gwToRedisMs = ExtractLatencyMs(gatewayMetric, "gatewayToRedisMs");
         var gwToMcpMs = ExtractLatencyMs(gatewayMetric, "gatewayToMcpMs");
 
-        var engineMetrics = ExtractEngineMetrics(gatewayMetric);
+        var gwEngineMetrics = ExtractEngineMetrics(gatewayMetric);
+        var engineMetrics = hasLocalEngineMetric
+            ? MergeEngineMetrics(ExtractEngineMetrics(localEngineMetric), gwEngineMetrics)
+            : gwEngineMetrics;
         var gatewayStatus = ResolveGatewayStatus(hasGatewayMetric, isGatewayRecent, gatewayNode, now);
         var relicEngineStatus = ResolveEngineStatus(
             hasGatewayMetric, gatewayMetric, gwToEngMs, gatewayNode, engineNode, liveMetrics, now);
@@ -56,8 +66,21 @@ public static partial class ServersEndpoints
             BuildNodeItem(n, liveMetrics, engineMetrics, hasGatewayMetric, now)).ToList();
 
         var serviceBreakdown = BuildServiceBreakdown(
-            breakdown, pgStatus, pgLatencyMs, redis, redisStatus, redisLatencyMs,
-            relicEngineStatus, gwToEngMs, engineMetrics, nowIso);
+            breakdown, dockerContainers, pgStatus, pgLatencyMs, redis, redisStatus, redisLatencyMs,
+            gatewayStatus, gwToCpMs, gatewayMetric, relicEngineStatus, gwToEngMs, engineMetrics, nowIso);
+
+        var engineServiceObj = new
+        {
+            status = relicEngineStatus,
+            latencyMs = gwToEngMs,
+            lastCheckedAt = nowIso,
+            activeModel = engineMetrics.ActiveModel,
+            vramMb = engineMetrics.VramMb,
+            queueDepth = engineMetrics.QueueDepth,
+            slotsBusy = engineMetrics.SlotsBusy,
+            slotsTotal = engineMetrics.SlotsTotal,
+            tokPerSec = engineMetrics.TokPerSec
+        };
 
         return new
         {
@@ -88,17 +111,8 @@ public static partial class ServersEndpoints
                     latencyMs = gwToCpMs,
                     lastCheckedAt = nowIso
                 },
-                relicEngine = new
-                {
-                    status = relicEngineStatus,
-                    latencyMs = gwToEngMs,
-                    lastCheckedAt = nowIso,
-                    vramMb = engineMetrics.VramMb,
-                    queueDepth = engineMetrics.QueueDepth,
-                    slotsBusy = engineMetrics.SlotsBusy,
-                    slotsTotal = engineMetrics.SlotsTotal,
-                    tokPerSec = engineMetrics.TokPerSec
-                }
+                engine = engineServiceObj,
+                relicEngine = engineServiceObj
             },
             serviceBreakdown,
             interServiceLatencies = new
@@ -110,7 +124,8 @@ public static partial class ServersEndpoints
                 gatewayToRedisMs = gwToRedisMs,
                 gatewayToMcpMs = gwToMcpMs
             },
-            nodes
+            nodes,
+            dockerContainers
         };
     }
 
@@ -131,6 +146,16 @@ public static partial class ServersEndpoints
         SlotsTotal: ExtractInt(root, "slotsTotal", "engine", "relicEngine"),
         TokPerSec: ExtractDouble(root, "tokPerSec", "engine", "relicEngine")
             ?? ExtractDouble(root, "tokensPerSec", "engine", "relicEngine"));
+
+    private static EngineHeartbeatMetrics MergeEngineMetrics(
+        EngineHeartbeatMetrics primary,
+        EngineHeartbeatMetrics fallback) => new(
+        ActiveModel: primary.ActiveModel ?? fallback.ActiveModel,
+        VramMb: primary.VramMb ?? fallback.VramMb,
+        QueueDepth: primary.QueueDepth ?? fallback.QueueDepth,
+        SlotsBusy: primary.SlotsBusy ?? fallback.SlotsBusy,
+        SlotsTotal: primary.SlotsTotal ?? fallback.SlotsTotal,
+        TokPerSec: primary.TokPerSec ?? fallback.TokPerSec);
 
     private static async Task<(string Status, double? LatencyMs)> CheckPostgresAsync(
         NpgsqlDataSource pgDataSource,
@@ -214,7 +239,10 @@ public static partial class ServersEndpoints
         liveMetrics.TryGetValue(n.Id, out var metricEl);
         var hasMetrics = metricEl.ValueKind == JsonValueKind.Object;
         var isRecent = n.LastSeenAt.HasValue && (now - n.LastSeenAt.Value).TotalSeconds <= 35;
-        var effectiveStatus = (hasMetrics || isRecent) ? "online" : n.Status;
+        var isRelicEngineLocal = string.Equals(n.Id, "relic_engine_local", StringComparison.OrdinalIgnoreCase);
+        var effectiveStatus = isRelicEngineLocal
+            ? (hasMetrics ? "online" : "offline")
+            : ((hasMetrics || isRecent) ? "online" : n.Status);
         if (!hasMetrics && !isRecent && effectiveStatus == "online")
             effectiveStatus = "offline";
 

@@ -1,35 +1,93 @@
-https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF
-Probar
+================================================================================
+1. MODELOS Y REPOSITORIOS POR PROBAR
+================================================================================
+- https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF (Probar)
+- Evaluar modelos gratuitos de proveedores confiables adicionales a Qwen (ej. NVIDIA y otros compatibles con .relic / GGUF), revisando utilidad real y compatibilidad de hardware.
 
-
-============================================================
-DECISIONES DE NEGOCIO PENDIENTES (ANTES DE ABRIR PAGOS REALES)
-============================================================
+================================================================================
+2. DECISIONES DE NEGOCIO Y MARCO LEGAL (ANTES DE ABRIR PAGOS REALES)
+================================================================================
 1. Unidad de cobro: definir si se cobra por tokens totales (1:1 por defecto en v1) o por prompt y completion con pesos separados.
 2. Comportamiento al agotar la cuota (100 %): bloquear hasta el reinicio mensual, ofrecer paquete extra, o sugerir pasar a Modo Local (sin servidor).
-3. Precios por plan: definir segun el costo real por token del servidor (GPU/CPU, energia, ancho de banda).
-4. Pasarela de pago y marco legal: elegir pasarela segun el mercado (ej. Wompi, MercadoPago, Stripe) y revisar facturacion y tratamiento de datos personales (en Colombia, Ley 1581 de 2012) antes de habilitar pagos en produccion.
+3. Precios por plan: definir según el costo real por token del servidor (GPU/CPU, energía, ancho de banda).
+4. Pasarela de pago y marco legal: elegir pasarela según el mercado (ej. Wompi, MercadoPago, Stripe) y revisar facturación y tratamiento de datos personales (en Colombia, Ley 1581 de 2012) antes de habilitar pagos en producción.
+5. Términos de uso y privacidad: redactar políticas acordes con las leyes vigentes del país donde se ofrece el servicio; dejar explícito que el usuario es responsable de su uso en local (incluidos modelos sin censura) y limitar el monitoreo de usuarios por privacidad y prevención de riesgos legales.
 
-IDEAS PENDIENTES DE PRODUCTO:
-- Al terminar el registro, si el usuario no ha pagado un plan, ofrecerle directamente la descarga de la version gratuita local desde la pantalla post-registro.
-- Permitir desde las opciones de administrador anadir o quitar tokens a cualquier persona o usuario de forma manual.
-- tambien el que mire no solo modelos de qwen si no tambien otros gratis de proveedores que sean confiables como nvidia y revisar que otros son de utilidad y compatibilidad 
-- La página pública (HomePageSections.tsx) debe centrarse en la descarga gratuita de escritorio, eliminando tarjetas de precios de pago (Cloud Pro $19/mo, Cloud Enterprise $79/mo) que contradicen ese mensaje.
-- en la version gratuita usas tu propio computador con sus recursos 
-- en la version pro pagas y usas recursos mios 
-- en la version enterprise pagas y usas recursos dedicados con mas seguridad y personalizacion 
-- cosas para mas adelante serian como las politicas de privacidad tambien como va a tener modelos sin censura que se use en el equipo local 
--incluso si usted tiene su propio computador y quiere ponerle una grafica mas potente y su ram y procesador son buenos no es necesario comprar el software para nada 
--incluso si tienen un plan pro que lo usen en su propio computador y que haga llamadas a nuestro servicios
--especialidades con cartuchos para mas adelante con eso cada modelo propio se le puede ir agregando conocimiento 
--ya que cada modelo se le va a agregar un cartucho propio con conocimientos especialistas la idea es que la gente lo entrene propiamente con los conocimientos que desea sin tipos de restricicones por el equipo agregando nuevos cartuchos
--y seria un plus que cada modelo tenga una especifidad por ejemplo que un modelo sea para arte otro para traduccion etc y asi poder ofrecerlos mitigando el uso de recursos ya que si se quiere algo mucho adecuado tiene que descargar la version de escritorio
--y para tener estas funciones de creacion de cartuchos y especialidades para cada modelo se necesitaria que el equipo sea potente o no dependiendo de la calidad de cada cual  
-- como queremos que la usen varias personas de distintos nichos podemos hacer que los cartuchos los cree el propio llm para que el tenga el conocimiento almacenado en local del propio usuario y pueda usarlo como quiera y como desee y ademas de que podra saber como se consituye ese cartucho 
--por que si esa persona quiere por ejemplo otro cartucho diferente podria hacerlo con otro modelo segun la especializacion y el mismo
--para crear y modificar tus propios cartuchos necesitarias el plan pro o enterprise que permitira crear cuantos deseen y con el conocimiento que deseen 
--tambien seria bueno mirar e incluso que otros publiquen sus cartuchos y los descarguen y lo usen como si fueran skills adaptados para cualquier llm adapta al .relic pero ojo que debe ser de confianza ya que son conocimientos profundos y exclusivos de cada uno
--en cuanto a la version gratuita si se puede hacer modificaciones a los cartuchos y personalizarlo a su gusto pero unicamente solo un cartucho no hay ilimitados en cuanto a personalizacion o creacion de los mismos 
--ya que si se quiere mas de una especializacion tendria que pagar por uno de los planes
--tambien seria mejor separar las funcionalidades de paga en local tanto como en la nube "pro" y "enterprise" 
--mantener unificado un estado de cuenta hago referencia en el enlazamiento de chat unicamente para el pro y enterprise que llevara un registro parcial de sus conversioanes 
+================================================================================
+3. MODELO DE PRODUCTO Y PLANES (ESCRITORIO GRATIS VS PRO VS ENTERPRISE)
+================================================================================
+- Enfoque público (`HomePageSections.tsx`): centrar la página pública en la descarga gratuita de escritorio, sin tarjetas de precios de pago que contradigan el mensaje de "descarga gratis".
+- Al terminar el registro: si el usuario no tiene plan de pago, ofrecerle directamente la descarga de la versión gratuita local desde la pantalla post-registro.
+- Versión Gratuita (Local): corre en el computador del usuario con sus propios recursos (si tiene buena GPU/RAM/CPU no necesita comprar nada); permite personalizar 1 cartucho en local (creación/personalización múltiple reservada a planes de pago).
+- Plan Pro (Nube / Híbrido): acceso a recursos del servidor y llamadas a nuestros servicios incluso desde su propio computador; creación/modificación ilimitada de cartuchos y optimización de API keys externas (BYOK).
+- Plan Enterprise: recursos dedicados, mayor seguridad, personalización avanzada y controles dedicados.
+- Separar claramente las funciones de pago en nube ("Pro" y "Enterprise") respecto a lo incluido en local.
+- Administración manual de tokens: permitir desde el panel de administrador añadir o quitar tokens a cualquier usuario de forma manual.
+
+================================================================================
+4. CARTUCHOS, ESPECIALIDADES Y MARKETPLACE DE CONOCIMIENTO
+================================================================================
+- Cartuchos especialistas por dominio (ej. arte, traducción, programación, etc.) para agregar conocimiento específico a cada modelo mitigando el consumo de recursos.
+- Generación asistida por LLM: que el propio modelo ayude a construir y estructurar el cartucho en local para que el usuario sepa cómo está compuesto y pueda crear nuevos cartuchos con distintos modelos según la especialidad.
+- Límites por plan: gratuito = 1 cartucho personalizable; Pro / Enterprise = cartuchos ilimitados (requiere potencia de equipo según la calidad buscada).
+- Publicación comunitaria (a futuro): permitir que usuarios publiquen y descarguen cartuchos tipo "skills" adaptados a `.relic`, con verificación de confianza y seguridad (son conocimientos profundos y exclusivos).
+
+================================================================================
+5. BYOK (API KEYS PROPIAS), FLUJO AGÉNTICO Y ENJAMBRES
+================================================================================
+- Permitir que los usuarios conecten sus propias API keys o modelos externos (Gemini, Qwen u otros proveedores) para usar nuestras herramientas libremente.
+- Optimización de API keys externas (Pro y Enterprise): aplicar reglas y normativas estrictas en el flujo agéntico para reducir consumo de tokens, costos y fallos; separar contabilidad/gastos de API keys externas de usuarios.
+- Estudiar y perfeccionar el flujo agéntico propio para mayor eficiencia y soporte futuro de herramientas avanzadas (investigación profunda y enjambres).
+
+================================================================================
+6. SEGURIDAD, CIFRADO Y CONTROL DE MODELOS
+================================================================================
+- Cifrado estricto de chats e información de usuarios en reposo y tránsito para proteger privacidad y evitar demandas.
+- Protección contra prompt injection y manipulación indebida de comportamiento de modelos.
+- Controles específicos para modelos sin censura en la nube ("Pro" y "Enterprise") frente al uso autónomo en local.
+
+================================================================================
+7. HARDWARE GAMA MEDIA-BAJA, UI ADMIN Y OPERACIÓN LOCAL
+================================================================================
+- Hardware y Benchmark (`detectHardwareProfile`, `POST /v1/system/benchmark`, requisitos mínimos y limitaciones en `HomePageSections.tsx`): funciones orientadas tanto al administrador web como a quienes descargan la versión local (competencia directa a Ollama con motor propio más ligero).
+- UI Admin de modelos: clasificación de modelos recomendados por el administrador mostrando el logo/proveedor respectivo de cada modelo.
+- Organización de carpetas en local: definir con claridad qué datos/archivos permanecen estrictamente en local y qué sincroniza con servidor.
+- Perfiles y TUI local: diseñar perfiles de uso y una TUI más atractiva para instalar, configurar y hacer pruebas rápidas en local.
+- Evaluar opciones adicionales de bases de datos según escalado futuro.
+- Norma operativa Docker: evitar reconstruir `relic_ai` innecesariamente si no hubo cambios en código C (`RELIC-project`), por su tiempo de compilación y peso de contexto.
+
+================================================================================
+8. PRUEBAS DE RENDIMIENTO EN LOCAL PENDIENTES (GAMA MEDIA-BAJA)
+================================================================================
+- Benchmark de `tokens/s` y TTFT en equipos con 4 GB / 8 GB RAM (CPU sin AVX2 vs AVX2) usando modelos cuantizados pequeños (`q4_0_4x4`, `Q4_K_M`, 0.5B / 1B / 1.5B).
+- Medición de consumo real de RAM + KV cache según longitud de contexto (`2048` / `4096` tokens) y validación del umbral de compactación `70-80%`.
+- Pruebas de límites locales para `create_document` (tiempo máximo de renderizado `docx` / `xlsx` / `pdf`, límite de disco temporal y limpieza por TTL).
+- Pruebas de carga y memoria de multiagente secuencial en máquinas modestas (confirmar límite seguro de subagentes encadenados sin entrar en swap).
+- Validación de requisitos mínimos reales en hardware débil antes de publicar promesas de compatibilidad ("funciona en cualquier PC").
+
+================================================================================
+9. EXPERIMENTAL E INVESTIGACIÓN FUTURA
+================================================================================
+- Revisar el repositorio `free-llm-api-resources` para integraciones/referencias gratuitas.
+- Conexiones MCP más avanzadas (servidores externos y composición).
+- Revisar e integrar la arquitectura/herramienta vista en YouTube (pendiente anotar nombre exacto).
+- Investigar técnicas de gestión de contexto y anti-saturación de sesiones (estilo Claude).
+
+
+10. metricas y rendimientos
+-mostrar a los usuarios una nocion de lo que podria consumir en su dispositivo de computador incluso metricas de equipos de baja, media baja , media , media alta, alta, y nivel servidor pero la de servidor sera mas adelante
+-documentos información mas detallada en la pagina del frontend faltan mas cosas 
+-cambiar la pagina estilo marketing o de venta o de sas y modificar el frontend para que se adapte al mismo 
+
+11 que falta por aprender
+-computuacion cuantica mas avanzada 
+-comportamientos y variaaciones de estudio de conocmientos de jev , kimi y gpt 
+-trabajar con servidores en produccion sin comter destrososo 
+12 implementaciones empresariales 
+-tipo jarvis y demas 
+13 capaz de ataque 
+cerrar capaz de ataque 
+
+14 dividir los recomendados globales como locales 
+15 uso de almacenamiento mas detallado 
+16 que archivos se van a subir y como las va a analizar el llm

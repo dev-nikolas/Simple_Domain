@@ -1,0 +1,155 @@
+import React, { useState } from 'react';
+import { Cpu, Edit3, Shield, Trash2 } from 'lucide-react';
+import { SkillItem } from '../../services/skillsApi';
+
+interface SkillCardProps {
+  skill: SkillItem;
+  availableModels: string[];
+  busy: boolean;
+  onToggleEnabled: (skill: SkillItem) => void;
+  onUpdateModels: (skill: SkillItem, allowedModels: string[]) => void;
+  onEdit?: (skill: SkillItem) => void;
+  onDelete?: (skill: SkillItem) => void;
+}
+
+export const SkillCard: React.FC<SkillCardProps> = ({
+  skill,
+  availableModels,
+  busy,
+  onToggleEnabled,
+  onUpdateModels,
+  onEdit,
+  onDelete,
+}) => {
+  const [editingModels, setEditingModels] = useState(false);
+  const isWildcard = skill.allowedModels.includes('*') || skill.allowedModels.length === 0;
+
+  const toggleModel = (modelId: string) => {
+    const current = isWildcard ? [] : skill.allowedModels;
+    const next = current.includes(modelId)
+      ? current.filter((m) => m !== modelId)
+      : [...current, modelId];
+    onUpdateModels(skill, next.length > 0 ? next : ['*']);
+  };
+
+  return (
+    <div className="p-4 rounded-xl border border-[#1f2334] bg-[#0a0c14] space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-semibold text-white">{skill.name}</h3>
+            <span className="text-[11px] font-mono text-gray-500">{skill.slug}</span>
+            {skill.isDefault ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-950/50 text-sky-300 border border-sky-500/40">
+                <Shield className="w-2.5 h-2.5" />
+                Por defecto
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-950/50 text-purple-300 border border-purple-500/40">
+                Personalizada
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-gray-400 leading-relaxed">
+            {skill.description || 'Sin descripción.'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!skill.isDefault && onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(skill)}
+              title="Editar skill"
+              className="p-1.5 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#232736] text-gray-300 hover:text-white cursor-pointer"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {!skill.isDefault && onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(skill)}
+              disabled={busy}
+              title="Eliminar skill"
+              className="p-1.5 rounded-lg bg-[#121521] hover:bg-red-950/60 border border-[#232736] hover:border-red-500/50 text-gray-400 hover:text-red-300 cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={skill.enabled}
+            disabled={busy}
+            onClick={() => onToggleEnabled(skill)}
+            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+              skill.enabled ? 'bg-emerald-500' : 'bg-white/15'
+            }`}
+            title={skill.enabled ? 'Desactivar skill' : 'Activar skill'}
+          >
+            <span
+              className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                skill.enabled ? 'translate-x-4.5' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      <div className="pt-2 border-t border-[#181b28] flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+            <Cpu className="w-3.5 h-3.5 text-cyber-red" />
+            <span>Modelos:</span>
+            <span className="font-mono text-gray-200">
+              {isWildcard ? 'Todos los disponibles (*)' : skill.allowedModels.join(', ')}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditingModels((v) => !v)}
+            className="text-[11px] text-cyber-red hover:underline cursor-pointer"
+          >
+            {editingModels ? 'Listo' : 'Elegir modelos'}
+          </button>
+        </div>
+
+        {editingModels && (
+          <div className="flex flex-wrap gap-1.5 p-2.5 rounded-lg bg-[#06070c] border border-[#1d2130]">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onUpdateModels(skill, ['*'])}
+              className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                isWildcard
+                  ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
+                  : 'bg-[#0b0d14] border-[#232736] text-gray-400 hover:text-white'
+              }`}
+            >
+              * (Todos)
+            </button>
+            {availableModels.map((modelId) => {
+              const active = !isWildcard && skill.allowedModels.includes(modelId);
+              return (
+                <button
+                  key={modelId}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => toggleModel(modelId)}
+                  className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                    active
+                      ? 'bg-cyber-red/20 border-cyber-red text-white'
+                      : 'bg-[#0b0d14] border-[#232736] text-gray-400 hover:text-white'
+                  }`}
+                >
+                  {modelId}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

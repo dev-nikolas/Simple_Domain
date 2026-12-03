@@ -15,8 +15,8 @@ export interface SidebarProps {
   onNewConversation?: () => void;
   onOpenModels?: () => void;
   installedModelsCount?: number;
-  onOpenAbilities?: () => void;
-  onOpenMemory?: () => void;
+  onOpenConnectors?: () => void;
+  onOpenSkills?: () => void;
   onOpenPlans?: () => void;
   onOpenVersions?: () => void;
   onOpenAdmin?: () => void;

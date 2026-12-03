@@ -18,8 +18,8 @@ export interface SettingsPopoverProps {
   onOpenModels?: () => void;
   onOpenAnalytics?: () => void;
   onOpenAdmin?: () => void;
-  onOpenAbilities?: () => void;
-  onOpenMemory?: () => void;
+  onOpenConnectors?: () => void;
+  onOpenSkills?: () => void;
   onOpenPlans?: () => void;
   onOpenVersions?: () => void;
   onLogout?: () => void;
@@ -38,8 +38,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   onOpenModels,
   onOpenAnalytics,
   onOpenAdmin,
-  onOpenAbilities,
-  onOpenMemory,
+  onOpenConnectors,
+  onOpenSkills,
   onOpenPlans,
   onOpenVersions,
   onLogout,
@@ -118,8 +118,8 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         onTokenUsageClick={handleTokenUsageClick}
         onClose={onClose}
         onOpenAdmin={onOpenAdmin}
-        onOpenAbilities={onOpenAbilities}
-        onOpenMemory={onOpenMemory}
+        onOpenConnectors={onOpenConnectors}
+        onOpenSkills={onOpenSkills}
         onOpenPlans={onOpenPlans}
         onOpenVersions={onOpenVersions}
         onLogout={onLogout}

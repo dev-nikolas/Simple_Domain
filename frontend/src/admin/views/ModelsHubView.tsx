@@ -12,7 +12,7 @@ import {
   RecommendedModelItem,
   StagingModelItem,
 } from '../../types/models';
-import { UserRole } from '../../services/controlPlaneService';
+import { ModelsPolicy, UserRole } from '../../services/controlPlaneService';
 import {
   ModelsHubHeader,
   ModelsHubTabBar,
@@ -54,9 +54,13 @@ interface ModelsHubViewProps {
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
   onDismissJob?: () => void;
-  enabledModels?: string[];
+  modelsPolicy?: ModelsPolicy | null;
   onTogglePublishModel?: (modelId: string) => void;
+  onToggleRecommendModel?: (modelId: string) => void;
+  onToggleUserRecommendModel?: (userId: string, modelId: string, enabled: boolean) => void;
   togglingPublishModelId?: string | null;
+  togglingRecommendModelId?: string | null;
+  togglingUserModelKey?: string | null;
 }
 
 export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
@@ -85,9 +89,13 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   onDeleteInstalledModel,
   onDeleteStaging,
   onCancelJob,
-  enabledModels = [],
+  modelsPolicy = null,
   onTogglePublishModel,
+  onToggleRecommendModel,
+  onToggleUserRecommendModel,
   togglingPublishModelId = null,
+  togglingRecommendModelId = null,
+  togglingUserModelKey = null,
 }) => {
   const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
   const [autoOpenGlobalConfig, setAutoOpenGlobalConfig] = useState<boolean>(() => {
@@ -171,9 +179,13 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           onDeleteStaging={onDeleteStaging}
           onCancelJob={onCancelJob}
           autoOpenGlobalConfig={autoOpenGlobalConfig}
-          enabledModels={enabledModels}
+          modelsPolicy={modelsPolicy}
           onTogglePublishModel={onTogglePublishModel}
+          onToggleRecommendModel={onToggleRecommendModel}
+          onToggleUserRecommendModel={onToggleUserRecommendModel}
           togglingPublishModelId={togglingPublishModelId}
+          togglingRecommendModelId={togglingRecommendModelId}
+          togglingUserModelKey={togglingUserModelKey}
         />
       </div>
     </main>

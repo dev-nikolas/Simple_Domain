@@ -8,7 +8,7 @@ const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
 const RELIC_AGENT_SYSTEM_PROMPT =
   'Eres RELIC, un motor neuro-simbólico local. Responde en el idioma del usuario de forma clara, precisa y técnica.';
 
-export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools }) {
+export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user' }) {
   const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
     ? payload.messages
     : [{ role: 'user', content: prompt }];
@@ -34,7 +34,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     ? modelSettings.allowedPaths.map(String).filter(Boolean)
     : [];
   const activeWorkspaceRoot = allowedPaths[0] || process.cwd();
-  const enabledTools = getEnabledChatTools(allTools);
+  const enabledTools = getEnabledChatTools(allTools, { userRole });
   const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
   const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
   const toolsBlock = toolsSysPrompt
@@ -42,11 +42,15 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     : '';
   if (toolsBlock) defaultSys += toolsBlock;
 
+  const skillsBlock = modelSettings.skillsPrompt ? String(modelSettings.skillsPrompt).trim() : '';
+  const skillsSuffix = skillsBlock ? `\n\n${skillsBlock}` : '';
+  if (skillsSuffix) defaultSys += skillsSuffix;
+
   const firstSystemIdx = hasSystem
     ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
     : -1;
   const finalMessages = hasSystem
-    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: `${m.content}${memCtx}${toolsBlock}` } : m))
+    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: `${m.content}${memCtx}${toolsBlock}${skillsSuffix}` } : m))
     : [{ role: 'system', content: defaultSys }, ...rawMessages];
 
   const requestPayload = {
@@ -130,12 +134,17 @@ export function extractPingFallback(prompt) {
   if (/^(¿|\?|qu[eé]\s+(es|hace|significa)|expl[ií]came|c[oó]mo\s+funciona|para\s+qu[eé]\s+sirve)/i.test(text)) {
     return null;
   }
-  if (!/\b(haz|realiza|ejecuta|corre|lanza|manda|usa|run)\b/i.test(text) || !/\bping\b/i.test(text)) {
+  const hasPingVerb = /(?:haz(?:le)?|hace[rs]?|realiza(?:r)?|ejecuta(?:r)?|corre(?:r)?|lanza(?:r)?|manda(?:r)?|usa(?:r)?|run|prueba(?:r)?|test(?:ea)?|checa(?:r)?|verifica(?:r)?)\s+(?:un\s+)?ping\b/i.test(text);
+  const hasDirectPingTarget = /\bping\s+(?:a|to|hacia)\s+[a-zA-Z0-9.-]+/i.test(text);
+  const hasLatencyOrConn = /\b(?:latencia|conectividad)\s+(?:a|hacia|con|de)\s+[a-zA-Z0-9.-]+/i.test(text);
+  const hasPingTest = /\bprueba\s+(?:de\s+)?ping\b/i.test(text);
+  if (!hasPingVerb && !hasDirectPingTarget && !hasLatencyOrConn && !hasPingTest) {
     return null;
   }
   const countMatch = text.match(/\b(\d{1,2})\s*(?:veces|paquetes|pings)\b/i);
   const count = countMatch ? Math.max(1, Math.min(5, Number(countMatch[1]))) : 3;
-  const hostMatch = text.match(/\ba\s+([a-zA-Z0-9.-]+)/i);
+  const hostMatch = text.match(/(?:ping|latencia|conectividad)\s+(?:a|to|hacia|con|de)\s+([a-zA-Z0-9.-]+)/i)
+    || text.match(/\ba\s+([a-zA-Z0-9.-]+)/i);
   let host = hostMatch ? hostMatch[1].replace(/[.,;?!]+$/, '') : 'google.com';
   if (!host.includes('.') && host.toLowerCase() !== 'localhost') host = `${host}.com`;
   return { host, count };

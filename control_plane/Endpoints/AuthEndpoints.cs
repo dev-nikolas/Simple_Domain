@@ -20,6 +20,25 @@ public static class AuthEndpoints
                 : ToResult(res);
         });
 
+        app.MapPost("/api/auth/verify-email", async (HttpContext ctx, AuthService auth) =>
+        {
+            string? token = null;
+            if (ctx.Request.HasJsonContentType())
+            {
+                try
+                {
+                    var body = await ctx.Request.ReadFromJsonAsync<VerifyEmailRequest>();
+                    token = body?.Token ?? body?.VerificationToken;
+                }
+                catch (JsonException)
+                {
+                    return Results.BadRequest(new { error = "Invalid payload." });
+                }
+            }
+            token ??= ctx.Request.Query["token"].FirstOrDefault();
+            return ToResult(auth.VerifyEmail(token, GetClientIp(ctx)));
+        });
+
         app.MapPost("/api/auth/login", async (HttpContext ctx, AuthService auth) =>
         {
             var body = await ctx.Request.ReadFromJsonAsync<LoginRequest>();

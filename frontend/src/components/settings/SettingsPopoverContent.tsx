@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { Activity, Brain, Code2, CreditCard, LogOut, Moon, Package, ShieldCheck, UserCheck, UserX } from 'lucide-react';
+import { Activity, BookOpen, Code2, CreditCard, LogOut, Moon, Package, Plug, ShieldCheck, UserCheck, UserX } from 'lucide-react';
 
 interface SettingsPopoverContentProps {
   userName?: string;
@@ -16,8 +16,8 @@ interface SettingsPopoverContentProps {
   onTokenUsageClick: () => void;
   onClose: () => void;
   onOpenAdmin?: () => void;
-  onOpenAbilities?: () => void;
-  onOpenMemory?: () => void;
+  onOpenConnectors?: () => void;
+  onOpenSkills?: () => void;
   onOpenPlans?: () => void;
   onOpenVersions?: () => void;
   onLogout?: () => void;
@@ -27,8 +27,8 @@ const itemBtnCls = 'w-full flex items-center gap-2 px-2.5 py-1.5 bg-[#050508] ho
 
 export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
   userName, userEmail, roleLabel, isAdmin, effectiveActive, devMode,
-  onToggleDevMode, onTokenUsageClick, onClose, onOpenAdmin, onOpenAbilities,
-  onOpenMemory, onOpenPlans, onOpenVersions, onLogout,
+  onToggleDevMode, onTokenUsageClick, onClose, onOpenAdmin, onOpenConnectors,
+  onOpenSkills, onOpenPlans, onOpenVersions, onLogout,
 }) => (
   <>
     <div className="px-2.5 py-2 mb-2 bg-[#050508] border border-[#232736] cut-corner-xs">
@@ -89,9 +89,9 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
           </span>
         </button>
 
-        {onOpenAbilities && (
-          <button type="button" onClick={() => { onOpenAbilities(); onClose(); }} className={itemBtnCls}>
-            <Package className="w-3.5 h-3.5 text-cyber-red" /><span>Cartuchos / Habilidades</span>
+        {onOpenConnectors && (
+          <button type="button" onClick={() => { onOpenConnectors(); onClose(); }} className={itemBtnCls}>
+            <Plug className="w-3.5 h-3.5 text-cyber-red" /><span>Conectores</span>
           </button>
         )}
       </div>
@@ -102,9 +102,9 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
     <div className="px-1 py-1">
       <div className="text-[10px] font-tech uppercase tracking-widest text-cyber-red mb-1.5 px-1">/// SESIÓN & SISTEMA</div>
       <div className="flex flex-col gap-1.5">
-        {onOpenMemory && (
-          <button type="button" onClick={() => { onOpenMemory(); onClose(); }} className={itemBtnCls}>
-            <Brain className="w-3.5 h-3.5 text-cyber-red" /><span>Memoria Episódica</span>
+        {onOpenSkills && (
+          <button type="button" onClick={() => { onOpenSkills(); onClose(); }} className={itemBtnCls}>
+            <BookOpen className="w-3.5 h-3.5 text-cyber-red" /><span>Skills</span>
           </button>
         )}
         {!isAdmin && onOpenPlans && (

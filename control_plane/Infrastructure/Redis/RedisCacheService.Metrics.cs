@@ -44,7 +44,15 @@ public sealed partial class RedisCacheService
 
     public async Task<(string? UsedMemoryHuman, long? DbSize)> GetMemoryAndDbSizeAsync()
     {
-        if (_mux is not { IsConnected: true }) return (null, null);
+        var info = await GetTelemetryInfoAsync();
+        return (info.UsedMemoryHuman, info.KeysCount);
+    }
+
+    public async Task<RedisTelemetryInfo> GetTelemetryInfoAsync()
+    {
+        if (_mux is not { IsConnected: true })
+            return new RedisTelemetryInfo(null, 0, 0, 0);
+
         try
         {
             foreach (var endpoint in _mux.GetEndPoints())
@@ -53,28 +61,54 @@ public sealed partial class RedisCacheService
                 if (!server.IsConnected) continue;
 
                 string? usedMemoryHuman = null;
-                var info = await server.InfoAsync("memory");
-                foreach (var group in info)
+                long usedMemoryBytes = 0;
+                var memInfo = await server.InfoAsync("memory");
+                foreach (var group in memInfo)
                 {
                     foreach (var pair in group)
                     {
-                        if (string.Equals(pair.Key, "used_memory_human", StringComparison.OrdinalIgnoreCase))
-                        {
+                        if (string.Equals(pair.Key, "used_memory", StringComparison.OrdinalIgnoreCase))
+                            long.TryParse(pair.Value, out usedMemoryBytes);
+                        else if (string.Equals(pair.Key, "used_memory_human", StringComparison.OrdinalIgnoreCase))
                             usedMemoryHuman = pair.Value;
-                            break;
-                        }
                     }
-                    if (usedMemoryHuman is not null) break;
                 }
 
+                long hits = 0;
+                long misses = 0;
+                var statsInfo = await server.InfoAsync("stats");
+                foreach (var group in statsInfo)
+                {
+                    foreach (var pair in group)
+                    {
+                        if (string.Equals(pair.Key, "keyspace_hits", StringComparison.OrdinalIgnoreCase))
+                            long.TryParse(pair.Value, out hits);
+                        else if (string.Equals(pair.Key, "keyspace_misses", StringComparison.OrdinalIgnoreCase))
+                            long.TryParse(pair.Value, out misses);
+                    }
+                }
+
+                var usedMemoryMb = usedMemoryBytes > 0
+                    ? Math.Round(usedMemoryBytes / (1024.0 * 1024.0), 2)
+                    : 0;
+                var hitRate = hits + misses > 0
+                    ? Math.Round(hits * 100.0 / (hits + misses), 1)
+                    : 0;
                 var dbSize = await server.DatabaseSizeAsync();
-                return (usedMemoryHuman, dbSize);
+
+                return new RedisTelemetryInfo(usedMemoryHuman, usedMemoryMb, dbSize, hitRate);
             }
         }
         catch
         {
             // Graceful fallback when INFO/DBSIZE is unavailable
         }
-        return (null, null);
+        return new RedisTelemetryInfo(null, 0, 0, 0);
     }
 }
+
+public sealed record RedisTelemetryInfo(
+    string? UsedMemoryHuman,
+    double UsedMemoryMb,
+    long KeysCount,
+    double HitRatePercent);

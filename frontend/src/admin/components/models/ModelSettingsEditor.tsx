@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { FolderOpen, FolderPlus, Save, Trash2 } from 'lucide-react';
 import { ModelSettings } from '../../../types/models';
-import { buildApiUrl } from '../../../config/endpoints';
+import { RelicFileExplorerModal } from '../../../components/fs/RelicFileExplorerModal';
 
 interface ModelSettingsEditorProps {
   draftSettings: ModelSettings;
@@ -25,8 +25,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
   onAutoSavePaths,
 }) => {
   const [newFolderPath, setNewFolderPath] = useState('');
-  const [pickingFolder, setPickingFolder] = useState(false);
-  const [pickError, setPickError] = useState<string | null>(null);
+  const [isExplorerOpen, setIsExplorerOpen] = useState(false);
   const [pathsSavedBadge, setPathsSavedBadge] = useState(false);
   const allowedPaths = draftSettings.allowedPaths || [];
 
@@ -41,7 +40,6 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
   };
 
   const handleAddFolder = (folderToAdd?: string) => {
-    setPickError(null);
     const cleaned = (folderToAdd ?? newFolderPath).trim();
     if (!cleaned) return;
     if (!allowedPaths.includes(cleaned)) {
@@ -54,27 +52,8 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
     void commitPaths(allowedPaths.filter((p) => p !== target));
   };
 
-  const handlePickNativeFolder = async () => {
-    setPickingFolder(true);
-    setPickError(null);
-    try {
-      const res = await fetch(buildApiUrl('/v1/system/pick-folder'), { method: 'POST' });
-      if (!res.ok) {
-        setPickError(`Error ${res.status} al abrir selector (reinicia el gateway para activar /v1/system/pick-folder).`);
-        return;
-      }
-      const data = await res.json();
-      if (data?.path) {
-        handleAddFolder(data.path);
-      }
-    } catch {
-      setPickError('No se pudo conectar con el gateway para abrir el selector.');
-    } finally {
-      setPickingFolder(false);
-    }
-  };
-
   return (
+  <>
   <div className="mt-2 p-3.5 rounded-xl bg-[#0e111b] border border-[#2b3148] space-y-3 text-xs font-mono">
     <div className="space-y-1">
       <label className="block text-[11px] text-gray-400">
@@ -150,12 +129,11 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={pickingFolder}
-          onClick={handlePickNativeFolder}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 hover:bg-cyber-red/30 border border-cyber-red/60 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+          onClick={() => setIsExplorerOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 hover:bg-cyber-red/30 border border-cyber-red/60 text-white text-xs font-bold cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5 text-cyber-red" />
-          <span>{pickingFolder ? 'Abriendo selector...' : 'Seleccionar carpeta…'}</span>
+          <span>Seleccionar carpeta…</span>
         </button>
         <input
           type="text"
@@ -179,11 +157,6 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           <span>Agregar</span>
         </button>
       </div>
-      {pickError && (
-        <p role="alert" className="text-[11px] text-red-400">
-          {pickError}
-        </p>
-      )}
       {allowedPaths.length > 0 && (
         <ul className="space-y-1">
           {allowedPaths.map((folder) => (
@@ -240,5 +213,12 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
       </div>
     )}
   </div>
+  <RelicFileExplorerModal
+    isOpen={isExplorerOpen}
+    onClose={() => setIsExplorerOpen(false)}
+    onSelectPath={(selectedPath) => handleAddFolder(selectedPath)}
+    title="Seleccionar carpeta para el modelo"
+  />
+  </>
   );
 };

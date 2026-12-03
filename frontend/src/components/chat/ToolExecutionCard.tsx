@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Globe, Loader2, AlertCircle, ShieldAlert } from 'lucide-react';
+import { ChevronRight, Globe, Loader2, AlertCircle, ShieldAlert, Terminal } from 'lucide-react';
 
 interface ToolExecutionProps {
   toolName: string;
@@ -20,51 +20,20 @@ interface ToolExecutionProps {
 function formatInputCommand(toolName: string, args?: Record<string, any>): { lang: string; cmd: string } {
   if (!args || typeof args !== 'object') return { lang: 'cmd', cmd: toolName };
   if (typeof args.command === 'string') return { lang: 'bash', cmd: args.command };
-  if (toolName === 'ping' && args.host) {
-    return { lang: 'cmd', cmd: `ping ${args.count ? `-n ${args.count} ` : ''}${args.host}` };
-  }
-  if (toolName === 'port_scan' && args.host) {
-    return { lang: 'tcp', cmd: `port_scan ${args.host}${args.ports ? ` --ports ${args.ports}` : ''}` };
-  }
-  if (toolName === 'ssh' && args.host) {
-    return {
-      lang: 'ssh',
-      cmd: `ssh${args.port ? ` -p ${args.port}` : ''} ${args.user || 'user'}@${args.host} "${args.command || ''}"`,
-    };
-  }
-  if (toolName === 'ls') {
-    return { lang: 'fs', cmd: `ls ${args.path || '.'}` };
-  }
-  if (toolName === 'read_file' && args.path) {
-    return { lang: 'fs', cmd: `read_file ${args.path}` };
-  }
-  if (toolName === 'find_path') {
-    return { lang: 'fs', cmd: `find_path "${args.name || args.query || ''}"` };
-  }
-  if (toolName === 'run_code') {
-    return { lang: String(args.language || 'code'), cmd: String(args.code || '') };
-  }
-  if (toolName === 'edit_file') {
-    return { lang: 'diff', cmd: `edit_file ${args.path || ''}` };
-  }
-  if (toolName === 'write_file') {
-    return { lang: 'fs', cmd: `write_file ${args.path || ''}` };
-  }
-  if (toolName === 'create_folder') {
-    return { lang: 'fs', cmd: `mkdir ${args.path || args.name || ''}` };
-  }
-  if (toolName === 'doc_search') {
-    return { lang: 'bm25', cmd: `doc_search "${args.query || ''}" en ${args.path || ''}` };
-  }
-  if (toolName === 'doc_read_section') {
-    return { lang: 'doc', cmd: `doc_read_section ${args.path || ''} [${args.start_line ?? 1}-${args.end_line ?? ''}]` };
-  }
-  if (toolName === 'doc_stats') {
-    return { lang: 'doc', cmd: `doc_stats ${args.path || ''}` };
-  }
-  if (toolName === 'relic_web_search') {
-    return { lang: 'web', cmd: String(args.query || '') };
-  }
+  if (toolName === 'ping' && args.host) return { lang: 'cmd', cmd: `ping ${args.count ? `-n ${args.count} ` : ''}${args.host}` };
+  if (toolName === 'port_scan' && args.host) return { lang: 'tcp', cmd: `port_scan ${args.host}${args.ports ? ` --ports ${args.ports}` : ''}` };
+  if (toolName === 'ssh' && args.host) return { lang: 'ssh', cmd: `ssh${args.port ? ` -p ${args.port}` : ''} ${args.user || 'user'}@${args.host} "${args.command || ''}"` };
+  if (toolName === 'ls') return { lang: 'fs', cmd: `ls ${args.path || '.'}` };
+  if (toolName === 'read_file' && args.path) return { lang: 'fs', cmd: `read_file ${args.path}` };
+  if (toolName === 'find_path') return { lang: 'fs', cmd: `find_path "${args.name || args.query || ''}"` };
+  if (toolName === 'run_code') return { lang: String(args.language || 'code'), cmd: String(args.code || '') };
+  if (toolName === 'edit_file') return { lang: 'diff', cmd: `edit_file ${args.path || ''}` };
+  if (toolName === 'write_file') return { lang: 'fs', cmd: `write_file ${args.path || ''}` };
+  if (toolName === 'create_folder') return { lang: 'fs', cmd: `mkdir ${args.path || args.name || ''}` };
+  if (toolName === 'doc_search') return { lang: 'bm25', cmd: `doc_search "${args.query || ''}" en ${args.path || ''}` };
+  if (toolName === 'doc_read_section') return { lang: 'doc', cmd: `doc_read_section ${args.path || ''} [${args.start_line ?? 1}-${args.end_line ?? ''}]` };
+  if (toolName === 'doc_stats') return { lang: 'doc', cmd: `doc_stats ${args.path || ''}` };
+  if (toolName === 'relic_web_search') return { lang: 'web', cmd: String(args.query || '') };
   return { lang: 'json', cmd: JSON.stringify(args, null, 2) };
 }
 
@@ -75,22 +44,30 @@ function getNaturalTitle(toolName: string, status: string, args?: Record<string,
     return isRun ? `Buscando en la web${query ? ` ${query}` : ''}…` : `Ha buscado en la web${query ? ` · ${query}` : ''}`;
   }
   if (toolName === 'doc_search' || toolName === 'doc_read_section' || toolName === 'doc_stats') {
-    return isRun ? `Analizando documento…` : `Analizó documento`;
+    return isRun ? 'Analizando documento…' : 'Analizó documento';
   }
-  if (toolName === 'port_scan') {
-    return isRun ? `Escaneando puertos de ${args?.host || 'host'}…` : `Escaneó puertos de ${args?.host || 'host'}`;
-  }
-  if (toolName === 'write_file') {
-    const p = args?.path ? String(args.path) : 'archivo';
-    return isRun ? `Creando ${p}…` : `Creó archivo ${p}`;
-  }
+  if (toolName === 'port_scan') return isRun ? `Escaneando puertos de ${args?.host || 'host'}…` : `Escaneó puertos de ${args?.host || 'host'}`;
+  if (toolName === 'write_file') return isRun ? `Creando ${args?.path || 'archivo'}…` : `Creó archivo ${args?.path || 'archivo'}`;
   if (toolName === 'create_folder') {
-    const p = args?.path || args?.name ? String(args?.path || args?.name) : 'carpeta';
+    const p = String(args?.path || args?.name || 'carpeta');
     return isRun ? `Creando carpeta ${p}…` : `Creó carpeta ${p}`;
   }
   if (status === 'approval_required') return `Requiere aprobación · ${toolName}`;
   if (status === 'error') return `Falló ${toolName}`;
-  return isRun ? `Ejecutando ${toolName}…` : `Ejecutó un comando`;
+  return isRun ? `Ejecutando ${toolName}…` : 'Ejecutó un comando';
+}
+
+function getStatusBadge(status: NonNullable<ToolExecutionProps['status']>) {
+  if (status === 'preparing' || status === 'running') {
+    return { label: 'Ejecutando...', badgeClass: 'border-cyan-400/40 bg-cyan-950/40 text-cyan-400', dotClass: 'bg-cyan-400 animate-pulse' };
+  }
+  if (status === 'error') {
+    return { label: 'Error', badgeClass: 'border-red-500/40 bg-red-950/40 text-red-400', dotClass: 'bg-red-400' };
+  }
+  if (status === 'approval_required') {
+    return { label: 'Aprobación', badgeClass: 'border-amber-400/40 bg-amber-950/40 text-amber-300', dotClass: 'bg-amber-400 animate-pulse' };
+  }
+  return { label: 'Completado', badgeClass: 'border-emerald-400/40 bg-emerald-950/40 text-emerald-400', dotClass: 'bg-emerald-400' };
 }
 
 function parseWebResults(outputStr: string): Array<{ title: string; domain: string; url: string }> {
@@ -150,6 +127,7 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
 
   const { lang, cmd } = formatInputCommand(toolName, args);
   const title = getNaturalTitle(toolName, status, args);
+  const statusBadge = getStatusBadge(status);
 
   const outputStr =
     result === undefined || result === null
@@ -169,20 +147,29 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
           ? 'border border-red-500/60 bg-[#120b0e]'
           : isApproval
           ? 'border border-amber-500/50 bg-[#12100a]'
-          : 'border border-[#232736]/80 bg-[#0d0f17]'
+          : 'border border-[#232736] bg-[#0B0D14]'
       }`}
     >
-      <summary className="list-none flex items-center justify-between px-3 py-2 cursor-pointer select-none text-gray-300 hover:text-white transition-colors">
-        <div className="flex items-center gap-2 min-w-0">
+      <summary className="list-none flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none text-gray-300 hover:text-white transition-colors">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           {isPreparing || isRunning ? (
-            <Loader2 className="w-3.5 h-3.5 text-gray-400 animate-spin shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin shrink-0" />
           ) : isError ? (
             <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />
           ) : isApproval ? (
             <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
           ) : toolName === 'relic_web_search' ? (
-            <Globe className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-          ) : null}
+            <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          ) : (
+            <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          )}
+
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#0B0D14] border border-[#232736] font-mono text-[11px] shrink-0">
+            <span className="text-gray-400">Conector usado:</span>
+            <span className={isRunning || isPreparing ? 'text-cyan-400 font-semibold' : isError ? 'text-red-400 font-semibold' : 'text-emerald-400 font-semibold'}>
+              {toolName}
+            </span>
+          </span>
 
           <span className={`truncate font-medium ${isError ? 'text-red-300' : 'text-gray-200'}`}>
             {title}
@@ -192,9 +179,15 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
           />
         </div>
 
-        <span className="text-[11px] font-mono text-gray-500 shrink-0 ml-2">
-          {isRunning || isPreparing ? 'en curso' : isApproval ? `${secondsLeft}s` : `${durationMs} ms`}
-        </span>
+        <div className="flex items-center gap-2 shrink-0 ml-2">
+          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-mono text-[10px] uppercase tracking-wider ${statusBadge.badgeClass}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
+            {statusBadge.label}
+          </span>
+          <span className="text-[11px] font-mono text-gray-500">
+            {isRunning || isPreparing ? 'en curso' : isApproval ? `${secondsLeft}s` : `${durationMs} ms`}
+          </span>
+        </div>
       </summary>
 
       <div className="px-3 pb-3 pt-1 space-y-2 border-t border-[#1e2232]/80">

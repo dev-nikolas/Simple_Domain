@@ -14,7 +14,7 @@ import { SidebarProps, formatRoleLabel, getInitials } from './sidebarUtils';
 export const Sidebar: React.FC<SidebarProps> = ({
   isOpen, onOpen, onClose, conversations = [], activeConversationId = null,
   onSelectConversation, onNewConversation, onOpenModels, installedModelsCount = 0,
-  onOpenAbilities, onOpenMemory, onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers,
+  onOpenConnectors, onOpenSkills, onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers,
   onOpenAnalytics, onLogout, onDeleteConversation, onRenameConversation,
   currentUser, userName, userEmail, userRole, isAccountActive,
 }) => {
@@ -65,8 +65,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpen={onOpen}
             onNewConversation={onNewConversation}
             onOpenModels={onOpenModels}
-            onOpenAbilities={onOpenAbilities}
-            onOpenMemory={onOpenMemory}
+            onOpenConnectors={onOpenConnectors}
+            onOpenSkills={onOpenSkills}
             onOpenPlans={onOpenPlans}
             onOpenVersions={onOpenVersions}
             onOpenAdmin={onOpenAdmin}
@@ -83,8 +83,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onNewConversation={onNewConversation}
             onOpenModels={onOpenModels}
             installedModelsCount={installedModelsCount}
-            onOpenAbilities={onOpenAbilities}
-            onOpenMemory={onOpenMemory}
+            onOpenConnectors={onOpenConnectors}
+            onOpenSkills={onOpenSkills}
             onOpenPlans={onOpenPlans}
             onOpenVersions={onOpenVersions}
             onOpenAdmin={onOpenAdmin}
@@ -107,8 +107,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenModels={() => { onOpenModels?.(); onClose(); }}
             onOpenAnalytics={wrapClose(onOpenAnalytics)}
             onOpenAdmin={wrapClose(onOpenAdmin)}
-            onOpenAbilities={wrapClose(onOpenAbilities)}
-            onOpenMemory={wrapClose(onOpenMemory)}
+            onOpenConnectors={wrapClose(onOpenConnectors)}
+            onOpenSkills={wrapClose(onOpenSkills)}
             onOpenPlans={!isAdmin && !isAnalyst ? wrapClose(onOpenPlans) : undefined}
             onOpenVersions={isAdmin ? wrapClose(onOpenVersions) : undefined}
             onLogout={wrapClose(onLogout)}

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { createRouter } from '../routes/router.mjs';
 import { SessionModel } from '../models/SessionModel.mjs';
 import { MemoryModel } from '../models/MemoryModel.mjs';
+import { clearSessionAuthCache } from '../controllers/sessionController.mjs';
 
 function createMockResponse() {
   return {
@@ -68,31 +70,140 @@ test('Router - GET /health devuelve telemetría y conteos correctos', async () =
   assert.equal(data.memoriesCount, 1);
 });
 
-test('Router - CRUD de sesiones (/v1/sessions)', async () => {
-  const { router, sessionStore } = setupRouter();
-  const created = sessionStore.create({ title: 'Sesión Primaria' });
+function createJsonReq(method, url, bodyObj = null, headers = {}) {
+  const payload = bodyObj !== null ? JSON.stringify(bodyObj) : '';
+  return {
+    method,
+    url,
+    headers: { 'content-type': 'application/json', ...headers },
+    on(event, cb) {
+      if (event === 'data' && payload) cb(payload);
+      if (event === 'end') cb();
+    },
+  };
+}
 
-  // 1. GET lista
-  const reqList = { method: 'GET', url: '/v1/sessions', headers: {} };
+test('Router - CRUD de sesiones (/v1/sessions) con JWT obligatorio, cache 10s y aislamiento por propietario', async (t) => {
+  clearSessionAuthCache();
+  let authMeCalls = 0;
+  const mockControlPlane = http.createServer((req, res) => {
+    if (req.url === '/api/auth/me') {
+      authMeCalls += 1;
+      const auth = req.headers.authorization || '';
+      if (auth === 'Bearer alice-token') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'usr_alice', role: 'user', email: 'alice@test.local' } }));
+        return;
+      }
+      if (auth === 'Bearer bob-token') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'usr_bob', role: 'user', email: 'bob@test.local' } }));
+        return;
+      }
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unauthorized' }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockControlPlane.listen(0, '127.0.0.1', resolve));
+  const { port } = mockControlPlane.address();
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  const prevUnauth = process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST;
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+  delete process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST;
+
+  t.after(() => {
+    clearSessionAuthCache();
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    if (prevUnauth === undefined) delete process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST;
+    else process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST = prevUnauth;
+    mockControlPlane.close();
+  });
+
+  const { router, sessionStore } = setupRouter();
+  const created = sessionStore.create({ title: 'Sesión Primaria', ownerId: 'usr_alice' });
+
+  // 0. Sin token o con x-user-id falsificado sin Bearer => 401
+  const resNoAuth = createMockResponse();
+  await router({ method: 'GET', url: '/v1/sessions', headers: { 'x-user-id': 'usr_alice' } }, resNoAuth);
+  assert.equal(resNoAuth.statusCode, 401);
+
+  const resBadAuth = createMockResponse();
+  await router({ method: 'GET', url: '/v1/sessions', headers: { authorization: 'Bearer invalid-tok' } }, resBadAuth);
+  assert.equal(resBadAuth.statusCode, 401);
+
+  // 1. GET lista autenticado como Alice (ignora x-user-id: usr_bob)
   const resList = createMockResponse();
-  await router(reqList, resList);
+  await router({
+    method: 'GET',
+    url: '/v1/sessions',
+    headers: { authorization: 'Bearer alice-token', 'x-user-id': 'usr_bob' },
+  }, resList);
   assert.equal(resList.statusCode, 200);
   const list = JSON.parse(resList.body);
-  assert.ok(list.some(s => s.id === created.id));
+  assert.ok(list.some((s) => s.id === created.id));
 
-  // 2. GET individual
-  const reqGet = { method: 'GET', url: `/v1/sessions/${created.id}`, headers: {} };
+  // 2. GET individual como Alice + verificación de cache 10s
   const resGet = createMockResponse();
-  await router(reqGet, resGet);
+  await router({ method: 'GET', url: `/v1/sessions/${created.id}`, headers: { authorization: 'Bearer alice-token' } }, resGet);
   assert.equal(resGet.statusCode, 200);
   const session = JSON.parse(resGet.body);
   assert.equal(session.id, created.id);
+  const callsAfterAlice = authMeCalls;
 
-  // 3. GET inexistente 404
-  const req404 = { method: 'GET', url: '/v1/sessions/id_desconocido', headers: {} };
+  const resGetCached = createMockResponse();
+  await router({ method: 'GET', url: `/v1/sessions/${created.id}`, headers: { authorization: 'Bearer alice-token' } }, resGetCached);
+  assert.equal(resGetCached.statusCode, 200);
+  assert.equal(authMeCalls, callsAfterAlice);
+
+  // 3. GET inexistente => 404
   const res404 = createMockResponse();
-  await router(req404, res404);
+  await router({ method: 'GET', url: '/v1/sessions/id_desconocido', headers: { authorization: 'Bearer alice-token' } }, res404);
   assert.equal(res404.statusCode, 404);
+
+  // 4. Bob no puede leer, renombrar, agregar mensajes ni borrar sesión de Alice (404)
+  const resBobGet = createMockResponse();
+  await router({
+    method: 'GET',
+    url: `/v1/sessions/${created.id}`,
+    headers: { authorization: 'Bearer bob-token', 'x-user-id': 'usr_alice' },
+  }, resBobGet);
+  assert.equal(resBobGet.statusCode, 404);
+
+  const resBobPatch = createMockResponse();
+  await router(
+    createJsonReq('PATCH', `/v1/sessions/${created.id}`, { title: 'Hacked' }, { authorization: 'Bearer bob-token' }),
+    resBobPatch
+  );
+  assert.equal(resBobPatch.statusCode, 404);
+
+  const resBobMsg = createMockResponse();
+  await router(
+    createJsonReq('POST', `/v1/sessions/${created.id}/messages`, { role: 'user', content: 'hi' }, { authorization: 'Bearer bob-token' }),
+    resBobMsg
+  );
+  assert.equal(resBobMsg.statusCode, 404);
+
+  const resBobDel = createMockResponse();
+  await router({ method: 'DELETE', url: `/v1/sessions/${created.id}`, headers: { authorization: 'Bearer bob-token' } }, resBobDel);
+  assert.equal(resBobDel.statusCode, 404);
+
+  // 5. Alice sí puede renombrar y eliminar su sesión
+  const resAlicePatch = createMockResponse();
+  await router(
+    createJsonReq('PATCH', `/v1/sessions/${created.id}`, { title: 'Sesión Renombrada' }, { authorization: 'Bearer alice-token' }),
+    resAlicePatch
+  );
+  assert.equal(resAlicePatch.statusCode, 200);
+  assert.equal(JSON.parse(resAlicePatch.body).title, 'Sesión Renombrada');
+
+  const resAliceDel = createMockResponse();
+  await router({ method: 'DELETE', url: `/v1/sessions/${created.id}`, headers: { authorization: 'Bearer alice-token' } }, resAliceDel);
+  assert.equal(resAliceDel.statusCode, 204);
 });
 
 test('Router - ruta desconocida responde 404', async () => {

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Docker;
 using Npgsql;
 
 namespace ControlPlane.Infrastructure.Redis;
@@ -8,19 +9,27 @@ public sealed class ServerMetricsCollector : BackgroundService
 {
     private readonly RedisCacheService _redis;
     private readonly IServerNodeRepository _nodes;
+    private readonly DockerStatsService _dockerStats;
     private readonly NpgsqlDataSource? _pgDataSource;
     private readonly ILogger<ServerMetricsCollector> _logger;
 
+    private static int _activeRequests;
     private (long Idle, long Total)? _prevCpuSample;
+
+    public static void TrackRequestStart() => Interlocked.Increment(ref _activeRequests);
+    public static void TrackRequestEnd() => Interlocked.Decrement(ref _activeRequests);
+    public static int ActiveRequests => Math.Max(0, Volatile.Read(ref _activeRequests));
 
     public ServerMetricsCollector(
         RedisCacheService redis,
         IServerNodeRepository nodes,
+        DockerStatsService dockerStats,
         ILogger<ServerMetricsCollector> logger,
         NpgsqlDataSource? pgDataSource = null)
     {
         _redis = redis;
         _nodes = nodes;
+        _dockerStats = dockerStats;
         _logger = logger;
         _pgDataSource = pgDataSource;
     }
@@ -56,8 +65,10 @@ public sealed class ServerMetricsCollector : BackgroundService
         var (diskTotalGb, diskFreeGb, diskUsedPct) = ReadDiskInfo();
 
         var redisLatencyMs = await _redis.PingLatencyMsAsync();
-        var (redisUsedMemoryHuman, redisDbSize) = await _redis.GetMemoryAndDbSizeAsync();
+        var redisInfo = await _redis.GetTelemetryInfoAsync();
         var pgStats = await CollectPostgresStatsAsync(ct);
+        var dockerStats = await _dockerStats.CollectAsync(ct);
+        var rssMemoryMb = Math.Round(Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0), 1);
         var now = DateTimeOffset.UtcNow;
 
         var payload = new
@@ -65,6 +76,8 @@ public sealed class ServerMetricsCollector : BackgroundService
             nodeId = "control_plane",
             status = "online",
             cpuPercent = cpuPct,
+            rssMemoryMb,
+            activeRequests = ActiveRequests,
             memoryTotalMb = memTotalMb,
             memoryUsedMb = memUsedMb,
             memoryUsedPercent = memUsedPct,
@@ -81,7 +94,9 @@ public sealed class ServerMetricsCollector : BackgroundService
             controlPlane = new
             {
                 status = "online",
+                rssMemoryMb,
                 cpuPercent = cpuPct,
+                activeRequests = ActiveRequests,
                 memoryUsedMb = memUsedMb,
                 memoryTotalMb = memTotalMb,
                 memoryUsedPercent = memUsedPct,
@@ -94,9 +109,9 @@ public sealed class ServerMetricsCollector : BackgroundService
                 status = pgStats.Online ? "online" : (_pgDataSource is null ? "unconfigured" : "offline"),
                 latencyMs = pgStats.LatencyMs,
                 database = "relic_db",
-                databaseSizeBytes = pgStats.DatabaseSizeBytes,
-                databaseSizeMb = pgStats.DatabaseSizeMb,
+                dbSizeMb = pgStats.DatabaseSizeMb,
                 activeConnections = pgStats.ActiveConnections,
+                maxConnections = 100,
                 usersCount = pgStats.UsersCount,
                 usageEventsCount = pgStats.UsageEventsCount,
                 reason = "Primary relational store for users, subscriptions, quotas, model/cloud policies, server nodes, usage events, and audit logs."
@@ -106,13 +121,17 @@ public sealed class ServerMetricsCollector : BackgroundService
                 configured = _redis.IsConfigured,
                 status = redisLatencyMs.HasValue ? "online" : (_redis.IsConfigured ? "offline" : "unconfigured"),
                 latencyMs = redisLatencyMs,
-                usedMemoryHuman = redisUsedMemoryHuman ?? "unknown",
-                dbSize = redisDbSize ?? 0,
+                usedMemoryMb = redisInfo.UsedMemoryMb,
+                maxMemoryMb = 256,
+                keysCount = redisInfo.KeysCount,
+                hitRatePercent = redisInfo.HitRatePercent,
+                usedMemoryHuman = redisInfo.UsedMemoryHuman ?? "unknown",
                 reason = "Low-latency distributed cache for sliding-window rate limiting, live node heartbeats, and cluster telemetry."
             },
             collectedAt = now
         };
 
+        await _redis.SetJsonAsync("cluster:docker_stats", dockerStats, TimeSpan.FromSeconds(30));
         await _redis.SetJsonAsync("node:metrics:control_plane", payload, TimeSpan.FromSeconds(30));
         await _redis.SetJsonAsync("cluster:breakdown", serviceBreakdown, TimeSpan.FromSeconds(30));
         if (_nodes.GetById("control_plane") is null)
@@ -139,7 +158,6 @@ public sealed class ServerMetricsCollector : BackgroundService
     private sealed record PostgresStats(
         bool Online,
         double? LatencyMs,
-        long DatabaseSizeBytes,
         double DatabaseSizeMb,
         long ActiveConnections,
         long UsersCount,
@@ -148,16 +166,14 @@ public sealed class ServerMetricsCollector : BackgroundService
     private async Task<PostgresStats> CollectPostgresStatsAsync(CancellationToken ct)
     {
         if (_pgDataSource is null)
-            return new PostgresStats(false, null, 0, 0, 0, 0, 0);
+            return new PostgresStats(false, null, 0, 0, 0, 0);
 
         try
         {
             var sw = Stopwatch.StartNew();
             await using var conn = await _pgDataSource.OpenConnectionAsync(ct);
             await using (var pingCmd = new NpgsqlCommand("SELECT 1", conn))
-            {
                 await pingCmd.ExecuteScalarAsync(ct);
-            }
             sw.Stop();
             var latencyMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
 
@@ -175,16 +191,11 @@ public sealed class ServerMetricsCollector : BackgroundService
                 var activeConns = reader.IsDBNull(1) ? 0L : reader.GetInt64(1);
                 var usersCount = reader.IsDBNull(2) ? 0L : reader.GetInt64(2);
                 var usageCount = reader.IsDBNull(3) ? 0L : reader.GetInt64(3);
-                var dbMb = Math.Round(dbBytes / (1024.0 * 1024.0), 2);
-                return new PostgresStats(true, latencyMs, dbBytes, dbMb, activeConns, usersCount, usageCount);
+                return new PostgresStats(true, latencyMs, Math.Round(dbBytes / (1024.0 * 1024.0), 2), activeConns, usersCount, usageCount);
             }
-
-            return new PostgresStats(true, latencyMs, 0, 0, 0, 0, 0);
+            return new PostgresStats(true, latencyMs, 0, 0, 0, 0);
         }
-        catch
-        {
-            return new PostgresStats(false, null, 0, 0, 0, 0, 0);
-        }
+        catch { return new PostgresStats(false, null, 0, 0, 0, 0); }
     }
 
     private double ReadCpuUsagePercent()

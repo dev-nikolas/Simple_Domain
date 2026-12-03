@@ -3,6 +3,7 @@
 
 export {
   LOCAL_TOOLS,
+  ADMIN_ONLY_TOOLS,
   getToolCategory,
   isToolEnabled,
   setToolEnabled,
@@ -29,3 +30,8 @@ export {
   killActiveProcess,
 } from './codeTools.mjs';
 export { writeFileTool, createFolderTool } from './fileTools.mjs';
+export {
+  createDocumentInSandbox,
+  verifyAndResolveDocument,
+  cleanupExpiredDocuments,
+} from './documentSandbox.mjs';

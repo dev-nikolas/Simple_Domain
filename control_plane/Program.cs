@@ -2,6 +2,7 @@ using ControlPlane.Application;
 using ControlPlane.Domain;
 using ControlPlane.Endpoints;
 using ControlPlane.Infrastructure;
+using ControlPlane.Infrastructure.Docker;
 using ControlPlane.Infrastructure.Postgres;
 using ControlPlane.Infrastructure.Redis;
 using ControlPlane.Infrastructure.Security;
@@ -74,6 +75,8 @@ builder.Services.AddSingleton<IServerNodeRepository>(sp =>
     new PostgresServerNodeRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 builder.Services.AddSingleton<IQuotaStore>(sp =>
     new PostgresQuotaStore(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton(sp =>
+    new PostgresSkillRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<UserProfileService>();
@@ -81,9 +84,11 @@ builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
 builder.Services.AddSingleton<AnalyticsService>();
 builder.Services.AddSingleton<QuotaService>();
+builder.Services.AddSingleton<DockerStatsService>();
 builder.Services.AddHostedService(sp => new ServerMetricsCollector(
     sp.GetRequiredService<RedisCacheService>(),
     sp.GetRequiredService<IServerNodeRepository>(),
+    sp.GetRequiredService<DockerStatsService>(),
     sp.GetRequiredService<ILogger<ServerMetricsCollector>>(),
     pgDataSource));
 
@@ -113,7 +118,15 @@ app.Use(async (ctx, next) =>
         return;
     }
 
-    await next();
+    ServerMetricsCollector.TrackRequestStart();
+    try
+    {
+        await next();
+    }
+    finally
+    {
+        ServerMetricsCollector.TrackRequestEnd();
+    }
 });
 
 // Force password change gate for bootstrapped / flagged accounts
@@ -160,5 +173,6 @@ app.MapAdminEndpoints();
 app.MapUserEndpoints(billingWebhookSecret);
 app.MapAnalyticsEndpoints();
 app.MapServersEndpoints(pgDataSource, hmacSecret);
+app.MapSkillsEndpoints(hmacSecret);
 
 app.Run();

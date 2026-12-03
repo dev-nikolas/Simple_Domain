@@ -93,6 +93,7 @@ test('securityGuard - startGatewayHeartbeat envía POST /api/servers/heartbeat c
     controlPlaneUrl: 'http://127.0.0.1:4100',
     secret: 'sec-123',
     engineUrl: 'http://127.0.0.1:8080',
+    mcpClient: { isInitialized: true, tools: [{ name: 't1' }, { name: 't2' }] },
     intervalMs: 60_000,
     fetchClient: mockFetch,
   });
@@ -100,21 +101,76 @@ test('securityGuard - startGatewayHeartbeat envía POST /api/servers/heartbeat c
   await hb.sendHeartbeat();
   hb.stop();
 
-  const hbCall = calls.find((c) => c.url === 'http://127.0.0.1:4100/api/servers/heartbeat');
-  assert.ok(hbCall);
-  assert.equal(hbCall.opts.method, 'POST');
-  assert.equal(hbCall.opts.headers['x-service-token'], 'sec-123');
-  const payload = JSON.parse(hbCall.opts.body);
+  const hbCalls = calls.filter((c) => c.url === 'http://127.0.0.1:4100/api/servers/heartbeat');
+  assert.equal(hbCalls.length, 2);
+
+  const gwCall = hbCalls.find((c) => JSON.parse(c.opts.body).nodeId === 'agentic_gateway');
+  assert.ok(gwCall);
+  assert.equal(gwCall.opts.method, 'POST');
+  assert.equal(gwCall.opts.headers['x-service-token'], 'sec-123');
+  const payload = JSON.parse(gwCall.opts.body);
   assert.equal(payload.nodeId, 'agentic_gateway');
   assert.equal(payload.role, 'gateway');
   assert.equal(typeof payload.rssMb, 'number');
   assert.equal(typeof payload.heapMb, 'number');
+  assert.equal(typeof payload.cpuPercent, 'number');
+  assert.equal(payload.mcpToolsCount, 2);
   assert.equal(payload.engineOnline, true);
   assert.equal(payload.vramMb, 1536);
   assert.equal(payload.queueDepth, 1);
   assert.equal(payload.slotsBusy, 1);
   assert.equal(payload.slotsTotal, 2);
   assert.equal(payload.tokPerSec, 19.2);
+
+  const engCall = hbCalls.find((c) => JSON.parse(c.opts.body).nodeId === 'relic_engine_local');
+  assert.ok(engCall);
+  assert.equal(engCall.opts.method, 'POST');
+  assert.equal(engCall.opts.headers['x-service-token'], 'sec-123');
+  const engPayload = JSON.parse(engCall.opts.body);
+  assert.equal(engPayload.name, 'RELIC Engine Local');
+  assert.equal(engPayload.role, 'engine');
+  assert.equal(engPayload.baseUrl, 'http://127.0.0.1:8080');
+  assert.equal(engPayload.region, 'local');
+  assert.equal(engPayload.maxConcurrency, 4);
+  assert.equal(engPayload.engineOnline, true);
+  assert.equal(engPayload.activeModel, 'relic-1b');
+  assert.equal(engPayload.vramMb, 1536);
+  assert.equal(engPayload.queueDepth, 1);
+  assert.equal(engPayload.slotsBusy, 1);
+  assert.equal(engPayload.slotsTotal, 2);
+  assert.equal(engPayload.tokPerSec, 19.2);
+  assert.equal(typeof engPayload.latencyMs, 'number');
+});
+
+test('securityGuard - startGatewayHeartbeat omite relic_engine_local si el motor es inaccesible', async () => {
+  resetSecurityGuardState();
+  const calls = [];
+  const mockFetch = async (url, opts) => {
+    calls.push({ url, opts });
+    if (url === 'http://127.0.0.1:8080/health') {
+      throw new Error('ECONNREFUSED');
+    }
+    return { ok: true };
+  };
+
+  const hb = startGatewayHeartbeat({
+    controlPlaneUrl: 'http://127.0.0.1:4100',
+    secret: 'sec-123',
+    engineUrl: 'http://127.0.0.1:8080',
+    intervalMs: 60_000,
+    fetchClient: mockFetch,
+  });
+
+  await hb.sendHeartbeat();
+  hb.stop();
+
+  const hbCalls = calls.filter((c) => c.url === 'http://127.0.0.1:4100/api/servers/heartbeat');
+  assert.equal(hbCalls.length, 1);
+  const gwPayload = JSON.parse(hbCalls[0].opts.body);
+  assert.equal(gwPayload.nodeId, 'agentic_gateway');
+  assert.equal(gwPayload.engineOnline, false);
+  assert.equal(gwPayload.mcpToolsCount, 0);
+  assert.equal(typeof gwPayload.cpuPercent, 'number');
 });
 
 test('httpBodyParser - usa MAX_BODY_BYTES (1MB) por defecto y aplica timeout de lectura', async () => {

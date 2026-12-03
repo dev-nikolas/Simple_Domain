@@ -1,10 +1,12 @@
 import { cpFetch } from './controlPlaneClient';
 import {
+  AdjustUserQuotaPayload,
   ControlPlaneUser,
   HfSearchItem,
   ModelsPolicy,
   ServerNode,
   ServersOverviewResponse,
+  ToggleModelPolicyPayload,
   UserRole,
 } from './controlPlaneTypes';
 
@@ -45,6 +47,26 @@ export const controlPlaneAdminMethods = {
     await cpFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
+  async adjustUserQuota(
+    userId: string,
+    payload: AdjustUserQuotaPayload
+  ): Promise<Record<string, unknown>> {
+    const { idempotencyKey, ...body } = payload;
+    const key =
+      idempotencyKey?.trim() ||
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `quota_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+    return cpFetch<Record<string, unknown>>(
+      `/api/admin/users/${encodeURIComponent(userId)}/quota`,
+      {
+        method: 'PUT',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify(body),
+      }
+    );
+  },
+
   async getModelsPolicy(): Promise<ModelsPolicy> {
     return cpFetch<ModelsPolicy>('/api/admin/models/policy');
   },
@@ -53,6 +75,13 @@ export const controlPlaneAdminMethods = {
     return cpFetch<ModelsPolicy>('/api/admin/models/policy', {
       method: 'PUT',
       body: JSON.stringify(policy),
+    });
+  },
+
+  async toggleModelPolicy(payload: ToggleModelPolicyPayload): Promise<ModelsPolicy> {
+    return cpFetch<ModelsPolicy>('/api/admin/models/policy/toggle', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     });
   },
 

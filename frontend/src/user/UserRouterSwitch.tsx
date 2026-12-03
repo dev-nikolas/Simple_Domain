@@ -1,12 +1,12 @@
 /**
  * Simple Domain — Enrutador de Vistas para Usuario Final (/user/*)
- * Expone Chat, Modelos de IA, Habilidades, Memoria y Telemetría/Analítica (sin Admin ni Versiones).
+ * Expone Chat, Modelos de IA, Conectores, Skills y Telemetría/Analítica (sin Admin ni Versiones).
  */
 
 import React from 'react';
 import { HomeView } from '../views/HomeView';
-import { AbilitiesView } from '../views/AbilitiesView';
-import { MemoryView } from '../views/MemoryView';
+import { ConnectorsView } from '../views/ConnectorsView';
+import { SkillsView } from '../views/SkillsView';
 import { UserAnalyticsView } from './views/UserAnalyticsView';
 import { UserConfigView } from './views/UserConfigView';
 import { UserModelsView } from './views/UserModelsView';
@@ -98,12 +98,12 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
     return <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
   }
 
-  if (currentRoute === '/user/abilities') {
-    return <AbilitiesView />;
+  if (currentRoute === '/user/connectors') {
+    return <ConnectorsView userRole="user" />;
   }
 
-  if (currentRoute === '/user/memory') {
-    return <MemoryView />;
+  if (currentRoute === '/user/skills') {
+    return <SkillsView />;
   }
 
   return (

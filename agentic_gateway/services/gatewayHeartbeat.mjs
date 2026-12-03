@@ -58,6 +58,8 @@ export function createGatewayHeartbeat({
   ).replace(/\/+$/, '').split('/v1')[0];
 
   let lastControlPlaneMs = null;
+  let lastCpuUsage = process.cpuUsage();
+  let lastCpuCheckMs = Date.now();
 
   const sendHeartbeat = async () => {
     const token = String(
@@ -86,6 +88,13 @@ export function createGatewayHeartbeat({
     const mem = process.memoryUsage();
     const rssMb = Math.round(mem.rss / (1024 * 1024));
     const heapMb = Math.round(mem.heapUsed / (1024 * 1024));
+    const nowMs = Date.now();
+    const elapsedUs = Math.max(1000, (nowMs - lastCpuCheckMs) * 1000);
+    const cpuDelta = process.cpuUsage(lastCpuUsage);
+    lastCpuUsage = process.cpuUsage();
+    lastCpuCheckMs = nowMs;
+    const cpuPercent = Math.round(((cpuDelta.user + cpuDelta.system) / elapsedUs) * 1000) / 10;
+    const mcpToolsCount = mcpClient?.tools?.length ?? 0;
     const activeStreams = getActiveStreamsCount();
     const mcpStatus = mcpProbe.online ? 'online' : 'offline';
     const modelLabel = activeModel || (engineOnline ? 'loaded' : 'none');
@@ -102,6 +111,8 @@ export function createGatewayHeartbeat({
       role: 'gateway',
       rssMb,
       heapMb,
+      cpuPercent,
+      mcpToolsCount,
       activeStreams,
       engineOnline,
       mcpOnline: mcpProbe.online,
@@ -130,17 +141,43 @@ export function createGatewayHeartbeat({
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const tPost = Date.now();
-    try {
-      await fetchClient(`${cpBase}/api/servers/heartbeat`, {
+    const postHeartbeat = (payload) =>
+      fetchClient(`${cpBase}/api/servers/heartbeat`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(3000),
       });
+
+    const tPost = Date.now();
+    try {
+      await postHeartbeat(body);
       lastControlPlaneMs = Date.now() - tPost;
     } catch (err) {
       console.warn('[SecurityGuard] Heartbeat al Control Plane falló:', err?.message || err);
+    }
+
+    if (engProbe.ok) {
+      try {
+        await postHeartbeat({
+          nodeId: 'relic_engine_local',
+          name: 'RELIC Engine Local',
+          role: 'engine',
+          baseUrl: engBase,
+          region: 'local',
+          maxConcurrency: 4,
+          engineOnline: true,
+          activeModel,
+          vramMb,
+          queueDepth,
+          slotsBusy,
+          slotsTotal,
+          tokPerSec,
+          latencyMs: engProbe.latencyMs,
+        });
+      } catch (err) {
+        console.warn('[SecurityGuard] Heartbeat relic_engine_local al Control Plane falló:', err?.message || err);
+      }
     }
   };
 
