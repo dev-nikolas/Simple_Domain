@@ -17,7 +17,7 @@ export const ALLOWED_STRATEGIES = new Set(['remote-cluster', 'docker-compose']);
 
 const DEFAULT_GATEWAY_RUNTIME = {
   mode: 'local',
-  localUrl: 'http://127.0.0.1:8080',
+  localUrl: process.env.RELIC_SERVER_URL || 'http://127.0.0.1:8080',
   cloud: {
     strategy: 'remote-cluster',
     endpoint: 'http://127.0.0.1:8082',
@@ -54,7 +54,7 @@ const DEFAULT_ENGINE_RUNTIME_CONFIG = {
 const CLOUD_MAX_FAILURES = 3;
 const CLOUD_CIRCUIT_OPEN_MS = 15000;
 
-function normalizeBaseUrl(rawUrl, fallback = 'http://127.0.0.1:8080') {
+function normalizeBaseUrl(rawUrl, fallback = process.env.RELIC_SERVER_URL || 'http://127.0.0.1:8080') {
   const cleaned = String(rawUrl || fallback)
     .trim()
     .replace(/\/v1\/chat\/completions\/?$/i, '')
@@ -276,7 +276,7 @@ export class RuntimeTargetManager {
       this._rrIndex = (this._rrIndex + 1) % pool.length;
       return chosen;
     }
-    return normalizeBaseUrl(this.state.localUrl, 'http://127.0.0.1:8080');
+    return normalizeBaseUrl(this.state.localUrl, process.env.RELIC_SERVER_URL || 'http://127.0.0.1:8080');
   }
 
   getActiveChatUrl(affinityKey = null) {
@@ -284,7 +284,7 @@ export class RuntimeTargetManager {
   }
 
   getLocalEngineUrl() {
-    return normalizeBaseUrl(this.state.localUrl, 'http://127.0.0.1:8080');
+    return normalizeBaseUrl(this.state.localUrl, process.env.RELIC_SERVER_URL || 'http://127.0.0.1:8080');
   }
 
   getCloudAuthHeaders(apiKeyRef = this.state.cloud.apiKeyRef) {

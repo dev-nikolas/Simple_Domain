@@ -117,6 +117,18 @@ app.MapGet("/api/admin/users", (HttpContext ctx, AuthService auth, AdminService 
     return ToResult(admin.GetUsers(caller));
 });
 
+// POST /api/admin/users
+app.MapPost("/api/admin/users", async (HttpContext ctx, AuthService auth, AdminService admin) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+
+    var body = await ctx.Request.ReadFromJsonAsync<CreateUserRequest>();
+    if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+    return ToResult(admin.CreateUser(caller, body.Email, body.Password, body.Name, body.Role, body.Plan, GetClientIp(ctx)));
+});
+
 // PATCH /api/admin/users/{id}
 app.MapPatch("/api/admin/users/{id}", async (string id, HttpContext ctx, AuthService auth, AdminService admin) =>
 {
@@ -126,7 +138,15 @@ app.MapPatch("/api/admin/users/{id}", async (string id, HttpContext ctx, AuthSer
     var body = await ctx.Request.ReadFromJsonAsync<PatchUserRequest>();
     if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
 
-    return ToResult(admin.PatchUser(caller, id, body.ActiveAccount, body.Role, body.Plan, GetClientIp(ctx)));
+    return ToResult(admin.PatchUser(caller, id, body.ActiveAccount, body.Role, body.Plan, body.Name, body.Email, body.Password, GetClientIp(ctx)));
+});
+
+// DELETE /api/admin/users/{id}
+app.MapDelete("/api/admin/users/{id}", (string id, HttpContext ctx, AuthService auth, AdminService admin) =>
+{
+    var caller = Authenticate(ctx, auth);
+    if (caller is null) return Results.Unauthorized();
+    return ToResult(admin.DeleteUser(caller, id, GetClientIp(ctx)));
 });
 
 // GET /api/admin/models/policy
@@ -384,7 +404,8 @@ app.Run();
 
 record RegisterRequest(string Email, string Password, string? Name);
 record LoginRequest(string Email, string Password);
-record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan);
+record CreateUserRequest(string Email, string Password, string? Name, string? Role, string? Plan);
+record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan, string? Name, string? Email, string? Password);
 record UpgradePlanRequest(string? Plan, string? PlanId);
 record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec);
 record CloudPolicy(List<string> AllowedPlans, bool AllowDockerCompose, List<string> AllowedRemoteHosts);

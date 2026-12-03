@@ -134,15 +134,35 @@ export const controlPlaneService = {
     return Array.isArray(data) ? data : data.users ?? [];
   },
 
+  async createAdminUser(payload: {
+    email: string;
+    password: string;
+    name?: string;
+    role?: UserRole;
+    plan?: string;
+  }): Promise<ControlPlaneUser> {
+    const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
+      '/api/admin/users',
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return 'user' in data ? data.user : data;
+  },
+
   async updateAdminUser(
     id: string,
-    patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role'>>
+    patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role' | 'name' | 'email' | 'plan'>> & {
+      password?: string;
+    }
   ): Promise<ControlPlaneUser> {
     const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
       `/api/admin/users/${encodeURIComponent(id)}`,
       { method: 'PATCH', body: JSON.stringify(patch) }
     );
     return 'user' in data ? data.user : data;
+  },
+
+  async deleteAdminUser(id: string): Promise<void> {
+    await cpFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
 
   async getModelsPolicy(): Promise<ModelsPolicy> {
