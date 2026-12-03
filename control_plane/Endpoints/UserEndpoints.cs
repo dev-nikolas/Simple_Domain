@@ -38,17 +38,14 @@ public static class UserEndpoints
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
 
-            var existing = configs.GetByUserId(caller.Id);
-            if (existing is not null)
-                return Results.Ok(existing);
-
-            return Results.Ok(new UserConfig
+            var cfg = configs.GetByUserId(caller.Id) ?? new UserConfig
             {
                 UserId = caller.Id,
                 EnableRelicAgent = true,
                 SystemPrompt = string.Empty,
                 MaxTokens = 1024
-            });
+            };
+            return Results.Ok(ToUserConfigResponse(cfg, caller.Id));
         });
 
         app.MapPut("/api/user/config", async (HttpContext ctx, AuthService auth, IUserConfigRepository configs) =>
@@ -69,6 +66,9 @@ public static class UserEndpoints
 
             var current = configs.GetByUserId(caller.Id) ?? new UserConfig { UserId = caller.Id };
             var clampedMaxTokens = Math.Clamp(body.MaxTokens ?? current.MaxTokens, 64, 32768);
+            var allowedPaths = body.AllowedPaths is not null
+                ? SanitizeAllowedPaths(body.AllowedPaths, caller)
+                : (current.AllowedPaths ?? new List<string>());
 
             var updated = new UserConfig
             {
@@ -76,11 +76,12 @@ public static class UserEndpoints
                 EnableRelicAgent = body.EnableRelicAgent ?? current.EnableRelicAgent,
                 SystemPrompt = body.SystemPrompt ?? current.SystemPrompt,
                 MaxTokens = clampedMaxTokens,
+                AllowedPaths = allowedPaths,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
 
             configs.Upsert(updated);
-            return Results.Ok(updated);
+            return Results.Ok(ToUserConfigResponse(updated, caller.Id));
         });
 
         app.MapGet("/api/user/subscription/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>
@@ -116,10 +117,11 @@ public static class UserEndpoints
 
         app.MapGet("/api/plans", () => Results.Ok(new
         {
+            cloudBillingEnabled = Environment.GetEnvironmentVariable("ENABLE_CLOUD_BILLING") == "true",
             plans = new object[]
             {
                 new { id = "pro", name = "Pro", priceMonthly = 19, tokenLimit = 500_000, features = new[] { "500k tokens", "Priority models" } },
-                new { id = "enterprise", name = "Enterprise", priceMonthly = 79, tokenLimit = -1, features = new[] { "Unlimited tokens", "RBAC", "MCP" } }
+                new { id = "enterprise", name = "Enterprise", priceMonthly = 79, tokenLimit = 5_000_000, features = new[] { "5M tokens", "RBAC", "MCP" } }
             }
         }));
 
@@ -207,5 +209,31 @@ public static class UserEndpoints
 
             return ToResult(await profiles.DeleteMyAccountAsync(caller, body.Password, pg, redis, GetClientIp(ctx)));
         });
+    }
+
+    private static object ToUserConfigResponse(UserConfig cfg, string userId) => new
+    {
+        userId = cfg.UserId,
+        enableRelicAgent = cfg.EnableRelicAgent,
+        systemPrompt = cfg.SystemPrompt,
+        maxTokens = cfg.MaxTokens,
+        allowedPaths = cfg.AllowedPaths ?? new List<string>(),
+        sandboxRoot = $"/app/workspaces/{userId}",
+        updatedAt = cfg.UpdatedAt
+    };
+
+    private static List<string> SanitizeAllowedPaths(IEnumerable<string> rawPaths, User caller)
+    {
+        var sandboxRoot = $"/app/workspaces/{caller.Id}";
+        var isAdmin = string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase);
+
+        return rawPaths
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p.Trim())
+            .Where(p => !p.Contains("..", StringComparison.Ordinal))
+            .Where(p => isAdmin || p == sandboxRoot || p.StartsWith(sandboxRoot + "/", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .Take(20)
+            .ToList();
     }
 }

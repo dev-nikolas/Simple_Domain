@@ -4,14 +4,14 @@
 
 import React from 'react';
 import {
-  Brain,
+  BookOpen,
   Cpu,
   CreditCard,
   Package,
   PanelLeftOpen,
+  Plug,
   Plus,
   Server,
-  Sparkles,
   Users,
 } from 'lucide-react';
 
@@ -21,8 +21,8 @@ interface SidebarCollapsedRailProps {
   onOpen?: () => void;
   onNewConversation?: () => void;
   onOpenModels?: () => void;
-  onOpenAbilities?: () => void;
-  onOpenMemory?: () => void;
+  onOpenConnectors?: () => void;
+  onOpenSkills?: () => void;
   onOpenPlans?: () => void;
   onOpenVersions?: () => void;
   onOpenAdmin?: () => void;
@@ -35,8 +35,8 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
   onOpen,
   onNewConversation,
   onOpenModels,
-  onOpenAbilities,
-  onOpenMemory,
+  onOpenConnectors,
+  onOpenSkills,
   onOpenPlans,
   onOpenVersions,
   onOpenAdmin,
@@ -77,27 +77,27 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       </button>
     )}
 
-    {onOpenAbilities && (
+    {onOpenConnectors && (
       <button
         type="button"
-        onClick={() => onOpenAbilities()}
+        onClick={() => onOpenConnectors()}
         className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-        title="Habilidades / MCP"
-        aria-label="Habilidades / MCP"
+        title="Conectores"
+        aria-label="Conectores"
       >
-        <Sparkles className="h-4 w-4" />
+        <Plug className="h-4 w-4" />
       </button>
     )}
 
-    {onOpenMemory && (
+    {onOpenSkills && (
       <button
         type="button"
-        onClick={() => onOpenMemory()}
+        onClick={() => onOpenSkills()}
         className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-        title="Memoria Episódica"
-        aria-label="Memoria Episódica"
+        title="Skills"
+        aria-label="Skills"
       >
-        <Brain className="h-4 w-4" />
+        <BookOpen className="h-4 w-4" />
       </button>
     )}
 

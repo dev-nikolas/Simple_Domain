@@ -1,6 +1,8 @@
-// Simple Domain — Rutas de Chat, Sesiones, Memoria y Feedback
+// Simple Domain — Rutas de Chat, Sesiones, Memoria, Feedback y Documentos
 
-import { sendError, sendJson } from '../views/jsonView.mjs';
+import fs from 'node:fs/promises';
+import { sendError, sendJson, setCorsHeaders } from '../views/jsonView.mjs';
+import { verifyAndResolveDocument } from '../tools/index.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import {
   handleListSessions,
@@ -50,7 +52,7 @@ export async function handleChatRoutes({
   if (sessionMatch) {
     const sessionId = sessionMatch[1];
     if (req.method === 'GET') {
-      await handleGetSession(sessionStore, sessionId, parsedUrl, res);
+      await handleGetSession(sessionStore, sessionId, parsedUrl, res, req);
       return true;
     }
     if (req.method === 'PATCH') {
@@ -58,7 +60,7 @@ export async function handleChatRoutes({
       return true;
     }
     if (req.method === 'DELETE') {
-      await handleDeleteSession(sessionStore, slotPersistence, sessionId, res);
+      await handleDeleteSession(sessionStore, slotPersistence, sessionId, res, req);
       return true;
     }
   }
@@ -127,6 +129,29 @@ export async function handleChatRoutes({
       });
     } finally {
       await releaseStreamSlot(streamUserKey);
+    }
+    return true;
+  }
+
+  // Descarga segura de documentos firmados con TTL
+  const docDownloadMatch = pathname.match(/^\/v1\/documents\/download\/([^/]+)$/);
+  if (docDownloadMatch && req.method === 'GET') {
+    const docId = decodeURIComponent(docDownloadMatch[1]);
+    const exp = parsedUrl?.searchParams?.get('exp');
+    const sig = parsedUrl?.searchParams?.get('sig');
+    try {
+      const { filePath, filename, mimeType } = await verifyAndResolveDocument(docId, exp, sig);
+      const buffer = await fs.readFile(filePath);
+      setCorsHeaders(res, req);
+      res.writeHead(200, {
+        'Content-Type': mimeType,
+        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Content-Length': String(buffer.length),
+        'Cache-Control': 'no-store',
+      });
+      res.end(buffer);
+    } catch (err) {
+      sendError(res, err.httpStatus || 500, err.message || 'Error descargando documento', req);
     }
     return true;
   }

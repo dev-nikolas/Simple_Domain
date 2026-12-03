@@ -30,6 +30,7 @@ export const DEFAULT_SYSTEM_PROMPT = process.env.DEFAULT_SYSTEM_PROMPT || '';
 
 export const CONTROL_PLANE_URL = process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100';
 export const CONTROL_PLANE_SERVICE_TOKEN = process.env.CONTROL_PLANE_SERVICE_TOKEN || '';
+export const ENABLE_CLOUD_BILLING = String(process.env.ENABLE_CLOUD_BILLING || 'false').toLowerCase() === 'true';
 
 export const REDIS_URL = process.env.REDIS_URL || '';
 export const DATABASE_URL = process.env.DATABASE_URL || process.env.ConnectionStrings__Postgres || '';
@@ -58,6 +59,7 @@ export const config = {
   DEFAULT_SYSTEM_PROMPT,
   CONTROL_PLANE_URL,
   CONTROL_PLANE_SERVICE_TOKEN,
+  ENABLE_CLOUD_BILLING,
   REDIS_URL,
   DATABASE_URL,
   MAX_BODY_BYTES,

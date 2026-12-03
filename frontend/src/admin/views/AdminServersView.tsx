@@ -5,6 +5,7 @@ import { ServerHealthGrid } from './sections/servers/ServerHealthGrid';
 import { InterServiceLatencyMatrix } from './sections/servers/InterServiceLatencyMatrix';
 import { ServiceConsumptionBreakdown } from './sections/servers/ServiceConsumptionBreakdown';
 import { ServerNodesTable } from './sections/servers/ServerNodesTable';
+import { DockerContainersTable } from './sections/servers/DockerContainersTable';
 import { RegisterServerModal } from './sections/servers/RegisterServerModal';
 import { formatTimestampTime } from './sections/servers/serverMetricFormatters';
 import { WsConnectionState, useServersWebSocket } from './sections/servers/useServersWebSocket';
@@ -210,6 +211,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
         <ServerHealthGrid services={overview?.services} />
         <InterServiceLatencyMatrix latencies={overview?.interServiceLatencies} />
         <ServiceConsumptionBreakdown breakdown={overview?.serviceBreakdown} services={overview?.services} />
+        <DockerContainersTable containers={overview?.dockerContainers ?? []} />
         <ServerNodesTable nodes={nodes} isLoading={isLoading} onDeleteNode={(node) => void handleDeleteNode(node)} />
       </div>
 

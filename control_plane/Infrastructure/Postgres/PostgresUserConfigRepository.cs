@@ -1,6 +1,8 @@
+using System.Text.Json;
 using ControlPlane.Domain;
 using ControlPlane.Infrastructure.Security;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace ControlPlane.Infrastructure.Postgres;
 
@@ -19,7 +21,7 @@ public sealed class PostgresUserConfigRepository : IUserConfigRepository
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT user_id, enable_relic_agent, system_prompt, max_tokens, updated_at FROM user_configs WHERE user_id = @user_id LIMIT 1",
+            "SELECT user_id, enable_relic_agent, system_prompt, max_tokens, allowed_paths, updated_at FROM user_configs WHERE user_id = @user_id LIMIT 1",
             conn);
         cmd.Parameters.AddWithValue("user_id", userId);
         using var reader = cmd.ExecuteReader();
@@ -31,7 +33,10 @@ public sealed class PostgresUserConfigRepository : IUserConfigRepository
             EnableRelicAgent = reader.GetBoolean(1),
             SystemPrompt = _encryption is not null ? _encryption.Decrypt(reader.GetString(2)) : reader.GetString(2),
             MaxTokens = reader.GetInt32(3),
-            UpdatedAt = reader.GetFieldValue<DateTimeOffset>(4)
+            AllowedPaths = reader.IsDBNull(4)
+                ? new List<string>()
+                : JsonSerializer.Deserialize<List<string>>(reader.GetString(4)) ?? new List<string>(),
+            UpdatedAt = reader.GetFieldValue<DateTimeOffset>(5)
         };
     }
 
@@ -40,12 +45,13 @@ public sealed class PostgresUserConfigRepository : IUserConfigRepository
         config.UpdatedAt = DateTimeOffset.UtcNow;
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand("""
-            INSERT INTO user_configs (user_id, enable_relic_agent, system_prompt, max_tokens, updated_at)
-            VALUES (@user_id, @enable_relic_agent, @system_prompt, @max_tokens, @updated_at)
+            INSERT INTO user_configs (user_id, enable_relic_agent, system_prompt, max_tokens, allowed_paths, updated_at)
+            VALUES (@user_id, @enable_relic_agent, @system_prompt, @max_tokens, @allowed_paths, @updated_at)
             ON CONFLICT (user_id) DO UPDATE SET
                 enable_relic_agent = EXCLUDED.enable_relic_agent,
                 system_prompt = EXCLUDED.system_prompt,
                 max_tokens = EXCLUDED.max_tokens,
+                allowed_paths = EXCLUDED.allowed_paths,
                 updated_at = EXCLUDED.updated_at;
             """, conn);
         cmd.Parameters.AddWithValue("user_id", config.UserId);
@@ -55,6 +61,7 @@ public sealed class PostgresUserConfigRepository : IUserConfigRepository
             : (config.SystemPrompt ?? string.Empty);
         cmd.Parameters.AddWithValue("system_prompt", storedPrompt);
         cmd.Parameters.AddWithValue("max_tokens", config.MaxTokens);
+        cmd.Parameters.AddWithValue("allowed_paths", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(config.AllowedPaths ?? new List<string>()));
         cmd.Parameters.AddWithValue("updated_at", config.UpdatedAt);
         cmd.ExecuteNonQuery();
         return config;

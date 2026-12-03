@@ -12,6 +12,7 @@ public interface IModelPolicyRepository
 {
     ModelsPolicy Get();
     void Save(ModelsPolicy policy);
+    ModelsPolicy TogglePolicyAtomic(string modelId, string scope, bool enabled, string? targetUserId = null);
 }
 
 public interface IUsageRepository
@@ -56,6 +57,11 @@ public interface IServerNodeRepository
     void UpdateLastSeen(string id, string status, DateTimeOffset lastSeenAt);
 }
 
+public sealed record QuotaAdjustmentResult(
+    Subscription Subscription,
+    TokenLedgerEntry LedgerEntry,
+    bool IdempotentReplay);
+
 public interface IQuotaStore
 {
     Subscription EnsureAndGet(User user, Func<Subscription> defaultFactory);
@@ -63,6 +69,15 @@ public interface IQuotaStore
     void Save(Subscription subscription);
     bool TryConsumeTokensAtomic(string userId, long delta, long limit, bool isAdmin, out Subscription updated);
     bool TryMarkWebhookProcessed(string eventId);
+    QuotaAdjustmentResult? AdjustQuotaWithLedger(
+        string targetUserId,
+        long? deltaTokens,
+        long? customQuotaLimit,
+        bool resetUsed,
+        string reason,
+        string actorId,
+        string referenceId,
+        Func<string, long> planLimitResolver);
 }
 
 public interface ICloudPolicyRepository

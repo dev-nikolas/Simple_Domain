@@ -3,6 +3,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   pingTool,
   lsTool,
@@ -17,12 +18,44 @@ import { runCodeTool, editFileTool } from './codeTools.mjs';
 import { writeFileTool, createFolderTool } from './fileTools.mjs';
 import { executeShellTool } from './shellExecutor.mjs';
 import { githubCloneRepoTool, githubDownloadFileTool } from './githubTools.mjs';
+import { createDocumentInSandbox } from './documentSandbox.mjs';
+import { ADMIN_ONLY_TOOLS } from './catalog.mjs';
+
+const SKILLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../skills/documents');
+const SKILL_FORMAT_MAP = {
+  word: 'word',
+  docx: 'word',
+  pdf: 'pdf',
+  excel: 'excel',
+  xlsx: 'excel',
+};
 
 export async function executeTool(
   name,
   args = {},
-  { mcpClient, relicMemoryStore, quarantineDir, workspaceRoot, allowedPaths, requireAllowedPaths = false, abortSignal, requestedBy } = {}
+  {
+    mcpClient,
+    relicMemoryStore,
+    quarantineDir,
+    workspaceRoot,
+    allowedPaths,
+    requireAllowedPaths = false,
+    abortSignal,
+    requestedBy,
+    userRole = 'user',
+  } = {}
 ) {
+  const isAdmin = String(userRole || 'user').toLowerCase() === 'admin';
+  if (ADMIN_ONLY_TOOLS.has(name) && !isAdmin) {
+    return {
+      content: [{ type: 'text', text: `Acceso denegado (403): la herramienta '${name}' está restringida a administradores.` }],
+      isError: true,
+      status: 'error',
+      code: 'ERR_FORBIDDEN_TOOL',
+      statusCode: 403,
+    };
+  }
+
   if (name === 'github_clone_repo') {
     const res = await githubCloneRepoTool(args);
     return { content: [{ type: 'text', text: res.output }], isError: res.status === 'error', ...res };
@@ -33,12 +66,22 @@ export async function executeTool(
     return { content: [{ type: 'text', text: res.output }], isError: res.status === 'error', ...res };
   }
 
+  if (name === 'read_document_skill') {
+    return handleReadDocumentSkill(args);
+  }
+
+  if (name === 'create_document') {
+    return handleCreateDocument(args);
+  }
+
   if (name === 'ping') {
-    const res = await pingTool(args, { abortSignal });
+    const res = await pingTool(args, { abortSignal, isAdmin });
     return {
       content: [{ type: 'text', text: res.output }],
       isError: res.status === 'error',
       status: res.status,
+      code: res.code,
+      statusCode: res.statusCode,
       output: res.output,
       truncated: res.truncated,
       ms: res.ms,
@@ -364,5 +407,49 @@ async function handleWebSearch(args) {
     return { content: [{ type: 'text', text }], isError: false, results, output: text, truncated };
   } catch (err) {
     return { content: [{ type: 'text', text: `Error en búsqueda web: ${err.message}` }], isError: true };
+  }
+}
+
+async function handleReadDocumentSkill(args) {
+  const key = String(args?.format || '').trim().toLowerCase();
+  const folder = SKILL_FORMAT_MAP[key];
+  if (!folder) {
+    return {
+      content: [{ type: 'text', text: `Formato de skill inválido '${args?.format}'. Usa: word, pdf o excel.` }],
+      isError: true,
+      status: 'error',
+    };
+  }
+  try {
+    const skillPath = path.join(SKILLS_DIR, folder, 'SKILL.md');
+    const content = await fs.readFile(skillPath, 'utf8');
+    const { text, truncated } = truncateOutput(content);
+    return { content: [{ type: 'text', text }], isError: false, status: 'done', format: folder, output: text, truncated };
+  } catch (err) {
+    return { content: [{ type: 'text', text: `Error leyendo skill '${folder}': ${err.message}` }], isError: true, status: 'error' };
+  }
+}
+
+async function handleCreateDocument(args) {
+  try {
+    let spec = args?.spec;
+    if (typeof spec === 'string') {
+      spec = JSON.parse(spec);
+    }
+    const res = await createDocumentInSandbox({ format: args?.format, spec });
+    const text = `Documento ${res.format.toUpperCase()} generado: ${res.filename} (${res.bytes} bytes)\nEnlace de descarga (TTL 15 min): ${res.downloadUrl}`;
+    return {
+      content: [{ type: 'text', text }],
+      isError: false,
+      status: 'done',
+      output: text,
+      ...res,
+    };
+  } catch (err) {
+    return {
+      content: [{ type: 'text', text: `Error creando documento: ${err.message}` }],
+      isError: true,
+      status: 'error',
+    };
   }
 }

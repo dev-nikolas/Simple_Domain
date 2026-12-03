@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { LOCAL_TOOLS } from '../tools/catalog.mjs';
+import { EventEmitter } from 'node:events';
+import { LOCAL_TOOLS, ADMIN_ONLY_TOOLS, getEnabledChatTools } from '../tools/catalog.mjs';
 import { executeTool } from '../tools/executors.mjs';
+import { validateAndGuardHost } from '../tools/networkGuard.mjs';
+import { pingTool } from '../tools/namedTools.mjs';
 import { MemoryModel } from '../models/MemoryModel.mjs';
 
 const TEST_QUARANTINE = path.join(process.cwd(), 'data', 'test_quarantine');
@@ -37,7 +40,7 @@ test('Executors - read_code_file lee archivos existentes y reporta errores', asy
 
 test('Executors - relic_fs_modify ciclo completo (create, read, list, delete)', async () => {
   await cleanup();
-  const options = { quarantineDir: TEST_QUARANTINE };
+  const options = { quarantineDir: TEST_QUARANTINE, userRole: 'admin' };
 
   // 1. Create file
   const createRes = await executeTool('relic_fs_modify', {
@@ -95,5 +98,66 @@ test('Executors - despacho de herramienta desconocida reporta error estructurado
   const result = await executeTool('herramienta_fantasma', {}, {});
   assert.equal(result.isError, true);
   assert.ok(result.content[0].text.includes('Herramienta desconocida'));
+});
+
+test('NetworkGuard - anti-SSRF bloquea 127.0.0.1, 169.254.169.254 y postgres para no-admin', async () => {
+  for (const blockedHost of ['127.0.0.1', '169.254.169.254', 'postgres']) {
+    await assert.rejects(
+      () => validateAndGuardHost(blockedHost, { isAdmin: false }),
+      (err) => err.code === 'ERR_SSRF_BLOCKED' && err.statusCode === 403
+    );
+    const res = await pingTool({ host: blockedHost }, { isAdmin: false });
+    assert.equal(res.status, 'error');
+    assert.equal(res.code, 'ERR_SSRF_BLOCKED');
+    assert.equal(res.statusCode, 403);
+  }
+});
+
+test('pingTool - usa fallback TCP cuando el binario ping emite ENOENT', async () => {
+  const fakeSpawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    queueMicrotask(() => {
+      const err = new Error('spawn ping ENOENT');
+      err.code = 'ENOENT';
+      child.emit('error', err);
+    });
+    return child;
+  };
+  const fakeConnect = () => {
+    const socket = new EventEmitter();
+    socket.setTimeout = () => {};
+    socket.destroy = () => {};
+    queueMicrotask(() => socket.emit('connect'));
+    return socket;
+  };
+
+  const res = await pingTool(
+    { host: 'example.com', count: 2 },
+    {
+      isAdmin: false,
+      spawnFn: fakeSpawn,
+      connectFn: fakeConnect,
+      lookupFn: async () => [{ address: '93.184.216.34', family: 4 }],
+    }
+  );
+  assert.equal(res.status, 'done');
+  assert.equal(res.command, 'tcp-ping example.com');
+  assert.ok(res.output.includes('TCP ping example.com:443'));
+  assert.ok(res.output.includes('2/2 paquetes exitosos'));
+});
+
+test('Catalog y Executors - ADMIN_ONLY_TOOLS excluidas para rol user', async () => {
+  const userTools = getEnabledChatTools(LOCAL_TOOLS, { userRole: 'user' }).map((t) => t.function.name);
+  for (const adminTool of ADMIN_ONLY_TOOLS) {
+    assert.equal(userTools.includes(adminTool), false, `${adminTool} no debe exponerse a user`);
+    const execRes = await executeTool(adminTool, {}, { userRole: 'user' });
+    assert.equal(execRes.isError, true);
+    assert.equal(execRes.code, 'ERR_FORBIDDEN_TOOL');
+  }
+  assert.ok(userTools.includes('ping'));
+  assert.ok(userTools.includes('read_file'));
+  assert.ok(userTools.includes('ls'));
 });
 

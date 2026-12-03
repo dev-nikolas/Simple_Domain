@@ -133,6 +133,23 @@ services:
       retries: 10
     restart: unless-stopped
 
+  docker_proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: relic_docker_proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - CONTAINERS=1
+      - INFO=1
+      - POST=0
+      - IMAGES=0
+      - NETWORKS=0
+      - VOLUMES=0
+      - EXEC=0
+      - AUTH=0
+      - SECRETS=0
+    restart: unless-stopped
+
   control_plane:
     build:
       context: ./control_plane
@@ -146,11 +163,14 @@ services:
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:-relic_pg_dev}
       - REDIS_URL=redis://:${REDIS_PASSWORD:-relic_redis_dev}@redis:6379
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
+      - DOCKER_PROXY_URL=http://docker_proxy:2375
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      docker_proxy:
+        condition: service_started
     restart: unless-stopped
 
   agentic_gateway:

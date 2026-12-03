@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { Activity, Brain, Cpu, LogOut, Sparkles, User as UserIcon } from 'lucide-react';
+import { Activity, BookOpen, Cpu, LogOut, Plug, User as UserIcon } from 'lucide-react';
 
 export interface UserSettingsPopoverProps {
   isOpen: boolean;
@@ -13,8 +13,8 @@ export interface UserSettingsPopoverProps {
   userEmail?: string;
   isCollapsedRail?: boolean;
   onOpenModels: () => void;
-  onOpenAbilities: () => void;
-  onOpenMemory: () => void;
+  onOpenConnectors: () => void;
+  onOpenSkills: () => void;
   onOpenAnalytics: () => void;
   onLogout: () => void;
 }
@@ -26,8 +26,8 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
   userEmail,
   isCollapsedRail = false,
   onOpenModels,
-  onOpenAbilities,
-  onOpenMemory,
+  onOpenConnectors,
+  onOpenSkills,
   onOpenAnalytics,
   onLogout,
 }) => {
@@ -86,19 +86,19 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => { onOpenAbilities(); onClose(); }}
+          onClick={() => { onOpenConnectors(); onClose(); }}
           className="w-full px-2.5 py-2 bg-[#080a10] hover:bg-[#131622] border border-[#1d2130] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer transition-colors"
         >
-          <Sparkles className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-          <span>Habilidades</span>
+          <Plug className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+          <span>Conectores</span>
         </button>
         <button
           type="button"
-          onClick={() => { onOpenMemory(); onClose(); }}
+          onClick={() => { onOpenSkills(); onClose(); }}
           className="w-full px-2.5 py-2 bg-[#080a10] hover:bg-[#131622] border border-[#1d2130] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer transition-colors"
         >
-          <Brain className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-          <span>Memoria</span>
+          <BookOpen className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+          <span>Skills</span>
         </button>
         <button
           type="button"

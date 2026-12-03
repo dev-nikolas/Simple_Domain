@@ -29,16 +29,7 @@ public sealed class PostgresQuotaStore : IQuotaStore
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
-        using var sel = new NpgsqlCommand(
-            "SELECT id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
-            conn, tx);
-        sel.Parameters.AddWithValue("user_id", user.Id);
-
-        Subscription? sub;
-        using (var reader = sel.ExecuteReader())
-        {
-            sub = reader.Read() ? ReadSub(reader) : null;
-        }
+        var sub = FindSubscriptionForUpdate(conn, tx, user.Id);
 
         var now = DateTimeOffset.UtcNow;
         if (sub is null)
@@ -80,16 +71,7 @@ public sealed class PostgresQuotaStore : IQuotaStore
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
-        using var sel = new NpgsqlCommand(
-            "SELECT id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
-            conn, tx);
-        sel.Parameters.AddWithValue("user_id", userId);
-
-        Subscription? sub;
-        using (var reader = sel.ExecuteReader())
-        {
-            sub = reader.Read() ? ReadSub(reader) : null;
-        }
+        var sub = FindSubscriptionForUpdate(conn, tx, userId);
 
         var now = DateTimeOffset.UtcNow;
         sub ??= new Subscription
@@ -116,6 +98,146 @@ public sealed class PostgresQuotaStore : IQuotaStore
         tx.Commit();
         updated = sub;
         return true;
+    }
+
+    private static TokenLedgerEntry ReadLedger(NpgsqlDataReader reader) => new()
+    {
+        Id = reader.GetString(0),
+        UserId = reader.GetString(1),
+        Delta = reader.GetInt64(2),
+        BalanceBefore = reader.GetInt64(3),
+        BalanceAfter = reader.GetInt64(4),
+        Reason = reader.GetString(5),
+        ActorId = reader.GetString(6),
+        ReferenceId = reader.GetString(7),
+        CreatedAt = reader.GetFieldValue<DateTimeOffset>(8)
+    };
+
+    private static TokenLedgerEntry? FindLedgerByReference(NpgsqlConnection conn, NpgsqlTransaction? tx, string referenceId)
+    {
+        using var cmd = new NpgsqlCommand(
+            "SELECT id, user_id, delta, balance_before, balance_after, reason, actor_id, reference_id, created_at FROM token_ledger WHERE reference_id = @reference_id LIMIT 1",
+            conn, tx);
+        cmd.Parameters.AddWithValue("reference_id", referenceId);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadLedger(reader) : null;
+    }
+
+    private static Subscription? FindSubscriptionForUpdate(NpgsqlConnection conn, NpgsqlTransaction tx, string userId)
+    {
+        using var cmd = new NpgsqlCommand(
+            "SELECT id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
+            conn, tx);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadSub(reader) : null;
+    }
+
+    public QuotaAdjustmentResult? AdjustQuotaWithLedger(
+        string targetUserId,
+        long? deltaTokens,
+        long? customQuotaLimit,
+        bool resetUsed,
+        string reason,
+        string actorId,
+        string referenceId,
+        Func<string, long> planLimitResolver)
+    {
+        using var conn = _dataSource.OpenConnection();
+        using var tx = conn.BeginTransaction();
+
+        string? userPlan;
+        using (var userCmd = new NpgsqlCommand("SELECT plan FROM users WHERE id = @user_id FOR UPDATE", conn, tx))
+        {
+            userCmd.Parameters.AddWithValue("user_id", targetUserId);
+            var obj = userCmd.ExecuteScalar();
+            if (obj is null || obj is DBNull)
+            {
+                tx.Rollback();
+                return null;
+            }
+            userPlan = obj.ToString();
+        }
+
+        var existingLedger = FindLedgerByReference(conn, tx, referenceId);
+        if (existingLedger is not null)
+        {
+            var existingSub = FindSubscriptionForUpdate(conn, tx, existingLedger.UserId) ?? new Subscription { UserId = existingLedger.UserId };
+            tx.Commit();
+            return new QuotaAdjustmentResult(existingSub, existingLedger, IdempotentReplay: true);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var sub = FindSubscriptionForUpdate(conn, tx, targetUserId) ?? new Subscription
+        {
+            Id = $"sub_{Guid.NewGuid():N}"[..16],
+            UserId = targetUserId,
+            PlanId = string.IsNullOrWhiteSpace(userPlan) ? "free" : userPlan.Trim().ToLowerInvariant(),
+            Status = "inactive",
+            PeriodStart = now,
+            PeriodEnd = now.AddMonths(1)
+        };
+
+        static long EffectiveLimit(Subscription s, Func<string, long> resolver) =>
+            s.CustomQuotaLimit.HasValue ? Math.Max(0, s.CustomQuotaLimit.Value) : resolver(s.PlanId);
+
+        var limitBefore = EffectiveLimit(sub, planLimitResolver);
+        var balanceBefore = Math.Max(0, limitBefore - sub.TokensUsed);
+
+        if (customQuotaLimit.HasValue)
+            sub.CustomQuotaLimit = Math.Max(0, customQuotaLimit.Value);
+
+        if (deltaTokens.HasValue)
+            sub.CustomQuotaLimit = Math.Max(0, EffectiveLimit(sub, planLimitResolver) + deltaTokens.Value);
+
+        if (resetUsed)
+            sub.TokensUsed = 0;
+
+        var limitAfter = EffectiveLimit(sub, planLimitResolver);
+        if (limitAfter > 0 && !string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase))
+            sub.Status = "active";
+
+        var balanceAfter = Math.Max(0, limitAfter - sub.TokensUsed);
+        var entry = new TokenLedgerEntry
+        {
+            Id = $"ldg_{Guid.NewGuid():N}"[..16],
+            UserId = targetUserId,
+            Delta = balanceAfter - balanceBefore,
+            BalanceBefore = balanceBefore,
+            BalanceAfter = balanceAfter,
+            Reason = reason,
+            ActorId = actorId,
+            ReferenceId = referenceId,
+            CreatedAt = now
+        };
+
+        InsertOrUpdate(conn, tx, sub);
+
+        using var ins = new NpgsqlCommand("""
+            INSERT INTO token_ledger (id, user_id, delta, balance_before, balance_after, reason, actor_id, reference_id, created_at)
+            VALUES (@id, @user_id, @delta, @balance_before, @balance_after, @reason, @actor_id, @reference_id, @created_at)
+            ON CONFLICT (reference_id) DO NOTHING;
+            """, conn, tx);
+        ins.Parameters.AddWithValue("id", entry.Id);
+        ins.Parameters.AddWithValue("user_id", entry.UserId);
+        ins.Parameters.AddWithValue("delta", entry.Delta);
+        ins.Parameters.AddWithValue("balance_before", entry.BalanceBefore);
+        ins.Parameters.AddWithValue("balance_after", entry.BalanceAfter);
+        ins.Parameters.AddWithValue("reason", entry.Reason);
+        ins.Parameters.AddWithValue("actor_id", entry.ActorId);
+        ins.Parameters.AddWithValue("reference_id", entry.ReferenceId);
+        ins.Parameters.AddWithValue("created_at", entry.CreatedAt);
+
+        if (ins.ExecuteNonQuery() == 0)
+        {
+            tx.Rollback();
+            var conflictLedger = FindLedgerByReference(conn, null, referenceId)!;
+            var conflictSub = GetByUserId(conflictLedger.UserId) ?? new Subscription { UserId = conflictLedger.UserId };
+            return new QuotaAdjustmentResult(conflictSub, conflictLedger, IdempotentReplay: true);
+        }
+
+        tx.Commit();
+        return new QuotaAdjustmentResult(sub, entry, IdempotentReplay: false);
     }
 
     public bool TryMarkWebhookProcessed(string eventId)

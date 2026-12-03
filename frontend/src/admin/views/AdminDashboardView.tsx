@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Activity, BarChart3, Cpu, Package, Server, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, Cpu, Package, Plug, Server, ShieldCheck, Users } from 'lucide-react';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
 
 interface AdminDashboardViewProps {
@@ -39,11 +39,18 @@ const ADMIN_MODULES = [
     badge: 'MOTOR IA',
   },
   {
-    route: '/admin/abilities',
-    title: 'Habilidades y Conectores',
-    description: 'Inspeccionar herramientas MCP, conectores activos y memoria episódica.',
-    icon: Sparkles,
-    badge: 'TOOLS / MCP',
+    route: '/admin/connectors',
+    title: 'Conectores',
+    description: 'Gestionar conectores MCP, documentos, red, web y herramientas activas.',
+    icon: Plug,
+    badge: 'CONECTORES',
+  },
+  {
+    route: '/admin/skills',
+    title: 'Skills',
+    description: 'Configurar skills por defecto, instrucciones personalizadas y modelos permitidos.',
+    icon: BookOpen,
+    badge: 'SKILLS',
   },
   {
     route: '/admin/servers',

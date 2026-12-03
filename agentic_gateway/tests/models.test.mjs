@@ -11,6 +11,7 @@ import { readRelicBinaryMetadata } from '../services/models/relicHeaderReader.mj
 import { browseModelsDirectory, analyzeModelTarget } from '../services/models/fileBrowser.mjs';
 import { sourceDirForModel, scanAllSourceFolders, pruneAlternateSources } from '../services/models/stagingInspector.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
+import { detectHardwareProfile } from '../services/models/hardwareProfiler.mjs';
 import { SlotModel } from '../models/SlotModel.mjs';
 import { createRouter } from '../routes/router.mjs';
 import { SessionModel } from '../models/SessionModel.mjs';
@@ -415,4 +416,127 @@ test('Layout models/<slug>/source y poda: conserva BF16, borra Q4/Q6/Q8 y .part'
   assert.equal(relicExists, null);
 
   await fsp.rm(tmp, { recursive: true, force: true });
+});
+
+test('Fase 7 - detectHardwareProfile() incluye recommendedTier/limitations y POST /v1/system/benchmark devuelve métricas válidas', async () => {
+  const lowHw = detectHardwareProfile({
+    cpuModel: 'Intel(R) Core(TM) i3-10100 CPU',
+    logicalCores: 4,
+    totalMemBytes: 4 * 1024 ** 3,
+    freeMemBytes: 1.5 * 1024 ** 3,
+    avx2: true,
+  });
+  assert.equal(lowHw.recommendedTier, 'low_4gb');
+  assert.equal(lowHw.recommendedQuant, 'q4_0_4x4');
+  assert.equal(lowHw.recommendedModelSlug, 'qwen2.5-coder-0.5b-instruct');
+  assert.ok(Array.isArray(lowHw.limitations) && lowHw.limitations.length >= 1);
+  assert.ok(lowHw.limitations.some((l) => /secuencial/i.test(l) && /documentos/i.test(l)));
+
+  const midHw = detectHardwareProfile({
+    cpuModel: 'AMD Ryzen 5 5600',
+    logicalCores: 8,
+    totalMemBytes: 8 * 1024 ** 3,
+    freeMemBytes: 5 * 1024 ** 3,
+    avx2: true,
+  });
+  assert.equal(midHw.recommendedTier, 'mid_8gb');
+  assert.equal(midHw.recommendedQuant, 'q4_0_4x4');
+  assert.deepEqual(midHw.limitations, []);
+
+  const highHw = detectHardwareProfile({
+    cpuModel: 'AMD Ryzen 7 7840HS',
+    logicalCores: 16,
+    totalMemBytes: 16 * 1024 ** 3,
+    freeMemBytes: 11 * 1024 ** 3,
+    avx2: true,
+  });
+  assert.equal(highHw.recommendedTier, 'high_16gb_plus');
+  assert.equal(highHw.recommendedModelSlug, 'qwen2.5-coder-3b-instruct');
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-bench-'));
+  const mockEngine = http.createServer((req, res) => {
+    if (req.url === '/v1/chat/completions' && req.method === 'POST') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          choices: [{ message: { content: 'OK benchmark listo.' } }],
+          usage: { completion_tokens: 12 },
+          timings: { prompt_ms: 42, predicted_n: 12, predicted_per_second: 19.5 },
+        })
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => mockEngine.listen(0, '127.0.0.1', r));
+  const engPort = mockEngine.address().port;
+
+  try {
+    const sessionStore = new SessionModel(path.join(tmpDir, 'sessions.json'), '');
+    const memoryStore = new MemoryModel(path.join(tmpDir, 'mem.json'));
+    await sessionStore.init();
+    await memoryStore.init();
+
+    const onlineSvc = new ModelsService({
+      relicProjectRoot: tmpDir,
+      modelsDir: path.join(tmpDir, 'models'),
+      relicEngineBaseUrl: `http://127.0.0.1:${engPort}`,
+    });
+    const routerOnline = createRouter({
+      sessionStore,
+      relicMemoryStore: memoryStore,
+      modelsService: onlineSvc,
+      mcpClient: null,
+      allTools: [],
+      executeTool: async () => ({}),
+      quarantineDir: tmpDir,
+      defaultSystemPrompt: '',
+      relicEngineUrl: `http://127.0.0.1:${engPort}/v1/chat/completions`,
+    });
+    const srvOnline = http.createServer(routerOnline);
+    await new Promise((r) => srvOnline.listen(0, '127.0.0.1', r));
+    const portOnline = srvOnline.address().port;
+
+    const resOnline = await fetch(`http://127.0.0.1:${portOnline}/v1/system/benchmark`, { method: 'POST' });
+    assert.equal(resOnline.status, 200);
+    const bodyOnline = await resOnline.json();
+    assert.equal(bodyOnline.measured, true);
+    assert.equal(bodyOnline.tokPerSec, 19.5);
+    assert.equal(bodyOnline.ttftMs, 42);
+    assert.ok(['low_4gb', 'mid_8gb', 'high_16gb_plus'].includes(bodyOnline.recommendedTier));
+    srvOnline.close();
+
+    // Offline fallback check
+    const offlineSvc = new ModelsService({
+      relicProjectRoot: tmpDir,
+      modelsDir: path.join(tmpDir, 'models'),
+      relicEngineBaseUrl: 'http://127.0.0.1:59991',
+    });
+    const routerOffline = createRouter({
+      sessionStore,
+      relicMemoryStore: memoryStore,
+      modelsService: offlineSvc,
+      mcpClient: null,
+      allTools: [],
+      executeTool: async () => ({}),
+      quarantineDir: tmpDir,
+      defaultSystemPrompt: '',
+      relicEngineUrl: 'http://127.0.0.1:59991/v1/chat/completions',
+    });
+    const srvOffline = http.createServer(routerOffline);
+    await new Promise((r) => srvOffline.listen(0, '127.0.0.1', r));
+    const portOffline = srvOffline.address().port;
+
+    const resOffline = await fetch(`http://127.0.0.1:${portOffline}/v1/system/benchmark`, { method: 'POST' });
+    assert.equal(resOffline.status, 200);
+    const bodyOffline = await resOffline.json();
+    assert.equal(bodyOffline.measured, false);
+    assert.ok(bodyOffline.tokPerSec > 0);
+    assert.ok(bodyOffline.ttftMs > 0);
+    srvOffline.close();
+  } finally {
+    mockEngine.close();
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
 });

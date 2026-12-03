@@ -6,16 +6,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
-  Brain,
+  BookOpen,
   ChevronUp,
   Clock,
   Cpu,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   Plus,
   Settings,
-  Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
@@ -34,8 +34,8 @@ interface UserSidebarProps {
   onDeleteConversation: (id: string, title: string) => void;
   onOpenModels: () => void;
   installedModelsCount: number;
-  onOpenAbilities: () => void;
-  onOpenMemory: () => void;
+  onOpenConnectors: () => void;
+  onOpenSkills: () => void;
   onOpenAnalytics: () => void;
   onOpenConfig: () => void;
   onOpenProfile: () => void;
@@ -55,8 +55,8 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
   onDeleteConversation,
   onOpenModels,
   installedModelsCount,
-  onOpenAbilities,
-  onOpenMemory,
+  onOpenConnectors,
+  onOpenSkills,
   onOpenAnalytics,
   onOpenConfig,
   onOpenProfile,
@@ -101,11 +101,11 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             <button type="button" onClick={onOpenModels} title="Modelos de IA" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
               <Cpu className="w-4 h-4" />
             </button>
-            <button type="button" onClick={onOpenAbilities} title="Habilidades / MCP" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
-              <Sparkles className="w-4 h-4" />
+            <button type="button" onClick={onOpenConnectors} title="Conectores" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
+              <Plug className="w-4 h-4" />
             </button>
-            <button type="button" onClick={onOpenMemory} title="Memoria" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
-              <Brain className="w-4 h-4" />
+            <button type="button" onClick={onOpenSkills} title="Skills" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
+              <BookOpen className="w-4 h-4" />
             </button>
             <button type="button" onClick={onOpenAnalytics} title="Telemetría / Analítica" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
               <Activity className="w-4 h-4" />
@@ -148,13 +148,13 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                 <span className="flex items-center gap-2"><Cpu className="w-3.5 h-3.5 text-cyber-red" />Modelos de IA</span>
                 <span className="px-1.5 py-0.5 text-[10px] border border-cyber-red/40 bg-[#16080c] text-cyber-red font-bold">{installedModelsCount}</span>
               </button>
-              <button type="button" onClick={wrapClose(onOpenAbilities)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer">
-                <Sparkles className="w-3.5 h-3.5 text-cyber-red" />
-                <span>Habilidades / MCP</span>
+              <button type="button" onClick={wrapClose(onOpenConnectors)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer">
+                <Plug className="w-3.5 h-3.5 text-cyber-red" />
+                <span>Conectores</span>
               </button>
-              <button type="button" onClick={wrapClose(onOpenMemory)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer">
-                <Brain className="w-3.5 h-3.5 text-cyber-red" />
-                <span>Memoria</span>
+              <button type="button" onClick={wrapClose(onOpenSkills)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer">
+                <BookOpen className="w-3.5 h-3.5 text-cyber-red" />
+                <span>Skills</span>
               </button>
               <button type="button" onClick={wrapClose(onOpenAnalytics)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center justify-between cursor-pointer">
                 <span className="flex items-center gap-2"><Activity className="w-3.5 h-3.5 text-cyber-red" />Telemetría / Analítica</span>
@@ -227,8 +227,8 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             userEmail={userEmail}
             isCollapsedRail={!isOpen}
             onOpenModels={wrapClose(onOpenModels)}
-            onOpenAbilities={wrapClose(onOpenAbilities)}
-            onOpenMemory={wrapClose(onOpenMemory)}
+            onOpenConnectors={wrapClose(onOpenConnectors)}
+            onOpenSkills={wrapClose(onOpenSkills)}
             onOpenAnalytics={wrapClose(onOpenAnalytics)}
             onLogout={wrapClose(onLogout)}
           />

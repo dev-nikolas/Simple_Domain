@@ -1,3 +1,6 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
 using ControlPlane.Domain;
 using ControlPlane.Infrastructure.Redis;
 
@@ -16,18 +19,9 @@ public sealed class AuthService
     private readonly IAuditRepository _audit;
     private readonly RedisCacheService? _redis;
 
-    public AuthService(
-        IUserRepository users,
-        IPasswordHasher hasher,
-        ITokenService tokens,
-        IAuditRepository audit,
-        RedisCacheService? redis = null)
+    public AuthService(IUserRepository users, IPasswordHasher hasher, ITokenService tokens, IAuditRepository audit, RedisCacheService? redis = null)
     {
-        _users = users;
-        _hasher = hasher;
-        _tokens = tokens;
-        _audit = audit;
-        _redis = redis;
+        _users = users; _hasher = hasher; _tokens = tokens; _audit = audit; _redis = redis;
     }
 
     public User? AuthenticateToken(string? authorizationHeader)
@@ -63,6 +57,7 @@ public sealed class AuthService
             return new ServiceResult(409, new { error = "Email already registered." });
         }
 
+        var verificationToken = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var user = new User
         {
             Id = $"usr_{Guid.NewGuid():N}"[..16],
@@ -72,6 +67,8 @@ public sealed class AuthService
             Role = "user",
             Plan = "free",
             ActiveAccount = true,
+            EmailVerified = false,
+            EmailVerificationToken = verificationToken,
             CreatedAt = DateTimeOffset.UtcNow
         };
         all.Add(user);
@@ -79,7 +76,38 @@ public sealed class AuthService
 
         var token = _tokens.CreateToken(user);
         LogAudit("auth.register", user.Id, user.Id, ipAddress, true, null);
-        return new ServiceResult(201, new { token, user = PublicUser(user) });
+        return new ServiceResult(201, new
+        {
+            token,
+            user = PublicUser(user),
+            emailVerificationRequired = true,
+            verificationToken = user.EmailVerificationToken
+        });
+    }
+
+    public ServiceResult VerifyEmail(string? token, string? ipAddress = null)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            return new ServiceResult(400, new { error = "Verification token is required." });
+
+        var trimmedBytes = Encoding.UTF8.GetBytes(token.Trim());
+        var all = _users.GetAll();
+        var target = all.FirstOrDefault(u =>
+            !string.IsNullOrEmpty(u.EmailVerificationToken) &&
+            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(u.EmailVerificationToken), trimmedBytes));
+
+        if (target is null)
+        {
+            LogAudit("auth.verify_email", "anonymous", null, ipAddress, false, "Invalid verification token");
+            return new ServiceResult(400, new { error = "Invalid or expired verification token." });
+        }
+
+        target.EmailVerified = true;
+        target.EmailVerificationToken = null;
+        _users.SaveAll(all);
+
+        LogAudit("auth.verify_email", target.Id, target.Id, ipAddress, true, null);
+        return new ServiceResult(200, new { ok = true, emailVerified = true, user = PublicUser(target) });
     }
 
     public ServiceResult Login(string? email, string? password, string? ipAddress) =>
@@ -249,18 +277,11 @@ public sealed class AuthService
         emailVerified = u.EmailVerified
     };
 
-    private void LogAudit(string action, string actorId, string? targetId, string? ipAddress, bool success, string? detail)
-    {
+    private void LogAudit(string action, string actorId, string? targetId, string? ipAddress, bool success, string? detail) =>
         _audit.Append(new AuditEntry
         {
-            Id = $"aud_{Guid.NewGuid():N}"[..16],
-            Timestamp = DateTimeOffset.UtcNow,
-            Action = action,
-            ActorId = actorId,
-            TargetId = targetId,
-            IpAddress = ipAddress,
-            Success = success,
-            Detail = detail
+            Id = $"aud_{Guid.NewGuid():N}"[..16], Timestamp = DateTimeOffset.UtcNow,
+            Action = action, ActorId = actorId, TargetId = targetId,
+            IpAddress = ipAddress, Success = success, Detail = detail
         });
-    }
 }

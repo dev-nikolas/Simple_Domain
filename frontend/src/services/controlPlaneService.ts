@@ -4,6 +4,7 @@ import {
   AvailableModelsResponse,
   ControlPlaneUser,
   DesktopReleaseInfo,
+  EmailVerificationResponse,
   PlanId,
   PlanInfo,
   UserConfig,
@@ -63,6 +64,23 @@ export const controlPlaneService = {
       body: JSON.stringify({ name, email, password }),
     });
     saveSession(data.token, data.user);
+    return data;
+  },
+
+  async verifyEmail(token: string): Promise<EmailVerificationResponse> {
+    const data = await cpFetch<EmailVerificationResponse>('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+    const jwt = getStoredToken();
+    const stored = getStoredUser();
+    if (jwt) {
+      if (data.user) {
+        saveSession(jwt, data.user);
+      } else if (stored && (data.ok || data.verified || data.emailVerified)) {
+        saveSession(jwt, { ...stored, emailVerified: true });
+      }
+    }
     return data;
   },
 

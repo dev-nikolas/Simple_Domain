@@ -10,6 +10,8 @@ import { checkRateLimit } from '../middleware/securityGuard.mjs';
 import { handleAdminRoutes } from './adminRoutes.mjs';
 import { handleModelsRoutes } from './modelsRoutes.mjs';
 import { handleChatRoutes } from './chatRoutes.mjs';
+import { handleAgentRoutes } from './agentRoutes.mjs';
+import { handleFsRoutes } from './fsRoutes.mjs';
 
 export function createRouter({
   sessionStore,
@@ -78,6 +80,18 @@ export function createRouter({
       req,
       res,
       activeModelsService,
+    })) {
+      return;
+    }
+
+    if (await handleAgentRoutes({
+      pathname, req, res, activeRuntimeManager, allTools, executeTool,
+    })) {
+      return;
+    }
+
+    if (await handleFsRoutes({
+      pathname, parsedUrl, req, res,
     })) {
       return;
     }

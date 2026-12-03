@@ -1,6 +1,5 @@
 // Simple Domain — Rutas de Administración, Herramientas, MCP, Telemetría, Runtime y Cartuchos
 
-import { spawn } from 'node:child_process';
 import { sendError, sendJson } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleHealth, handleReady, handleServicesTelemetry } from '../controllers/healthController.mjs';
@@ -17,6 +16,7 @@ import {
   killActiveProcess,
 } from '../tools/index.mjs';
 import { requireAdminRole } from '../controllers/modelsController.mjs';
+import { syncConnectorStateToControlPlane } from '../tools/catalog.mjs';
 import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
 import {
   handleListCartridges,
@@ -24,44 +24,6 @@ import {
   handleDeleteCartridge,
   handleIngestCartridge,
 } from '../controllers/cartridgeController.mjs';
-
-function pickFolderNative() {
-  return new Promise((resolve) => {
-    if (process.platform === 'win32') {
-      const psScript = [
-        'Add-Type -AssemblyName System.Windows.Forms',
-        '$owner = New-Object System.Windows.Forms.Form',
-        '$owner.TopMost = $true',
-        '$owner.StartPosition = "Manual"',
-        '$owner.Location = New-Object System.Drawing.Point(-2000, -2000)',
-        '$owner.Size = New-Object System.Drawing.Size(1, 1)',
-        '$owner.ShowInTaskbar = $false',
-        '$d = New-Object System.Windows.Forms.FolderBrowserDialog',
-        '$d.Description = "Selecciona una carpeta donde pueda actuar el modelo RELIC"',
-        '$d.ShowNewFolderButton = $true',
-        'if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }',
-        '$owner.Dispose()',
-      ].join('; ');
-      const child = spawn('powershell', ['-NoProfile', '-STA', '-Command', psScript], { windowsHide: true });
-      let out = '';
-      child.stdout?.on('data', (d) => { out += d.toString('utf8'); });
-      child.on('error', () => resolve({ path: null, cancelled: true }));
-      child.on('close', () => {
-        const selected = out.trim();
-        resolve(selected ? { path: selected, cancelled: false } : { path: null, cancelled: true });
-      });
-      return;
-    }
-    const child = spawn('zenity', ['--file-selection', '--directory', '--title=Seleccionar carpeta']);
-    let out = '';
-    child.stdout?.on('data', (d) => { out += d.toString('utf8'); });
-    child.on('error', () => resolve({ path: null, cancelled: true }));
-    child.on('close', (code) => {
-      const selected = out.trim();
-      resolve(code === 0 && selected ? { path: selected, cancelled: false } : { path: null, cancelled: true });
-    });
-  });
-}
 
 export async function handleAdminRoutes({
   pathname,
@@ -92,13 +54,17 @@ export async function handleAdminRoutes({
   }
 
   if (pathname === '/v1/system/pick-folder' && req.method === 'POST') {
-    const result = await pickFolderNative();
-    sendJson(res, 200, result);
+    sendJson(res, 200, {
+      path: null,
+      cancelled: true,
+      useWebExplorer: true,
+      message: 'Usa el Explorador Web RELIC (/v1/fs/browse).',
+    });
     return true;
   }
 
-  // Herramientas MCP y Locales
-  if (pathname === '/v1/tools' && req.method === 'GET') {
+  // Herramientas MCP y Locales (/v1/connectors* y alias /v1/tools*)
+  if ((pathname === '/v1/tools' || pathname === '/v1/connectors') && req.method === 'GET') {
     const normalizedTools = (allTools || []).map((t) => {
       const fn = t && t.function ? t.function : t;
       return {
@@ -107,36 +73,42 @@ export async function handleAdminRoutes({
         enabled: isToolEnabled(fn?.name),
       };
     });
-    sendJson(res, 200, { tools: normalizedTools });
+    sendJson(res, 200, { tools: normalizedTools, connectors: normalizedTools });
     return true;
   }
-  const toolToggleMatch = pathname.match(/^\/v1\/tools\/([^/]+)$/);
+  const toolToggleMatch = pathname.match(/^\/v1\/(?:tools|connectors)\/([^/]+)$/);
   if (toolToggleMatch && req.method === 'PATCH') {
-    const toolName = decodeURIComponent(toolToggleMatch[1]);
-    await parseJsonBody(req, res, 16 * 1024, async (body) => {
-      if (!body || typeof body.enabled !== 'boolean') {
-        return sendError(res, 400, 'Campo booleano "enabled" requerido');
-      }
-      const enabled = setToolEnabled(toolName, body.enabled);
-      return sendJson(res, 200, { name: toolName, enabled });
-    });
+    if (await requireAdminRole(req, res)) {
+      const toolName = decodeURIComponent(toolToggleMatch[1]);
+      await parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body || typeof body.enabled !== 'boolean') {
+          return sendError(res, 400, 'Campo booleano "enabled" requerido');
+        }
+        const enabled = setToolEnabled(toolName, body.enabled);
+        const authHeader = req.headers?.authorization || '';
+        if (authHeader) {
+          await syncConnectorStateToControlPlane(toolName, enabled, authHeader);
+        }
+        return sendJson(res, 200, { name: toolName, enabled });
+      });
+    }
     return true;
   }
-  if (pathname === '/v1/tools/execute' && req.method === 'POST') {
+  if ((pathname === '/v1/tools/execute' || pathname === '/v1/connectors/execute') && req.method === 'POST') {
     await handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir });
     return true;
   }
-  if (pathname === '/v1/tools/active' && req.method === 'GET') {
+  if ((pathname === '/v1/tools/active' || pathname === '/v1/connectors/active') && req.method === 'GET') {
     sendJson(res, 200, { processes: listActiveProcesses() });
     return true;
   }
-  const killProcMatch = pathname.match(/^\/v1\/tools\/active\/([^/]+)\/kill$/);
+  const killProcMatch = pathname.match(/^\/v1\/(?:tools|connectors)\/active\/([^/]+)\/kill$/);
   if (killProcMatch && req.method === 'POST') {
     const ok = killActiveProcess(decodeURIComponent(killProcMatch[1]));
     sendJson(res, ok ? 200 : 404, { killed: ok });
     return true;
   }
-  if (pathname === '/v1/tools/approve' && req.method === 'POST') {
+  if ((pathname === '/v1/tools/approve' || pathname === '/v1/connectors/approve') && req.method === 'POST') {
     await parseJsonBody(req, res, 16 * 1024, async (body) => {
       if (!body) return;
       try {

@@ -8,6 +8,7 @@ namespace ControlPlane.Application;
 public sealed class QuotaService
 {
     private readonly IQuotaStore _store;
+    private readonly IAuditRepository? _audit;
 
     private static readonly Dictionary<string, Plan> Plans = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -15,17 +16,26 @@ public sealed class QuotaService
         ["enterprise"] = new Plan { Id = "enterprise", Name = "Enterprise", TokensPerPeriod = 5_000_000, PriceCents = 7900, Currency = "USD" }
     };
 
-    public QuotaService(IQuotaStore store)
+    public QuotaService(IQuotaStore store, IAuditRepository? audit = null)
     {
         _store = store;
+        _audit = audit;
     }
 
     private static bool IsAdmin(User u) => string.Equals(u.Role, "admin", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsCloudBillingEnabled() =>
+        string.Equals(Environment.GetEnvironmentVariable("ENABLE_CLOUD_BILLING"), "true", StringComparison.OrdinalIgnoreCase);
+
+    private static long GetPlanLimit(string? planId) =>
+        !string.IsNullOrWhiteSpace(planId) && Plans.TryGetValue(planId, out var plan)
+            ? plan.TokensPerPeriod
+            : 0;
+
     private static long ResolveLimit(Subscription sub)
     {
         if (sub.CustomQuotaLimit.HasValue) return Math.Max(0, sub.CustomQuotaLimit.Value);
-        return Plans.TryGetValue(sub.PlanId, out var plan) ? plan.TokensPerPeriod : 0;
+        return GetPlanLimit(sub.PlanId);
     }
 
     private Subscription EnsureCurrentPeriod(User user)
@@ -72,6 +82,24 @@ public sealed class QuotaService
             return new ServiceResult(200, new { allowed = true, exempt = true, cappedMaxTokens = Math.Max(1, requestedMaxTokens) });
 
         var sub = EnsureCurrentPeriod(caller);
+        var isFreeOrNone =
+            string.Equals(sub.PlanId, "free", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(sub.PlanId, "none", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(caller.Plan, "free", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(caller.Plan, "none", StringComparison.OrdinalIgnoreCase);
+
+        if (!IsCloudBillingEnabled() && isFreeOrNone)
+        {
+            return new ServiceResult(200, new
+            {
+                allowed = true,
+                exempt = true,
+                cloudBillingEnabled = false,
+                cappedMaxTokens = Math.Max(1, requestedMaxTokens),
+                resetAt = sub.PeriodEnd
+            });
+        }
+
         var limit = ResolveLimit(sub);
         if (!string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase) || limit <= 0)
         {
@@ -104,29 +132,74 @@ public sealed class QuotaService
         return new ServiceResult(200, new { used = updated.TokensUsed, limit, remaining = Math.Max(0, limit - updated.TokensUsed), resetAt = updated.PeriodEnd });
     }
 
-    public ServiceResult AdjustUserQuota(User caller, string targetUserId, long? customLimit, bool resetUsed)
+    public ServiceResult AdjustUserQuota(
+        User caller,
+        string targetUserId,
+        long? deltaTokens,
+        long? customLimit,
+        bool resetUsed,
+        string? reason = null,
+        string? referenceId = null,
+        string? ipAddress = null)
     {
         if (!IsAdmin(caller))
             return new ServiceResult(403, new { error = "Admin role required." });
 
-        var sub = _store.GetByUserId(targetUserId);
-        if (sub is null)
+        if (string.IsNullOrWhiteSpace(targetUserId))
+            return new ServiceResult(400, new { error = "targetUserId is required." });
+
+        if (!deltaTokens.HasValue && !customLimit.HasValue && !resetUsed)
+            return new ServiceResult(400, new { error = "At least one adjustment (deltaTokens, customQuotaLimit, or resetUsed) is required." });
+
+        var effectiveReason = string.IsNullOrWhiteSpace(reason) ? "admin_adjustment" : reason.Trim();
+        var effectiveRef = string.IsNullOrWhiteSpace(referenceId) ? Guid.NewGuid().ToString("N") : referenceId.Trim();
+
+        var result = _store.AdjustQuotaWithLedger(
+            targetUserId,
+            deltaTokens,
+            customLimit,
+            resetUsed,
+            effectiveReason,
+            caller.Id,
+            effectiveRef,
+            GetPlanLimit);
+
+        if (result is null)
+            return new ServiceResult(404, new { error = "User not found." });
+
+        if (!result.IdempotentReplay)
         {
-            var now = DateTimeOffset.UtcNow;
-            sub = new Subscription
+            _audit?.Append(new AuditEntry
             {
-                Id = $"sub_{Guid.NewGuid():N}"[..16],
-                UserId = targetUserId,
-                PlanId = "pro",
-                Status = "active",
-                PeriodStart = now,
-                PeriodEnd = now.AddMonths(1)
-            };
+                Id = $"aud_{Guid.NewGuid():N}"[..16],
+                Timestamp = DateTimeOffset.UtcNow,
+                Action = "admin.quota.adjust",
+                ActorId = caller.Id,
+                TargetId = targetUserId,
+                IpAddress = ipAddress,
+                Success = true,
+                Detail = $"delta={result.LedgerEntry.Delta}, balanceBefore={result.LedgerEntry.BalanceBefore}, balanceAfter={result.LedgerEntry.BalanceAfter}, customLimit={result.Subscription.CustomQuotaLimit}, resetUsed={resetUsed}, reason={effectiveReason}, referenceId={effectiveRef}"
+            });
         }
-        if (customLimit.HasValue) sub.CustomQuotaLimit = Math.Max(0, customLimit.Value);
-        if (resetUsed) sub.TokensUsed = 0;
-        _store.Save(sub);
-        return new ServiceResult(200, sub);
+
+        var sub = result.Subscription;
+        var limit = ResolveLimit(sub);
+        return new ServiceResult(200, new
+        {
+            id = sub.Id,
+            userId = sub.UserId,
+            planId = sub.PlanId,
+            status = sub.Status,
+            periodStart = sub.PeriodStart,
+            periodEnd = sub.PeriodEnd,
+            tokensUsed = sub.TokensUsed,
+            customQuotaLimit = sub.CustomQuotaLimit,
+            limit,
+            remaining = Math.Max(0, limit - sub.TokensUsed),
+            idempotentReplay = result.IdempotentReplay,
+            subscription = sub,
+            ledgerEntry = result.LedgerEntry
+        });
     }
 
     public ServiceResult ProcessBillingWebhook(string rawBody, string? signatureHeader, string webhookSecret)

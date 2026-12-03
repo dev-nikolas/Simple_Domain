@@ -167,12 +167,13 @@ export class IntentRouter {
   sessionNeedsLlmTitle(sessionId) {
     if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return false;
     const session = this.sessionStore.get(sessionId);
-    return Boolean(session && (!session.title || session.title === 'Nueva Conversación'));
+    if (!session || typeof session.then === 'function') return false;
+    return Boolean(!session.title || session.title === 'Nueva Conversación');
   }
 
   async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}) {
     if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return;
-    const session = this.sessionStore.get(sessionId);
+    const session = await this.sessionStore.get(sessionId);
     if (!session || (!force && session.title && session.title !== 'Nueva Conversación')) return;
     const titleStartMs = Date.now();
     const title = await generateChatTitle({
@@ -194,7 +195,7 @@ export class IntentRouter {
       });
     }
     if (title && typeof this.sessionStore.updateTitle === 'function') {
-      this.sessionStore.updateTitle(sessionId, title);
+      await this.sessionStore.updateTitle(sessionId, title);
       sendSSESessionTitle(res, { sessionId, title });
     }
   }

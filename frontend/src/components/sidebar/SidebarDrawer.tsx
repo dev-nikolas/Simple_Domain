@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { BarChart3, Brain, Cpu, CreditCard, Package, PanelLeftClose, Plus, Server, Sparkles, Users } from 'lucide-react';
+import { BarChart3, BookOpen, Cpu, CreditCard, Package, PanelLeftClose, Plug, Plus, Server, Users } from 'lucide-react';
 import { Conversation } from '../../types/conversations';
 import { SidebarSessions } from './SidebarSessions';
 import { RelicLogo } from '../layout/RelicLogo';
@@ -18,8 +18,8 @@ interface SidebarDrawerProps {
   onNewConversation?: () => void;
   onOpenModels?: () => void;
   installedModelsCount: number;
-  onOpenAbilities?: () => void;
-  onOpenMemory?: () => void;
+  onOpenConnectors?: () => void;
+  onOpenSkills?: () => void;
   onOpenPlans?: () => void;
   onOpenVersions?: () => void;
   onOpenAdmin?: () => void;
@@ -34,7 +34,7 @@ const adminBtnCls = 'w-full flex items-center justify-between px-2.5 py-1.5 bg-[
 
 export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   isAdmin, isAnalyst, onClose, conversations, activeConversationId, onSelectConversation,
-  onNewConversation, onOpenModels, installedModelsCount, onOpenAbilities, onOpenMemory,
+  onNewConversation, onOpenModels, installedModelsCount, onOpenConnectors, onOpenSkills,
   onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers, onOpenAnalytics, onDeleteConversation,
   onRenameConversation,
 }) => (
@@ -80,14 +80,14 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           <span className="px-1.5 py-0.5 bg-[#050508] border border-[#232736] text-cyber-red text-[10px] font-mono font-bold">{installedModelsCount}</span>
         </button>
       )}
-      {onOpenAbilities && (
-        <button type="button" onClick={() => { onOpenAbilities(); onClose(); }} className={navBtnCls} title="Habilidades, conectores MCP y reglas aprendidas">
-          <Sparkles className="h-3.5 w-3.5 text-cyber-red" /><span>Habilidades / MCP</span>
+      {onOpenConnectors && (
+        <button type="button" onClick={() => { onOpenConnectors(); onClose(); }} className={navBtnCls} title="Conectores y herramientas MCP">
+          <Plug className="h-3.5 w-3.5 text-cyber-red" /><span>Conectores</span>
         </button>
       )}
-      {onOpenMemory && (
-        <button type="button" onClick={() => { onOpenMemory(); onClose(); }} className={navBtnCls} title="Memoria Episódica">
-          <Brain className="h-3.5 w-3.5 text-cyber-red" /><span>Memoria Episódica</span>
+      {onOpenSkills && (
+        <button type="button" onClick={() => { onOpenSkills(); onClose(); }} className={navBtnCls} title="Skills e instrucciones personalizadas">
+          <BookOpen className="h-3.5 w-3.5 text-cyber-red" /><span>Skills</span>
         </button>
       )}
       {!isAdmin && !isAnalyst && onOpenPlans && (

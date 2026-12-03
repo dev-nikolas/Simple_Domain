@@ -9,8 +9,9 @@ import { RecommendedModelsGrid } from '../../components/models/RecommendedModels
 import { CustomModelSourceForm } from '../../components/models/CustomModelSourceForm';
 import { StagingModelsSection } from '../../components/models/StagingModelsSection';
 import { InstalledModelsList } from '../../components/models/InstalledModelsList';
+import { ModelUserRecommendationsPanel } from '../../components/models/ModelUserRecommendationsPanel';
 import { ModelFilesBrowser } from '../../components/models/ModelFilesBrowser';
-import { UserRole } from '../../../services/controlPlaneService';
+import { ModelsPolicy, UserRole } from '../../../services/controlPlaneService';
 import { ModelsTab } from './ModelsHubHeaderSection';
 
 interface ModelsHubTabsContentProps {
@@ -41,9 +42,13 @@ interface ModelsHubTabsContentProps {
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
   autoOpenGlobalConfig?: boolean;
-  enabledModels?: string[];
+  modelsPolicy?: ModelsPolicy | null;
   onTogglePublishModel?: (modelId: string) => void;
+  onToggleRecommendModel?: (modelId: string) => void;
+  onToggleUserRecommendModel?: (userId: string, modelId: string, enabled: boolean) => void;
   togglingPublishModelId?: string | null;
+  togglingRecommendModelId?: string | null;
+  togglingUserModelKey?: string | null;
 }
 
 export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
@@ -67,9 +72,13 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   onDeleteStaging,
   onCancelJob,
   autoOpenGlobalConfig = false,
-  enabledModels = [],
+  modelsPolicy = null,
   onTogglePublishModel,
+  onToggleRecommendModel,
+  onToggleUserRecommendModel,
   togglingPublishModelId = null,
+  togglingRecommendModelId = null,
+  togglingUserModelKey = null,
 }) => (
   <>
     {activeTab === 'installed' && (
@@ -84,10 +93,22 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           onWarmup={onWarmup}
           isWarmingUp={isWarmingUp}
           autoOpenGlobalConfig={autoOpenGlobalConfig}
-          enabledModels={enabledModels}
+          enabledModels={modelsPolicy?.enabledModels ?? []}
+          globalRecommended={modelsPolicy?.globalRecommended ?? []}
           onTogglePublishModel={onTogglePublishModel}
+          onToggleRecommendModel={onToggleRecommendModel}
           togglingPublishModelId={togglingPublishModelId}
+          togglingRecommendModelId={togglingRecommendModelId}
         />
+        {userRole === 'admin' && onToggleUserRecommendModel && (
+          <ModelUserRecommendationsPanel
+            installedModels={installed}
+            enabledModels={modelsPolicy?.enabledModels ?? []}
+            recommendedByUser={modelsPolicy?.recommendedByUser ?? {}}
+            onToggleUserRecommend={onToggleUserRecommendModel}
+            togglingKey={togglingUserModelKey}
+          />
+        )}
       </div>
     )}
 

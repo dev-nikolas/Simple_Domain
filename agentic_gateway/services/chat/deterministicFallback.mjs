@@ -22,7 +22,7 @@ import {
 
 export async function handleDeterministicFallback({
   res, prompt, sessionId, targetUrl, engineHeaders, requestPayload, activeModelId,
-  userId, authHeader, allowedPaths, activeWorkspaceRoot, connectController, connectTimer,
+  userId, userRole = 'user', authHeader, allowedPaths, activeWorkspaceRoot, connectController, connectTimer,
   clientAbortedRef, startTimeMs, mcpClient, memoryStore, fetchClient, intentRouter,
 }) {
   const pingFallback = isToolEnabled('ping') ? extractPingFallback(prompt) : null;
@@ -45,6 +45,7 @@ export async function handleDeterministicFallback({
     allowedPaths,
     requireAllowedPaths: true,
     requestedBy: sessionId || 'chat',
+    userRole,
     mcpClient,
     relicMemoryStore: memoryStore,
   });

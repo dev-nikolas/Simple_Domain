@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { HomeView } from '../views/HomeView';
-import { AbilitiesView } from '../views/AbilitiesView';
-import { MemoryView } from '../views/MemoryView';
+import { ConnectorsView } from '../views/ConnectorsView';
+import { SkillsView } from '../views/SkillsView';
 import { PlansView } from '../views/PlansView';
 import { ModelsHubView } from './views/ModelsHubView';
 import { AnalystDashboardView } from './views/AnalystDashboardView';
@@ -10,6 +10,7 @@ import { AdminDashboardView } from './views/AdminDashboardView';
 import { AdminServersView } from './views/AdminServersView';
 import {
   ControlPlaneUser,
+  ModelPolicyToggleScope,
   ModelsPolicy,
   controlPlaneService,
 } from '../services/controlPlaneService';
@@ -56,7 +57,7 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   onDismissError,
 }) => {
   const [modelsPolicy, setModelsPolicy] = useState<ModelsPolicy | null>(null);
-  const [togglingPublishModelId, setTogglingPublishModelId] = useState<string | null>(null);
+  const [togglingPolicyKey, setTogglingPolicyKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentRoute !== '/admin/models') return;
@@ -74,28 +75,36 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
     };
   }, [currentRoute]);
 
-  const handleTogglePublishModel = async (modelId: string) => {
-    const basePolicy: ModelsPolicy = modelsPolicy ?? {
-      enabledModels: [],
-      globalRecommended: [],
-      recommendedByUser: {},
-    };
-    const exists = basePolicy.enabledModels.includes(modelId);
-    const nextEnabled = exists
-      ? basePolicy.enabledModels.filter((id) => id !== modelId)
-      : [...basePolicy.enabledModels, modelId];
-    const nextPolicy: ModelsPolicy = {
-      ...basePolicy,
-      enabledModels: nextEnabled,
-    };
-    setTogglingPublishModelId(modelId);
+  const handleToggleModelPolicy = async (
+    modelId: string,
+    scope: ModelPolicyToggleScope,
+    enabled: boolean,
+    userId?: string
+  ) => {
+    const key = `${scope}:${userId ?? ''}:${modelId}`;
+    setTogglingPolicyKey(key);
     try {
-      const saved = await controlPlaneService.updateModelsPolicy(nextPolicy);
+      const saved = await controlPlaneService.toggleModelPolicy({
+        modelId,
+        scope,
+        enabled,
+        ...(userId ? { userId } : {}),
+      });
       setModelsPolicy(saved);
     } finally {
-      setTogglingPublishModelId(null);
+      setTogglingPolicyKey(null);
     }
   };
+
+  const togglingPublishModelId = togglingPolicyKey?.startsWith('enabled::')
+    ? togglingPolicyKey.slice('enabled::'.length)
+    : null;
+  const togglingRecommendModelId = togglingPolicyKey?.startsWith('recommended::')
+    ? togglingPolicyKey.slice('recommended::'.length)
+    : null;
+  const togglingUserModelKey = togglingPolicyKey?.startsWith('userRecommended:')
+    ? togglingPolicyKey
+    : null;
 
   if (currentRoute === '/admin') {
     return (
@@ -167,17 +176,35 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         onDeleteStaging={modelsManager.removeStaging}
         onCancelJob={modelsManager.cancelActiveJob}
         onDismissJob={modelsManager.dismissJobModal}
-        enabledModels={modelsPolicy?.enabledModels ?? []}
-        onTogglePublishModel={(id) => void handleTogglePublishModel(id)}
+        modelsPolicy={modelsPolicy}
+        onTogglePublishModel={(id) =>
+          void handleToggleModelPolicy(
+            id,
+            'enabled',
+            !(modelsPolicy?.enabledModels ?? []).includes(id)
+          )
+        }
+        onToggleRecommendModel={(id) =>
+          void handleToggleModelPolicy(
+            id,
+            'recommended',
+            !(modelsPolicy?.globalRecommended ?? []).includes(id)
+          )
+        }
+        onToggleUserRecommendModel={(userId, modelId, enabled) =>
+          void handleToggleModelPolicy(modelId, 'userRecommended', enabled, userId)
+        }
         togglingPublishModelId={togglingPublishModelId}
+        togglingRecommendModelId={togglingRecommendModelId}
+        togglingUserModelKey={togglingUserModelKey}
       />
     );
   }
-  if (currentRoute === '/admin/abilities') {
-    return <AbilitiesView />;
+  if (currentRoute === '/admin/connectors') {
+    return <ConnectorsView userRole={currentUser.role} />;
   }
-  if (currentRoute === '/admin/memory') {
-    return <MemoryView />;
+  if (currentRoute === '/admin/skills') {
+    return <SkillsView />;
   }
   if (currentRoute === '/plans') {
     return (

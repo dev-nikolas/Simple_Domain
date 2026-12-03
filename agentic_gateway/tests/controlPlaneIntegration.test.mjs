@@ -545,3 +545,93 @@ test('ModelsService & Router - browseModels y GET /v1/models/browse?root=/etc re
   );
   assert.equal(resBrowseAllowed.statusCode, 200);
 });
+
+test('ChatOrchestratorService.dispatch() devuelve 402 cuando ENABLE_CLOUD_BILLING=true y /api/user/quota/check responde 402 (y 429 en rate limit)', async (t) => {
+  const prevCloudBilling = process.env.ENABLE_CLOUD_BILLING;
+  process.env.ENABLE_CLOUD_BILLING = 'true';
+  t.after(() => {
+    if (prevCloudBilling === undefined) delete process.env.ENABLE_CLOUD_BILLING;
+    else process.env.ENABLE_CLOUD_BILLING = prevCloudBilling;
+  });
+
+  let quotaStatus = 402;
+  const quotaCalls = [];
+
+  const mockFetch = async (url, opts = {}) => {
+    const target = String(url);
+    if (target.endsWith('/api/user/config')) {
+      return {
+        ok: true,
+        async json() {
+          return { role: 'user', enableRelicAgent: true, maxTokens: 768 };
+        },
+      };
+    }
+    if (target.endsWith('/api/models/published')) {
+      return {
+        ok: true,
+        async json() {
+          return { enabledModels: ['model-alpha'] };
+        },
+      };
+    }
+    if (target.endsWith('/api/user/quota/check')) {
+      quotaCalls.push({
+        method: opts.method,
+        headers: opts.headers,
+        body: opts.body ? JSON.parse(opts.body) : null,
+      });
+      return {
+        ok: false,
+        status: quotaStatus,
+        async json() {
+          return quotaStatus === 402
+            ? { error: 'quota_exceeded' }
+            : { error: 'rate_limit_exceeded' };
+        },
+      };
+    }
+    throw new Error(`Unexpected fetch during quota rejection: ${url}`);
+  };
+
+  const orchestrator = new ChatOrchestratorService({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `orch_quota_${Date.now()}.json`), 'sys'),
+    memoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_quota_${Date.now()}.json`)),
+    modelsService: {
+      async getOverview() {
+        return {
+          activeModelId: 'model-alpha',
+          installed: [{ id: 'model-alpha', slug: 'model-alpha' }],
+          engine: { online: true },
+        };
+      },
+    },
+    fetchClient: mockFetch,
+  });
+
+  // Caso 402: cuota agotada / plan inactivo
+  const res402 = createMockResponse();
+  await orchestrator.dispatch({
+    req: { headers: { authorization: 'Bearer tok-user-quota' } },
+    res: res402,
+    payload: { prompt: 'Explica brevemente qué es QUIC', model: 'model-alpha' },
+  });
+  assert.equal(res402.statusCode, 402);
+  assert.deepEqual(JSON.parse(res402.body), { error: 'Cuota de tokens agotada o plan inactivo.' });
+  assert.equal(quotaCalls.length, 1);
+  assert.equal(quotaCalls[0].method, 'POST');
+  assert.equal(quotaCalls[0].headers.Authorization, 'Bearer tok-user-quota');
+  assert.deepEqual(quotaCalls[0].body, { estimatedMaxTokens: 768 });
+
+  // Caso 429: rate limit en Control Plane
+  quotaStatus = 429;
+  const res429 = createMockResponse();
+  await orchestrator.dispatch({
+    req: { headers: { authorization: 'Bearer tok-user-quota' } },
+    res: res429,
+    payload: { prompt: 'Segunda consulta', model: 'model-alpha', max_tokens: 256 },
+  });
+  assert.equal(res429.statusCode, 429);
+  assert.equal(quotaCalls.length, 2);
+  assert.deepEqual(quotaCalls[1].body, { estimatedMaxTokens: 256 });
+});

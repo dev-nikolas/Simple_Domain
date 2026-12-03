@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ControlPlane.Application;
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Redis;
 using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
@@ -49,8 +50,28 @@ public static class AdminEndpoints
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
-            var body = await ctx.Request.ReadFromJsonAsync<AdminQuotaRequest>();
-            return ToResult(quota.AdjustUserQuota(caller, id, body?.CustomQuotaLimit, body?.ResetUsed ?? false));
+            AdminQuotaRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<AdminQuotaRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            var idempotencyKey = ctx.Request.Headers["Idempotency-Key"].FirstOrDefault();
+            var referenceId = !string.IsNullOrWhiteSpace(idempotencyKey)
+                ? idempotencyKey.Trim()
+                : body?.ReferenceId;
+            return ToResult(quota.AdjustUserQuota(
+                caller,
+                id,
+                body?.DeltaTokens,
+                body?.CustomQuotaLimit,
+                body?.ResetUsed ?? false,
+                body?.Reason,
+                referenceId,
+                GetClientIp(ctx)));
         });
 
         app.MapGet("/api/admin/models/policy", (HttpContext ctx, AuthService auth, AdminService admin) =>
@@ -67,6 +88,34 @@ public static class AdminEndpoints
 
             var body = await ctx.Request.ReadFromJsonAsync<ModelsPolicy>();
             return ToResult(admin.UpdatePolicy(caller, body, GetClientIp(ctx)));
+        });
+
+        app.MapPatch("/api/admin/models/policy/toggle", async (
+            HttpContext ctx,
+            AuthService auth,
+            AdminService admin,
+            RedisCacheService redis) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            ToggleModelPolicyRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<ToggleModelPolicyRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            var result = admin.TogglePolicy(caller, body.ModelId, body.Scope, body.Enabled, body.UserId, GetClientIp(ctx));
+            if (result.StatusCode == 200)
+            {
+                await redis.DeleteAsync("models:policy");
+            }
+            return ToResult(result);
         });
 
         app.MapGet("/api/admin/cloud/policy", (HttpContext ctx, AuthService auth, ICloudPolicyRepository cloudPolicies) =>

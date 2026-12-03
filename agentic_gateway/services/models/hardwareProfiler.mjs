@@ -44,6 +44,43 @@ function detectLinuxAvx2() {
   }
 }
 
+function classifyHardwareTier(totalRamGB) {
+  if (totalRamGB < 7) {
+    return {
+      recommendedTier: 'low_4gb',
+      recommendedQuant: 'q4_0_4x4',
+      recommendedModelSlug: 'qwen2.5-coder-0.5b-instruct',
+    };
+  }
+  if (totalRamGB < 12) {
+    return {
+      recommendedTier: 'mid_8gb',
+      recommendedQuant: 'q4_0_4x4',
+      recommendedModelSlug: 'qwen2.5-1.5b-instruct',
+    };
+  }
+  return {
+    recommendedTier: 'high_16gb_plus',
+    recommendedQuant: 'q4_0_4x4',
+    recommendedModelSlug: 'qwen2.5-coder-3b-instruct',
+  };
+}
+
+function buildHardwareLimitations({ totalRamGB, avx2 }) {
+  const limitations = [];
+  if (totalRamGB < 8) {
+    limitations.push(
+      'Equipo con menos de 8 GB de RAM: el modo multiagente se ejecuta de forma secuencial y los documentos extensos quedan limitados.'
+    );
+  }
+  if (!avx2) {
+    limitations.push(
+      'CPU sin soporte AVX2 verificado: el motor nativo requiere AVX2/FMA para aceleración óptima.'
+    );
+  }
+  return limitations;
+}
+
 export function detectHardwareProfile(overrides = {}) {
   const cpus = overrides.cpus || os.cpus() || [];
   const cpuModel = overrides.cpuModel || cpus[0]?.model || 'CPU Desconocido';
@@ -56,6 +93,9 @@ export function detectHardwareProfile(overrides = {}) {
   const parsed = parseCpuGeneration(cpuModel);
   const linuxAvx2 = overrides.avx2 !== undefined ? overrides.avx2 : detectLinuxAvx2();
   const avx2 = linuxAvx2 !== null ? Boolean(linuxAvx2) : parsed.avx2Likely;
+  const recommendedThreads = Math.max(1, logicalCores - 1);
+  const tierInfo = classifyHardwareTier(totalRamGB);
+  const limitations = buildHardwareLimitations({ totalRamGB, avx2 });
 
   return {
     cpuModel,
@@ -63,12 +103,117 @@ export function detectHardwareProfile(overrides = {}) {
     family: parsed.family,
     generation: parsed.generation,
     logicalCores,
-    recommendedThreads: Math.max(1, logicalCores - 1),
+    recommendedThreads,
     totalRamGB,
     freeRamGB,
     avx2,
     platform: process.platform,
+    recommendedTier: tierInfo.recommendedTier,
+    recommendedQuant: tierInfo.recommendedQuant,
+    recommendedModelSlug: tierInfo.recommendedModelSlug,
+    limitations,
   };
+}
+
+function estimateBenchmarkFromHardware(hw) {
+  let tokPerSec;
+  let ttftMs;
+  if (!hw.avx2) {
+    tokPerSec = Math.max(2.5, Math.round(hw.logicalCores * 0.9 * 10) / 10);
+    ttftMs = 1450;
+  } else if (hw.recommendedTier === 'high_16gb_plus') {
+    tokPerSec = Math.min(38, Math.max(14, Math.round((hw.recommendedThreads * 2.4 + 6) * 10) / 10));
+    ttftMs = 240;
+  } else if (hw.recommendedTier === 'mid_8gb') {
+    tokPerSec = Math.min(24, Math.max(8, Math.round((hw.recommendedThreads * 2.0 + 4) * 10) / 10));
+    ttftMs = 380;
+  } else {
+    tokPerSec = Math.min(14, Math.max(4.5, Math.round((hw.recommendedThreads * 1.6 + 2) * 10) / 10));
+    ttftMs = 620;
+  }
+
+  return {
+    measured: false,
+    engineOnline: false,
+    tokPerSec,
+    ttftMs,
+    tokensGenerated: 0,
+    elapsedMs: 0,
+    recommendedTier: hw.recommendedTier,
+    recommendedQuant: hw.recommendedQuant,
+    recommendedModelSlug: hw.recommendedModelSlug,
+    hardwareProfile: hw,
+    note: 'Motor RELIC offline: estimación calibrada según CPU, AVX2 y RAM disponible.',
+  };
+}
+
+export async function runShortBenchmark({ engineClient = null, hardwareProfile = null } = {}) {
+  const hw = hardwareProfile || detectHardwareProfile();
+  const fetchImpl = engineClient?.fetchImpl || globalThis.fetch;
+  const baseUrl =
+    typeof engineClient?.getBaseUrl === 'function'
+      ? engineClient.getBaseUrl()
+      : String(engineClient?.baseUrl || '').replace(/\/+$/, '');
+
+  if (!engineClient || !baseUrl || typeof fetchImpl !== 'function') {
+    return estimateBenchmarkFromHardware(hw);
+  }
+
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(typeof engineClient.getAuthHeaders === 'function' ? engineClient.getAuthHeaders() : {}),
+  };
+
+  try {
+    const startedAt = performance.now();
+    const resp = await fetchImpl(`${baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'relic_core',
+        messages: [{ role: 'user', content: 'Responde brevemente: benchmark listo.' }],
+        max_tokens: 12,
+        temperature: 0,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!resp.ok) {
+      return estimateBenchmarkFromHardware(hw);
+    }
+
+    const afterHeaders = performance.now();
+    const json = await resp.json();
+    const finishedAt = performance.now();
+
+    const elapsedMs = Math.max(1, Math.round(finishedAt - startedAt));
+    const ttftMs = Number.isFinite(Number(json?.timings?.prompt_ms))
+      ? Math.max(1, Math.round(Number(json.timings.prompt_ms)))
+      : Math.max(1, Math.round(afterHeaders - startedAt));
+    const text = String(json?.choices?.[0]?.message?.content || '');
+    const tokensGenerated =
+      Number(json?.usage?.completion_tokens || json?.timings?.predicted_n || 0) ||
+      Math.max(1, Math.min(12, Math.ceil(text.length / 4) || 12));
+    const tokPerSec = Number.isFinite(Number(json?.timings?.predicted_per_second))
+      ? Math.round(Number(json.timings.predicted_per_second) * 100) / 100
+      : Math.round((tokensGenerated / Math.max(0.001, elapsedMs / 1000)) * 100) / 100;
+
+    return {
+      measured: true,
+      engineOnline: true,
+      tokPerSec,
+      ttftMs,
+      tokensGenerated,
+      elapsedMs,
+      recommendedTier: hw.recommendedTier,
+      recommendedQuant: hw.recommendedQuant,
+      recommendedModelSlug: hw.recommendedModelSlug,
+      hardwareProfile: hw,
+    };
+  } catch {
+    return estimateBenchmarkFromHardware(hw);
+  }
 }
 
 export function evaluateRecommendedModel(rec, hw) {

@@ -1,18 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Shield, ArrowLeft, RefreshCw } from 'lucide-react';
 import {
+  AdjustUserQuotaPayload,
   ControlPlaneUser,
-  ModelsPolicy,
   PlanId,
   UserRole,
   controlPlaneService,
 } from '../../services/controlPlaneService';
-import { fetchModelsOverview } from '../../services/modelsApi';
-import { InstalledRelicModel } from '../../types/models';
-import {
-  AdminModelsPolicySection,
-  AdminUsersTableSection,
-} from './sections/AdminUsersSections';
+import { AdminUsersTableSection } from './sections/AdminUsersSections';
 
 interface AdminUsersViewProps {
   currentUser: ControlPlaneUser;
@@ -24,14 +19,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   onBackToChat,
 }) => {
   const [users, setUsers] = useState<ControlPlaneUser[]>([]);
-  const [installedModels, setInstalledModels] = useState<InstalledRelicModel[]>([]);
-  const [policy, setPolicy] = useState<ModelsPolicy>({
-    enabledModels: [],
-    globalRecommended: [],
-    recommendedByUser: {},
-  });
   const [isLoading, setIsLoading] = useState(true);
-  const [isSavingPolicy, setIsSavingPolicy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -39,14 +27,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     setIsLoading(true);
     setError(null);
     try {
-      const [usersData, policyData, modelsOverview] = await Promise.all([
-        controlPlaneService.getAdminUsers(),
-        controlPlaneService.getModelsPolicy(),
-        fetchModelsOverview().catch(() => ({ installed: [] as InstalledRelicModel[] })),
-      ]);
+      const usersData = await controlPlaneService.getAdminUsers();
       setUsers(usersData);
-      setPolicy(policyData);
-      setInstalledModels(modelsOverview.installed ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar datos de administración');
     } finally {
@@ -135,18 +117,21 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     }
   };
 
-  const handleSavePolicy = async () => {
-    setIsSavingPolicy(true);
-    setStatusMsg(null);
+  const handleAdjustQuota = async (
+    user: ControlPlaneUser,
+    payload: AdjustUserQuotaPayload
+  ): Promise<boolean> => {
     setError(null);
+    setStatusMsg(null);
     try {
-      const saved = await controlPlaneService.updateModelsPolicy(policy);
-      setPolicy(saved);
-      setStatusMsg('Política de modelos guardada.');
+      await controlPlaneService.adjustUserQuota(user.id, payload);
+      const delta = payload.deltaTokens;
+      const suffix = typeof delta === 'number' && delta !== 0 ? ` (${delta > 0 ? `+${delta}` : delta} tokens)` : '';
+      setStatusMsg(`Cuota ajustada para ${user.email}${suffix}.`);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar política');
-    } finally {
-      setIsSavingPolicy(false);
+      setError(err instanceof Error ? err.message : 'No se pudo ajustar la cuota de tokens');
+      return false;
     }
   };
 
@@ -164,7 +149,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
             <div>
               <h1 className="font-tech font-bold text-lg text-white uppercase tracking-wider flex items-center gap-2">
                 <Shield className="w-5 h-5 text-cyber-red" />
-                <span>Administración de Usuarios y Modelos</span>
+                <span>Administración de Usuarios</span>
               </h1>
               <p className="text-xs text-gray-400">Sesión: {currentUser.email}</p>
             </div>
@@ -196,18 +181,10 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
           currentUserId={currentUser.id}
           onCreateUser={handleCreateUser}
           onUpdateUser={handleUpdateUser}
+          onAdjustQuota={handleAdjustQuota}
           onRoleChange={(u, r) => void handleRoleChange(u, r)}
           onToggleActive={(u) => void handleToggleActive(u)}
           onDeleteUser={(u) => void handleDeleteUser(u)}
-        />
-
-        <AdminModelsPolicySection
-          policy={policy}
-          installedModels={installedModels}
-          users={users}
-          isSavingPolicy={isSavingPolicy}
-          onChangePolicy={setPolicy}
-          onSavePolicy={() => void handleSavePolicy()}
         />
       </div>
     </div>

@@ -10,10 +10,40 @@ import {
   RotateCcw,
   Settings,
   Sliders,
+  Star,
   Trash2,
 } from 'lucide-react';
 import { InstalledRelicModel, ModelSettings } from '../../../types/models';
 import { ModelSettingsEditor } from './ModelSettingsEditor';
+
+const PolicySwitch: React.FC<{
+  checked: boolean;
+  disabled: boolean;
+  label: string;
+  title: string;
+  activeClass: string;
+  trackClass: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+}> = ({ checked, disabled, label, title, activeClass, trackClass, icon, onClick }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    disabled={disabled}
+    onClick={onClick}
+    title={title}
+    className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-sans transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+      checked ? activeClass : 'bg-[#121521] border-[#2d334a] text-gray-300 hover:text-white hover:border-gray-500'
+    }`}
+  >
+    {icon}
+    <span>{label}</span>
+    <span className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${checked ? `${trackClass} justify-end` : 'bg-gray-700 justify-start'}`}>
+      <span className="w-3 h-3 rounded-full bg-white" />
+    </span>
+  </button>
+);
 
 export interface InstalledModelCardProps {
   model: InstalledRelicModel;
@@ -22,10 +52,13 @@ export interface InstalledModelCardProps {
   isMenuOpen: boolean;
   isEditorOpen: boolean;
   isPublished: boolean;
+  isRecommended: boolean;
   isTogglingPublish: boolean;
+  isTogglingRecommend: boolean;
   isSwitching: boolean;
   isWarmingUp: boolean;
   hasPublishToggle: boolean;
+  hasRecommendToggle: boolean;
   hasWarmup: boolean;
   hasDelete: boolean;
   draftSettings: ModelSettings | null;
@@ -40,6 +73,7 @@ export interface InstalledModelCardProps {
   onActivate: () => void;
   onRequestDelete: () => void;
   onTogglePublish?: () => void;
+  onToggleRecommend?: () => void;
   onSaveSettings: () => void;
   onAutoSavePaths: (nextPaths: string[]) => Promise<void>;
 }
@@ -51,10 +85,13 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
   isMenuOpen,
   isEditorOpen,
   isPublished,
+  isRecommended,
   isTogglingPublish,
+  isTogglingRecommend,
   isSwitching,
   isWarmingUp,
   hasPublishToggle,
+  hasRecommendToggle,
   hasWarmup,
   hasDelete,
   draftSettings,
@@ -69,6 +106,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
   onActivate,
   onRequestDelete,
   onTogglePublish,
+  onToggleRecommend,
   onSaveSettings,
   onAutoSavePaths,
 }) => (
@@ -114,25 +152,35 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
         {hasPublishToggle && onTogglePublish && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isPublished}
+          <PolicySwitch
+            checked={isPublished}
             disabled={isTogglingPublish}
-            onClick={onTogglePublish}
+            label="Visible para usuarios"
             title={isPublished ? 'Ocultar modelo para usuarios finales' : 'Publicar modelo para usuarios finales'}
-            className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-sans transition-colors cursor-pointer disabled:opacity-50 ${
-              isPublished
-                ? 'bg-cyan-950/40 border-cyan-500/50 text-cyan-200 hover:bg-cyan-950/70'
-                : 'bg-[#121521] border-[#2d334a] text-gray-300 hover:text-white hover:border-gray-500'
-            }`}
-          >
-            {isPublished ? <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-gray-500 shrink-0" />}
-            <span>Visible para usuarios</span>
-            <span className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${isPublished ? 'bg-cyan-500 justify-end' : 'bg-gray-700 justify-start'}`}>
-              <span className="w-3 h-3 rounded-full bg-white" />
-            </span>
-          </button>
+            activeClass="bg-cyan-950/40 border-cyan-500/50 text-cyan-200 hover:bg-cyan-950/70"
+            trackClass="bg-cyan-500"
+            icon={isPublished ? <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-gray-500 shrink-0" />}
+            onClick={onTogglePublish}
+          />
+        )}
+
+        {hasRecommendToggle && onToggleRecommend && (
+          <PolicySwitch
+            checked={isRecommended}
+            disabled={isTogglingRecommend || !isPublished}
+            label="Recomendado global"
+            title={
+              !isPublished
+                ? 'Publica el modelo primero para marcarlo como recomendado global'
+                : isRecommended
+                  ? 'Quitar de recomendados globales'
+                  : 'Marcar como recomendado global'
+            }
+            activeClass="bg-amber-950/40 border-amber-500/50 text-amber-200 hover:bg-amber-950/70"
+            trackClass="bg-amber-500"
+            icon={<Star className={`w-3.5 h-3.5 shrink-0 ${isRecommended ? 'text-amber-400 fill-amber-400' : 'text-gray-500'}`} />}
+            onClick={onToggleRecommend}
+          />
         )}
 
         <div className="relative" onClick={(e) => e.stopPropagation()}>

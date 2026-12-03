@@ -20,8 +20,8 @@ export function useRouter() {
     if (p.startsWith('/user/c/')) return p;
     if (p.startsWith('/user/chat') || p === '/user' || p === '/user/') return '/user/chat';
     if (p.startsWith('/user/models')) return '/user/models';
-    if (p.startsWith('/user/abilities')) return '/user/abilities';
-    if (p.startsWith('/user/memory')) return '/user/memory';
+    if (p.startsWith('/user/connectors') || p.startsWith('/user/abilities')) return '/user/connectors';
+    if (p.startsWith('/user/skills') || p.startsWith('/user/memory')) return '/user/skills';
     if (p.startsWith('/user/analytics')) return '/user/analytics';
     if (p.startsWith('/user/config')) return '/user/config';
     if (p.startsWith('/user/profile')) return '/user/profile';
@@ -33,8 +33,12 @@ export function useRouter() {
     if (p.startsWith('/admin/servers')) return '/admin/servers';
     if (p.startsWith('/admin/chat') || p === '/chat' || p === '/new') return '/admin/chat';
     if (p.startsWith('/admin/models') || p.startsWith('/models')) return '/admin/models';
-    if (p.startsWith('/admin/abilities') || p.startsWith('/abilities')) return '/admin/abilities';
-    if (p.startsWith('/admin/memory') || p.startsWith('/memory')) return '/admin/memory';
+    if (p.startsWith('/admin/connectors') || p.startsWith('/admin/abilities') || p.startsWith('/abilities')) {
+      return '/admin/connectors';
+    }
+    if (p.startsWith('/admin/skills') || p.startsWith('/admin/memory') || p.startsWith('/memory')) {
+      return '/admin/skills';
+    }
     if (p.startsWith('/admin/analytics') || p.startsWith('/analytics')) return '/admin/analytics';
     if (p.startsWith('/admin/versions') || p.startsWith('/versions') || p.startsWith('/plans')) {
       return '/admin/versions';

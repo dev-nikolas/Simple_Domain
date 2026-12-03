@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Folder, FolderOpen, FileCode2, RefreshCw, ChevronRight, HardDrive, RotateCcw } from 'lucide-react';
 import { buildApiUrl } from '../../../config/endpoints';
 import { getStoredToken } from '../../../services/controlPlaneAuth';
+import { RelicFileExplorerModal } from '../../../components/fs/RelicFileExplorerModal';
 import { AnalysisResult, ModelAnalysisCard } from './ModelAnalysisCard';
 
 interface BrowseItem {
@@ -42,7 +43,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
 }) => {
   const [currentPath, setCurrentPath] = useState<string>('');
   const [customRoot, setCustomRoot] = useState<string>('');
-  const [pickingFolder, setPickingFolder] = useState<boolean>(false);
+  const [isExplorerOpen, setIsExplorerOpen] = useState<boolean>(false);
   const [browseData, setBrowseData] = useState<BrowseResult | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -72,18 +73,9 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
 
   useEffect(() => { loadDir(''); }, [loadDir]);
 
-  const handlePickFolder = async () => {
-    setPickingFolder(true);
-    try {
-      const res = await fetch(buildApiUrl('/v1/system/pick-folder'), { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.path) {
-        setCustomRoot(data.path);
-        await loadDir('', data.path);
-      }
-    } finally {
-      setPickingFolder(false);
-    }
+  const handleSelectRootPath = (selectedPath: string) => {
+    setCustomRoot(selectedPath);
+    void loadDir('', selectedPath);
   };
 
   const handleResetRoot = () => {
@@ -137,12 +129,12 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={handlePickFolder}
-            disabled={pickingFolder || isLoading}
+            onClick={() => setIsExplorerOpen(true)}
+            disabled={isLoading}
             className="px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-sans font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <FolderOpen className="w-3.5 h-3.5" />
-            <span>{pickingFolder ? 'Abriendo…' : 'Seleccionar carpeta…'}</span>
+            <span>Seleccionar carpeta…</span>
           </button>
           {customRoot && (
             <button
@@ -225,6 +217,13 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
       {analysis && (
         <ModelAnalysisCard analysis={analysis} isBusy={isBusy} onConvertTarget={onConvertTarget} onOpenRoot={() => loadDir('')} onJumpToRecommended={onJumpToRecommended} />
       )}
+      <RelicFileExplorerModal
+        isOpen={isExplorerOpen}
+        onClose={() => setIsExplorerOpen(false)}
+        onSelectPath={handleSelectRootPath}
+        initialPath={customRoot || undefined}
+        title="Seleccionar carpeta de modelos"
+      />
     </section>
   );
 };
