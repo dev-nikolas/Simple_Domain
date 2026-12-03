@@ -257,7 +257,9 @@ export class ModelsService {
     const outRelicPath = path.join(outFolder, `${cleanSlug}.relic`);
     const resolvedOut = path.resolve(outRelicPath);
 
-    const job = this.jobManager.createJob('convert', { stagingId: cleanSlug, quant, fwht: Boolean(fwht) });
+    const hiddenSize = stagingInfo?.archInfo?.hiddenSize || 0;
+    const effectiveFwht = Boolean(fwht) && (hiddenSize === 0 || hiddenSize % 256 === 0);
+    const job = this.jobManager.createJob('convert', { stagingId: cleanSlug, quant, fwht: effectiveFwht });
     this.jobManager.activeConversionJobId = job.id;
     this.writingPaths.add(resolvedOut);
 
@@ -269,7 +271,7 @@ export class ModelsService {
           stagingDir: sourceDir,
           outRelicPath,
           quant,
-          fwht: Boolean(fwht),
+          fwht: effectiveFwht,
           estimatedInputBytes: stagingInfo.totalBytes,
           statfsFn: this.statfsFn,
           spawnImpl: this.spawnImpl,
@@ -287,7 +289,7 @@ export class ModelsService {
               geminiTier: recMatch?.geminiTier || undefined,
               sourceRepo: stagingInfo.sourceRepo,
               quant,
-              fwht: Boolean(fwht),
+              fwht: effectiveFwht,
               convertedAt: new Date().toISOString(),
             },
             null,
