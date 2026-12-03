@@ -9,7 +9,12 @@ WORKDIR /app
 # Instalar dependencias del sistema mínimas
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
-    && rm -rf /var/lib/apt/lists/*
+    python3 \
+    python3-numpy \
+    python3-pip \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip3 install --no-cache-dir --break-system-packages --extra-index-url https://download.pytorch.org/whl/cpu torch \
+    && pip3 install --no-cache-dir --break-system-packages transformers safetensors
 
 # Copiar manifiesto de dependencias
 COPY package*.json ./

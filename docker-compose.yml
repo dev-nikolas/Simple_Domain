@@ -6,12 +6,17 @@ services:
       dockerfile: Dockerfile
     container_name: relic_engine_local
     ports:
-      - "8080:8080"
+      - "8086:8080"
     volumes:
       - ../RELIC-project/models:/app/models
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
-      - MODEL_PATH=/app/models/relic/relic_core.relic
+      - MODEL_PATH=/app/models/qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic
       - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
       - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
       - RELIC_THREADS=${RELIC_THREADS:-0}
@@ -36,7 +41,9 @@ services:
     ports:
       - "8082:8080"
     volumes:
-      - ../RELIC-project/models:/app/models
+      - ../RELIC-project/models:/app/relic_project/models
+      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
       - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
@@ -67,6 +74,8 @@ services:
       - /dev/kvm:/dev/kvm
     volumes:
       - ../RELIC-project/models:/app/models
+      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
       - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
@@ -101,14 +110,17 @@ services:
       dockerfile: Dockerfile
     container_name: agentic_gateway
     ports:
-      - "3000:3000"
+      - "3001:3000"
     volumes:
-      - ../RELIC-project/models:/app/models
+      - ../RELIC-project/models:/app/relic_project/models
+      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=3000
       - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
       - CONTROL_PLANE_URL=http://control_plane:4100
-      - RELIC_MODELS_DIR=/app/models
+      - RELIC_MODELS_DIR=/app/relic_project/models
+      - RELIC_PROJECT_ROOT=/app/relic_project
       - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
     depends_on:
       - control_plane
@@ -122,8 +134,8 @@ services:
     ports:
       - "5173:5173"
     environment:
-      - VITE_GATEWAY_URL=http://localhost:3000
-      - VITE_CONTROL_PLANE_URL=http://localhost:4100
+      - VITE_GATEWAY_URL=https://user.tailad6e80.ts.net/gw
+      - VITE_CONTROL_PLANE_URL=https://user.tailad6e80.ts.net/cp
     depends_on:
       - agentic_gateway
     restart: unless-stopped

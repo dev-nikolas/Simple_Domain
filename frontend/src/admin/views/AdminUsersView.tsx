@@ -72,6 +72,59 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     }
   };
 
+  const handleCreateUser = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    plan: string;
+  }): Promise<boolean> => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const created = await controlPlaneService.createAdminUser(payload);
+      setUsers((prev) => [...prev, created]);
+      setStatusMsg(`Usuario ${created.email} creado correctamente.`);
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear el usuario');
+      return false;
+    }
+  };
+
+  const handleUpdateUser = async (
+    user: ControlPlaneUser,
+    patch: { name?: string; email?: string; plan?: string; password?: string }
+  ): Promise<boolean> => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const updated = await controlPlaneService.updateAdminUser(user.id, patch);
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
+      setStatusMsg(
+        patch.password
+          ? `Usuario ${updated.email} y contraseña actualizados.`
+          : `Usuario ${updated.email} actualizado.`
+      );
+      return true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el usuario');
+      return false;
+    }
+  };
+
+  const handleDeleteUser = async (user: ControlPlaneUser) => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await controlPlaneService.deleteAdminUser(user.id);
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      setStatusMsg(`Usuario ${user.email} eliminado.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar el usuario');
+    }
+  };
+
   const handleSavePolicy = async () => {
     setIsSavingPolicy(true);
     setStatusMsg(null);
@@ -131,8 +184,11 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
         <AdminUsersTableSection
           users={users}
           currentUserId={currentUser.id}
+          onCreateUser={handleCreateUser}
+          onUpdateUser={handleUpdateUser}
           onRoleChange={(u, r) => void handleRoleChange(u, r)}
           onToggleActive={(u) => void handleToggleActive(u)}
+          onDeleteUser={(u) => void handleDeleteUser(u)}
         />
 
         <AdminModelsPolicySection

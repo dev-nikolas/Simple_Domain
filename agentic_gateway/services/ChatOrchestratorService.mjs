@@ -337,14 +337,14 @@ export class ChatOrchestratorService {
       this.memoryStore = sessionStoreOrDeps.memoryStore;
       this.runtimeTargetManager = sessionStoreOrDeps.runtimeTargetManager || null;
       this.conversationalEngineUrl = sessionStoreOrDeps.conversationalEngineUrl || config.CONVERSATIONAL_ENGINE_URL || 'http://127.0.0.1:8081/v1/chat/completions';
-      this.relicCoreUrl = sessionStoreOrDeps.relicCoreUrl || config.RELIC_CORE_URL || 'http://127.0.0.1:8080/v1/chat/completions';
+      this.relicCoreUrl = sessionStoreOrDeps.relicCoreUrl || (config.RELIC_SERVER_URL ? config.RELIC_SERVER_URL + '/v1/chat/completions' : 'http://127.0.0.1:8080/v1/chat/completions');
       this.fetchClient = sessionStoreOrDeps.fetchClient || globalThis.fetch;
     } else {
       this.sessionStore = sessionStoreOrDeps;
       this.memoryStore = maybeMemoryStore;
       this.runtimeTargetManager = options.runtimeTargetManager || null;
       this.conversationalEngineUrl = options.conversationalEngineUrl || config.CONVERSATIONAL_ENGINE_URL || 'http://127.0.0.1:8081/v1/chat/completions';
-      this.relicCoreUrl = options.relicCoreUrl || config.RELIC_CORE_URL || 'http://127.0.0.1:8080/v1/chat/completions';
+      this.relicCoreUrl = options.relicCoreUrl || (config.RELIC_SERVER_URL ? config.RELIC_SERVER_URL + '/v1/chat/completions' : 'http://127.0.0.1:8080/v1/chat/completions');
       this.fetchClient = options.fetchClient || globalThis.fetch;
     }
     this.circuitConv = new CircuitBreaker('conversational-8081');

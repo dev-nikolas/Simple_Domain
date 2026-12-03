@@ -21,7 +21,7 @@ export class ModelsService {
   constructor({
     relicProjectRoot,
     modelsDir,
-    relicEngineBaseUrl = 'http://127.0.0.1:8080',
+    relicEngineBaseUrl = process.env.RELIC_SERVER_URL || 'http://127.0.0.1:8080',
     runtimeTargetManager = null,
     slotPersistence = null,
     fetchImpl = globalThis.fetch,

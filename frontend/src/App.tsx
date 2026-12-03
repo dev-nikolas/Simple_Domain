@@ -143,15 +143,6 @@ export const App: React.FC = () => {
             navigate(getDefaultRouteForRole(user.role));
           }}
         />
-        <div className="fixed bottom-4 right-4 z-50">
-          <button
-            type="button"
-            onClick={handleEnterLocalMode}
-            className="px-3.5 py-2 bg-[#0b0d14]/95 hover:bg-[#141826] border border-emerald-500/50 text-emerald-300 text-xs font-mono font-bold shadow-xl cursor-pointer transition-colors"
-          >
-            Usar en modo local (sin servidor)
-          </button>
-        </div>
       </div>
     );
   }
