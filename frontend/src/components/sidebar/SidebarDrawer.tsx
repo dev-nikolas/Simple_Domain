@@ -27,8 +27,6 @@ interface SidebarDrawerProps {
   onOpenAnalytics?: () => void;
   onDeleteConversation?: (id: string, t: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
-  searchQuery: string;
-  onSearchChange?: (query: string) => void;
 }
 
 const navBtnCls = 'w-full flex items-center gap-2 px-2.5 py-1.5 bg-[#0b0d14] hover:bg-[#121622] border border-[#232736] hover:border-cyber-red/60 text-gray-200 hover:text-white transition-colors cursor-pointer text-xs cut-corner-xs';
@@ -38,7 +36,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   isAdmin, isAnalyst, onClose, conversations, activeConversationId, onSelectConversation,
   onNewConversation, onOpenModels, installedModelsCount, onOpenAbilities, onOpenMemory,
   onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers, onOpenAnalytics, onDeleteConversation,
-  onRenameConversation, searchQuery, onSearchChange,
+  onRenameConversation,
 }) => (
   <div className="flex-1 flex flex-col min-h-0 p-2.5 pb-0">
     <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#232736] shrink-0">
@@ -129,8 +127,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
         onSelect={(c) => { onSelectConversation?.(c); onClose(); }}
         onDelete={onDeleteConversation}
         onRename={onRenameConversation}
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
       />
     </div>
   </div>

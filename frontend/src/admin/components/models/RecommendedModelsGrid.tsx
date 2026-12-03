@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Download, Loader2, Play, Search, Sparkles } from 'lucide-react';
 import { ModelJobSnapshot, RecommendedModelItem } from '../../../types/models';
 import { buildApiUrl } from '../../../config/endpoints';
+import { getStoredToken } from '../../../services/controlPlaneAuth';
 
 interface RecommendedModelsGridProps {
   items: RecommendedModelItem[];
@@ -59,9 +60,13 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
   const runDiscovery = async (task = selectedTask, q = query) => {
     setLoading(true);
     try {
+      const token = getStoredToken();
       const res = await fetch(
         buildApiUrl(`/v1/models/discover?task=${encodeURIComponent(task)}&q=${encodeURIComponent(q)}`),
-        { cache: 'no-store' }
+        {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
       );
       if (res.ok) {
         const data = await res.json();

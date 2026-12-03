@@ -18,10 +18,10 @@ function createMockResponse() {
   };
 }
 
-function setupRouter() {
+function setupRouter({ mcpInitialized = false } = {}) {
   const sessionStore = new SessionModel('./data/test_router_sessions.json', 'Prompt base');
   const relicMemoryStore = new MemoryModel('./data/test_router_memory.json');
-  const mcpClient = { isAvailable: () => false, getTools: () => [] };
+  const mcpClient = { isAvailable: () => mcpInitialized, isInitialized: mcpInitialized, getTools: () => [] };
   const allTools = [{ function: { name: 'test_tool' } }];
   const executeTool = async (name) => ({ content: [{ type: 'text', text: `Ejecutado ${name}` }], isError: false });
 
@@ -142,4 +142,72 @@ test('Router - POST /v1/chat/completions opera autónomamente si motor C está i
   assert.ok(totalOutput.includes('data: '));
   assert.ok(totalOutput.includes('[DONE]'));
   assert.ok(totalOutput.includes('RELIC'));
+});
+
+test('Router - GET /ready devuelve 200 si mcpClient.isInitialized es true', async () => {
+  const { router } = setupRouter({ mcpInitialized: true });
+  const req = { method: 'GET', url: '/ready', headers: {} };
+  const res = createMockResponse();
+
+  await router(req, res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), { status: 'ready' });
+});
+
+test('Router - GET /ready devuelve 200 si el motor responde /health y 503 sin URLs si no está listo', async (t) => {
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; });
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: 'ok' }),
+  });
+
+  const { router } = setupRouter({ mcpInitialized: false });
+  const resOk = createMockResponse();
+  await router({ method: 'GET', url: '/ready', headers: {} }, resOk);
+  assert.equal(resOk.statusCode, 200);
+  assert.deepEqual(JSON.parse(resOk.body), { status: 'ready' });
+
+  globalThis.fetch = async () => {
+    throw new Error('ECONNREFUSED http://127.0.0.1:59998/health');
+  };
+
+  const resNotReady = createMockResponse();
+  await router({ method: 'GET', url: '/ready', headers: {} }, resNotReady);
+  assert.equal(resNotReady.statusCode, 503);
+  assert.deepEqual(JSON.parse(resNotReady.body), { status: 'not_ready' });
+  assert.equal(resNotReady.body.includes('59998'), false);
+});
+
+test('Router - GET /v1/telemetry/services reenvía vramMb, queueDepth, slotsBusy, slotsTotal y tokPerSec', async (t) => {
+  const origFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = origFetch; });
+
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      model_loaded: true,
+      warmed_up: true,
+      active_model: 'relic-3b',
+      vram_mb: 2048,
+      queue_depth: 3,
+      slots_busy: 2,
+      slots_total: 4,
+      decode_tok_s: 24.5,
+    }),
+  });
+
+  const { router } = setupRouter();
+  const res = createMockResponse();
+  await router({ method: 'GET', url: '/v1/telemetry/services', headers: {} }, res);
+  assert.equal(res.statusCode, 200);
+  const data = JSON.parse(res.body);
+  assert.equal(data.relicEngine.vramMb, 2048);
+  assert.equal(data.relicEngine.queueDepth, 3);
+  assert.equal(data.relicEngine.slotsBusy, 2);
+  assert.equal(data.relicEngine.slotsTotal, 4);
+  assert.equal(data.relicEngine.tokPerSec, 24.5);
 });

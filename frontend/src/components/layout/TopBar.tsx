@@ -17,6 +17,8 @@ interface TopBarProps {
   showBackToChat?: boolean;
   activeModelName?: string | null;
   engineWarmedUp?: boolean;
+  isWarmingUp?: boolean;
+  showWarmupStatus?: boolean;
   activeJob?: ModelJobSnapshot | null;
   showJobPill?: boolean;
   onOpenModels?: () => void;
@@ -30,6 +32,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   showBackToChat = false,
   activeModelName,
   engineWarmedUp = true,
+  isWarmingUp = false,
+  showWarmupStatus = true,
   activeJob = null,
   showJobPill = false,
   onOpenModels,
@@ -53,15 +57,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="truncate max-w-[180px] sm:max-w-[240px] font-semibold text-gray-100">
             {activeModelName || 'SIN MODELO ACTIVO'}
           </span>
-          {activeModelName && (
+          {showWarmupStatus && activeModelName && (
             <span
               className={`ml-1 text-[9px] px-1.5 py-0.5 rounded ${
-                engineWarmedUp
+                isWarmingUp
+                  ? 'bg-amber-950/60 text-amber-300 animate-pulse'
+                  : engineWarmedUp
                   ? 'bg-emerald-950/60 text-emerald-300'
-                  : 'bg-amber-950/60 text-amber-300 animate-pulse'
+                  : 'bg-amber-950/60 text-amber-300'
               }`}
             >
-              {engineWarmedUp ? 'LISTO' : 'CALENTANDO'}
+              {isWarmingUp ? 'CALENTANDO' : engineWarmedUp ? 'LISTO' : 'EN ESPERA'}
             </span>
           )}
         </button>

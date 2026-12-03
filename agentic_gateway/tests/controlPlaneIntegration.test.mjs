@@ -10,6 +10,7 @@ import { TokenUsageTracker, tokenUsageTracker } from '../services/tokenUsageTrac
 import { ChatOrchestratorService } from '../services/ChatOrchestratorService.mjs';
 import { SessionModel } from '../models/SessionModel.mjs';
 import { MemoryModel } from '../models/MemoryModel.mjs';
+import { ModelsService } from '../services/modelsService.mjs';
 
 function createMockResponse() {
   return {
@@ -402,4 +403,145 @@ test('ChatOrchestratorService.dispatch() devuelve 409 si enabledModels está vac
   });
   assert.equal(res2.statusCode, 409);
   assert.equal(JSON.parse(res2.body).error, 'No hay ningún modelo activo o habilitado por el administrador.');
+});
+
+test('Router - requireAdminRole en GET /v1/models/browse y POST /v1/models/analyze (401 y 403)', async (t) => {
+  const mockControlPlane = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    if (req.url === '/api/auth/me') {
+      if (auth === 'Bearer user-token') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'u_user', role: 'user' } }));
+        return;
+      }
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unauthorized' }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => mockControlPlane.listen(0, '127.0.0.1', resolve));
+  const { port } = mockControlPlane.address();
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+
+  t.after(() => {
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    mockControlPlane.close();
+  });
+
+  const router = createRouter({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `sess_browse_${Date.now()}.json`), 'sys'),
+    relicMemoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_browse_${Date.now()}.json`)),
+    modelsService: {},
+    mcpClient: { isAvailable: () => false, getTools: () => [] },
+    allTools: [],
+  });
+
+  const resBrowseNoAuth = createMockResponse();
+  await router(createJsonRequest('GET', '/v1/models/browse'), resBrowseNoAuth);
+  assert.equal(resBrowseNoAuth.statusCode, 401);
+
+  const resBrowseUser = createMockResponse();
+  await router(
+    createJsonRequest('GET', '/v1/models/browse', null, { authorization: 'Bearer user-token' }),
+    resBrowseUser
+  );
+  assert.equal(resBrowseUser.statusCode, 403);
+
+  const resAnalyzeNoAuth = createMockResponse();
+  await router(createJsonRequest('POST', '/v1/models/analyze', { source: 'test' }), resAnalyzeNoAuth);
+  assert.equal(resAnalyzeNoAuth.statusCode, 401);
+
+  const resAnalyzeUser = createMockResponse();
+  await router(
+    createJsonRequest('POST', '/v1/models/analyze', { source: 'test' }, { authorization: 'Bearer user-token' }),
+    resAnalyzeUser
+  );
+  assert.equal(resAnalyzeUser.statusCode, 403);
+});
+
+test('ModelsService & Router - browseModels y GET /v1/models/browse?root=/etc rechazan con 403 ERR_ROOT_FORBIDDEN', async (t) => {
+  const tmpModelsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'relic-allowlist-models-'));
+  const tmpAllowedExtra = fs.mkdtempSync(path.join(os.tmpdir(), 'relic-allowlist-extra-'));
+  const prevAllowedRoots = process.env.ALLOWED_MODEL_ROOTS;
+  const prevCpUrl = process.env.CONTROL_PLANE_URL;
+  delete process.env.ALLOWED_MODEL_ROOTS;
+
+  const mockControlPlane = http.createServer((req, res) => {
+    const auth = req.headers.authorization || '';
+    if (req.url === '/api/auth/me' && auth === 'Bearer admin-token') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ user: { id: 'u_admin', role: 'admin' } }));
+      return;
+    }
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'unauthorized' }));
+  });
+
+  await new Promise((resolve) => mockControlPlane.listen(0, '127.0.0.1', resolve));
+  const { port } = mockControlPlane.address();
+  process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${port}`;
+
+  t.after(() => {
+    if (prevAllowedRoots === undefined) delete process.env.ALLOWED_MODEL_ROOTS;
+    else process.env.ALLOWED_MODEL_ROOTS = prevAllowedRoots;
+    if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = prevCpUrl;
+    mockControlPlane.close();
+    fs.rmSync(tmpModelsDir, { recursive: true, force: true });
+    fs.rmSync(tmpAllowedExtra, { recursive: true, force: true });
+  });
+
+  const modelsService = new ModelsService({
+    modelsDir: tmpModelsDir,
+    fetchImpl: async () => ({ ok: false }),
+  });
+
+  // 1. Direct ModelsService.browseModels('', '/etc') -> 403 ERR_ROOT_FORBIDDEN
+  await assert.rejects(
+    () => modelsService.browseModels('', '/etc'),
+    (err) => err.httpStatus === 403 && err.code === 'ERR_ROOT_FORBIDDEN'
+  );
+
+  // 2. Direct ModelsService.analyzeTarget('', '/etc') -> 403 ERR_ROOT_FORBIDDEN
+  await assert.rejects(
+    () => modelsService.analyzeTarget('', '/etc'),
+    (err) => err.httpStatus === 403 && err.code === 'ERR_ROOT_FORBIDDEN'
+  );
+
+  // 3. GET /v1/models/browse?root=/etc con token admin -> 403 ERR_ROOT_FORBIDDEN
+  const router = createRouter({
+    sessionStore: new SessionModel(path.join(os.tmpdir(), `sess_root_${Date.now()}.json`), 'sys'),
+    relicMemoryStore: new MemoryModel(path.join(os.tmpdir(), `mem_root_${Date.now()}.json`)),
+    modelsService,
+    mcpClient: { isAvailable: () => false, getTools: () => [] },
+    allTools: [],
+  });
+
+  const resBrowseForbidden = createMockResponse();
+  await router(
+    createJsonRequest('GET', '/v1/models/browse?root=/etc', null, { authorization: 'Bearer admin-token' }),
+    resBrowseForbidden
+  );
+  assert.equal(resBrowseForbidden.statusCode, 403);
+  const bodyForbidden = JSON.parse(resBrowseForbidden.body);
+  assert.equal(bodyForbidden.error?.code, 'ERR_ROOT_FORBIDDEN');
+
+  // 4. ALLOWED_MODEL_ROOTS permite raíz adicional explícita (ignorando directorios inexistentes)
+  process.env.ALLOWED_MODEL_ROOTS = `/nonexistent_relic_root_xyz, ${tmpAllowedExtra}`;
+  const resBrowseAllowed = createMockResponse();
+  await router(
+    createJsonRequest(
+      'GET',
+      `/v1/models/browse?root=${encodeURIComponent(tmpAllowedExtra)}`,
+      null,
+      { authorization: 'Bearer admin-token' }
+    ),
+    resBrowseAllowed
+  );
+  assert.equal(resBrowseAllowed.statusCode, 200);
 });

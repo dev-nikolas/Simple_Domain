@@ -4,16 +4,15 @@ import {
   AvailableModelsResponse,
   ControlPlaneUser,
   DesktopReleaseInfo,
-  HfSearchItem,
-  ModelsPolicy,
   PlanId,
   PlanInfo,
-  ServerNode,
-  ServersOverviewResponse,
   UserConfig,
-  UserRole,
-  UserUsageSummary,
+  UserProfileData,
+  UserProfileUpdate,
 } from './controlPlaneTypes';
+import { RawAnalyticsSummary, normalizeAnalyticsSummary } from './controlPlaneAnalytics';
+import { cpFetch } from './controlPlaneClient';
+import { controlPlaneAdminMethods } from './controlPlaneAdmin';
 import {
   USER_KEY,
   clearSession,
@@ -34,42 +33,21 @@ export {
   saveSession,
 };
 
-async function cpFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const baseUrl = getControlPlaneUrl().replace(/\/+$/, '');
-  const token = getStoredToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-cache, no-store, must-revalidate',
-    Pragma: 'no-cache',
-    ...(options.headers as Record<string, string> | undefined),
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const res = await fetch(`${baseUrl}${path}`, {
-    ...options,
-    cache: 'no-store',
-    headers,
-  });
-
-  if (!res.ok) {
-    let message = `Error ${res.status}`;
-    try {
-      const data = (await res.json()) as { error?: string; message?: string };
-      message = data.error || data.message || message;
-    } catch {
-      // ignore json parse error
-    }
-    const err = new Error(message) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
-  }
-
-  return (await res.json()) as T;
+export function buildServersWsUrl(ticket: string): string {
+  const base = getControlPlaneUrl().trim().replace(/\/+$/, '');
+  const wsBase = base.startsWith('https://')
+    ? `wss://${base.slice('https://'.length)}`
+    : base.startsWith('http://')
+      ? `ws://${base.slice('http://'.length)}`
+      : base.startsWith('wss://') || base.startsWith('ws://')
+        ? base
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${base.startsWith('/') ? base : `/${base}`}`;
+  return `${wsBase}/ws/servers?ticket=${encodeURIComponent(ticket)}`;
 }
 
 export const controlPlaneService = {
+  ...controlPlaneAdminMethods,
+
   async login(email: string, password: string): Promise<AuthResponse> {
     const data = await cpFetch<AuthResponse>('/api/auth/login', {
       method: 'POST',
@@ -92,10 +70,24 @@ export const controlPlaneService = {
     const raw = await cpFetch<{ user?: ControlPlaneUser } & ControlPlaneUser>('/api/auth/me');
     const user = raw.user ?? raw;
     const token = getStoredToken();
-    if (token) {
-      saveSession(token, user);
-    }
+    if (token) saveSession(token, user);
     return user;
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<ControlPlaneUser> {
+    const raw = await cpFetch<{ ok?: boolean; token?: string; user?: ControlPlaneUser } & ControlPlaneUser>(
+      '/api/auth/change-password',
+      { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }
+    );
+    const stored = getStoredUser();
+    const updatedUser: ControlPlaneUser = raw.user
+      ? { ...raw.user, mustChangePassword: raw.user.mustChangePassword ?? false }
+      : stored
+        ? { ...stored, mustChangePassword: false }
+        : { ...raw, mustChangePassword: false };
+    const token = raw.token ?? getStoredToken();
+    if (token && updatedUser.id) saveSession(token, updatedUser);
+    return updatedUser;
   },
 
   async getMyAnalytics(): Promise<{
@@ -134,156 +126,13 @@ export const controlPlaneService = {
     return Array.isArray(data.enabledModels) ? data.enabledModels : [];
   },
 
-  async getAdminUsers(): Promise<ControlPlaneUser[]> {
-    const data = await cpFetch<ControlPlaneUser[] | { users: ControlPlaneUser[] }>('/api/admin/users');
-    return Array.isArray(data) ? data : data.users ?? [];
-  },
-
-  async createAdminUser(payload: {
-    email: string;
-    password: string;
-    name?: string;
-    role?: UserRole;
-    plan?: string;
-  }): Promise<ControlPlaneUser> {
-    const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
-      '/api/admin/users',
-      { method: 'POST', body: JSON.stringify(payload) }
-    );
-    return 'user' in data ? data.user : data;
-  },
-
-  async updateAdminUser(
-    id: string,
-    patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role' | 'name' | 'email' | 'plan'>> & {
-      password?: string;
-    }
-  ): Promise<ControlPlaneUser> {
-    const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
-      `/api/admin/users/${encodeURIComponent(id)}`,
-      { method: 'PATCH', body: JSON.stringify(patch) }
-    );
-    return 'user' in data ? data.user : data;
-  },
-
-  async deleteAdminUser(id: string): Promise<void> {
-    await cpFetch(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  },
-
-  async getModelsPolicy(): Promise<ModelsPolicy> {
-    return cpFetch<ModelsPolicy>('/api/admin/models/policy');
-  },
-
-  async updateModelsPolicy(policy: ModelsPolicy): Promise<ModelsPolicy> {
-    return cpFetch<ModelsPolicy>('/api/admin/models/policy', {
-      method: 'PUT',
-      body: JSON.stringify(policy),
-    });
-  },
-
-  async searchHfModels(query: string): Promise<HfSearchItem[]> {
-    return cpFetch<HfSearchItem[]>(`/api/admin/hf/search?q=${encodeURIComponent(query)}`);
-  },
-
   async getAvailableModels(): Promise<AvailableModelsResponse> {
     return cpFetch<AvailableModelsResponse>('/api/models/available');
   },
 
   async getAnalyticsSummary(): Promise<AnalyticsSummary> {
-    type RawPerUser = Partial<UserUsageSummary> & {
-      requestsCount?: number;
-      totalPromptTokens?: number;
-      totalCompletionTokens?: number;
-    };
-    type RawAnalyticsSummary = AnalyticsSummary & {
-      totalPromptTokens?: number;
-      totalCompletionTokens?: number;
-      perUserUsage?: RawPerUser[];
-      global?: {
-        totalRequests?: number;
-        promptTokens?: number;
-        completionTokens?: number;
-        totalPromptTokens?: number;
-        totalCompletionTokens?: number;
-        totalTokens?: number;
-        avgLatencyMs?: number;
-        avgTokPerSec?: number;
-        activeUsersCount?: number;
-      };
-      perUser?: RawPerUser[];
-    };
-
     const raw = await cpFetch<RawAnalyticsSummary>('/api/analytics/summary');
-    const g = raw.global;
-    const rawPerUser = raw.perUser ?? raw.perUserUsage;
-
-    const perUser: UserUsageSummary[] | undefined = Array.isArray(rawPerUser)
-      ? rawPerUser.map((u) => {
-          const promptTokens = u.promptTokens ?? u.totalPromptTokens ?? 0;
-          const completionTokens = u.completionTokens ?? u.totalCompletionTokens ?? 0;
-          const totalTokens = u.totalTokens ?? promptTokens + completionTokens;
-          return {
-            userId: u.userId ?? '',
-            email: u.email,
-            name: u.name,
-            role: u.role,
-            activeAccount: u.activeAccount ?? true,
-            promptTokens,
-            completionTokens,
-            totalTokens,
-            totalRequests: u.totalRequests ?? u.requestsCount ?? 0,
-            avgTokPerSec: u.avgTokPerSec ?? 0,
-            avgLatencyMs: u.avgLatencyMs ?? 0,
-          };
-        })
-      : undefined;
-
-    const promptTokens =
-      raw.promptTokens ?? raw.totalPromptTokens ?? g?.promptTokens ?? g?.totalPromptTokens;
-    const completionTokens =
-      raw.completionTokens ??
-      raw.totalCompletionTokens ??
-      g?.completionTokens ??
-      g?.totalCompletionTokens;
-    const totalTokens =
-      raw.totalTokens ??
-      g?.totalTokens ??
-      (promptTokens !== undefined || completionTokens !== undefined
-        ? (promptTokens ?? 0) + (completionTokens ?? 0)
-        : undefined);
-
-    return {
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      totalRequests: raw.totalRequests ?? g?.totalRequests,
-      avgLatencyMs: raw.avgLatencyMs ?? g?.avgLatencyMs,
-      avgTokPerSec: raw.avgTokPerSec ?? g?.avgTokPerSec,
-      activeUsersCount: raw.activeUsersCount ?? g?.activeUsersCount ?? perUser?.length,
-      perUser,
-      myUsage: raw.myUsage,
-    };
-  },
-
-  async getAdminServers(): Promise<ServersOverviewResponse> {
-    return cpFetch<ServersOverviewResponse>('/api/admin/servers');
-  },
-
-  async registerAdminServer(payload: {
-    name: string;
-    host: string;
-    port?: number;
-    role?: string;
-  }): Promise<ServerNode> {
-    const data = await cpFetch<ServerNode | { node: ServerNode }>('/api/admin/servers', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return 'node' in data ? data.node : data;
-  },
-
-  async deleteAdminServer(id: string): Promise<void> {
-    await cpFetch(`/api/admin/servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return normalizeAnalyticsSummary(raw);
   },
 
   async getUserConfig(): Promise<UserConfig> {
@@ -320,6 +169,45 @@ export const controlPlaneService = {
 
   async getLatestRelease(): Promise<DesktopReleaseInfo> {
     return cpFetch<DesktopReleaseInfo>('/api/releases/latest');
+  },
+
+  async getUserProfile(): Promise<UserProfileData> {
+    const raw = await cpFetch<UserProfileData | ControlPlaneUser>('/api/user/profile');
+    if ('user' in raw && raw.user) return raw;
+    return { user: raw as ControlPlaneUser, sessions: [] };
+  },
+
+  async updateUserProfile(patch: UserProfileUpdate): Promise<ControlPlaneUser> {
+    const raw = await cpFetch<{ user?: ControlPlaneUser } & ControlPlaneUser>('/api/user/profile', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
+    const updated = raw.user ?? raw;
+    const token = getStoredToken();
+    if (token && updated.id) saveSession(token, updated);
+    return updated;
+  },
+
+  async logoutAllDevices(): Promise<{ ok?: boolean; revokedCount?: number }> {
+    return cpFetch<{ ok?: boolean; revokedCount?: number }>('/api/auth/logout-all', { method: 'POST' });
+  },
+
+  async getWsTicket(): Promise<{ ticket: string; expiresInSec: number }> {
+    return cpFetch<{ ticket: string; expiresInSec: number }>('/api/auth/ws-ticket', {
+      method: 'POST',
+    });
+  },
+
+  async exportMyData(): Promise<Record<string, unknown>> {
+    return cpFetch<Record<string, unknown>>('/api/user/export');
+  },
+
+  async deleteMyAccount(password: string): Promise<void> {
+    await cpFetch('/api/user/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password }),
+    });
+    clearSession();
   },
 
   async upgradePlan(planId: PlanId): Promise<{ user: ControlPlaneUser; plan?: PlanId }> {

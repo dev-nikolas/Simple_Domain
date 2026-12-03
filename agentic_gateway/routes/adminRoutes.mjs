@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { sendError, sendJson } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
-import { handleHealth, handleServicesTelemetry } from '../controllers/healthController.mjs';
+import { handleHealth, handleReady, handleServicesTelemetry } from '../controllers/healthController.mjs';
 import { handleExecuteTool } from '../controllers/toolController.mjs';
 import { resolveShellApproval } from '../tools/shellExecutor.mjs';
 import {
@@ -79,6 +79,15 @@ export async function handleAdminRoutes({
 }) {
   if (pathname === '/health' && req.method === 'GET') {
     await handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore, res);
+    return true;
+  }
+
+  if (pathname === '/ready' && req.method === 'GET') {
+    await handleReady({
+      mcpClient,
+      relicEngineUrl: activeRuntimeManager?.getActiveEngineUrl?.(),
+      res,
+    });
     return true;
   }
 

@@ -18,6 +18,11 @@ export function sendSSEEvent(res, eventName, data) {
   res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+export function sendSSEState(res, state, meta = {}) {
+  const payload = meta && typeof meta === 'object' ? { state, ...meta } : { state };
+  sendSSEEvent(res, 'state', payload);
+}
+
 export function sendSSEText(res, delta) {
   sendSSEEvent(res, 'text', { delta });
 }

@@ -5,6 +5,7 @@
 
 import { API_BASE_URL } from '../config/env';
 import { Message } from '../types/relic';
+import { getStoredToken } from './controlPlaneAuth';
 import { getStoredUser } from './controlPlaneService';
 
 export interface ChatSessionSummary {
@@ -38,19 +39,25 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   const url = `${API_BASE_URL}${path}`;
+  const token = getStoredToken();
   const currentUserId = getStoredUser()?.id || '';
   try {
     const response = await fetch(url, {
       ...options,
+      signal: options?.signal ?? AbortSignal.timeout(15000),
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(currentUserId ? { 'x-user-id': currentUserId } : {}),
         ...((options?.headers as Record<string, string>) || {}),
       },
     });
 
     if (!response.ok) {
-      let errorMsg = `Error HTTP ${response.status}`;
+      let errorMsg =
+        response.status === 429
+          ? 'Demasiadas peticiones (429). Espera unos segundos e intenta nuevamente.'
+          : `Error HTTP ${response.status}`;
       try {
         const errJson = await response.json();
         if (errJson.error) errorMsg = errJson.error;
@@ -71,7 +78,15 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     }
     return response.json();
   } catch (err: any) {
-    if (err?.status !== 404) {
+    if (err?.name === 'TimeoutError') {
+      const timeoutErr = new Error('Tiempo de espera agotado al consultar sesiones (15s).');
+      timeoutErr.name = 'TimeoutError';
+      err = timeoutErr;
+    }
+    const status = err?.status as number | undefined;
+    // No disparar circuit breaker para 401, 403, 404, 429 (solo red / 5xx)
+    const shouldTrip = status === undefined || status >= 500;
+    if (shouldTrip) {
       consecutiveFailures++;
       lastFailureTimestamp = Date.now();
       if (consecutiveFailures >= MAX_FAILURES) {

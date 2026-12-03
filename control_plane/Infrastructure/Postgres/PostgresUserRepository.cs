@@ -12,6 +12,9 @@ public sealed class PostgresUserRepository : IUserRepository
         _dataSource = dataSource;
     }
 
+    private const string UserSelectColumns =
+        "id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token";
+
     private static User ReadUser(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetString(0),
@@ -22,14 +25,20 @@ public sealed class PostgresUserRepository : IUserRepository
         Plan = reader.GetString(5),
         ActiveAccount = reader.GetBoolean(6),
         CreatedAt = reader.GetFieldValue<DateTimeOffset>(7),
-        LastSeenAt = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8)
+        LastSeenAt = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
+        MustChangePassword = reader.GetBoolean(9),
+        TokenVersion = reader.GetInt32(10),
+        Language = reader.GetString(11),
+        AvatarUrl = reader.GetString(12),
+        EmailVerified = reader.GetBoolean(13),
+        EmailVerificationToken = reader.IsDBNull(14) ? null : reader.GetString(14)
     };
 
     public List<User> GetAll()
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at FROM users ORDER BY created_at ASC",
+            $"SELECT {UserSelectColumns} FROM users ORDER BY created_at ASC",
             conn);
         using var reader = cmd.ExecuteReader();
         var list = new List<User>();
@@ -44,7 +53,7 @@ public sealed class PostgresUserRepository : IUserRepository
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at FROM users WHERE id = @id LIMIT 1",
+            $"SELECT {UserSelectColumns} FROM users WHERE id = @id LIMIT 1",
             conn);
         cmd.Parameters.AddWithValue("id", id);
         using var reader = cmd.ExecuteReader();
@@ -55,7 +64,7 @@ public sealed class PostgresUserRepository : IUserRepository
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at FROM users WHERE LOWER(email) = LOWER(@ident) OR LOWER(name) = LOWER(@ident) LIMIT 1",
+            $"SELECT {UserSelectColumns} FROM users WHERE LOWER(email) = LOWER(@ident) OR LOWER(name) = LOWER(@ident) LIMIT 1",
             conn);
         cmd.Parameters.AddWithValue("ident", identifier);
         using var reader = cmd.ExecuteReader();
@@ -81,8 +90,8 @@ public sealed class PostgresUserRepository : IUserRepository
         }
 
         const string upsertSql = """
-            INSERT INTO users (id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at)
-            VALUES (@id, @email, @name, @password_hash, @role, @plan, @active_account, @created_at, @last_seen_at)
+            INSERT INTO users (id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token)
+            VALUES (@id, @email, @name, @password_hash, @role, @plan, @active_account, @created_at, @last_seen_at, @must_change_password, @token_version, @language, @avatar_url, @email_verified, @email_verification_token)
             ON CONFLICT (id) DO UPDATE SET
                 email = EXCLUDED.email,
                 name = EXCLUDED.name,
@@ -90,7 +99,13 @@ public sealed class PostgresUserRepository : IUserRepository
                 role = EXCLUDED.role,
                 plan = EXCLUDED.plan,
                 active_account = EXCLUDED.active_account,
-                last_seen_at = EXCLUDED.last_seen_at;
+                last_seen_at = EXCLUDED.last_seen_at,
+                must_change_password = EXCLUDED.must_change_password,
+                token_version = EXCLUDED.token_version,
+                language = EXCLUDED.language,
+                avatar_url = EXCLUDED.avatar_url,
+                email_verified = EXCLUDED.email_verified,
+                email_verification_token = EXCLUDED.email_verification_token;
             """;
 
         foreach (var u in users)
@@ -105,6 +120,12 @@ public sealed class PostgresUserRepository : IUserRepository
             cmd.Parameters.AddWithValue("active_account", u.ActiveAccount);
             cmd.Parameters.AddWithValue("created_at", u.CreatedAt);
             cmd.Parameters.AddWithValue("last_seen_at", (object?)u.LastSeenAt ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("must_change_password", u.MustChangePassword);
+            cmd.Parameters.AddWithValue("token_version", u.TokenVersion);
+            cmd.Parameters.AddWithValue("language", u.Language);
+            cmd.Parameters.AddWithValue("avatar_url", u.AvatarUrl);
+            cmd.Parameters.AddWithValue("email_verified", u.EmailVerified);
+            cmd.Parameters.AddWithValue("email_verification_token", (object?)u.EmailVerificationToken ?? DBNull.Value);
             cmd.ExecuteNonQuery();
         }
 

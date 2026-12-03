@@ -17,7 +17,7 @@ export const DEFAULT_PROMPT = '';
 export async function createSessionRecord(
   isOffline: boolean,
   currentSessions: ChatSessionSummary[]
-): Promise<{ detail: ChatSessionDetail; summary: ChatSessionSummary; nextList: ChatSessionSummary[] }> {
+): Promise<{ detail: ChatSessionDetail; summary: ChatSessionSummary; nextList: ChatSessionSummary[]; error?: string }> {
   const id = typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
     : `session-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -28,11 +28,15 @@ export async function createSessionRecord(
     updatedAt: Date.now(),
   };
 
+  let error: string | undefined;
   if (!isOffline) {
     try {
       const created = await sessionsApi.create({ id, title: 'Nueva Conversación', messages: [] });
       if (created?.id) detail.id = created.id;
-    } catch {}
+    } catch (err: unknown) {
+      console.warn('[sessionActions] Error creando sesión en servidor:', err);
+      error = err instanceof Error ? err.message : 'No se pudo crear la sesión en el servidor';
+    }
   }
 
   saveActiveSessionMessages(detail.id, detail.messages);
@@ -45,23 +49,27 @@ export async function createSessionRecord(
 
   const nextList = [summary, ...currentSessions.filter((s) => s.id !== summary.id)];
   saveSessionsBackup(nextList);
-  return { detail, summary, nextList };
+  return { detail, summary, nextList, error };
 }
 
 export async function deleteSessionRecord(
   id: string,
   isOffline: boolean,
   currentSessions: ChatSessionSummary[]
-): Promise<ChatSessionSummary[]> {
+): Promise<{ nextList: ChatSessionSummary[]; error?: string }> {
   removeSessionStorage(id);
   const nextList = currentSessions.filter((s) => s.id !== id);
   saveSessionsBackup(nextList);
+  let error: string | undefined;
   if (!isOffline) {
     try {
       await sessionsApi.delete(id);
-    } catch {}
+    } catch (err: unknown) {
+      console.warn('[sessionActions] Error eliminando sesión en servidor:', err);
+      error = err instanceof Error ? err.message : 'No se pudo eliminar la sesión en el servidor';
+    }
   }
-  return nextList;
+  return { nextList, error };
 }
 
 export async function renameSessionRecord(
@@ -69,15 +77,19 @@ export async function renameSessionRecord(
   newTitle: string,
   isOffline: boolean,
   currentSessions: ChatSessionSummary[]
-): Promise<ChatSessionSummary[]> {
+): Promise<{ nextList: ChatSessionSummary[]; error?: string }> {
   const nextList = currentSessions.map((s) => (s.id === id ? { ...s, title: newTitle } : s));
   saveSessionsBackup(nextList);
+  let error: string | undefined;
   if (!isOffline) {
     try {
       await sessionsApi.rename(id, newTitle);
-    } catch {}
+    } catch (err: unknown) {
+      console.warn('[sessionActions] Error renombrando sesión en servidor:', err);
+      error = err instanceof Error ? err.message : 'No se pudo renombrar la sesión en el servidor';
+    }
   }
-  return nextList;
+  return { nextList, error };
 }
 
 export async function reconcileOfflineSessions(
@@ -93,7 +105,8 @@ export async function reconcileOfflineSessions(
       const msgs = loadActiveSessionMessages(orphan.id);
       await sessionsApi.create({ id: orphan.id, title: orphan.title, messages: msgs });
       merged.push(orphan);
-    } catch {
+    } catch (err: unknown) {
+      console.warn('[sessionActions] Error reconciliando sesión offline:', orphan.id, err);
       merged.push(orphan);
     }
   }

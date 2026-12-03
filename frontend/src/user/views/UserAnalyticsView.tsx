@@ -11,18 +11,12 @@ import { controlPlaneService } from '../../services/controlPlaneService';
 interface UserAnalyticsViewProps {
   isLocalMode: boolean;
   engineOnline: boolean;
-  engineWarmedUp: boolean;
-  isWarmingUp: boolean;
-  onWarmup?: () => void;
   onBackToChat: () => void;
 }
 
 export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
   isLocalMode,
   engineOnline,
-  engineWarmedUp,
-  isWarmingUp,
-  onWarmup,
   onBackToChat,
 }) => {
   const [cloudData, setCloudData] = useState<Awaited<ReturnType<typeof controlPlaneService.getMyAnalytics>> | null>(null);
@@ -143,9 +137,6 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
           userRole="user"
           isLocalMode={isLocalMode}
           engineOnline={engineOnline}
-          engineWarmedUp={engineWarmedUp}
-          onWarmup={onWarmup}
-          isWarmingUp={isWarmingUp}
         />
       </div>
     </main>

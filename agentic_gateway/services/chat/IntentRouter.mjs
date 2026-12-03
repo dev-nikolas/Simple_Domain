@@ -4,6 +4,7 @@ import { config } from '../../config.mjs';
 import {
   sendSSEDelta,
   sendSSESessionTitle,
+  sendSSEState,
   endSSEStream,
 } from '../../views/sseView.mjs';
 import { generateChatTitle } from '../chatTitleService.mjs';
@@ -127,6 +128,7 @@ export class IntentRouter {
     const structured = extractRirJson(rawModelOutput || prompt);
     const outputText = '```json\n' + JSON.stringify(structured, null, 2) + '\n```';
     sendSSEDelta(res, outputText);
+    sendSSEState(res, 'done');
     endSSEStream(res);
     this.saveHistory(sessionId, prompt, outputText);
 

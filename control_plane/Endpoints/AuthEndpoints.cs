@@ -1,4 +1,8 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
 using ControlPlane.Application;
+using ControlPlane.Infrastructure.Redis;
 using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
@@ -19,7 +23,7 @@ public static class AuthEndpoints
         app.MapPost("/api/auth/login", async (HttpContext ctx, AuthService auth) =>
         {
             var body = await ctx.Request.ReadFromJsonAsync<LoginRequest>();
-            return ToResult(auth.Login(body?.Email, body?.Password, GetClientIp(ctx)));
+            return ToResult(await auth.LoginAsync(body?.Email, body?.Password, GetClientIp(ctx)));
         });
 
         app.MapGet("/api/auth/me", (HttpContext ctx, AuthService auth) =>
@@ -27,6 +31,36 @@ public static class AuthEndpoints
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
             return ToResult(auth.GetMe(caller));
+        });
+
+        app.MapPost("/api/auth/change-password", async (HttpContext ctx, AuthService auth) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            var body = await ctx.Request.ReadFromJsonAsync<ChangePasswordRequest>();
+            return ToResult(auth.ChangePassword(caller, body?.CurrentPassword, body?.NewPassword, GetClientIp(ctx)));
+        });
+
+        app.MapPost("/api/auth/logout-all", async (HttpContext ctx, AuthService auth) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return ToResult(await auth.LogoutAllDevicesAsync(caller, GetClientIp(ctx)));
+        });
+
+        app.MapPost("/api/auth/ws-ticket", async (HttpContext ctx, AuthService auth, RedisCacheService redis) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            if (!AdminService.IsAdmin(caller)) return Results.Json(new { error = "Forbidden." }, statusCode: 403);
+
+            var ticket = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
+            var payloadJson = JsonSerializer.Serialize(
+                new WsTicketPayload(caller.Id, caller.Role),
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            await redis.SetStringAsync($"ws:ticket:{ticket}", payloadJson, TimeSpan.FromSeconds(30));
+
+            return Results.Ok(new { ticket, expiresInSec = 30 });
         });
     }
 }

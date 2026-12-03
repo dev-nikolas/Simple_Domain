@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Folder, FolderOpen, FileCode2, RefreshCw, ChevronRight, HardDrive, RotateCcw } from 'lucide-react';
 import { buildApiUrl } from '../../../config/endpoints';
+import { getStoredToken } from '../../../services/controlPlaneAuth';
 import { AnalysisResult, ModelAnalysisCard } from './ModelAnalysisCard';
 
 interface BrowseItem {
@@ -53,7 +54,10 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
     try {
       const qs = new URLSearchParams({ path: relPath });
       if (activeRoot) qs.set('root', activeRoot);
-      const res = await fetch(buildApiUrl(`/v1/models/browse?${qs.toString()}`));
+      const token = getStoredToken();
+      const res = await fetch(buildApiUrl(`/v1/models/browse?${qs.toString()}`), {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       const data = await res.json();
       if (res.ok) {
         setBrowseData(data);
@@ -90,9 +94,13 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
   const analyzeTarget = async (targetRelPath: string) => {
     setIsLoading(true);
     try {
+      const token = getStoredToken();
       const res = await fetch(buildApiUrl('/v1/models/analyze'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ targetPath: targetRelPath, ...(customRoot ? { rootDir: customRoot } : {}) }),
       });
       setAnalysis((await res.json()) as AnalysisResult);

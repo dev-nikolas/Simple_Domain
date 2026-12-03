@@ -1,9 +1,34 @@
 import React from 'react';
 import { Activity, Cpu, Database, Layers, Shield, Wifi } from 'lucide-react';
-import { ServiceConsumptionBreakdown as BreakdownData } from '../../../../services/controlPlaneService';
+import {
+  ServersOverviewResponse,
+  ServiceConsumptionBreakdown as BreakdownData,
+  ServiceHealthInfo,
+} from '../../../../services/controlPlaneService';
+import {
+  formatQueueSlots,
+  formatTokPerSec,
+  formatVram,
+  pickFiniteNumber,
+} from './serverMetricFormatters';
 
 export interface ServiceConsumptionBreakdownProps {
   breakdown?: BreakdownData;
+  services?: ServersOverviewResponse['services'];
+}
+
+interface MetricItem {
+  label: string;
+  value: string;
+}
+
+interface RuntimeTelemetrySource {
+  vramMb?: number | null;
+  queueDepth?: number | null;
+  slotsBusy?: number | null;
+  slotsTotal?: number | null;
+  tokPerSec?: number | null;
+  tokensPerSec?: number | null;
 }
 
 const fmtNum = (val: number | null | undefined, suffix = ''): string =>
@@ -12,7 +37,81 @@ const fmtNum = (val: number | null | undefined, suffix = ''): string =>
 const fmtInt = (val: number | null | undefined, suffix = ''): string =>
   typeof val === 'number' && Number.isFinite(val) ? `${Math.round(val).toLocaleString()}${suffix}` : '—';
 
-export const ServiceConsumptionBreakdown: React.FC<ServiceConsumptionBreakdownProps> = ({ breakdown }) => {
+function appendRuntimeTelemetry(
+  metrics: MetricItem[],
+  breakdownItem?: RuntimeTelemetrySource,
+  serviceInfo?: ServiceHealthInfo,
+  includeTokPerSec = true
+): void {
+  const vramMb = pickFiniteNumber(breakdownItem?.vramMb, serviceInfo?.vramMb);
+  const queueDepth = pickFiniteNumber(breakdownItem?.queueDepth, serviceInfo?.queueDepth);
+  const slotsBusy = pickFiniteNumber(breakdownItem?.slotsBusy, serviceInfo?.slotsBusy);
+  const slotsTotal = pickFiniteNumber(breakdownItem?.slotsTotal, serviceInfo?.slotsTotal);
+  const tokPerSec = pickFiniteNumber(
+    breakdownItem?.tokPerSec,
+    breakdownItem?.tokensPerSec,
+    serviceInfo?.tokPerSec
+  );
+
+  if (vramMb !== null) {
+    metrics.push({ label: 'VRAM', value: formatVram(vramMb) });
+  }
+  if (queueDepth !== null || slotsBusy !== null || slotsTotal !== null) {
+    metrics.push({
+      label: 'Cola / Slots',
+      value: formatQueueSlots(queueDepth, slotsBusy, slotsTotal),
+    });
+  }
+  if (includeTokPerSec && tokPerSec !== null) {
+    metrics.push({ label: 'tok/s', value: formatTokPerSec(tokPerSec) });
+  }
+}
+
+export const ServiceConsumptionBreakdown: React.FC<ServiceConsumptionBreakdownProps> = ({
+  breakdown,
+  services,
+}) => {
+  const gatewayMetrics: MetricItem[] = [
+    {
+      label: 'Streams SSE / MCP',
+      value: `${fmtInt(breakdown?.gateway?.activeSseStreams)} SSE · ${fmtInt(breakdown?.gateway?.mcpToolsCount)} tools`,
+    },
+    {
+      label: 'CPU / RSS',
+      value: `${fmtNum(breakdown?.gateway?.cpuPercent, '%')} · ${fmtNum(breakdown?.gateway?.rssMemoryMb, ' MB')}`,
+    },
+  ];
+  appendRuntimeTelemetry(gatewayMetrics, breakdown?.gateway, services?.gateway);
+
+  const engineTokPerSec = pickFiniteNumber(
+    breakdown?.engine?.tokPerSec,
+    breakdown?.engine?.tokensPerSec,
+    services?.engine?.tokPerSec
+  );
+  const engineMetrics: MetricItem[] = [
+    {
+      label: 'Modelo / KV Cache',
+      value: `${breakdown?.engine?.activeModel || 'Ninguno'} · ${fmtNum(breakdown?.engine?.kvCacheMb, ' MB')}`,
+    },
+    {
+      label: 'RSS / Velocidad',
+      value: `${fmtNum(breakdown?.engine?.rssMemoryMb, ' MB')} · ${formatTokPerSec(engineTokPerSec)}`,
+    },
+  ];
+  appendRuntimeTelemetry(engineMetrics, breakdown?.engine, services?.engine, false);
+  if (engineTokPerSec !== null) {
+    engineMetrics.push({ label: 'tok/s', value: formatTokPerSec(engineTokPerSec) });
+  }
+
+  const controlPlaneMetrics: MetricItem[] = [
+    {
+      label: 'CPU / RSS',
+      value: `${fmtNum(breakdown?.controlPlane?.cpuPercent, '%')} · ${fmtNum(breakdown?.controlPlane?.rssMemoryMb, ' MB')}`,
+    },
+    { label: 'Peticiones activas', value: fmtInt(breakdown?.controlPlane?.activeRequests) },
+  ];
+  appendRuntimeTelemetry(controlPlaneMetrics, breakdown?.controlPlane, services?.controlPlane);
+
   const cards = [
     {
       key: 'postgres',
@@ -58,10 +157,7 @@ export const ServiceConsumptionBreakdown: React.FC<ServiceConsumptionBreakdownPr
       key: 'gateway',
       title: 'Agentic Gateway',
       icon: Wifi,
-      metrics: [
-        { label: 'Streams SSE / MCP', value: `${fmtInt(breakdown?.gateway?.activeSseStreams)} SSE · ${fmtInt(breakdown?.gateway?.mcpToolsCount)} tools` },
-        { label: 'CPU / RSS', value: `${fmtNum(breakdown?.gateway?.cpuPercent, '%')} · ${fmtNum(breakdown?.gateway?.rssMemoryMb, ' MB')}` },
-      ],
+      metrics: gatewayMetrics,
       why:
         breakdown?.gateway?.reason ||
         'Streaming SSE hacia clientes, enrutamiento agéntico y ejecución de herramientas relic_mcp.',
@@ -70,10 +166,7 @@ export const ServiceConsumptionBreakdown: React.FC<ServiceConsumptionBreakdownPr
       key: 'engine',
       title: 'RELIC Engine',
       icon: Cpu,
-      metrics: [
-        { label: 'Modelo / KV Cache', value: `${breakdown?.engine?.activeModel || 'Ninguno'} · ${fmtNum(breakdown?.engine?.kvCacheMb, ' MB')}` },
-        { label: 'RSS / Velocidad', value: `${fmtNum(breakdown?.engine?.rssMemoryMb, ' MB')} · ${fmtNum(breakdown?.engine?.tokensPerSec, ' tok/s')}` },
-      ],
+      metrics: engineMetrics,
       why:
         breakdown?.engine?.reason ||
         'Pesos GGUF/mmap en memoria, Radix KV Cache multi-sesión e inferencia especulativa.',
@@ -82,10 +175,7 @@ export const ServiceConsumptionBreakdown: React.FC<ServiceConsumptionBreakdownPr
       key: 'controlPlane',
       title: 'Control Plane',
       icon: Shield,
-      metrics: [
-        { label: 'CPU / RSS', value: `${fmtNum(breakdown?.controlPlane?.cpuPercent, '%')} · ${fmtNum(breakdown?.controlPlane?.rssMemoryMb, ' MB')}` },
-        { label: 'Peticiones activas', value: fmtInt(breakdown?.controlPlane?.activeRequests) },
-      ],
+      metrics: controlPlaneMetrics,
       why:
         breakdown?.controlPlane?.reason ||
         'Autenticación JWT, RBAC, auditoría de uso y agregación de telemetría de nodos.',

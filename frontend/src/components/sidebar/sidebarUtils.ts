@@ -25,8 +25,6 @@ export interface SidebarProps {
   onLogout?: () => void;
   onDeleteConversation?: (id: string, t: string) => void;
   onRenameConversation?: (id: string, newTitle: string) => void;
-  searchQuery?: string;
-  onSearchChange?: (query: string) => void;
   currentUser?: ControlPlaneUser | null;
   userName?: string;
   userEmail?: string;

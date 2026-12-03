@@ -15,9 +15,15 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash  TEXT NOT NULL,
     role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'user')),
     plan           TEXT NOT NULL DEFAULT 'free',
-    active_account BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_seen_at   TIMESTAMPTZ NULL
+    active_account           BOOLEAN NOT NULL DEFAULT FALSE,
+    must_change_password     BOOLEAN NOT NULL DEFAULT FALSE,
+    token_version            INT NOT NULL DEFAULT 1,
+    language                 TEXT NOT NULL DEFAULT 'es',
+    avatar_url               TEXT NOT NULL DEFAULT '',
+    email_verified           BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verification_token TEXT NULL,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at             TIMESTAMPTZ NULL
 );
 CREATE INDEX IF NOT EXISTS idx_users_active_email
     ON users (email)

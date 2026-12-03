@@ -6,18 +6,21 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { ChatMessage } from '../types/conversations';
+import { ChatStreamStateInfo } from '../types/relic';
 import { ChatMessageBubble } from '../components/chat/ChatMessageBubble';
 import { ActiveProcessBar } from '../components/chat/ActiveProcessBar';
 
 interface ChatFeedProps {
   messages: ChatMessage[];
   isGenerating: boolean;
+  streamState?: ChatStreamStateInfo;
   onRegenerate?: () => void;
 }
 
 export const ChatFeed: React.FC<ChatFeedProps> = ({
   messages,
   isGenerating,
+  streamState,
   onRegenerate,
 }) => {
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -53,7 +56,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 relative">
-      <ActiveProcessBar />
+      <ActiveProcessBar streamState={streamState} />
       <div
         ref={chatScrollRef}
         onScroll={handleScroll}

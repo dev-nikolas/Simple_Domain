@@ -14,10 +14,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Search,
   Settings,
   Sparkles,
   Trash2,
+  User,
 } from 'lucide-react';
 import { Conversation } from '../../types/conversations';
 import { RelicLogo } from '../../components/layout/RelicLogo';
@@ -38,9 +38,8 @@ interface UserSidebarProps {
   onOpenMemory: () => void;
   onOpenAnalytics: () => void;
   onOpenConfig: () => void;
+  onOpenProfile: () => void;
   onLogout: () => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
   userName?: string;
   userEmail?: string;
 }
@@ -60,9 +59,8 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
   onOpenMemory,
   onOpenAnalytics,
   onOpenConfig,
+  onOpenProfile,
   onLogout,
-  searchQuery,
-  onSearchChange,
   userName,
   userEmail,
 }) => {
@@ -115,6 +113,9 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             <button type="button" onClick={onOpenConfig} title="Configuración" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
               <Settings className="w-4 h-4" />
             </button>
+            <button type="button" onClick={onOpenProfile} title="Mi Perfil y Privacidad" className="w-9 h-9 border border-[#232736] hover:border-cyber-red bg-[#0b0d14] text-gray-400 hover:text-white flex items-center justify-center cursor-pointer">
+              <User className="w-4 h-4" />
+            </button>
           </div>
         ) : (
           <div className="flex flex-col flex-1 min-h-0 p-2.5 gap-2.5">
@@ -163,6 +164,10 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                 <Settings className="w-3.5 h-3.5 text-cyber-red" />
                 <span>Configuración</span>
               </button>
+              <button type="button" onClick={wrapClose(onOpenProfile)} className="w-full px-2.5 py-2 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-left text-gray-200 flex items-center gap-2 cursor-pointer">
+                <User className="w-3.5 h-3.5 text-cyber-red" />
+                <span>Mi Perfil</span>
+              </button>
             </nav>
 
             <div className="pt-2 border-t border-[#1e2232] flex items-center justify-between text-[10px] uppercase tracking-wider">
@@ -171,17 +176,6 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                 SESIONES // CHAT
               </span>
               <span className="text-gray-500">{conversations.length}</span>
-            </div>
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Buscar sesiones..."
-                className="w-full pl-8 pr-2.5 py-1.5 bg-[#0b0d14] border border-[#232736] focus:border-cyber-red text-xs text-gray-200 placeholder-gray-500 outline-none"
-              />
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5">

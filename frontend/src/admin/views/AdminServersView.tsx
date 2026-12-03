@@ -1,48 +1,87 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Plus, RefreshCw, Server } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Plus, RefreshCw, Server, Wifi, WifiOff } from 'lucide-react';
 import { ServerNode, ServersOverviewResponse, controlPlaneService } from '../../services/controlPlaneService';
 import { ServerHealthGrid } from './sections/servers/ServerHealthGrid';
 import { InterServiceLatencyMatrix } from './sections/servers/InterServiceLatencyMatrix';
 import { ServiceConsumptionBreakdown } from './sections/servers/ServiceConsumptionBreakdown';
 import { ServerNodesTable } from './sections/servers/ServerNodesTable';
 import { RegisterServerModal } from './sections/servers/RegisterServerModal';
+import { formatTimestampTime } from './sections/servers/serverMetricFormatters';
+import { WsConnectionState, useServersWebSocket } from './sections/servers/useServersWebSocket';
 
 interface AdminServersViewProps {
   onBackToChat: () => void;
 }
 
+const WS_BADGE_MAP: Record<WsConnectionState, { label: string; className: string }> = {
+  connected: {
+    label: 'EN VIVO',
+    className: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
+  },
+  connecting: {
+    label: 'CONECTANDO',
+    className: 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300',
+  },
+  reconnecting: {
+    label: 'RECONECTANDO',
+    className: 'bg-amber-950/60 border-amber-500/50 text-amber-300',
+  },
+  disconnected: {
+    label: 'DESCONECTADO',
+    className: 'bg-red-950/60 border-red-500/50 text-red-300',
+  },
+};
+
 export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat }) => {
   const [overview, setOverview] = useState<ServersOverviewResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [createdToken, setCreatedToken] = useState<string | null>(null);
   const [createdNodeName, setCreatedNodeName] = useState<string | null>(null);
 
-  const loadServers = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    try {
-      const data = await controlPlaneService.getAdminServers();
-      setOverview(data);
-      setError(null);
-      setLastUpdated(new Date().toLocaleTimeString());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar estado de servidores');
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
+  const handleWsSnapshot = useCallback((snapshot: ServersOverviewResponse) => {
+    setOverview(snapshot);
+    setError(null);
+    setIsLoading(false);
   }, []);
 
+  const { wsState, lastValidSnapshotAt, reconnectNow, markSnapshotValid } = useServersWebSocket({
+    onSnapshot: handleWsSnapshot,
+    onError: setError,
+  });
+
   useEffect(() => {
+    if (wsState === 'reconnecting' || wsState === 'disconnected') {
+      setIsLoading(false);
+    }
+  }, [wsState]);
+
+  const loadServers = useCallback(
+    async (silent = false) => {
+      if (!silent) setIsLoading(true);
+      try {
+        const data = await controlPlaneService.getAdminServers();
+        setOverview(data);
+        setError(null);
+        markSnapshotValid(data.timestamp);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Error al cargar estado de servidores');
+      } finally {
+        if (!silent) setIsLoading(false);
+      }
+    },
+    [markSnapshotValid]
+  );
+
+  const handleManualRefresh = () => {
     void loadServers(false);
-    const intervalId = window.setInterval(() => {
-      void loadServers(true);
-    }, 5000);
-    return () => window.clearInterval(intervalId);
-  }, [loadServers]);
+    if (wsState !== 'connected') {
+      reconnectNow();
+    }
+  };
 
   const handleRegisterServer = async (payload: { name: string; host: string; port?: number; role: string }) => {
     setIsRegistering(true);
@@ -76,6 +115,9 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
   };
 
   const nodes = overview?.nodes ?? [];
+  const isStale = wsState === 'reconnecting' || wsState === 'disconnected';
+  const wsBadge = WS_BADGE_MAP[wsState];
+  const snapshotTimeLabel = formatTimestampTime(lastValidSnapshotAt);
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-[#050508] text-gray-200 font-mono p-6 space-y-6">
@@ -95,17 +137,34 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
                 <Server className="w-5 h-5 text-cyber-red" />
                 <span>Servidores &amp; Salud de Infraestructura</span>
               </h1>
-              <p className="text-xs text-gray-400">
-                Monitoreo en tiempo real (auto-refresco 5s)
-                {lastUpdated ? ` · Última lectura: ${lastUpdated}` : ''}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400 mt-0.5">
+                <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${wsBadge.className}`}>
+                  {isStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
+                  <span>{wsBadge.label}</span>
+                </span>
+                {isStale ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 bg-amber-950/60 text-amber-300 uppercase font-bold">
+                      stale
+                    </span>
+                    <span title={lastValidSnapshotAt || undefined}>
+                      Último snapshot válido: {snapshotTimeLabel}
+                    </span>
+                  </span>
+                ) : (
+                  <span title={lastValidSnapshotAt || undefined}>
+                    {wsState === 'connected' ? 'Stream WebSocket en tiempo real' : 'Conectando stream WebSocket...'}
+                    {lastValidSnapshotAt ? ` · Última lectura: ${snapshotTimeLabel}` : ''}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void loadServers(false)}
+              onClick={handleManualRefresh}
               disabled={isLoading}
               className="px-3 py-1.5 rounded border border-[#232736] hover:border-gray-500 text-xs text-gray-300 flex items-center gap-1.5 cursor-pointer"
             >
@@ -123,13 +182,34 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
           </div>
         </div>
 
+        {isStale && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-lg bg-amber-950/60 border border-amber-500/60 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                Conexión en tiempo real perdida — reconectando... Los datos mostrados pueden estar desactualizados
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={reconnectNow}
+              className="px-3 py-1 rounded border border-amber-400/50 bg-amber-900/40 hover:bg-amber-900/70 text-amber-100 text-[11px] font-bold uppercase tracking-wider cursor-pointer shrink-0"
+            >
+              Reconectar ahora
+            </button>
+          </div>
+        )}
+
         {error && (
           <div className="p-3 rounded bg-red-950/40 border border-red-500/40 text-xs text-red-300">{error}</div>
         )}
 
         <ServerHealthGrid services={overview?.services} />
         <InterServiceLatencyMatrix latencies={overview?.interServiceLatencies} />
-        <ServiceConsumptionBreakdown breakdown={overview?.serviceBreakdown} />
+        <ServiceConsumptionBreakdown breakdown={overview?.serviceBreakdown} services={overview?.services} />
         <ServerNodesTable nodes={nodes} isLoading={isLoading} onDeleteNode={(node) => void handleDeleteNode(node)} />
       </div>
 

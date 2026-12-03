@@ -1,6 +1,8 @@
 using System.Text.Json;
 using ControlPlane.Application;
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Redis;
+using Npgsql;
 using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
@@ -137,6 +139,73 @@ public static class UserEndpoints
             if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
 
             return ToResult(auth.UpgradePlan(caller, body.Plan ?? body.PlanId, GetClientIp(ctx)));
+        });
+
+        app.MapGet("/api/users/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return Results.Ok(new
+            {
+                user = AuthService.PublicUser(caller),
+                subscription = quota.GetSubscriptionMe(caller).Body
+            });
+        });
+
+        app.MapPut("/api/users/me", async (HttpContext ctx, AuthService auth, UserProfileService profiles) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            UpdateProfileRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<UpdateProfileRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            return ToResult(await profiles.UpdateProfileAsync(caller, body.Name, body.Language, body.AvatarUrl, GetClientIp(ctx)));
+        });
+
+        app.MapGet("/api/users/me/export", async (
+            HttpContext ctx,
+            AuthService auth,
+            UserProfileService profiles,
+            NpgsqlDataSource pg,
+            QuotaService quota,
+            IUserConfigRepository configs) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return ToResult(await profiles.ExportMyDataAsync(caller, pg, quota, configs));
+        });
+
+        app.MapDelete("/api/users/me", async (
+            HttpContext ctx,
+            AuthService auth,
+            UserProfileService profiles,
+            NpgsqlDataSource pg,
+            RedisCacheService redis) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            DeleteAccountRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<DeleteAccountRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Password is required." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Password is required." });
+
+            return ToResult(await profiles.DeleteMyAccountAsync(caller, body.Password, pg, redis, GetClientIp(ctx)));
         });
     }
 }

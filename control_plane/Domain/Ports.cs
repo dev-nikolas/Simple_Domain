@@ -31,10 +31,13 @@ public interface IPasswordHasher
     bool Verify(string password, string storedHash);
 }
 
+public sealed record TokenClaims(string UserId, int TokenVersion);
+
 public interface ITokenService
 {
     string CreateToken(User user);
-    string? ValidateTokenAndGetUserId(string token);
+    TokenClaims? ValidateToken(string token);
+    string? ValidateTokenAndGetUserId(string token) => ValidateToken(token)?.UserId;
 }
 
 public interface IUserConfigRepository

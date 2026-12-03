@@ -14,7 +14,7 @@ import {
   controlPlaneService,
 } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
-import { Message } from '../types/relic';
+import { ChatStreamStateInfo, Message } from '../types/relic';
 import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
 
@@ -29,9 +29,12 @@ export interface AdminRouterSwitchProps {
   activeConversation: Conversation | null;
   messages: Message[];
   isGenerating: boolean;
+  streamState?: ChatStreamStateInfo;
   onSendMessage: (text: string) => void;
   onStopGeneration: () => void;
   onRegenerate: () => void;
+  errorMessage?: string | null;
+  onDismissError?: () => void;
 }
 
 export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
@@ -45,9 +48,12 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   activeConversation,
   messages,
   isGenerating,
+  streamState,
   onSendMessage,
   onStopGeneration,
   onRegenerate,
+  errorMessage = null,
+  onDismissError,
 }) => {
   const [modelsPolicy, setModelsPolicy] = useState<ModelsPolicy | null>(null);
   const [togglingPublishModelId, setTogglingPublishModelId] = useState<string | null>(null);
@@ -187,6 +193,7 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
       activeConversation={activeConversation}
       streamMessages={messages}
       isGenerating={isGenerating}
+      streamState={streamState}
       onSendMessage={onSendMessage}
       onStopGeneration={onStopGeneration}
       onRegenerate={onRegenerate}
@@ -198,6 +205,7 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
       engineWarmedUp={modelsManager.engineWarmedUp}
       isWarmingUp={modelsManager.isWarmingUp}
       onWarmupModel={modelsManager.warmupActiveModel}
+      isAdminMode={true}
       isSwitchingModel={modelsManager.isSwitching}
       onSelectModel={modelsManager.selectModel}
       onOpenModelsHub={() => navigate('/admin/models')}
@@ -206,6 +214,8 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         modelsManager.startDownload('Qwen/Qwen2.5-1.5B-Instruct');
       }}
       onRetryEngine={modelsManager.refreshModels}
+      errorMessage={errorMessage}
+      onDismissError={onDismissError}
     />
   );
 };

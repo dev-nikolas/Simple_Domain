@@ -6,8 +6,10 @@
 
 import { useState, useCallback } from 'react';
 import { useChatSessions } from './useChatSessions';
-import { useChatStream } from './useChatStream';
+import { useChatStream, ChatStreamState, ChatStreamStateInfo } from './useChatStream';
 import { Message } from '../types/relic';
+
+export type { ChatStreamState, ChatStreamStateInfo };
 
 export function useChat() {
   const sessionManager = useChatSessions();
@@ -16,7 +18,9 @@ export function useChat() {
 
   const {
     isGenerating,
+    streamState,
     chatError,
+    setChatError,
     startStream,
     stopGeneration,
   } = useChatStream({
@@ -68,7 +72,12 @@ export function useChat() {
     messages: (sessionManager.activeSession?.messages || []).filter((m) => m.role !== 'system'),
     rawMessages: sessionManager.activeSession?.messages || [],
     isGenerating,
+    streamState,
     error: chatError || sessionManager.error,
+    clearError: () => {
+      setChatError(null);
+      sessionManager.clearError();
+    },
     activeCartridge,
     setActiveCartridge,
     securityLevel,

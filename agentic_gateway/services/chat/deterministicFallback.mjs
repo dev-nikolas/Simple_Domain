@@ -5,6 +5,7 @@ import {
   sendSSEText,
   sendSSEToolStart,
   sendSSEToolEnd,
+  sendSSEState,
   endSSEStream,
 } from '../../views/sseView.mjs';
 import { processSseStream } from '../../controllers/conversationalDispatcher.mjs';
@@ -36,6 +37,7 @@ export async function handleDeterministicFallback({
   const parts = [];
   let fullText = '';
 
+  sendSSEState(res, 'executing_tool', { tool: fbName });
   sendSSEToolStart(res, { id: toolId, name: fbName, input: fbInput });
   const toolRes = await executeTool(fbName, fbInput, {
     abortSignal: connectController.signal,
@@ -75,6 +77,7 @@ export async function handleDeterministicFallback({
           { role: 'user', content: `Con base en esta salida real:\n${toolOutput}\n\nResponde al usuario con los datos reales.` },
         ],
       };
+      sendSSEState(res, 'generating');
       const res2 = await fetchClient(targetUrl, {
         method: 'POST',
         headers: engineHeaders,
@@ -110,6 +113,7 @@ export async function handleDeterministicFallback({
     const needsLlmTitle = intentRouter.sessionNeedsLlmTitle(sessionId);
     intentRouter.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
     await intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader });
+    sendSSEState(res, 'done');
     endSSEStream(res);
   }
   return true;

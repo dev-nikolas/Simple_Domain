@@ -5,8 +5,12 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { streamChatCompletion } from '../services/relicStreamService';
-import { Message, MessagePart } from '../types/relic';
+import { ChatStreamState, ChatStreamStateInfo, Message, MessagePart } from '../types/relic';
 import { saveActiveSessionMessages } from '../services/sessionStorage';
+
+export type { ChatStreamState, ChatStreamStateInfo };
+
+const IDLE_STREAM_STATE: ChatStreamStateInfo = { state: 'idle' };
 
 interface UseChatStreamOptions {
   activeSessionId: string | null;
@@ -31,6 +35,23 @@ function classifyChatError(error: any): { tag: string; message: string } {
     return {
       tag: '401',
       message: 'Tu sesión ha expirado. Inicia sesión nuevamente para continuar.',
+    };
+  }
+  if (status === 429 || lower.includes('429') || lower.includes('rate limit') || lower.includes('demasiadas peticiones')) {
+    return {
+      tag: 'RATE_LIMIT',
+      message: 'Has alcanzado el límite temporal de peticiones (429). Espera unos segundos e intenta nuevamente.',
+    };
+  }
+  if (
+    error?.name === 'TimeoutError' ||
+    lower.includes('timeouterror') ||
+    lower.includes('tiempo de espera') ||
+    lower.includes('timed out')
+  ) {
+    return {
+      tag: 'TIMEOUT',
+      message: 'Tiempo de espera agotado al conectar con el motor RELIC. Intenta nuevamente.',
     };
   }
   if (
@@ -61,24 +82,31 @@ export function useChatStream({
   onSessionTitle,
 }: UseChatStreamOptions) {
   const [generatingSessionIds, setGeneratingSessionIds] = useState<Set<string>>(() => new Set());
+  const [streamStatesBySession, setStreamStatesBySession] = useState<Record<string, ChatStreamStateInfo>>({});
   const [chatError, setChatError] = useState<string | null>(null);
-  const streamsBySessionRef = useRef<Map<string, AbortController>>(new Map());
+  const streamsBySessionRef = useRef<Map<string, { controller: AbortController; userAborted: boolean }>>(new Map());
 
-  const isGenerating = activeSessionId
-    ? generatingSessionIds.has(activeSessionId)
-    : generatingSessionIds.has('__default__');
+  const activeStreamKey = activeSessionId || '__default__';
+  const isGenerating = generatingSessionIds.has(activeStreamKey);
+  const streamState = streamStatesBySession[activeStreamKey] || IDLE_STREAM_STATE;
+
+  const setSessionStreamState = useCallback((streamKey: string, stateInfo: ChatStreamStateInfo) => {
+    setStreamStatesBySession((prev) => ({ ...prev, [streamKey]: stateInfo }));
+  }, []);
 
   const startStream = useCallback(
     async (messagesForRelic: Message[], overrideSessionId?: string) => {
       const targetSessionId = overrideSessionId || activeSessionId || undefined;
       const streamKey = targetSessionId || '__default__';
       const controller = new AbortController();
-      streamsBySessionRef.current.set(streamKey, controller);
+      const streamEntry = { controller, userAborted: false };
+      streamsBySessionRef.current.set(streamKey, streamEntry);
       setGeneratingSessionIds((prev) => {
         const next = new Set(prev);
         next.add(streamKey);
         return next;
       });
+      setSessionStreamState(streamKey, { state: 'processing_prompt' });
       setChatError(null);
       let accumulated = '';
       let parts: MessagePart[] = [];
@@ -106,6 +134,9 @@ export function useChatStream({
           cartridge: activeCartridge,
           securityLevel,
           signal: controller.signal,
+          onStateChange: (stateInfo) => {
+            setSessionStreamState(streamKey, stateInfo);
+          },
           onToolStart: (ev) => {
             parts = [
               ...parts,
@@ -201,10 +232,18 @@ export function useChatStream({
         if (targetSessionId) {
           saveActiveSessionMessages(targetSessionId, finalMessages);
         }
+        setStreamStatesBySession((prev) => {
+          const cur = prev[streamKey]?.state;
+          return cur === 'done' || cur === 'error' ? prev : { ...prev, [streamKey]: { state: 'done' } };
+        });
       } catch (error: any) {
-        if (error.name !== 'AbortError') {
+        const isUserAborted = error?.name === 'AbortError' && streamEntry.userAborted;
+        setSessionStreamState(streamKey, isUserAborted ? IDLE_STREAM_STATE : { state: 'error' });
+        if (!isUserAborted) {
           console.error('[useChatStream] Error en inferencia RELIC:', error);
-          const classified = classifyChatError(error);
+          const classified = error?.name === 'AbortError'
+            ? { tag: 'GENERIC', message: 'La conexión de streaming fue interrumpida inesperadamente.' }
+            : classifyChatError(error);
           setChatError(classified.message);
 
           const fallbackMessages: Message[] = [
@@ -227,25 +266,28 @@ export function useChatStream({
         });
       }
     },
-    [activeSessionId, activeCartridge, securityLevel, updateMessages]
+    [activeSessionId, activeCartridge, securityLevel, updateMessages, onSessionTitle, setSessionStreamState]
   );
 
   const stopGeneration = useCallback((sessionId?: string) => {
     const key = sessionId || activeSessionId || '__default__';
-    const controller = streamsBySessionRef.current.get(key);
-    if (controller) {
-      controller.abort();
+    const entry = streamsBySessionRef.current.get(key);
+    if (entry) {
+      entry.userAborted = true;
+      entry.controller.abort();
       streamsBySessionRef.current.delete(key);
       setGeneratingSessionIds((prev) => {
         const next = new Set(prev);
         next.delete(key);
         return next;
       });
+      setSessionStreamState(key, IDLE_STREAM_STATE);
     }
-  }, [activeSessionId]);
+  }, [activeSessionId, setSessionStreamState]);
 
   return {
     isGenerating,
+    streamState,
     generatingSessionIds,
     chatError,
     setChatError,

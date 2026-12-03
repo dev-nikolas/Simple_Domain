@@ -22,6 +22,7 @@ public sealed class HmacTokenService : ITokenService
             sub = user.Id,
             email = user.Email,
             role = user.Role,
+            ver = user.TokenVersion,
             exp = DateTimeOffset.UtcNow.AddHours(ttlHours).ToUnixTimeSeconds()
         });
         var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(payload));
@@ -30,7 +31,7 @@ public sealed class HmacTokenService : ITokenService
         return $"{payloadB64}.{sigB64}";
     }
 
-    public string? ValidateTokenAndGetUserId(string token)
+    public TokenClaims? ValidateToken(string token)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;
         var parts = token.Split('.');
@@ -51,13 +52,25 @@ public sealed class HmacTokenService : ITokenService
                 return null;
 
             var userId = root.GetProperty("sub").GetString();
-            return string.IsNullOrEmpty(userId) ? null : userId;
+            if (string.IsNullOrEmpty(userId)) return null;
+
+            var ver = 1;
+            if (root.TryGetProperty("ver", out var verEl) &&
+                verEl.ValueKind == JsonValueKind.Number &&
+                verEl.TryGetInt32(out var parsedVer))
+            {
+                ver = parsedVer;
+            }
+
+            return new TokenClaims(userId, ver);
         }
         catch
         {
             return null;
         }
     }
+
+    public string? ValidateTokenAndGetUserId(string token) => ValidateToken(token)?.UserId;
 
     private static string Base64UrlEncode(byte[] data) =>
         Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_');

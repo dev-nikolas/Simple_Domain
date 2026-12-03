@@ -10,7 +10,8 @@
     "lint": "node tools/lint_gateway.mjs"
   },
   "dependencies": {
-    "ioredis": "^5.4.1"
+    "ioredis": "^5.4.1",
+    "pg": "^8.13.1"
   }
 }
 
