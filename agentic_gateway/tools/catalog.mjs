@@ -310,6 +310,41 @@ export const LOCAL_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    category: 'web_memory',
+    defaultEnabled: true,
+    function: {
+      name: 'github_clone_repo',
+      description: 'Clona un repositorio de GitHub o GitLab en el servidor (shallow clone --depth 1).',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'URL del repositorio (https://github.com/usuario/repo.git)' },
+          destination: { type: 'string', description: 'Ruta destino opcional (por defecto /app/data/repos/<repo>)' },
+          branch: { type: 'string', description: 'Rama opcional a clonar' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    category: 'web_memory',
+    defaultEnabled: true,
+    function: {
+      name: 'github_download_file',
+      description: 'Descarga un archivo directo desde GitHub (acepta URLs /blob/ o raw) o cualquier URL HTTPS.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'URL del archivo en GitHub o HTTPS' },
+          destination: { type: 'string', description: 'Ruta destino opcional (por defecto /app/data/downloads/<archivo>)' },
+        },
+        required: ['url'],
+      },
+    },
+  },
 ];
 
 const toolEnabledOverrides = new Map();

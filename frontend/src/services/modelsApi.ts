@@ -34,24 +34,25 @@ export interface HfModelPreview {
   weightFilesCount?: number;
   totalBytes?: number;
   totalGB?: number;
+  gated?: boolean;
   compatibility?: { compatible: boolean; family: string };
   message?: string;
 }
 
-export async function inspectHuggingFaceSource(source: string): Promise<HfModelPreview> {
+export async function inspectHuggingFaceSource(source: string, hfToken?: string): Promise<HfModelPreview> {
   const res = await fetch(buildApiUrl('/v1/models/inspect-hf'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source }),
+    body: JSON.stringify({ source, hfToken: hfToken || undefined }),
   });
   return parseApiJson<HfModelPreview>(res);
 }
 
-export async function requestModelDownload(source: string): Promise<ModelJobSnapshot> {
+export async function requestModelDownload(source: string, hfToken?: string): Promise<ModelJobSnapshot> {
   const res = await fetch(buildApiUrl('/v1/models/download'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source }),
+    body: JSON.stringify({ source, hfToken: hfToken || undefined }),
   });
   const out = await parseApiJson<{ job: ModelJobSnapshot }>(res);
   return out.job;

@@ -31,7 +31,7 @@ function detectCompatibility(tags = [], files = [], configArch = '') {
   return { compatible: hasWeights, family: hasWeights ? 'Genérico (verificar arquitectura)' : 'Sin pesos detectados' };
 }
 
-export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThis.fetch } = {}) {
+export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThis.fetch, hfToken = process.env.HF_TOKEN || '' } = {}) {
   const repoId = parseHuggingFaceRepoId(rawSource);
   if (!repoId) {
     return {
@@ -42,14 +42,22 @@ export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThi
   }
 
   const url = `https://huggingface.co/api/models/${repoId}?blobs=true`;
+  const cleanToken = String(hfToken || '').trim();
+  const headers = { Accept: 'application/json' };
+  if (cleanToken) headers.Authorization = `Bearer ${cleanToken}`;
+
   const res = await fetchImpl(url, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(6000),
+    headers,
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!res.ok) {
-    const err = new Error(`No se pudo consultar "${repoId}" en Hugging Face (HTTP ${res.status}).`);
-    err.httpStatus = res.status === 404 ? 404 : 502;
+    const isAuthErr = res.status === 401 || res.status === 403;
+    const msg = isAuthErr
+      ? `El repositorio "${repoId}" requiere un Token de Hugging Face (HF_TOKEN) válido o aceptar su licencia (HTTP ${res.status}).`
+      : `No se pudo consultar "${repoId}" en Hugging Face (HTTP ${res.status}).`;
+    const err = new Error(msg);
+    err.httpStatus = isAuthErr ? res.status : (res.status === 404 ? 404 : 502);
     throw err;
   }
 
