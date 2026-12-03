@@ -16,7 +16,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectConversation, onNewConversation, onOpenModels, installedModelsCount = 0,
   onOpenAbilities, onOpenMemory, onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers,
   onOpenAnalytics, onLogout, onDeleteConversation, onRenameConversation,
-  searchQuery = '', onSearchChange, currentUser, userName, userEmail, userRole, isAccountActive,
+  currentUser, userName, userEmail, userRole, isAccountActive,
 }) => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
@@ -92,8 +92,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenAnalytics={onOpenAnalytics}
             onDeleteConversation={onDeleteConversation}
             onRenameConversation={onRenameConversation}
-            searchQuery={searchQuery}
-            onSearchChange={onSearchChange}
           />
         )}
 

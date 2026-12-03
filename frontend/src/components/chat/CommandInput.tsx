@@ -19,6 +19,7 @@ interface CommandInputProps {
   engineWarmedUp?: boolean;
   isWarmingUp?: boolean;
   onWarmupModel?: () => void;
+  isAdminMode?: boolean;
   models?: InstalledRelicModel[];
   activeModel?: InstalledRelicModel | null;
   activeDraftModelId?: string | null;
@@ -38,6 +39,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   engineWarmedUp = true,
   isWarmingUp = false,
   onWarmupModel,
+  isAdminMode = false,
   models = [],
   activeModel = null,
   activeDraftModelId = null,
@@ -49,7 +51,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   const [inputVal, setInputVal] = useState<string>('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const isWarmupBlocking = isWarmingUp || (engineOnline && !engineWarmedUp);
+  const isWarmupBlocking = Boolean(onWarmupModel) && (isWarmingUp || (isAdminMode && engineOnline && !engineWarmedUp));
   const isGateBlocked = Boolean(chatDisabledReason);
 
   useEffect(() => {

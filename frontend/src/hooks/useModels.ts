@@ -19,7 +19,8 @@ import {
 } from '../services/modelsApi';
 import { useModelJobs } from './useModelJobs';
 
-export function useModels() {
+export function useModels(options?: { enableAutoWarmup?: boolean }) {
+  const enableAutoWarmup = options?.enableAutoWarmup ?? true;
   const [overview, setOverview] = useState<ModelsOverviewResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSwitching, setIsSwitching] = useState<boolean>(false);
@@ -119,6 +120,7 @@ export function useModels() {
   }, [refreshModels]);
 
   useEffect(() => {
+    if (!enableAutoWarmup) return;
     const online = overview?.engineOnline ?? false;
     const warmed = overview?.engineWarmedUp ?? false;
     const key = overview?.activeModelId || 'default';
@@ -126,7 +128,7 @@ export function useModels() {
       autoWarmupKeyRef.current = key;
       warmupActiveModel();
     }
-  }, [overview?.engineOnline, overview?.engineWarmedUp, overview?.activeModelId, isWarmingUp, warmupActiveModel]);
+  }, [enableAutoWarmup, overview?.engineOnline, overview?.engineWarmedUp, overview?.activeModelId, isWarmingUp, warmupActiveModel]);
 
   const installed: InstalledRelicModel[] = overview?.installed || [];
   const staging: StagingModelItem[] = overview?.staging || [];

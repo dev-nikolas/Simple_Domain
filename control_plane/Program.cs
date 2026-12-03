@@ -76,6 +76,7 @@ builder.Services.AddSingleton<IQuotaStore>(sp =>
     new PostgresQuotaStore(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
+builder.Services.AddSingleton<UserProfileService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
 builder.Services.AddSingleton<AnalyticsService>();
@@ -93,6 +94,7 @@ PostgresSchemaInitializer.Initialize(
     app.Services.GetRequiredService<IPasswordHasher>());
 
 app.UseCors();
+app.UseWebSockets();
 
 // ISO/OWASP security headers + OPTIONS preflight
 app.Use(async (ctx, next) =>
@@ -109,6 +111,41 @@ app.Use(async (ctx, next) =>
     {
         ctx.Response.StatusCode = StatusCodes.Status204NoContent;
         return;
+    }
+
+    await next();
+});
+
+// Force password change gate for bootstrapped / flagged accounts
+app.Use(async (ctx, next) =>
+{
+    var authHeader = ctx.Request.Headers.Authorization.FirstOrDefault();
+    if (!string.IsNullOrWhiteSpace(authHeader))
+    {
+        var path = ctx.Request.Path.Value ?? string.Empty;
+        var isExempt =
+            path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/auth/me", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/ready", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/servers/heartbeat", StringComparison.OrdinalIgnoreCase);
+
+        if (!isExempt)
+        {
+            var auth = ctx.RequestServices.GetRequiredService<AuthService>();
+            var user = auth.AuthenticateToken(authHeader);
+            if (user is { MustChangePassword: true })
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await ctx.Response.WriteAsJsonAsync(new
+                {
+                    error = "Password change required.",
+                    code = "PASSWORD_CHANGE_REQUIRED"
+                });
+                return;
+            }
+        }
     }
 
     await next();

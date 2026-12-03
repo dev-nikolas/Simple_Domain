@@ -13,6 +13,12 @@ export function handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore
   });
 }
 
+function normalizeEngineBase(relicEngineUrl) {
+  return String(relicEngineUrl || 'http://127.0.0.1:8080')
+    .replace(/\/v1\/chat\/completions\/?$/i, '')
+    .replace(/\/+$/, '');
+}
+
 async function probeJsonEndpoint(url, timeoutMs = 1500) {
   const t0 = Date.now();
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -20,6 +26,20 @@ async function probeJsonEndpoint(url, timeoutMs = 1500) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json().catch(() => ({}));
   return { latencyMs, data };
+}
+
+export async function handleReady({ mcpClient, relicEngineUrl, res }) {
+  if (mcpClient?.isInitialized) {
+    return sendJson(res, 200, { status: 'ready' });
+  }
+
+  const engineBase = normalizeEngineBase(relicEngineUrl);
+  try {
+    await probeJsonEndpoint(`${engineBase}/health`, 1500);
+    return sendJson(res, 200, { status: 'ready' });
+  } catch {
+    return sendJson(res, 503, { status: 'not_ready' });
+  }
 }
 
 export async function handleServicesTelemetry({
@@ -30,9 +50,7 @@ export async function handleServicesTelemetry({
   relicEngineUrl,
   res,
 }) {
-  const engineBase = String(relicEngineUrl || 'http://127.0.0.1:8080')
-    .replace(/\/v1\/chat\/completions\/?$/i, '')
-    .replace(/\/+$/, '');
+  const engineBase = normalizeEngineBase(relicEngineUrl);
   const [engineProbe, mcpPing] = await Promise.allSettled([
     probeJsonEndpoint(`${engineBase}/health`, 1500),
     mcpClient && typeof mcpClient.ping === 'function'
@@ -68,6 +86,11 @@ export async function handleServicesTelemetry({
       warmingUp: Boolean(engineData.warming_up),
       lastWarmupMs: Number(engineData.last_warmup_ms) || 0,
       activeModel: engineData.active_model || null,
+      vramMb: engineData.vram_mb ?? 0,
+      queueDepth: engineData.queue_depth ?? 0,
+      slotsBusy: engineData.slots_busy ?? 0,
+      slotsTotal: engineData.slots_total ?? 0,
+      tokPerSec: engineData.decode_tok_s ?? 0,
     },
     relicMcp: {
       online: Boolean(mcpStatus.online),

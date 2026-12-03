@@ -13,9 +13,32 @@ export interface ControlPlaneUser {
   name: string;
   role: UserRole;
   activeAccount: boolean;
+  mustChangePassword?: boolean;
   plan?: PlanId;
+  language?: 'es' | 'en' | string;
+  avatarUrl?: string | null;
+  emailVerified?: boolean;
   createdAt?: string;
   lastSeenAt?: string;
+}
+
+export interface ActiveSessionDevice {
+  id: string;
+  device?: string;
+  ip?: string;
+  lastActiveAt?: string;
+  current?: boolean;
+}
+
+export interface UserProfileData {
+  user: ControlPlaneUser;
+  sessions?: ActiveSessionDevice[];
+}
+
+export interface UserProfileUpdate {
+  name?: string;
+  language?: 'es' | 'en' | string;
+  avatarUrl?: string | null;
 }
 
 export interface PlanInfo {
@@ -79,6 +102,8 @@ export interface AnalyticsSummary {
   myUsage?: UserUsageSummary;
 }
 
+export type ServiceHealthStatus = 'ok' | 'degraded' | 'down' | 'unresponsive';
+
 export interface ServerMetricsSnapshot {
   cpuPercent: number;
   memoryUsedMb: number;
@@ -87,6 +112,11 @@ export interface ServerMetricsSnapshot {
   diskTotalGb: number;
   latencyMs: number;
   recordedAt: string;
+  vramMb?: number;
+  queueDepth?: number;
+  slotsBusy?: number;
+  slotsTotal?: number;
+  tokPerSec?: number;
 }
 
 export interface ServerNode {
@@ -105,13 +135,24 @@ export interface ServerNode {
   diskUsedGb?: number;
   diskTotalGb?: number;
   latencyMs?: number;
+  vramMb?: number;
+  queueDepth?: number;
+  slotsBusy?: number;
+  slotsTotal?: number;
+  tokPerSec?: number;
 }
 
 export interface ServiceHealthInfo {
-  name: string;
-  status: 'online' | 'offline' | 'degraded' | string;
+  name?: string;
+  status?: ServiceHealthStatus | (string & {});
   latencyMs?: number | null;
   details?: string;
+  lastCheckedAt?: string;
+  vramMb?: number;
+  queueDepth?: number;
+  slotsBusy?: number;
+  slotsTotal?: number;
+  tokPerSec?: number;
 }
 
 export interface InterServiceLatencyEntry {
@@ -151,6 +192,11 @@ export interface ServiceConsumptionBreakdown {
     mcpToolsCount?: number | null;
     rssMemoryMb?: number | null;
     cpuPercent?: number | null;
+    vramMb?: number | null;
+    queueDepth?: number | null;
+    slotsBusy?: number | null;
+    slotsTotal?: number | null;
+    tokPerSec?: number | null;
     reason?: string;
   };
   engine?: {
@@ -158,12 +204,22 @@ export interface ServiceConsumptionBreakdown {
     kvCacheMb?: number | null;
     rssMemoryMb?: number | null;
     tokensPerSec?: number | null;
+    vramMb?: number | null;
+    queueDepth?: number | null;
+    slotsBusy?: number | null;
+    slotsTotal?: number | null;
+    tokPerSec?: number | null;
     reason?: string;
   };
   controlPlane?: {
     cpuPercent?: number | null;
     rssMemoryMb?: number | null;
     activeRequests?: number | null;
+    vramMb?: number | null;
+    queueDepth?: number | null;
+    slotsBusy?: number | null;
+    slotsTotal?: number | null;
+    tokPerSec?: number | null;
     reason?: string;
   };
 }

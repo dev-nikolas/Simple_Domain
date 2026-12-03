@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { AdminModule } from './admin/AdminModule';
 import { UserModule } from './user/UserModule';
 import { PublicHomeRouter, PublicViewMode } from './home/PublicHomeRouter';
+import { ForcePasswordChangeModal } from './home/ForcePasswordChangeModal';
 import { useRouter } from './hooks/useRouter';
 import { getDefaultRouteForRole, isRouteAllowedForRole, normalizeRole } from './config/routeConfig';
 import { ControlPlaneUser, clearSession, controlPlaneService, getStoredToken, getStoredUser } from './services/controlPlaneService';
@@ -153,6 +154,19 @@ export const App: React.FC = () => {
     </div>
   ) : null;
 
+  if (currentUser.mustChangePassword) {
+    return (
+      <div className="h-screen flex flex-col bg-[#050508]">
+        {serverBanner}
+        <ForcePasswordChangeModal
+          userEmail={currentUser.email}
+          onPasswordChanged={(updated) => setCurrentUser(updated)}
+          onLogout={handleLogout}
+        />
+      </div>
+    );
+  }
+
   if (normalizeRole(currentUser.role) !== 'admin') {
     return (
       <div className="h-screen flex flex-col">
@@ -161,6 +175,7 @@ export const App: React.FC = () => {
           <UserModule
             currentUser={currentUser}
             isLocalMode={false}
+            onUpdateUser={setCurrentUser}
             onLogout={handleLogout}
             currentRoute={currentRoute}
             conversationId={conversationId}

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ControlPlane.Domain;
 using Npgsql;
 
@@ -26,6 +27,13 @@ public static class PostgresSchemaInitializer
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 last_seen_at TIMESTAMPTZ NULL
             );
+
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'es';
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token TEXT NULL;
 
             CREATE TABLE IF NOT EXISTS models_policy (
                 id INTEGER PRIMARY KEY,
@@ -109,14 +117,44 @@ public static class PostgresSchemaInitializer
     private static void SeedDefaultUsers(NpgsqlDataSource dataSource, IPasswordHasher hasher)
     {
         var usersRepo = new PostgresUserRepository(dataSource);
-        if (usersRepo.GetAll().Count > 0) return;
+        var existingUsers = usersRepo.GetAll();
+        if (existingUsers.Any(u => u.Role == "admin")) return;
+
+        var envPwd = Environment.GetEnvironmentVariable("ADMIN_BOOTSTRAP_PASSWORD");
+        var mustChange = string.IsNullOrWhiteSpace(envPwd);
+        var bootstrapPwd = mustChange
+            ? GenerateRandomPassword(20)
+            : envPwd!;
 
         var now = DateTimeOffset.UtcNow;
-        usersRepo.SaveAll(new List<User>
+        existingUsers.Add(new User
         {
-            new() { Id = "usr_admin_001", Email = "admin", Name = "admin", PasswordHash = hasher.Hash("admin"), Role = "admin", Plan = "enterprise", ActiveAccount = true, CreatedAt = now },
-            new() { Id = "usr_usuario_001", Email = "usuario", Name = "usuario", PasswordHash = hasher.Hash("usuario"), Role = "user", Plan = "pro", ActiveAccount = true, CreatedAt = now },
-            new() { Id = "usr_analista_001", Email = "analista", Name = "analista", PasswordHash = hasher.Hash("analista"), Role = "analyst", Plan = "pro", ActiveAccount = true, CreatedAt = now }
+            Id = "usr_admin_001",
+            Email = "admin",
+            Name = "Administrador",
+            PasswordHash = hasher.Hash(bootstrapPwd),
+            Role = "admin",
+            Plan = "enterprise",
+            ActiveAccount = true,
+            MustChangePassword = mustChange,
+            CreatedAt = now
         });
+
+        usersRepo.SaveAll(existingUsers);
+
+        if (mustChange)
+        {
+            Console.WriteLine($"[BOOTSTRAP] Created initial admin 'admin' with one-time password: {bootstrapPwd}");
+        }
+        else
+        {
+            Console.WriteLine("[BOOTSTRAP] Created initial admin 'admin' using ADMIN_BOOTSTRAP_PASSWORD.");
+        }
+    }
+
+    private static string GenerateRandomPassword(int length)
+    {
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_";
+        return RandomNumberGenerator.GetString(alphabet, length);
     }
 }

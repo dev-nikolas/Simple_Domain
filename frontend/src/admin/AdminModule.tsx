@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sidebar } from '../components/sidebar/Sidebar';
 import { TopBar } from '../components/layout/TopBar';
+import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AdminRouterSwitch } from './AdminRouterSwitch';
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser } from '../services/controlPlaneService';
@@ -30,8 +31,17 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
   navigate,
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const chat = useChat();
   const modelsManager = useModels();
+
+  const rawError = chat.error || modelsManager.actionError || null;
+  const activeError = rawError && rawError !== dismissedError ? rawError : null;
+  const handleDismissError = () => {
+    if (rawError) setDismissedError(rawError);
+    chat.clearError();
+    modelsManager.clearActionError();
+  };
 
   useEffect(() => {
     if (conversationId) {
@@ -112,8 +122,6 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         isAccountActive={true}
         onDeleteConversation={handleDeleteConversation}
         onRenameConversation={chat.renameSession}
-        searchQuery={chat.searchQuery}
-        onSearchChange={chat.setSearchQuery}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
@@ -127,10 +135,15 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
           showBackToChat={!isChatRoute}
           activeModelName={modelsManager.activeModel?.displayName || null}
           engineWarmedUp={modelsManager.engineWarmedUp}
+          isWarmingUp={modelsManager.isWarmingUp}
+          showWarmupStatus={true}
           activeJob={modelsManager.activeJob}
           showJobPill={currentRoute !== '/admin/models'}
           onOpenModels={() => navigate('/admin/models')}
         />
+        {!isChatRoute && (
+          <DismissibleErrorBanner message={activeError} onDismiss={handleDismissError} />
+        )}
         <AdminRouterSwitch
           currentRoute={currentRoute}
           currentUser={currentUser}
@@ -142,9 +155,12 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
           activeConversation={activeConversation}
           messages={chat.messages}
           isGenerating={chat.isGenerating}
+          streamState={chat.streamState}
           onSendMessage={handleSendMessage}
           onStopGeneration={chat.stopGeneration}
           onRegenerate={chat.regenerateLastMessage}
+          errorMessage={activeError}
+          onDismissError={handleDismissError}
         />
       </div>
     </div>

@@ -2,15 +2,31 @@ import React from 'react';
 import { HardDrive, Trash2 } from 'lucide-react';
 import { ServerNode } from '../../../../services/controlPlaneService';
 import { formatServerStatusBadge } from './ServerHealthGrid';
+import {
+  formatQueueSlots,
+  formatTimestampTime,
+  formatTokPerSec,
+  formatVram,
+} from './serverMetricFormatters';
 
-function getNodeMetric<K extends 'cpuPercent' | 'memoryUsedMb' | 'memoryTotalMb' | 'diskUsedGb' | 'diskTotalGb' | 'latencyMs'>(
-  node: ServerNode,
-  key: K
-): number | null {
+type NumericNodeMetricKey =
+  | 'cpuPercent'
+  | 'memoryUsedMb'
+  | 'memoryTotalMb'
+  | 'diskUsedGb'
+  | 'diskTotalGb'
+  | 'latencyMs'
+  | 'vramMb'
+  | 'queueDepth'
+  | 'slotsBusy'
+  | 'slotsTotal'
+  | 'tokPerSec';
+
+function getNodeMetric(node: ServerNode, key: NumericNodeMetricKey): number | null {
   const fromSnapshot = node.metrics?.[key];
-  if (typeof fromSnapshot === 'number') return fromSnapshot;
+  if (typeof fromSnapshot === 'number' && Number.isFinite(fromSnapshot)) return fromSnapshot;
   const direct = node[key];
-  return typeof direct === 'number' ? direct : null;
+  return typeof direct === 'number' && Number.isFinite(direct) ? direct : null;
 }
 
 export interface ServerNodesTableProps {
@@ -38,7 +54,10 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
             <th className="px-4 py-3">Estado</th>
             <th className="px-4 py-3 text-right">CPU %</th>
             <th className="px-4 py-3 text-right">RAM</th>
+            <th className="px-4 py-3 text-right">VRAM</th>
             <th className="px-4 py-3 text-right">Disco</th>
+            <th className="px-4 py-3 text-right">Cola / Slots</th>
+            <th className="px-4 py-3 text-right">tok/s</th>
             <th className="px-4 py-3 text-right">Latencia</th>
             <th className="px-4 py-3 text-right">Última señal</th>
             <th className="px-4 py-3 text-right">Acciones</th>
@@ -47,7 +66,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
         <tbody className="divide-y divide-[#232736]">
           {nodes.length === 0 ? (
             <tr>
-              <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+              <td colSpan={12} className="px-4 py-8 text-center text-gray-500">
                 {isLoading ? 'Cargando nodos del clúster...' : 'No hay nodos externos registrados todavía.'}
               </td>
             </tr>
@@ -56,8 +75,13 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
               const cpu = getNodeMetric(node, 'cpuPercent');
               const memUsed = getNodeMetric(node, 'memoryUsedMb');
               const memTotal = getNodeMetric(node, 'memoryTotalMb');
+              const vramMb = getNodeMetric(node, 'vramMb');
               const diskUsed = getNodeMetric(node, 'diskUsedGb');
               const diskTotal = getNodeMetric(node, 'diskTotalGb');
+              const queueDepth = getNodeMetric(node, 'queueDepth');
+              const slotsBusy = getNodeMetric(node, 'slotsBusy');
+              const slotsTotal = getNodeMetric(node, 'slotsTotal');
+              const tokPerSec = getNodeMetric(node, 'tokPerSec');
               const latency = getNodeMetric(node, 'latencyMs');
               const lastSeen = node.metrics?.recordedAt || node.lastSeenAt;
 
@@ -82,14 +106,19 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
                       ? `${(memUsed / 1024).toFixed(1)} / ${(memTotal / 1024).toFixed(1)} GB`
                       : '—'}
                   </td>
+                  <td className="px-4 py-3 text-right text-purple-300">{formatVram(vramMb)}</td>
                   <td className="px-4 py-3 text-right text-gray-300">
                     {diskUsed !== null && diskTotal !== null ? `${diskUsed.toFixed(1)} / ${diskTotal.toFixed(1)} GB` : '—'}
                   </td>
+                  <td className="px-4 py-3 text-right text-amber-300">
+                    {formatQueueSlots(queueDepth, slotsBusy, slotsTotal)}
+                  </td>
+                  <td className="px-4 py-3 text-right text-emerald-300">{formatTokPerSec(tokPerSec)}</td>
                   <td className="px-4 py-3 text-right text-cyan-300">
                     {latency !== null ? `${Math.round(latency)} ms` : '—'}
                   </td>
                   <td className="px-4 py-3 text-right text-gray-400 text-[11px]">
-                    {lastSeen ? new Date(lastSeen).toLocaleTimeString() : '—'}
+                    {formatTimestampTime(lastSeen)}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button

@@ -8,15 +8,17 @@ import React from 'react';
 import { Terminal } from 'lucide-react';
 import { CommandInput } from '../components/chat/CommandInput';
 import { Conversation, ChatMessage } from '../types/conversations';
-import { Message } from '../types/relic';
+import { ChatStreamStateInfo, Message } from '../types/relic';
 import { InstalledRelicModel } from '../types/models';
 import { ChatFeed } from './ChatFeed';
 import { HomeEmptyHeroSection } from './sections/HomeEmptyHeroSection';
+import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 
 interface HomeViewProps {
   activeConversation: Conversation | null;
   streamMessages: Message[];
   isGenerating: boolean;
+  streamState?: ChatStreamStateInfo;
   onSendMessage: (text: string) => void;
   onStopGeneration: () => void;
   onRegenerate?: () => void;
@@ -28,18 +30,22 @@ interface HomeViewProps {
   engineWarmedUp?: boolean;
   isWarmingUp?: boolean;
   onWarmupModel?: () => void;
+  isAdminMode?: boolean;
   isSwitchingModel?: boolean;
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
   onQuickDownloadRecommended?: () => void;
   onRetryEngine?: () => void;
   chatDisabledReason?: string | null;
+  errorMessage?: string | null;
+  onDismissError?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   activeConversation,
   streamMessages,
   isGenerating,
+  streamState,
   onSendMessage,
   onStopGeneration,
   onRegenerate,
@@ -51,12 +57,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   engineWarmedUp = true,
   isWarmingUp = false,
   onWarmupModel,
+  isAdminMode = false,
   isSwitchingModel = false,
   onSelectModel,
   onOpenModelsHub,
   onQuickDownloadRecommended,
   onRetryEngine,
   chatDisabledReason = null,
+  errorMessage = null,
+  onDismissError,
 }) => {
   const displayMessages: ChatMessage[] = streamMessages.map((m, idx) => ({
     id: `msg-${idx}`,
@@ -72,6 +81,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#050508] cyber-grid-bg relative font-sans">
+      {errorMessage && onDismissError && (
+        <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />
+      )}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
         <div
           className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[360px] blur-3xl opacity-25"
@@ -108,6 +120,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <ChatFeed
               messages={displayMessages}
               isGenerating={isGenerating}
+              streamState={streamState}
               onRegenerate={onRegenerate}
             />
           </div>
@@ -122,6 +135,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               engineWarmedUp={engineWarmedUp}
               isWarmingUp={isWarmingUp}
               onWarmupModel={onWarmupModel}
+              isAdminMode={isAdminMode}
               models={models}
               activeModel={activeModel}
               activeDraftModelId={activeDraftModelId}
@@ -145,6 +159,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           engineWarmedUp={engineWarmedUp}
           isWarmingUp={isWarmingUp}
           onWarmupModel={onWarmupModel}
+          isAdminMode={isAdminMode}
           isSwitchingModel={isSwitchingModel}
           onSelectModel={onSelectModel}
           onOpenModelsHub={onOpenModelsHub}

@@ -4,8 +4,32 @@
  */
 
 import { API_BASE_URL } from '../config/env';
-import { ChatOptions } from '../types/relic';
+import { ChatOptions, ChatStreamState, ChatStreamStateInfo } from '../types/relic';
 import { getStoredToken, getStoredUser } from './controlPlaneAuth';
+
+export type { ChatStreamState, ChatStreamStateInfo };
+
+const VALID_STREAM_STATES = new Set<ChatStreamState>([
+  'queued',
+  'processing_prompt',
+  'compacting',
+  'generating',
+  'executing_tool',
+  'done',
+  'error',
+]);
+
+function parseStreamStateInfo(parsed: Record<string, unknown>): ChatStreamStateInfo | null {
+  const rawState = typeof parsed.state === 'string' ? parsed.state : '';
+  if (!VALID_STREAM_STATES.has(rawState as ChatStreamState)) return null;
+  const info: ChatStreamStateInfo = { state: rawState as ChatStreamState };
+  if (typeof parsed.position === 'number') info.position = parsed.position;
+  if (typeof parsed.tool === 'string') info.tool = parsed.tool;
+  else if (typeof parsed.toolName === 'string') info.tool = parsed.toolName;
+  if (typeof parsed.usageRatio === 'number') info.usageRatio = parsed.usageRatio;
+  else if (typeof parsed.usage_ratio === 'number') info.usageRatio = parsed.usage_ratio;
+  return info;
+}
 
 export async function streamChatCompletion({
   messages,
@@ -17,6 +41,7 @@ export async function streamChatCompletion({
   onToolStart,
   onToolEnd,
   onSessionTitle,
+  onStateChange,
   signal,
   maxTokens = 2048,
   temperature = 0.1,
@@ -32,22 +57,64 @@ export async function streamChatCompletion({
     headers['x-user-id'] = user.id;
   }
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      messages,
-      session_id: sessionId,
-      cartridge,
-      security_level: securityLevel,
-      stream: true,
-      temperature,
-      max_tokens: maxTokens,
-    }),
-    signal,
-  });
+  const connectController = new AbortController();
+  let timedOut = false;
+  const connectTimer = setTimeout(() => {
+    timedOut = true;
+    connectController.abort(
+      new DOMException('Tiempo de espera agotado al conectar con el motor RELIC (30s).', 'TimeoutError')
+    );
+  }, 30000);
+  const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(30000)
+    : null;
+  const onTimeoutSignal = () => {
+    timedOut = true;
+    connectController.abort(
+      new DOMException('Tiempo de espera agotado al conectar con el motor RELIC (30s).', 'TimeoutError')
+    );
+  };
+  const onCallerAbort = () => connectController.abort(signal?.reason);
+
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(connectTimer);
+      throw signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  timeoutSignal?.addEventListener('abort', onTimeoutSignal, { once: true });
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        messages,
+        session_id: sessionId,
+        cartridge,
+        security_level: securityLevel,
+        stream: true,
+        temperature,
+        max_tokens: maxTokens,
+      }),
+      signal: connectController.signal,
+    });
+  } catch (err: unknown) {
+    if (timedOut || (err instanceof Error && err.name === 'TimeoutError')) {
+      const timeoutErr = new Error('Tiempo de espera agotado al conectar con el motor RELIC (30s).');
+      timeoutErr.name = 'TimeoutError';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(connectTimer);
+    timeoutSignal?.removeEventListener('abort', onTimeoutSignal);
+  }
 
   if (!response.ok) {
+    signal?.removeEventListener('abort', onCallerAbort);
     let errorDetail = `${response.status} - ${response.statusText}`;
     try {
       const errJson = await response.json();
@@ -55,10 +122,16 @@ export async function streamChatCompletion({
     } catch {
       // Ignorar fallback
     }
-    throw new Error(`[RELIC Gateway Error] ${errorDetail}`);
+    if (response.status === 429 && errorDetail.startsWith('429')) {
+      errorDetail = 'Demasiadas peticiones (429). Espera unos segundos e intenta nuevamente.';
+    }
+    const httpErr = new Error(`[RELIC Gateway Error] ${errorDetail}`) as Error & { status?: number };
+    httpErr.status = response.status;
+    throw httpErr;
   }
 
   if (!response.body) {
+    signal?.removeEventListener('abort', onCallerAbort);
     throw new Error('El canal de streaming del motor RELIC no devolvió datos.');
   }
 
@@ -120,11 +193,17 @@ export async function streamChatCompletion({
           const dataPayload = trimmed.slice(6).trim();
 
           if (dataPayload === '[DONE]' || currentEvent === 'done') {
+            onStateChange?.({ state: 'done' });
             return;
           }
 
           try {
             const parsed = JSON.parse(dataPayload);
+            if (currentEvent === 'state') {
+              const stateInfo = parseStreamStateInfo(parsed);
+              if (stateInfo) onStateChange?.(stateInfo);
+              if (!parsed.error) continue;
+            }
             if (currentEvent === 'error' || parsed.error) {
               throw new Error(parsed.error || 'Error en streaming');
             }
@@ -162,6 +241,7 @@ export async function streamChatCompletion({
       }
     }
   } finally {
+    signal?.removeEventListener('abort', onCallerAbort);
     reader.releaseLock();
   }
 }

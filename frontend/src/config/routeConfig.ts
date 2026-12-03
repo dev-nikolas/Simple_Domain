@@ -35,6 +35,7 @@ export const USER_ROUTE_CONFIG: RouteConfigEntry[] = [
   { path: '/user/memory', label: 'Memoria' },
   { path: '/user/analytics', label: 'Telemetría / Analítica' },
   { path: '/user/config', label: 'Configuración' },
+  { path: '/user/profile', label: 'Mi Perfil' },
 ];
 
 export const ROUTE_CONFIG = ADMIN_ROUTE_CONFIG;

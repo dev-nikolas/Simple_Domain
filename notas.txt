@@ -13,3 +13,23 @@ DECISIONES DE NEGOCIO PENDIENTES (ANTES DE ABRIR PAGOS REALES)
 IDEAS PENDIENTES DE PRODUCTO:
 - Al terminar el registro, si el usuario no ha pagado un plan, ofrecerle directamente la descarga de la version gratuita local desde la pantalla post-registro.
 - Permitir desde las opciones de administrador anadir o quitar tokens a cualquier persona o usuario de forma manual.
+- tambien el que mire no solo modelos de qwen si no tambien otros gratis de proveedores que sean confiables como nvidia y revisar que otros son de utilidad y compatibilidad 
+- La página pública (HomePageSections.tsx) debe centrarse en la descarga gratuita de escritorio, eliminando tarjetas de precios de pago (Cloud Pro $19/mo, Cloud Enterprise $79/mo) que contradicen ese mensaje.
+- en la version gratuita usas tu propio computador con sus recursos 
+- en la version pro pagas y usas recursos mios 
+- en la version enterprise pagas y usas recursos dedicados con mas seguridad y personalizacion 
+- cosas para mas adelante serian como las politicas de privacidad tambien como va a tener modelos sin censura que se use en el equipo local 
+-incluso si usted tiene su propio computador y quiere ponerle una grafica mas potente y su ram y procesador son buenos no es necesario comprar el software para nada 
+-incluso si tienen un plan pro que lo usen en su propio computador y que haga llamadas a nuestro servicios
+-especialidades con cartuchos para mas adelante con eso cada modelo propio se le puede ir agregando conocimiento 
+-ya que cada modelo se le va a agregar un cartucho propio con conocimientos especialistas la idea es que la gente lo entrene propiamente con los conocimientos que desea sin tipos de restricicones por el equipo agregando nuevos cartuchos
+-y seria un plus que cada modelo tenga una especifidad por ejemplo que un modelo sea para arte otro para traduccion etc y asi poder ofrecerlos mitigando el uso de recursos ya que si se quiere algo mucho adecuado tiene que descargar la version de escritorio
+-y para tener estas funciones de creacion de cartuchos y especialidades para cada modelo se necesitaria que el equipo sea potente o no dependiendo de la calidad de cada cual  
+- como queremos que la usen varias personas de distintos nichos podemos hacer que los cartuchos los cree el propio llm para que el tenga el conocimiento almacenado en local del propio usuario y pueda usarlo como quiera y como desee y ademas de que podra saber como se consituye ese cartucho 
+-por que si esa persona quiere por ejemplo otro cartucho diferente podria hacerlo con otro modelo segun la especializacion y el mismo
+-para crear y modificar tus propios cartuchos necesitarias el plan pro o enterprise que permitira crear cuantos deseen y con el conocimiento que deseen 
+-tambien seria bueno mirar e incluso que otros publiquen sus cartuchos y los descarguen y lo usen como si fueran skills adaptados para cualquier llm adapta al .relic pero ojo que debe ser de confianza ya que son conocimientos profundos y exclusivos de cada uno
+-en cuanto a la version gratuita si se puede hacer modificaciones a los cartuchos y personalizarlo a su gusto pero unicamente solo un cartucho no hay ilimitados en cuanto a personalizacion o creacion de los mismos 
+-ya que si se quiere mas de una especializacion tendria que pagar por uno de los planes
+-tambien seria mejor separar las funcionalidades de paga en local tanto como en la nube "pro" y "enterprise" 
+-mantener unificado un estado de cuenta hago referencia en el enlazamiento de chat unicamente para el pro y enterprise que llevara un registro parcial de sus conversioanes 

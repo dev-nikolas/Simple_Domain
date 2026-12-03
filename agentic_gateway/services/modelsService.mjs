@@ -183,17 +183,69 @@ export class ModelsService {
     return this.jobManager.serialize(job);
   }
 
+  async _resolveAllowedRoot(customRoot = '') {
+    const trimmed = String(customRoot || '').trim();
+    if (!trimmed) return this.modelsDir;
+
+    const allowedRoots = [await fsp.realpath(this.modelsDir)];
+    const extraRoots = String(process.env.ALLOWED_MODEL_ROOTS || '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+
+    for (const extra of extraRoots) {
+      try {
+        allowedRoots.push(await fsp.realpath(extra));
+      } catch (err) {
+        if (err?.code !== 'ENOENT') {
+          console.warn(`[ModelsService] ALLOWED_MODEL_ROOTS inválido (${extra}):`, err.message);
+        }
+      }
+    }
+
+    let canonCustom;
+    try {
+      canonCustom = await fsp.realpath(trimmed);
+    } catch (err) {
+      if (err?.code === 'ENOENT') {
+        const notFoundErr = new Error('El directorio raíz especificado no existe.');
+        notFoundErr.httpStatus = 404;
+        notFoundErr.code = 'ERR_ROOT_NOT_FOUND';
+        throw notFoundErr;
+      }
+      const forbiddenErr = new Error('Directorio raíz no permitido fuera de models/.');
+      forbiddenErr.httpStatus = 403;
+      forbiddenErr.code = 'ERR_ROOT_FORBIDDEN';
+      throw forbiddenErr;
+    }
+
+    const isAllowed = allowedRoots.some((allowed) => {
+      if (canonCustom === allowed) return true;
+      const prefix = allowed.endsWith(path.sep) ? allowed : allowed + path.sep;
+      return canonCustom.startsWith(prefix);
+    });
+
+    if (!isAllowed) {
+      const err = new Error('Directorio raíz no permitido fuera de models/.');
+      err.httpStatus = 403;
+      err.code = 'ERR_ROOT_FORBIDDEN';
+      throw err;
+    }
+
+    return canonCustom;
+  }
+
   async browseModels(relPath = '', customRoot = '') {
     await this.ensureDirectories();
+    const effectiveRoot = await this._resolveAllowedRoot(customRoot);
     const ov = await this.engineClient.queryModels();
-    const effectiveRoot = customRoot && String(customRoot).trim() ? path.resolve(String(customRoot).trim()) : this.modelsDir;
     const data = await browseModelsDirectory(effectiveRoot, relPath, ov.activePath || '');
     return { ...data, rootPath: effectiveRoot };
   }
 
   async analyzeTarget(targetPath = '', customRoot = '') {
     await this.ensureDirectories();
-    const effectiveRoot = customRoot && String(customRoot).trim() ? path.resolve(String(customRoot).trim()) : this.modelsDir;
+    const effectiveRoot = await this._resolveAllowedRoot(customRoot);
     return analyzeModelTarget(effectiveRoot, targetPath, { statfsFn: this.statfsFn });
   }
 

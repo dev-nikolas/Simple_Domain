@@ -52,6 +52,23 @@ export interface Message {
   toolEvents?: ToolEvent[];
 }
 
+export type ChatStreamState =
+  | 'idle'
+  | 'queued'
+  | 'processing_prompt'
+  | 'compacting'
+  | 'generating'
+  | 'executing_tool'
+  | 'done'
+  | 'error';
+
+export interface ChatStreamStateInfo {
+  state: ChatStreamState;
+  position?: number;
+  tool?: string;
+  usageRatio?: number;
+}
+
 export interface ChatOptions {
   messages: Message[];
   sessionId?: string;
@@ -62,6 +79,7 @@ export interface ChatOptions {
   onToolStart?: (ev: ToolStartEvent) => void;
   onToolEnd?: (ev: ToolEndEvent) => void;
   onSessionTitle?: (ev: { sessionId: string; title: string }) => void;
+  onStateChange?: (stateInfo: ChatStreamStateInfo) => void;
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;

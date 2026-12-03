@@ -9,6 +9,12 @@ public sealed class User
     public string Role { get; set; } = "user";
     public string Plan { get; set; } = "none";
     public bool ActiveAccount { get; set; }
+    public bool MustChangePassword { get; set; }
+    public int TokenVersion { get; set; } = 1;
+    public string Language { get; set; } = "es";
+    public string AvatarUrl { get; set; } = string.Empty;
+    public bool EmailVerified { get; set; }
+    public string? EmailVerificationToken { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
 }

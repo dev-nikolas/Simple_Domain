@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,10 +9,26 @@ using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
 
-public static class ServersEndpoints
+public static partial class ServersEndpoints
 {
     public static void MapServersEndpoints(this WebApplication app, NpgsqlDataSource pgDataSource, string hmacSecret)
     {
+        app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "control_plane" }));
+
+        app.MapGet("/ready", async (RedisCacheService redis) =>
+        {
+            var (pgStatus, _) = await CheckPostgresAsync(pgDataSource, CancellationToken.None);
+            var pgOk = pgStatus == "ok";
+            var redisLatencyMs = await redis.PingLatencyMsAsync();
+            var redisOk = !redis.IsConfigured || redisLatencyMs.HasValue;
+            var ready = pgOk && redisOk;
+            var body = new { status = ready ? "ready" : "not_ready" };
+
+            return ready
+                ? Results.Ok(body)
+                : Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable);
+        });
+
         app.MapGet("/api/admin/servers", async (
             HttpContext ctx,
             AuthService auth,
@@ -24,106 +39,32 @@ public static class ServersEndpoints
             if (caller is null) return Results.Unauthorized();
             if (!AdminService.IsAdmin(caller)) return Results.Json(new { error = "Forbidden." }, statusCode: 403);
 
-            double? pgLatencyMs = null;
-            string pgStatus = "offline";
-            try
-            {
-                var sw = Stopwatch.StartNew();
-                await using var conn = await pgDataSource.OpenConnectionAsync();
-                await using var cmd = new NpgsqlCommand("SELECT 1", conn);
-                await cmd.ExecuteScalarAsync();
-                sw.Stop();
-                pgLatencyMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
-                pgStatus = "online";
-            }
-            catch
-            {
-                pgStatus = "offline";
-            }
+            var snapshot = await BuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ctx.RequestAborted);
+            return Results.Ok(snapshot);
+        });
 
-            var redisLatencyMs = await redis.PingLatencyMsAsync();
-            var redisStatus = !redis.IsConfigured ? "unconfigured" : (redisLatencyMs.HasValue ? "online" : "offline");
+        app.MapGet("/ws/servers", async (
+            HttpContext ctx,
+            IServerNodeRepository nodesRepo,
+            RedisCacheService redis) =>
+        {
+            var ticket = ctx.Request.Query["ticket"].FirstOrDefault()?.Trim();
+            if (string.IsNullOrWhiteSpace(ticket))
+                return Results.Unauthorized();
 
-            var liveMetrics = await redis.GetAllMetricsByPrefixAsync("node:metrics:");
-            var breakdown = await redis.GetJsonAsync<JsonElement?>("cluster:breakdown");
-            var now = DateTimeOffset.UtcNow;
+            var ticketPayload = await redis.ConsumeOnceAsync<WsTicketPayload>($"ws:ticket:{ticket}");
+            if (ticketPayload is null)
+                return Results.Unauthorized();
 
-            var dbNodes = nodesRepo.GetAll();
-            var nodes = dbNodes.Select(n =>
-            {
-                liveMetrics.TryGetValue(n.Id, out var metricEl);
-                var hasMetrics = metricEl.ValueKind != JsonValueKind.Undefined && metricEl.ValueKind != JsonValueKind.Null;
-                var isRecent = n.LastSeenAt.HasValue && (now - n.LastSeenAt.Value).TotalSeconds <= 35;
-                var effectiveStatus = (hasMetrics || isRecent) ? "online" : n.Status;
-                if (!hasMetrics && !isRecent && effectiveStatus == "online")
-                {
-                    effectiveStatus = "offline";
-                }
+            if (!string.Equals(ticketPayload.Role, "admin", StringComparison.OrdinalIgnoreCase))
+                return Results.Json(new { error = "Forbidden." }, statusCode: 403);
 
-                return new
-                {
-                    id = n.Id,
-                    name = n.Name,
-                    role = n.Role,
-                    baseUrl = n.BaseUrl,
-                    region = n.Region,
-                    maxConcurrency = n.MaxConcurrency,
-                    status = effectiveStatus,
-                    lastSeenAt = n.LastSeenAt,
-                    createdAt = n.CreatedAt,
-                    metrics = hasMetrics ? (object)metricEl : null
-                };
-            }).ToList();
+            if (!ctx.WebSockets.IsWebSocketRequest)
+                return Results.BadRequest(new { error = "WebSocket connection expected." });
 
-            liveMetrics.TryGetValue("agentic_gateway", out var gatewayMetric);
-            var interServiceLatencies = new
-            {
-                controlPlaneToPostgresMs = pgLatencyMs,
-                controlPlaneToRedisMs = redisLatencyMs,
-                gatewayToControlPlaneMs = ExtractLatencyMs(gatewayMetric, "gatewayToControlPlaneMs"),
-                gatewayToEngineMs = ExtractLatencyMs(gatewayMetric, "gatewayToEngineMs"),
-                gatewayToRedisMs = ExtractLatencyMs(gatewayMetric, "gatewayToRedisMs"),
-                gatewayToMcpMs = ExtractLatencyMs(gatewayMetric, "gatewayToMcpMs")
-            };
-
-            object serviceBreakdown = breakdown is { ValueKind: JsonValueKind.Object } b
-                ? b
-                : new
-                {
-                    controlPlane = new
-                    {
-                        status = "online",
-                        reason = "ASP.NET Core (.NET 11) orchestration API, RBAC/JWT/HMAC auth, AES-256-GCM secrets, quota enforcement, and telemetry aggregation."
-                    },
-                    postgres = new
-                    {
-                        configured = true,
-                        status = pgStatus,
-                        latencyMs = pgLatencyMs,
-                        database = "relic_db",
-                        reason = "Primary relational store for users, subscriptions, quotas, model/cloud policies, server nodes, usage events, and audit logs."
-                    },
-                    redis = new
-                    {
-                        configured = redis.IsConfigured,
-                        status = redisStatus,
-                        latencyMs = redisLatencyMs,
-                        reason = "Low-latency distributed cache for sliding-window rate limiting, live node heartbeats, and cluster telemetry."
-                    }
-                };
-
-            return Results.Ok(new
-            {
-                services = new
-                {
-                    postgres = new { configured = true, status = pgStatus, latencyMs = pgLatencyMs },
-                    redis = new { configured = redis.IsConfigured, status = redisStatus, latencyMs = redisLatencyMs },
-                    controlPlane = new { status = "online" }
-                },
-                serviceBreakdown,
-                interServiceLatencies,
-                nodes
-            });
+            using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+            await StreamSnapshotsAsync(ws, pgDataSource, nodesRepo, redis, ctx.RequestAborted);
+            return Results.Empty;
         });
 
         app.MapPost("/api/admin/servers", async (
@@ -220,18 +161,7 @@ public static class ServersEndpoints
             IServerNodeRepository nodesRepo,
             RedisCacheService redis) =>
         {
-            var providedToken = ctx.Request.Headers["X-Node-Token"].FirstOrDefault()?.Trim();
-            if (string.IsNullOrWhiteSpace(providedToken))
-                providedToken = ctx.Request.Headers["x-service-token"].FirstOrDefault()?.Trim();
-            if (string.IsNullOrWhiteSpace(providedToken))
-            {
-                var authHeader = ctx.Request.Headers.Authorization.FirstOrDefault()?.Trim();
-                if (!string.IsNullOrWhiteSpace(authHeader) &&
-                    authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-                {
-                    providedToken = authHeader["Bearer ".Length..].Trim();
-                }
-            }
+            var providedToken = ExtractServiceToken(ctx);
             if (string.IsNullOrWhiteSpace(providedToken))
                 return Results.Unauthorized();
 
@@ -254,79 +184,15 @@ public static class ServersEndpoints
                 return Results.BadRequest(new { error = "Invalid JSON payload." });
             }
 
-            var bodyNodeId = GetOptionalString(body, "nodeId");
-            var nodeId = matchedNode?.Id ?? bodyNodeId;
+            var nodeId = matchedNode?.Id ?? GetOptionalString(body, "nodeId");
             if (string.IsNullOrWhiteSpace(nodeId))
                 return Results.BadRequest(new { error = "nodeId is required." });
 
             var now = DateTimeOffset.UtcNow;
-            if (matchedNode is null && nodesRepo.GetById(nodeId) is null)
-            {
-                var role = GetOptionalString(body, "role")?.ToLowerInvariant() ?? "worker";
-                var name = GetOptionalString(body, "name") ?? nodeId;
-                var baseUrl = GetOptionalString(body, "baseUrl") ?? string.Empty;
-                var region = GetOptionalString(body, "region") ?? "local";
-                var maxConcurrency = body.ValueKind == JsonValueKind.Object &&
-                                     body.TryGetProperty("maxConcurrency", out var mcEl) &&
-                                     mcEl.ValueKind == JsonValueKind.Number &&
-                                     mcEl.TryGetInt32(out var mcVal)
-                    ? Math.Clamp(mcVal, 1, 1024)
-                    : 16;
-
-                nodesRepo.Upsert(new ServerNode
-                {
-                    Id = nodeId,
-                    Name = name,
-                    Role = role,
-                    BaseUrl = baseUrl,
-                    Region = region,
-                    MaxConcurrency = maxConcurrency,
-                    Status = "online",
-                    LastSeenAt = now,
-                    CreatedAt = now
-                });
-            }
-            else
-            {
-                nodesRepo.UpdateLastSeen(nodeId, "online", now);
-            }
-
+            UpsertHeartbeatNode(nodesRepo, matchedNode, nodeId, body, now);
             await redis.SetJsonAsync($"node:metrics:{nodeId}", body, TimeSpan.FromSeconds(30));
 
             return Results.Ok(new { ok = true, nodeId, lastSeenAt = now });
         });
-    }
-
-    private static string? GetOptionalString(JsonElement root, string propertyName)
-    {
-        if (root.ValueKind == JsonValueKind.Object &&
-            root.TryGetProperty(propertyName, out var el) &&
-            el.ValueKind == JsonValueKind.String)
-        {
-            var val = el.GetString()?.Trim();
-            return string.IsNullOrWhiteSpace(val) ? null : val;
-        }
-        return null;
-    }
-
-    private static double? ExtractLatencyMs(JsonElement root, string propertyName)
-    {
-        if (root.ValueKind != JsonValueKind.Object) return null;
-
-        if (root.TryGetProperty(propertyName, out var el) && el.ValueKind == JsonValueKind.Number)
-            return Math.Round(el.GetDouble(), 2);
-
-        foreach (var nestedName in new[] { "interServiceLatencies", "latencies" })
-        {
-            if (root.TryGetProperty(nestedName, out var nested) &&
-                nested.ValueKind == JsonValueKind.Object &&
-                nested.TryGetProperty(propertyName, out var nestedEl) &&
-                nestedEl.ValueKind == JsonValueKind.Number)
-            {
-                return Math.Round(nestedEl.GetDouble(), 2);
-            }
-        }
-
-        return null;
     }
 }

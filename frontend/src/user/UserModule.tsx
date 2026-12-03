@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { TopBar } from '../components/layout/TopBar';
+import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
@@ -20,6 +21,7 @@ import { UserRouterSwitch } from './UserRouterSwitch';
 export interface UserModuleProps {
   currentUser: ControlPlaneUser;
   isLocalMode?: boolean;
+  onUpdateUser?: (user: ControlPlaneUser) => void;
   onOpenCloudLogin?: () => void;
   onLogout: () => void;
   currentRoute: AppRoute;
@@ -30,6 +32,7 @@ export interface UserModuleProps {
 export const UserModule: React.FC<UserModuleProps> = ({
   currentUser,
   isLocalMode = false,
+  onUpdateUser,
   onOpenCloudLogin,
   onLogout,
   currentRoute,
@@ -38,8 +41,17 @@ export const UserModule: React.FC<UserModuleProps> = ({
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [enabledModels, setEnabledModels] = useState<string[]>([]);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const chat = useChat();
-  const modelsManager = useModels();
+  const modelsManager = useModels({ enableAutoWarmup: isLocalMode });
+
+  const rawError = chat.error || modelsManager.actionError || null;
+  const activeError = rawError && rawError !== dismissedError ? rawError : null;
+  const handleDismissError = () => {
+    if (rawError) setDismissedError(rawError);
+    chat.clearError();
+    modelsManager.clearActionError();
+  };
 
   useEffect(() => {
     if (isLocalMode || !getStoredToken()) {
@@ -139,9 +151,8 @@ export const UserModule: React.FC<UserModuleProps> = ({
         onOpenMemory={() => navigate('/user/memory')}
         onOpenAnalytics={() => navigate('/user/analytics')}
         onOpenConfig={() => navigate('/user/config')}
+        onOpenProfile={() => navigate('/user/profile')}
         onLogout={onLogout}
-        searchQuery={chat.searchQuery}
-        onSearchChange={chat.setSearchQuery}
         userName={currentUser.name}
         userEmail={currentUser.email}
       />
@@ -156,15 +167,21 @@ export const UserModule: React.FC<UserModuleProps> = ({
           onBackToActiveChat={handleBackToActiveChat}
           showBackToChat={!isChatRoute}
           activeModelName={modelsManager.activeModel?.displayName || null}
-          engineWarmedUp={modelsManager.engineWarmedUp}
+          engineWarmedUp={true}
+          isWarmingUp={false}
+          showWarmupStatus={false}
           activeJob={modelsManager.activeJob}
           showJobPill={currentRoute !== '/user/models'}
           onOpenModels={() => navigate('/user/models')}
         />
+        {!isChatRoute && (
+          <DismissibleErrorBanner message={activeError} onDismiss={handleDismissError} />
+        )}
         <UserRouterSwitch
           currentRoute={currentRoute}
           currentUser={currentUser}
           isLocalMode={isLocalMode}
+          onUpdateUser={onUpdateUser}
           onOpenCloudLogin={onOpenCloudLogin}
           onLogout={onLogout}
           navigate={navigate}
@@ -173,10 +190,13 @@ export const UserModule: React.FC<UserModuleProps> = ({
           activeConversation={activeConversation}
           messages={chat.messages}
           isGenerating={chat.isGenerating}
+          streamState={chat.streamState}
           onSendMessage={handleSendMessage}
           onStopGeneration={chat.stopGeneration}
           onRegenerate={chat.regenerateLastMessage}
           chatDisabledReason={chatDisabledReason}
+          errorMessage={activeError}
+          onDismissError={handleDismissError}
         />
       </div>
     </div>

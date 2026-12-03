@@ -25,6 +25,7 @@ internal static class EndpointHelpers
 
 public sealed record RegisterRequest(string Email, string Password, string? Name);
 public sealed record LoginRequest(string Email, string Password);
+public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 public sealed record CreateUserRequest(string Email, string Password, string? Name, string? Role, string? Plan);
 public sealed record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan, string? Name, string? Email, string? Password);
 public sealed record UpgradePlanRequest(string? Plan, string? PlanId);
@@ -33,4 +34,7 @@ public sealed record QuotaCheckRequest(int MaxTokens);
 public sealed record QuotaConsumeRequest(long TotalTokens);
 public sealed record AdminQuotaRequest(long? CustomQuotaLimit, bool? ResetUsed);
 public sealed record UpdateUserConfigRequest(bool? EnableRelicAgent, string? SystemPrompt, int? MaxTokens);
+public sealed record UpdateProfileRequest(string? Name, string? Language, string? AvatarUrl);
+public sealed record DeleteAccountRequest(string? Password);
 public sealed record RegisterServerNodeRequest(string Name, string Role, string? BaseUrl, string? Region, int? MaxConcurrency);
+public sealed record WsTicketPayload(string UserId, string Role);

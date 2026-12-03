@@ -15,6 +15,7 @@ interface HomeEmptyHeroSectionProps {
   engineWarmedUp?: boolean;
   isWarmingUp?: boolean;
   onWarmupModel?: () => void;
+  isAdminMode?: boolean;
   isSwitchingModel: boolean;
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
@@ -36,6 +37,7 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
   engineWarmedUp = true,
   isWarmingUp = false,
   onWarmupModel,
+  isAdminMode = false,
   onSelectModel,
   onOpenModelsHub,
   onQuickDownloadRecommended,
@@ -80,6 +82,7 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
           engineWarmedUp={engineWarmedUp}
           isWarmingUp={isWarmingUp}
           onWarmupModel={onWarmupModel}
+          isAdminMode={isAdminMode}
           models={models}
           activeModel={activeModel}
           activeDraftModelId={activeDraftModelId}

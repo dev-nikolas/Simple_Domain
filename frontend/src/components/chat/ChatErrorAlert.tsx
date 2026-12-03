@@ -12,12 +12,12 @@ export interface ParsedChatError {
   detail: string;
   actionHint: string;
   tone: 'amber' | 'red' | 'orange' | 'crimson';
-  kind: '403' | '401' | '503' | 'GENERIC';
+  kind: '403' | '401' | '429' | 'RATE_LIMIT' | 'TIMEOUT' | '503' | 'GENERIC';
 }
 
 export function parseChatError(content: string): ParsedChatError | null {
   const trimmed = content.trim();
-  const tagged = trimmed.match(/^\[RELIC_ERROR:(403|401|503|GENERIC)\]\s*(.*)$/s);
+  const tagged = trimmed.match(/^\[RELIC_ERROR:(403|401|429|RATE_LIMIT|TIMEOUT|503|GENERIC)\]\s*(.*)$/s);
   if (tagged) {
     const kind = tagged[1] as ParsedChatError['kind'];
     const detail = tagged[2].trim();
@@ -39,6 +39,28 @@ export function parseChatError(content: string): ParsedChatError | null {
         title: 'CREDENCIALES INVÁLIDAS O TOKEN EXPIRADO',
         detail,
         actionHint: 'PROTOCOLO: Cierra sesión y vuelve a autenticarte en el Control Plane.',
+        tone: 'orange',
+        kind,
+      };
+    }
+    if (kind === '429' || kind === 'RATE_LIMIT') {
+      return {
+        hudCode: 'ERR_HUD_429 // RATE_LIMITED',
+        badge: '429 // LÍMITE TEMPORAL',
+        title: 'LÍMITE DE PETICIONES ALCANZADO',
+        detail,
+        actionHint: 'PROTOCOLO: Espera unos segundos antes de enviar una nueva consulta.',
+        tone: 'amber',
+        kind,
+      };
+    }
+    if (kind === 'TIMEOUT') {
+      return {
+        hudCode: 'ERR_HUD_504 // STREAM_TIMEOUT',
+        badge: 'TIMEOUT // SIN RESPUESTA',
+        title: 'TIEMPO DE ESPERA AGOTADO EN CONEXIÓN',
+        detail,
+        actionHint: 'PROTOCOLO: Verifica el estado del servidor e intenta nuevamente.',
         tone: 'orange',
         kind,
       };
@@ -84,9 +106,9 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
     role="alert"
     data-error-kind={parsedError.kind}
     className={`rounded-none cut-corner-sm border border-l-4 p-3.5 text-xs font-mono relative ${
-      parsedError.kind === '403'
+      parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT'
         ? 'bg-amber-950/25 border-amber-500/40 border-l-amber-400 text-amber-100'
-        : parsedError.kind === '401'
+        : parsedError.kind === '401' || parsedError.kind === 'TIMEOUT'
         ? 'bg-orange-950/25 border-orange-500/40 border-l-orange-400 text-orange-100'
         : parsedError.kind === '503'
         ? 'bg-red-950/30 border-cyber-red/50 border-l-cyber-red text-red-100'
@@ -95,8 +117,12 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
   >
     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
       <div className="flex items-center gap-2">
-        {parsedError.kind === '403' && <Lock className="w-4 h-4 text-amber-400 shrink-0" />}
-        {parsedError.kind === '401' && <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />}
+        {(parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT') && (
+          <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+        )}
+        {(parsedError.kind === '401' || parsedError.kind === 'TIMEOUT') && (
+          <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />
+        )}
         {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-cyber-red shrink-0" />}
         {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
         <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyber-red">

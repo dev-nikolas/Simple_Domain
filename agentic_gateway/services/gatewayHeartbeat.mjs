@@ -73,7 +73,13 @@ export function createGatewayHeartbeat({
 
     const engineOnline = engProbe.ok;
     const gatewayToEngineMs = engProbe.ok ? engProbe.latencyMs : null;
-    const activeModel = engProbe.data?.active_model || null;
+    const engineData = engProbe.data || {};
+    const activeModel = engineData.active_model || null;
+    const vramMb = engineData.vram_mb ?? 0;
+    const queueDepth = engineData.queue_depth ?? 0;
+    const slotsBusy = engineData.slots_busy ?? 0;
+    const slotsTotal = engineData.slots_total ?? 0;
+    const tokPerSec = engineData.decode_tok_s ?? 0;
     const gatewayToControlPlaneMs = cpProbe.ok ? cpProbe.latencyMs : lastControlPlaneMs;
     const gatewayToMcpMs = mcpProbe.latencyMs;
 
@@ -100,6 +106,11 @@ export function createGatewayHeartbeat({
       engineOnline,
       mcpOnline: mcpProbe.online,
       activeModel,
+      vramMb,
+      queueDepth,
+      slotsBusy,
+      slotsTotal,
+      tokPerSec,
       gatewayToControlPlaneMs,
       gatewayToEngineMs,
       gatewayToRedisMs,

@@ -10,9 +10,10 @@ import { MemoryView } from '../views/MemoryView';
 import { UserAnalyticsView } from './views/UserAnalyticsView';
 import { UserConfigView } from './views/UserConfigView';
 import { UserModelsView } from './views/UserModelsView';
+import { UserProfileView } from './views/UserProfileView';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
-import { Message } from '../types/relic';
+import { ChatStreamStateInfo, Message } from '../types/relic';
 import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
 
@@ -20,6 +21,7 @@ export interface UserRouterSwitchProps {
   currentRoute: AppRoute;
   currentUser: ControlPlaneUser;
   isLocalMode?: boolean;
+  onUpdateUser?: (user: ControlPlaneUser) => void;
   onOpenCloudLogin?: () => void;
   onLogout: () => void;
   navigate: (path: string, replace?: boolean) => void;
@@ -28,16 +30,20 @@ export interface UserRouterSwitchProps {
   activeConversation: Conversation | null;
   messages: Message[];
   isGenerating: boolean;
+  streamState?: ChatStreamStateInfo;
   onSendMessage: (text: string) => void;
   onStopGeneration: () => void;
   onRegenerate: () => void;
   chatDisabledReason?: string | null;
+  errorMessage?: string | null;
+  onDismissError?: () => void;
 }
 
 export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   currentRoute,
   currentUser,
   isLocalMode = false,
+  onUpdateUser,
   onOpenCloudLogin,
   onLogout,
   navigate,
@@ -46,20 +52,32 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   activeConversation,
   messages,
   isGenerating,
+  streamState,
   onSendMessage,
   onStopGeneration,
   onRegenerate,
   chatDisabledReason = null,
+  errorMessage = null,
+  onDismissError,
 }) => {
   if (currentRoute === '/user/analytics') {
     return (
       <UserAnalyticsView
         isLocalMode={isLocalMode}
         engineOnline={modelsManager.engineOnline}
-        engineWarmedUp={modelsManager.engineWarmedUp}
-        isWarmingUp={modelsManager.isWarmingUp}
-        onWarmup={modelsManager.warmupActiveModel}
         onBackToChat={() => navigate('/user/chat')}
+      />
+    );
+  }
+
+  if (currentRoute === '/user/profile') {
+    return (
+      <UserProfileView
+        currentUser={currentUser}
+        isLocalMode={isLocalMode}
+        onUpdateUser={onUpdateUser}
+        onBackToChat={() => navigate('/user/chat')}
+        onLogout={onLogout}
       />
     );
   }
@@ -93,6 +111,7 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
       activeConversation={activeConversation}
       streamMessages={messages}
       isGenerating={isGenerating}
+      streamState={streamState}
       onSendMessage={onSendMessage}
       onStopGeneration={onStopGeneration}
       onRegenerate={onRegenerate}
@@ -101,9 +120,10 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
       activeModel={modelsManager.activeModel}
       activeDraftModelId={modelsManager.activeDraftModelId}
       engineOnline={modelsManager.engineOnline}
-      engineWarmedUp={modelsManager.engineWarmedUp}
-      isWarmingUp={modelsManager.isWarmingUp}
-      onWarmupModel={modelsManager.warmupActiveModel}
+      engineWarmedUp={isLocalMode ? modelsManager.engineWarmedUp : true}
+      isWarmingUp={isLocalMode ? modelsManager.isWarmingUp : false}
+      onWarmupModel={isLocalMode ? modelsManager.warmupActiveModel : undefined}
+      isAdminMode={false}
       isSwitchingModel={modelsManager.isSwitching}
       onSelectModel={modelsManager.selectModel}
       onOpenModelsHub={() => navigate('/user/models')}
@@ -113,6 +133,8 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
       }}
       onRetryEngine={modelsManager.refreshModels}
       chatDisabledReason={chatDisabledReason}
+      errorMessage={errorMessage}
+      onDismissError={onDismissError}
     />
   );
 };

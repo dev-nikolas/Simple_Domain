@@ -1,10 +1,11 @@
 /**
- * Simple Domain — Barra de Comandos Activos en Consola (< 70 líneas, SRP)
+ * Simple Domain — Barra de Comandos Activos y Estado de Streaming en Consola
  */
 
 import React, { useEffect, useState } from 'react';
-import { Loader2, Square, Terminal } from 'lucide-react';
+import { Clock, Layers, Loader2, Sparkles, Square, Terminal, Wrench } from 'lucide-react';
 import { buildApiUrl } from '../../config/endpoints';
+import { ChatStreamStateInfo } from '../../types/relic';
 
 interface ActiveProc {
   id: string;
@@ -13,8 +14,65 @@ interface ActiveProc {
   elapsedMs: number;
 }
 
-export const ActiveProcessBar: React.FC = () => {
+interface ActiveProcessBarProps {
+  streamState?: ChatStreamStateInfo;
+}
+
+function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
+  label: string;
+  badgeClass: string;
+  icon: React.ReactNode;
+} | null {
+  if (!streamState) return null;
+  switch (streamState.state) {
+    case 'queued':
+      return {
+        label:
+          typeof streamState.position === 'number'
+            ? `En cola (posición #${streamState.position})`
+            : 'En cola...',
+        badgeClass: 'border-amber-500/50 text-amber-200',
+        icon: <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />,
+      };
+    case 'processing_prompt':
+      return {
+        label: 'Procesando prompt...',
+        badgeClass: 'border-cyber-red/50 text-gray-200',
+        icon: <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />,
+      };
+    case 'compacting': {
+      const pct =
+        typeof streamState.usageRatio === 'number'
+          ? Math.round(streamState.usageRatio <= 1 ? streamState.usageRatio * 100 : streamState.usageRatio)
+          : null;
+      return {
+        label: pct !== null ? `Compactando contexto (${pct}%)...` : 'Compactando contexto...',
+        badgeClass: 'border-cyan-500/50 text-cyan-200',
+        icon: <Layers className="w-3.5 h-3.5 text-cyan-400 animate-pulse shrink-0" />,
+      };
+    }
+    case 'generating':
+      return {
+        label: 'Generando respuesta...',
+        badgeClass: 'border-cyber-red/50 text-red-100',
+        icon: <Sparkles className="w-3.5 h-3.5 text-cyber-red animate-pulse shrink-0" />,
+      };
+    case 'executing_tool':
+      return {
+        label: streamState.tool
+          ? `Ejecutando herramienta: ${streamState.tool}`
+          : 'Ejecutando herramienta...',
+        badgeClass: 'border-cyber-red/50 text-gray-200',
+        icon: <Wrench className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />,
+      };
+    default:
+      return null;
+  }
+}
+
+export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState }) => {
   const [procs, setProcs] = useState<ActiveProc[]>([]);
+  const stateDisplay = getStreamStateDisplay(streamState);
 
   useEffect(() => {
     let alive = true;
@@ -32,7 +90,7 @@ export const ActiveProcessBar: React.FC = () => {
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  if (procs.length === 0) return null;
+  if (!stateDisplay && procs.length === 0) return null;
 
   const stopProc = async (id: string) => {
     await fetch(buildApiUrl(`/v1/tools/active/${encodeURIComponent(id)}/kill`), { method: 'POST' }).catch(() => {});
@@ -41,6 +99,16 @@ export const ActiveProcessBar: React.FC = () => {
 
   return (
     <div className="max-w-4xl w-full mx-auto px-3 sm:px-6 pt-1 space-y-1">
+      {stateDisplay && (
+        <div
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0d1019] border text-xs font-mono ${stateDisplay.badgeClass}`}
+          role="status"
+          aria-live="polite"
+        >
+          {stateDisplay.icon}
+          <span className="truncate">{stateDisplay.label}</span>
+        </div>
+      )}
       {procs.map((p) => (
         <div
           key={p.id}

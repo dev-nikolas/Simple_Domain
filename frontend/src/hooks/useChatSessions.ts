@@ -28,7 +28,7 @@ export function useChatSessions() {
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isGatewayOffline, setIsGatewayOffline] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const isOfflineRef = useRef(false);
@@ -47,10 +47,21 @@ export function useChatSessions() {
       saveSessionsBackup(reconciled);
       setIsGatewayOffline(false);
       isOfflineRef.current = false;
+      setSessionError(null);
       return reconciled;
-    } catch {
-      setIsGatewayOffline(true);
-      isOfflineRef.current = true;
+    } catch (err: unknown) {
+      console.warn('[useChatSessions] Error listando sesiones:', err);
+      const status = (err as { status?: number })?.status;
+      const msg = err instanceof Error ? err.message : 'Error consultando sesiones';
+      if (status === 401 || status === 403 || status === 429) {
+        setSessionError(msg);
+      } else {
+        setIsGatewayOffline(true);
+        isOfflineRef.current = true;
+        if (status !== undefined && status >= 500) {
+          setSessionError(msg);
+        }
+      }
       const backup = loadSessionsBackup();
       setSessions(backup);
       return backup;
@@ -80,8 +91,21 @@ export function useChatSessions() {
       return;
     }
 
+    if (outcome.kind === 'error') {
+      activeSessionRef.current = outcome.detail;
+      setActiveSession(outcome.detail);
+      setSessionError(outcome.message);
+      if (outcome.status !== undefined && outcome.status >= 500) {
+        setIsGatewayOffline(true);
+        isOfflineRef.current = true;
+      }
+      setIsLoading(false);
+      return;
+    }
+
     activeSessionRef.current = outcome.detail;
     setActiveSession(outcome.detail);
+    setSessionError(null);
     setIsGatewayOffline(outcome.offline);
     isOfflineRef.current = outcome.offline;
     setIsLoading(false);
@@ -106,7 +130,8 @@ export function useChatSessions() {
   }, [fetchSessions, fetchSessionDetail]);
 
   const createNewSession = useCallback(async () => {
-    const { detail, nextList } = await createSessionRecord(isOfflineRef.current, sessionsRef.current);
+    const { detail, nextList, error } = await createSessionRecord(isOfflineRef.current, sessionsRef.current);
+    if (error) setSessionError(error);
     activeSessionRef.current = detail;
     setSessions(nextList);
     setActiveSessionIdState(detail.id);
@@ -134,7 +159,8 @@ export function useChatSessions() {
   const renameSession = useCallback(async (id: string, newTitle: string) => {
     const trimmed = newTitle.trim();
     if (!trimmed) return;
-    const nextList = await renameSessionRecord(id, trimmed, isOfflineRef.current, sessionsRef.current);
+    const { nextList, error } = await renameSessionRecord(id, trimmed, isOfflineRef.current, sessionsRef.current);
+    if (error) setSessionError(error);
     setSessions(nextList);
     if (activeSessionRef.current?.id === id) {
       setActiveSession((prev) => {
@@ -146,7 +172,8 @@ export function useChatSessions() {
   }, []);
 
   const deleteSession = useCallback(async (id: string) => {
-    const nextList = await deleteSessionRecord(id, isOfflineRef.current, sessionsRef.current);
+    const { nextList, error } = await deleteSessionRecord(id, isOfflineRef.current, sessionsRef.current);
+    if (error) setSessionError(error);
     setSessions(nextList);
     if (activeSessionId === id) {
       if (nextList.length > 0) {
@@ -184,7 +211,7 @@ export function useChatSessions() {
   }, [fetchSessionDetail]);
 
   return {
-    sessions: sessions.filter((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase())),
+    sessions,
     allSessions: sessions,
     activeSessionId,
     setActiveSessionId,
@@ -193,10 +220,9 @@ export function useChatSessions() {
     getActiveMessages: useCallback(() => activeSessionRef.current?.messages || [], []),
     isLoading,
     isGatewayOffline,
-    error: isGatewayOffline ? 'Gateway desconectado' : null,
+    error: sessionError || (isGatewayOffline ? 'Gateway desconectado' : null),
+    clearError: () => setSessionError(null),
     retryConnection: () => { sessionsApi.resetCircuitBreaker(); return fetchSessions(); },
-    searchQuery,
-    setSearchQuery,
     createNewSession,
     applySessionTitle,
     renameSession,

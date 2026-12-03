@@ -24,6 +24,7 @@ export function useRouter() {
     if (p.startsWith('/user/memory')) return '/user/memory';
     if (p.startsWith('/user/analytics')) return '/user/analytics';
     if (p.startsWith('/user/config')) return '/user/config';
+    if (p.startsWith('/user/profile')) return '/user/profile';
 
     // Namespace /admin/*
     if (p.startsWith('/admin/c/')) return p;

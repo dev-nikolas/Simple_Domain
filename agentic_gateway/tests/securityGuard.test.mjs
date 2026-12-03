@@ -73,6 +73,19 @@ test('securityGuard - startGatewayHeartbeat envía POST /api/servers/heartbeat c
   const calls = [];
   const mockFetch = async (url, opts) => {
     calls.push({ url, opts });
+    if (url === 'http://127.0.0.1:8080/health') {
+      return {
+        ok: true,
+        json: async () => ({
+          active_model: 'relic-1b',
+          vram_mb: 1536,
+          queue_depth: 1,
+          slots_busy: 1,
+          slots_total: 2,
+          decode_tok_s: 19.2,
+        }),
+      };
+    }
     return { ok: true };
   };
 
@@ -97,6 +110,11 @@ test('securityGuard - startGatewayHeartbeat envía POST /api/servers/heartbeat c
   assert.equal(typeof payload.rssMb, 'number');
   assert.equal(typeof payload.heapMb, 'number');
   assert.equal(payload.engineOnline, true);
+  assert.equal(payload.vramMb, 1536);
+  assert.equal(payload.queueDepth, 1);
+  assert.equal(payload.slotsBusy, 1);
+  assert.equal(payload.slotsTotal, 2);
+  assert.equal(payload.tokPerSec, 19.2);
 });
 
 test('httpBodyParser - usa MAX_BODY_BYTES (1MB) por defecto y aplica timeout de lectura', async () => {

@@ -35,11 +35,15 @@ export async function handleModelsRoutes({ pathname, parsedUrl, req, res, active
     return true;
   }
   if (pathname === '/v1/models/browse' && req.method === 'GET') {
-    await handleBrowseModels(activeModelsService, parsedUrl, res);
+    if (await requireAdminRole(req, res)) {
+      await handleBrowseModels(activeModelsService, parsedUrl, res);
+    }
     return true;
   }
   if (pathname === '/v1/models/analyze' && req.method === 'POST') {
-    await handleAnalyzeModelTarget(activeModelsService, req, res);
+    if (await requireAdminRole(req, res)) {
+      await handleAnalyzeModelTarget(activeModelsService, req, res);
+    }
     return true;
   }
   if (pathname === '/v1/models/download' && req.method === 'POST') {

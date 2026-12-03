@@ -52,7 +52,8 @@ export function mergeServerAndCachedMessages(
 
 export type SessionDetailLoadOutcome =
   | { kind: 'ok'; detail: ChatSessionDetail; offline: boolean }
-  | { kind: 'not_found' };
+  | { kind: 'not_found' }
+  | { kind: 'error'; message: string; status?: number; detail: ChatSessionDetail };
 
 export async function loadSessionDetailWithFallback(
   id: string,
@@ -76,9 +77,20 @@ export async function loadSessionDetailWithFallback(
     saveActiveSessionMessages(id, mergedMessages);
     return { kind: 'ok', detail: { ...detail, messages: mergedMessages }, offline: false };
   } catch (err: unknown) {
-    if ((err as { status?: number })?.status === 404) {
+    const status = (err as { status?: number })?.status;
+    if (status === 404) {
       removeSessionStorage(id);
       return { kind: 'not_found' };
+    }
+    console.warn('[chatSessionHelpers] Error cargando detalle de sesión:', err);
+    if (status === 401 || status === 403 || (status !== undefined && status >= 500)) {
+      const message = err instanceof Error ? err.message : `Error HTTP ${status}`;
+      return {
+        kind: 'error',
+        message,
+        status,
+        detail: { id, title: fallbackTitle, messages: fallbackMsgs, updatedAt: Date.now() },
+      };
     }
     return {
       kind: 'ok',
