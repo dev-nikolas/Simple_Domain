@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Activity, BarChart3, Cpu, Package, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Activity, BarChart3, Cpu, Package, Server, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
 
 interface AdminDashboardViewProps {
@@ -44,6 +44,13 @@ const ADMIN_MODULES = [
     description: 'Inspeccionar herramientas MCP, conectores activos y memoria episódica.',
     icon: Sparkles,
     badge: 'TOOLS / MCP',
+  },
+  {
+    route: '/admin/servers',
+    title: 'Servidores & Salud',
+    description: 'Monitoreo en vivo de PostgreSQL, Redis, Gateway, Engine y nodos conectados.',
+    icon: Server,
+    badge: 'INFRAESTRUCTURA',
   },
   {
     route: '/admin/versions',

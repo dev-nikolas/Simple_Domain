@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Activity, ArrowLeft, Cloud, Cpu } from 'lucide-react';
-import { TokenConsumptionSection } from '../../admin/components/models/TokenConsumptionSection';
+import { TokenConsumptionSection } from '../../components/telemetry/TokenConsumptionSection';
 import { controlPlaneService } from '../../services/controlPlaneService';
 
 interface UserAnalyticsViewProps {
@@ -141,6 +141,7 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
 
         <TokenConsumptionSection
           userRole="user"
+          isLocalMode={isLocalMode}
           engineOnline={engineOnline}
           engineWarmedUp={engineWarmedUp}
           onWarmup={onWarmup}

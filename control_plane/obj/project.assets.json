@@ -1,26 +1,179 @@
 {
   "version": 4,
   "targets": {
-    "net11.0": {}
+    "net11.0": {
+      "BCrypt.Net-Next/4.0.3": {
+        "type": "package",
+        "compile": {
+          "lib/net6.0/BCrypt.Net-Next.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net6.0/BCrypt.Net-Next.dll": {
+            "related": ".xml"
+          }
+        }
+      },
+      "Npgsql/9.0.2": {
+        "type": "package",
+        "compile": {
+          "lib/net8.0/Npgsql.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net8.0/Npgsql.dll": {
+            "related": ".xml"
+          }
+        }
+      },
+      "Pipelines.Sockets.Unofficial/2.2.8": {
+        "type": "package",
+        "compile": {
+          "lib/net5.0/Pipelines.Sockets.Unofficial.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net5.0/Pipelines.Sockets.Unofficial.dll": {
+            "related": ".xml"
+          }
+        }
+      },
+      "StackExchange.Redis/2.8.16": {
+        "type": "package",
+        "dependencies": {
+          "Pipelines.Sockets.Unofficial": "2.2.8"
+        },
+        "compile": {
+          "lib/net6.0/StackExchange.Redis.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net6.0/StackExchange.Redis.dll": {
+            "related": ".xml"
+          }
+        }
+      }
+    }
   },
-  "libraries": {},
+  "libraries": {
+    "BCrypt.Net-Next/4.0.3": {
+      "sha512": "W+U9WvmZQgi5cX6FS5GDtDoPzUCV4LkBLkywq/kRZhuDwcbavOzcDAr3LXJFqHUi952Yj3LEYoWW0jbEUQChsA==",
+      "type": "package",
+      "path": "bcrypt.net-next/4.0.3",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "bcrypt.net-next.4.0.3.nupkg.sha512",
+        "bcrypt.net-next.nuspec",
+        "ico.png",
+        "lib/net20/BCrypt.Net-Next.dll",
+        "lib/net20/BCrypt.Net-Next.xml",
+        "lib/net35/BCrypt.Net-Next.dll",
+        "lib/net35/BCrypt.Net-Next.xml",
+        "lib/net462/BCrypt.Net-Next.dll",
+        "lib/net462/BCrypt.Net-Next.xml",
+        "lib/net472/BCrypt.Net-Next.dll",
+        "lib/net472/BCrypt.Net-Next.xml",
+        "lib/net48/BCrypt.Net-Next.dll",
+        "lib/net48/BCrypt.Net-Next.xml",
+        "lib/net5.0/BCrypt.Net-Next.dll",
+        "lib/net5.0/BCrypt.Net-Next.xml",
+        "lib/net6.0/BCrypt.Net-Next.dll",
+        "lib/net6.0/BCrypt.Net-Next.xml",
+        "lib/netstandard2.0/BCrypt.Net-Next.dll",
+        "lib/netstandard2.0/BCrypt.Net-Next.xml",
+        "lib/netstandard2.1/BCrypt.Net-Next.dll",
+        "lib/netstandard2.1/BCrypt.Net-Next.xml",
+        "readme.md"
+      ]
+    },
+    "Npgsql/9.0.2": {
+      "sha512": "hCbO8box7i/XXiTFqCJ3GoowyLqx3JXxyrbOJ6om7dr+eAknvBNhhUHeJVGAQo44sySZTfdVffp4BrtPeLZOAA==",
+      "type": "package",
+      "path": "npgsql/9.0.2",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "README.md",
+        "lib/net6.0/Npgsql.dll",
+        "lib/net6.0/Npgsql.xml",
+        "lib/net8.0/Npgsql.dll",
+        "lib/net8.0/Npgsql.xml",
+        "npgsql.9.0.2.nupkg.sha512",
+        "npgsql.nuspec",
+        "postgresql.png"
+      ]
+    },
+    "Pipelines.Sockets.Unofficial/2.2.8": {
+      "sha512": "zG2FApP5zxSx6OcdJQLbZDk2AVlN2BNQD6MorwIfV6gVj0RRxWPEp2LXAxqDGZqeNV1Zp0BNPcNaey/GXmTdvQ==",
+      "type": "package",
+      "path": "pipelines.sockets.unofficial/2.2.8",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "lib/net461/Pipelines.Sockets.Unofficial.dll",
+        "lib/net461/Pipelines.Sockets.Unofficial.xml",
+        "lib/net472/Pipelines.Sockets.Unofficial.dll",
+        "lib/net472/Pipelines.Sockets.Unofficial.xml",
+        "lib/net5.0/Pipelines.Sockets.Unofficial.dll",
+        "lib/net5.0/Pipelines.Sockets.Unofficial.xml",
+        "lib/netcoreapp3.1/Pipelines.Sockets.Unofficial.dll",
+        "lib/netcoreapp3.1/Pipelines.Sockets.Unofficial.xml",
+        "lib/netstandard2.0/Pipelines.Sockets.Unofficial.dll",
+        "lib/netstandard2.0/Pipelines.Sockets.Unofficial.xml",
+        "lib/netstandard2.1/Pipelines.Sockets.Unofficial.dll",
+        "lib/netstandard2.1/Pipelines.Sockets.Unofficial.xml",
+        "pipelines.sockets.unofficial.2.2.8.nupkg.sha512",
+        "pipelines.sockets.unofficial.nuspec"
+      ]
+    },
+    "StackExchange.Redis/2.8.16": {
+      "sha512": "WaoulkOqOC9jHepca3JZKFTqndCWab5uYS7qCzmiQDlrTkFaDN7eLSlEfHycBxipRnQY9ppZM7QSsWAwUEGblw==",
+      "type": "package",
+      "path": "stackexchange.redis/2.8.16",
+      "files": [
+        ".nupkg.metadata",
+        ".signature.p7s",
+        "lib/net461/StackExchange.Redis.dll",
+        "lib/net461/StackExchange.Redis.xml",
+        "lib/net472/StackExchange.Redis.dll",
+        "lib/net472/StackExchange.Redis.xml",
+        "lib/net6.0/StackExchange.Redis.dll",
+        "lib/net6.0/StackExchange.Redis.xml",
+        "lib/netcoreapp3.1/StackExchange.Redis.dll",
+        "lib/netcoreapp3.1/StackExchange.Redis.xml",
+        "lib/netstandard2.0/StackExchange.Redis.dll",
+        "lib/netstandard2.0/StackExchange.Redis.xml",
+        "stackexchange.redis.2.8.16.nupkg.sha512",
+        "stackexchange.redis.nuspec"
+      ]
+    }
+  },
   "projectFileDependencyGroups": {
-    "net11.0": []
+    "net11.0": [
+      "BCrypt.Net-Next >= 4.0.3",
+      "Npgsql >= 9.0.2",
+      "StackExchange.Redis >= 2.8.16"
+    ]
   },
   "packageFolders": {
-    "C:\\Users\\AltaPedagogia1\\.nuget\\packages\\": {}
+    "/home/user/.nuget/packages/": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
+      "projectUniqueName": "/home/user/apps/Simple_Domain/control_plane/ControlPlane.csproj",
       "projectName": "ControlPlane",
-      "projectPath": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
-      "packagesPath": "C:\\Users\\AltaPedagogia1\\.nuget\\packages\\",
-      "outputPath": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\obj\\",
+      "projectPath": "/home/user/apps/Simple_Domain/control_plane/ControlPlane.csproj",
+      "packagesPath": "/home/user/.nuget/packages/",
+      "outputPath": "/home/user/apps/Simple_Domain/control_plane/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\AltaPedagogia1\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "/home/user/.nuget/NuGet/NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net11.0"
@@ -51,6 +204,20 @@
       "net11.0": {
         "framework": "net11.0",
         "targetAlias": "net11.0",
+        "dependencies": {
+          "BCrypt.Net-Next": {
+            "target": "Package",
+            "version": "[4.0.3, )"
+          },
+          "Npgsql": {
+            "target": "Package",
+            "version": "[9.0.2, )"
+          },
+          "StackExchange.Redis": {
+            "target": "Package",
+            "version": "[2.8.16, )"
+          }
+        },
         "imports": [
           "net461",
           "net462",
@@ -70,7 +237,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\11.0.100/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "/usr/local/share/dotnet/sdk/11.0.100-rc.3.26522.148/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.AspNetCore": "(,11.0.32767]",
           "Microsoft.AspNetCore.Antiforgery": "(,11.0.32767]",
@@ -161,50 +328,50 @@
           "Microsoft.AspNetCore.WebSockets": "(,11.0.32767]",
           "Microsoft.AspNetCore.WebUtilities": "(,11.0.32767]",
           "Microsoft.CSharp": "(,4.7.32767]",
-          "Microsoft.Extensions.Caching.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Caching.Memory": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.Binder": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.CommandLine": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.EnvironmentVariables": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.FileExtensions": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.Ini": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.Json": "(,11.0.32767]",
+          "Microsoft.Extensions.Caching.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Caching.Memory": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.Binder": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.CommandLine": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.FileExtensions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.Ini": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.Json": "(,11.0.0-rc.3.26522.148]",
           "Microsoft.Extensions.Configuration.KeyPerFile": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.UserSecrets": "(,11.0.32767]",
-          "Microsoft.Extensions.Configuration.Xml": "(,11.0.32767]",
-          "Microsoft.Extensions.DependencyInjection": "(,11.0.32767]",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Diagnostics": "(,11.0.32767]",
-          "Microsoft.Extensions.Diagnostics.Abstractions": "(,11.0.32767]",
+          "Microsoft.Extensions.Configuration.UserSecrets": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Configuration.Xml": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.DependencyInjection": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Diagnostics": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Diagnostics.Abstractions": "(,11.0.0-rc.3.26522.148]",
           "Microsoft.Extensions.Diagnostics.HealthChecks": "(,11.0.32767]",
           "Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions": "(,11.0.32767]",
           "Microsoft.Extensions.Features": "(,11.0.32767]",
-          "Microsoft.Extensions.FileProviders.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.FileProviders.Composite": "(,11.0.32767]",
-          "Microsoft.Extensions.FileProviders.Physical": "(,11.0.32767]",
-          "Microsoft.Extensions.FileSystemGlobbing": "(,11.0.32767]",
-          "Microsoft.Extensions.Hosting": "(,11.0.32767]",
-          "Microsoft.Extensions.Hosting.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Http": "(,11.0.32767]",
+          "Microsoft.Extensions.FileProviders.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.FileProviders.Composite": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.FileProviders.Physical": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.FileSystemGlobbing": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Hosting": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Hosting.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Http": "(,11.0.0-rc.3.26522.148]",
           "Microsoft.Extensions.Identity.Core": "(,11.0.32767]",
           "Microsoft.Extensions.Identity.Stores": "(,11.0.32767]",
           "Microsoft.Extensions.Localization": "(,11.0.32767]",
           "Microsoft.Extensions.Localization.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.Abstractions": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.Configuration": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.Console": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.Debug": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.EventLog": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.EventSource": "(,11.0.32767]",
-          "Microsoft.Extensions.Logging.TraceSource": "(,11.0.32767]",
+          "Microsoft.Extensions.Logging": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.Abstractions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.Configuration": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.Console": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.Debug": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.EventLog": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.EventSource": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Logging.TraceSource": "(,11.0.0-rc.3.26522.148]",
           "Microsoft.Extensions.ObjectPool": "(,11.0.32767]",
-          "Microsoft.Extensions.Options": "(,11.0.32767]",
-          "Microsoft.Extensions.Options.ConfigurationExtensions": "(,11.0.32767]",
-          "Microsoft.Extensions.Options.DataAnnotations": "(,11.0.32767]",
-          "Microsoft.Extensions.Primitives": "(,11.0.32767]",
+          "Microsoft.Extensions.Options": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Options.ConfigurationExtensions": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Options.DataAnnotations": "(,11.0.0-rc.3.26522.148]",
+          "Microsoft.Extensions.Primitives": "(,11.0.0-rc.3.26522.148]",
           "Microsoft.Extensions.Validation": "(,11.0.32767]",
           "Microsoft.Extensions.WebEncoders": "(,11.0.32767]",
           "Microsoft.JSInterop": "(,11.0.32767]",
@@ -381,7 +548,7 @@
           "System.Buffers": "(,5.0.32767]",
           "System.Collections": "(,4.3.32767]",
           "System.Collections.Concurrent": "(,4.3.32767]",
-          "System.Collections.Immutable": "(,11.0.32767]",
+          "System.Collections.Immutable": "(,11.0.0-rc.3.26522.148]",
           "System.Collections.NonGeneric": "(,4.3.32767]",
           "System.Collections.Specialized": "(,4.3.32767]",
           "System.ComponentModel": "(,4.3.32767]",
@@ -394,8 +561,8 @@
           "System.Data.DataSetExtensions": "(,4.5.32767]",
           "System.Diagnostics.Contracts": "(,4.3.32767]",
           "System.Diagnostics.Debug": "(,4.3.32767]",
-          "System.Diagnostics.DiagnosticSource": "(,11.0.32767]",
-          "System.Diagnostics.EventLog": "(,11.0.32767]",
+          "System.Diagnostics.DiagnosticSource": "(,11.0.0-rc.3.26522.148]",
+          "System.Diagnostics.EventLog": "(,11.0.0-rc.3.26522.148]",
           "System.Diagnostics.FileVersionInfo": "(,4.3.32767]",
           "System.Diagnostics.Process": "(,4.3.32767]",
           "System.Diagnostics.StackTrace": "(,4.3.32767]",
@@ -405,9 +572,9 @@
           "System.Diagnostics.Tracing": "(,4.3.32767]",
           "System.Drawing.Primitives": "(,4.3.32767]",
           "System.Dynamic.Runtime": "(,4.3.32767]",
-          "System.Formats.Asn1": "(,11.0.32767]",
-          "System.Formats.Cbor": "(,11.0.32767]",
-          "System.Formats.Tar": "(,11.0.32767]",
+          "System.Formats.Asn1": "(,11.0.0-rc.3.26522.148]",
+          "System.Formats.Cbor": "(,11.0.0-rc.3.26522.148]",
+          "System.Formats.Tar": "(,11.0.0-rc.3.26522.148]",
           "System.Globalization": "(,4.3.32767]",
           "System.Globalization.Calendars": "(,4.3.32767]",
           "System.Globalization.Extensions": "(,4.3.32767]",
@@ -421,25 +588,25 @@
           "System.IO.FileSystem.Watcher": "(,4.3.32767]",
           "System.IO.IsolatedStorage": "(,4.3.32767]",
           "System.IO.MemoryMappedFiles": "(,4.3.32767]",
-          "System.IO.Pipelines": "(,11.0.32767]",
+          "System.IO.Pipelines": "(,11.0.0-rc.3.26522.148]",
           "System.IO.Pipes": "(,4.3.32767]",
           "System.IO.Pipes.AccessControl": "(,5.0.32767]",
           "System.IO.UnmanagedMemoryStream": "(,4.3.32767]",
           "System.Linq": "(,4.3.32767]",
-          "System.Linq.AsyncEnumerable": "(,11.0.32767]",
+          "System.Linq.AsyncEnumerable": "(,11.0.0-rc.3.26522.148]",
           "System.Linq.Expressions": "(,4.3.32767]",
           "System.Linq.Parallel": "(,4.3.32767]",
           "System.Linq.Queryable": "(,4.3.32767]",
           "System.Memory": "(,5.0.32767]",
           "System.Net.Http": "(,4.3.32767]",
-          "System.Net.Http.Json": "(,11.0.32767]",
+          "System.Net.Http.Json": "(,11.0.0-rc.3.26522.148]",
           "System.Net.NameResolution": "(,4.3.32767]",
           "System.Net.NetworkInformation": "(,4.3.32767]",
           "System.Net.Ping": "(,4.3.32767]",
           "System.Net.Primitives": "(,4.3.32767]",
           "System.Net.Requests": "(,4.3.32767]",
           "System.Net.Security": "(,4.3.32767]",
-          "System.Net.ServerSentEvents": "(,11.0.32767]",
+          "System.Net.ServerSentEvents": "(,11.0.0-rc.3.26522.148]",
           "System.Net.Sockets": "(,4.3.32767]",
           "System.Net.WebHeaderCollection": "(,4.3.32767]",
           "System.Net.WebSockets": "(,4.3.32767]",
@@ -454,7 +621,7 @@
           "System.Reflection.Emit.ILGeneration": "(,4.7.32767]",
           "System.Reflection.Emit.Lightweight": "(,4.7.32767]",
           "System.Reflection.Extensions": "(,4.3.32767]",
-          "System.Reflection.Metadata": "(,11.0.32767]",
+          "System.Reflection.Metadata": "(,11.0.0-rc.3.26522.148]",
           "System.Reflection.Primitives": "(,4.3.32767]",
           "System.Reflection.TypeExtensions": "(,4.7.32767]",
           "System.Resources.Reader": "(,4.3.32767]",
@@ -480,26 +647,26 @@
           "System.Security.Cryptography.Csp": "(,4.3.32767]",
           "System.Security.Cryptography.Encoding": "(,4.3.32767]",
           "System.Security.Cryptography.OpenSsl": "(,5.0.32767]",
-          "System.Security.Cryptography.Pkcs": "(,11.0.32767]",
+          "System.Security.Cryptography.Pkcs": "(,11.0.0-rc.3.26522.148]",
           "System.Security.Cryptography.Primitives": "(,4.3.32767]",
           "System.Security.Cryptography.X509Certificates": "(,4.3.32767]",
-          "System.Security.Cryptography.Xml": "(,11.0.32767]",
+          "System.Security.Cryptography.Xml": "(,11.0.0-rc.3.26522.148]",
           "System.Security.Principal": "(,4.3.32767]",
           "System.Security.Principal.Windows": "(,5.0.32767]",
           "System.Security.SecureString": "(,4.3.32767]",
           "System.Text.Encoding": "(,4.3.32767]",
-          "System.Text.Encoding.CodePages": "(,11.0.32767]",
+          "System.Text.Encoding.CodePages": "(,11.0.0-rc.3.26522.148]",
           "System.Text.Encoding.Extensions": "(,4.3.32767]",
-          "System.Text.Encodings.Web": "(,11.0.32767]",
-          "System.Text.Json": "(,11.0.32767]",
+          "System.Text.Encodings.Web": "(,11.0.0-rc.3.26522.148]",
+          "System.Text.Json": "(,11.0.0-rc.3.26522.148]",
           "System.Text.RegularExpressions": "(,4.3.32767]",
           "System.Threading": "(,4.3.32767]",
-          "System.Threading.AccessControl": "(,11.0.32767]",
-          "System.Threading.Channels": "(,11.0.32767]",
+          "System.Threading.AccessControl": "(,11.0.0-rc.3.26522.148]",
+          "System.Threading.Channels": "(,11.0.0-rc.3.26522.148]",
           "System.Threading.Overlapped": "(,4.3.32767]",
-          "System.Threading.RateLimiting": "(,11.0.32767]",
+          "System.Threading.RateLimiting": "(,11.0.0-rc.3.26522.148]",
           "System.Threading.Tasks": "(,4.3.32767]",
-          "System.Threading.Tasks.Dataflow": "(,11.0.32767]",
+          "System.Threading.Tasks.Dataflow": "(,11.0.0-rc.3.26522.148]",
           "System.Threading.Tasks.Extensions": "(,5.0.32767]",
           "System.Threading.Tasks.Parallel": "(,4.3.32767]",
           "System.Threading.Thread": "(,4.3.32767]",

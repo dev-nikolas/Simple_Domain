@@ -65,13 +65,6 @@ export const App: React.FC = () => {
     void verifySession();
   }, [verifySession]);
 
-  const handleEnterLocalMode = () => {
-    try { localStorage.setItem(LOCAL_MODE_KEY, 'true'); } catch {}
-    setIsLocalMode(true);
-    setCurrentUser(null);
-    navigate('/user/chat');
-  };
-
   const handleLogout = () => {
     clearSession();
     try { localStorage.removeItem(LOCAL_MODE_KEY); } catch {}

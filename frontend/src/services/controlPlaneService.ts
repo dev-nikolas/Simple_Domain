@@ -8,6 +8,11 @@ import {
   ModelsPolicy,
   PlanId,
   PlanInfo,
+  ServerNode,
+  ServersOverviewResponse,
+  UserConfig,
+  UserRole,
+  UserUsageSummary,
 } from './controlPlaneTypes';
 import {
   USER_KEY,
@@ -185,7 +190,115 @@ export const controlPlaneService = {
   },
 
   async getAnalyticsSummary(): Promise<AnalyticsSummary> {
-    return cpFetch<AnalyticsSummary>('/api/analytics/summary');
+    type RawPerUser = Partial<UserUsageSummary> & {
+      requestsCount?: number;
+      totalPromptTokens?: number;
+      totalCompletionTokens?: number;
+    };
+    type RawAnalyticsSummary = AnalyticsSummary & {
+      totalPromptTokens?: number;
+      totalCompletionTokens?: number;
+      perUserUsage?: RawPerUser[];
+      global?: {
+        totalRequests?: number;
+        promptTokens?: number;
+        completionTokens?: number;
+        totalPromptTokens?: number;
+        totalCompletionTokens?: number;
+        totalTokens?: number;
+        avgLatencyMs?: number;
+        avgTokPerSec?: number;
+        activeUsersCount?: number;
+      };
+      perUser?: RawPerUser[];
+    };
+
+    const raw = await cpFetch<RawAnalyticsSummary>('/api/analytics/summary');
+    const g = raw.global;
+    const rawPerUser = raw.perUser ?? raw.perUserUsage;
+
+    const perUser: UserUsageSummary[] | undefined = Array.isArray(rawPerUser)
+      ? rawPerUser.map((u) => {
+          const promptTokens = u.promptTokens ?? u.totalPromptTokens ?? 0;
+          const completionTokens = u.completionTokens ?? u.totalCompletionTokens ?? 0;
+          const totalTokens = u.totalTokens ?? promptTokens + completionTokens;
+          return {
+            userId: u.userId ?? '',
+            email: u.email,
+            name: u.name,
+            role: u.role,
+            activeAccount: u.activeAccount ?? true,
+            promptTokens,
+            completionTokens,
+            totalTokens,
+            totalRequests: u.totalRequests ?? u.requestsCount ?? 0,
+            avgTokPerSec: u.avgTokPerSec ?? 0,
+            avgLatencyMs: u.avgLatencyMs ?? 0,
+          };
+        })
+      : undefined;
+
+    const promptTokens =
+      raw.promptTokens ?? raw.totalPromptTokens ?? g?.promptTokens ?? g?.totalPromptTokens;
+    const completionTokens =
+      raw.completionTokens ??
+      raw.totalCompletionTokens ??
+      g?.completionTokens ??
+      g?.totalCompletionTokens;
+    const totalTokens =
+      raw.totalTokens ??
+      g?.totalTokens ??
+      (promptTokens !== undefined || completionTokens !== undefined
+        ? (promptTokens ?? 0) + (completionTokens ?? 0)
+        : undefined);
+
+    return {
+      promptTokens,
+      completionTokens,
+      totalTokens,
+      totalRequests: raw.totalRequests ?? g?.totalRequests,
+      avgLatencyMs: raw.avgLatencyMs ?? g?.avgLatencyMs,
+      avgTokPerSec: raw.avgTokPerSec ?? g?.avgTokPerSec,
+      activeUsersCount: raw.activeUsersCount ?? g?.activeUsersCount ?? perUser?.length,
+      perUser,
+      myUsage: raw.myUsage,
+    };
+  },
+
+  async getAdminServers(): Promise<ServersOverviewResponse> {
+    return cpFetch<ServersOverviewResponse>('/api/admin/servers');
+  },
+
+  async registerAdminServer(payload: {
+    name: string;
+    host: string;
+    port?: number;
+    role?: string;
+  }): Promise<ServerNode> {
+    const data = await cpFetch<ServerNode | { node: ServerNode }>('/api/admin/servers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return 'node' in data ? data.node : data;
+  },
+
+  async deleteAdminServer(id: string): Promise<void> {
+    await cpFetch(`/api/admin/servers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async getUserConfig(): Promise<UserConfig> {
+    return cpFetch<UserConfig>('/api/user/config');
+  },
+
+  async updateUserConfig(patch: {
+    enableRelicAgent: boolean;
+    systemPrompt: string;
+    maxTokens: number;
+  }): Promise<UserConfig> {
+    return cpFetch<UserConfig>('/api/user/config', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
   },
 
   async getPlans(): Promise<PlanInfo[]> {

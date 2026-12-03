@@ -1,0 +1,142 @@
+using System.Text.Json;
+using ControlPlane.Application;
+using ControlPlane.Domain;
+using static ControlPlane.Endpoints.EndpointHelpers;
+
+namespace ControlPlane.Endpoints;
+
+public static class UserEndpoints
+{
+    public static void MapUserEndpoints(this WebApplication app, string billingWebhookSecret)
+    {
+        app.MapGet("/api/models/available", (HttpContext ctx, AuthService auth, ModelsService models) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return ToResult(models.GetAvailable(caller));
+        });
+
+        app.MapGet("/api/models/published", (HttpContext ctx, AuthService auth, IModelPolicyRepository policies) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            var policy = policies.Get();
+            return Results.Ok(new { enabledModels = policy.EnabledModels ?? new List<string>() });
+        });
+
+        app.MapGet("/api/user/analytics/me", (HttpContext ctx, AuthService auth, AnalyticsService analytics) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return ToResult(analytics.GetUserAnalyticsMe(caller));
+        });
+
+        app.MapGet("/api/user/config", (HttpContext ctx, AuthService auth, IUserConfigRepository configs) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            var existing = configs.GetByUserId(caller.Id);
+            if (existing is not null)
+                return Results.Ok(existing);
+
+            return Results.Ok(new UserConfig
+            {
+                UserId = caller.Id,
+                EnableRelicAgent = true,
+                SystemPrompt = string.Empty,
+                MaxTokens = 1024
+            });
+        });
+
+        app.MapPut("/api/user/config", async (HttpContext ctx, AuthService auth, IUserConfigRepository configs) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            UpdateUserConfigRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<UpdateUserConfigRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            var current = configs.GetByUserId(caller.Id) ?? new UserConfig { UserId = caller.Id };
+            var clampedMaxTokens = Math.Clamp(body.MaxTokens ?? current.MaxTokens, 64, 32768);
+
+            var updated = new UserConfig
+            {
+                UserId = caller.Id,
+                EnableRelicAgent = body.EnableRelicAgent ?? current.EnableRelicAgent,
+                SystemPrompt = body.SystemPrompt ?? current.SystemPrompt,
+                MaxTokens = clampedMaxTokens,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+
+            configs.Upsert(updated);
+            return Results.Ok(updated);
+        });
+
+        app.MapGet("/api/user/subscription/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            return ToResult(quota.GetSubscriptionMe(caller));
+        });
+
+        app.MapPost("/api/user/quota/check", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            var body = await ctx.Request.ReadFromJsonAsync<QuotaCheckRequest>();
+            return ToResult(quota.CheckAndCapQuota(caller, body?.MaxTokens ?? 512));
+        });
+
+        app.MapPost("/api/user/quota/consume", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            var body = await ctx.Request.ReadFromJsonAsync<QuotaConsumeRequest>();
+            return ToResult(quota.ConsumeTokensAtomic(caller, body?.TotalTokens ?? 0));
+        });
+
+        app.MapPost("/api/webhooks/billing", async (HttpContext ctx, QuotaService quota) =>
+        {
+            using var reader = new StreamReader(ctx.Request.Body);
+            var rawBody = await reader.ReadToEndAsync();
+            var sig = ctx.Request.Headers["X-Webhook-Signature"].FirstOrDefault();
+            return ToResult(quota.ProcessBillingWebhook(rawBody, sig, billingWebhookSecret));
+        });
+
+        app.MapGet("/api/plans", () => Results.Ok(new
+        {
+            plans = new object[]
+            {
+                new { id = "pro", name = "Pro", priceMonthly = 19, tokenLimit = 500_000, features = new[] { "500k tokens", "Priority models" } },
+                new { id = "enterprise", name = "Enterprise", priceMonthly = 79, tokenLimit = -1, features = new[] { "Unlimited tokens", "RBAC", "MCP" } }
+            }
+        }));
+
+        app.MapGet("/api/releases/latest", () => Results.Ok(new
+        {
+            tag = "v1.0.0-desktop",
+            windowsUrl = "/downloads/RELIC-Desktop-v1.0.0-win64.exe",
+            linuxUrl = "/downloads/RELIC-Desktop-v1.0.0-x86_64.AppImage"
+        }));
+
+        app.MapPost("/api/billing/upgrade", async (HttpContext ctx, AuthService auth) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            var body = await ctx.Request.ReadFromJsonAsync<UpgradePlanRequest>();
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            return ToResult(auth.UpgradePlan(caller, body.Plan ?? body.PlanId, GetClientIp(ctx)));
+        });
+    }
+}

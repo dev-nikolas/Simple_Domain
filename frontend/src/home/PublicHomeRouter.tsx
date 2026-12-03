@@ -2,7 +2,7 @@ import React from 'react';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { HomePage } from './HomePage';
 import { AuthView } from './AuthView';
-import { PlansView } from '../admin/views/PlansView';
+import { PlansView } from '../views/PlansView';
 
 export type PublicViewMode = 'landing' | 'login' | 'register' | 'plans';
 

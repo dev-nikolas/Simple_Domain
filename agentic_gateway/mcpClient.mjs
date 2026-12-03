@@ -43,11 +43,18 @@ export class RelicMcpClient {
 
         this.process.on('error', (err) => {
           this.isInitialized = false;
+          this._rejectAllPending(err);
           reject(err);
         });
 
         this.process.on('exit', (code, signal) => {
           this.isInitialized = false;
+          this._rejectAllPending(new Error(`Proceso MCP finalizó (code=${code}, signal=${signal})`));
+        });
+
+        this.process.on('close', (code, signal) => {
+          this.isInitialized = false;
+          this._rejectAllPending(new Error(`Proceso MCP cerrado (code=${code}, signal=${signal})`));
         });
 
         this.rl = readline.createInterface({
@@ -77,13 +84,22 @@ export class RelicMcpClient {
     });
   }
 
+  _rejectAllPending(err) {
+    for (const [id, entry] of this.pendingRequests.entries()) {
+      if (entry.timer) clearTimeout(entry.timer);
+      this.pendingRequests.delete(id);
+      entry.reject(err);
+    }
+  }
+
   _handleLine(line) {
     const trimmed = line.trim();
     if (!trimmed) return;
     try {
       const msg = JSON.parse(trimmed);
       if (msg.id !== undefined && this.pendingRequests.has(msg.id)) {
-        const { resolve, reject } = this.pendingRequests.get(msg.id);
+        const { resolve, reject, timer } = this.pendingRequests.get(msg.id);
+        if (timer) clearTimeout(timer);
         this.pendingRequests.delete(msg.id);
         if (msg.error) {
           reject(new Error(`MCP Error ${msg.error.code}: ${msg.error.message}`));
@@ -96,10 +112,25 @@ export class RelicMcpClient {
     }
   }
 
-  sendRequest(method, params = {}) {
+  sendRequest(method, params = {}, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
+      if (!this.process || !this.process.stdin || this.process.stdin.destroyed) {
+        return reject(new Error('Proceso MCP no está activo'));
+      }
+
       const id = ++this.requestId;
-      this.pendingRequests.set(id, { resolve, reject });
+      let timer = null;
+      if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+        timer = setTimeout(() => {
+          if (this.pendingRequests.has(id)) {
+            this.pendingRequests.delete(id);
+            reject(new Error(`MCP request "${method}" excedió el timeout de ${timeoutMs}ms`));
+          }
+        }, timeoutMs);
+        if (typeof timer.unref === 'function') timer.unref();
+      }
+
+      this.pendingRequests.set(id, { resolve, reject, timer });
 
       const payload = JSON.stringify({
         jsonrpc: '2.0',
@@ -110,11 +141,45 @@ export class RelicMcpClient {
 
       this.process.stdin.write(payload, 'utf-8', (err) => {
         if (err) {
+          if (timer) clearTimeout(timer);
           this.pendingRequests.delete(id);
           reject(err);
         }
       });
     });
+  }
+
+  async ping(timeoutMs = 3000) {
+    if (!this.isInitialized || !this.process) {
+      return {
+        online: false,
+        transport: 'stdio',
+        latencyMs: null,
+        toolsCount: this.tools.length,
+      };
+    }
+    const t0 = Date.now();
+    try {
+      const resp = await this.sendRequest('tools/list', {}, timeoutMs);
+      const latencyMs = Date.now() - t0;
+      if (Array.isArray(resp?.tools)) {
+        this.tools = resp.tools;
+      }
+      return {
+        online: true,
+        transport: 'stdio',
+        latencyMs,
+        toolsCount: this.tools.length,
+      };
+    } catch (err) {
+      return {
+        online: false,
+        transport: 'stdio',
+        latencyMs: null,
+        toolsCount: this.tools.length,
+        error: err.message,
+      };
+    }
   }
 
   async callTool(name, args = {}) {
@@ -136,6 +201,8 @@ export class RelicMcpClient {
   }
 
   stop() {
+    this.isInitialized = false;
+    this._rejectAllPending(new Error('RelicMcpClient detenido'));
     if (this.process) {
       this.process.kill();
       this.process = null;

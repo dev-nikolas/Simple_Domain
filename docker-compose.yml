@@ -11,9 +11,6 @@ services:
       - ../RELIC-project/models:/app/models
       - ../RELIC-project/tools:/app/relic_project/tools:ro
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
-      - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
       - MODEL_PATH=${MODEL_PATH:-}
@@ -105,6 +102,37 @@ services:
       - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
     restart: unless-stopped
 
+  postgres:
+    build:
+      context: ./database
+      dockerfile: Dockerfile
+    container_name: relic_postgres
+    environment:
+      - POSTGRES_DB=relic_db
+      - POSTGRES_USER=relic
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-relic_pg_dev}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relic -d relic_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: relic_redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:-relic_redis_dev}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-relic_redis_dev}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   control_plane:
     build:
       context: ./control_plane
@@ -115,6 +143,14 @@ services:
     environment:
       - PORT=4100
       - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:-relic-control-plane-dev-secret-key-change-me}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:-relic_pg_dev}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-relic_redis_dev}@redis:6379
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   agentic_gateway:
@@ -135,8 +171,13 @@ services:
       - RELIC_MODELS_DIR=/app/relic_project/models
       - RELIC_PROJECT_ROOT=/app/relic_project
       - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-relic_redis_dev}@redis:6379
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
     depends_on:
-      - control_plane
+      redis:
+        condition: service_healthy
+      control_plane:
+        condition: service_started
     restart: unless-stopped
 
   frontend:
@@ -152,3 +193,7 @@ services:
     depends_on:
       - agentic_gateway
     restart: unless-stopped
+
+volumes:
+  pg_data: {}
+  redis_data: {}

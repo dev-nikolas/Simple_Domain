@@ -5,6 +5,7 @@
 
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendError } from '../views/jsonView.mjs';
+import { config } from '../config.mjs';
 import { ChatOrchestratorService } from '../services/ChatOrchestratorService.mjs';
 import { classifyQueryIntent, INTENT } from './cognitiveRouter.mjs';
 
@@ -25,11 +26,11 @@ export function checkFastConversationalBypass(userMessage) {
  * @param {object} memoryStore
  * @returns {Function}
  */
-export function buildChatHandler(sessionStore, memoryStore) {
-  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore);
+export function buildChatHandler(sessionStore, memoryStore, options = {}) {
+  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, options);
 
   return function handleChatCompletion(req, res) {
-    return parseJsonBody(req, res, 1024 * 512, async (payload) => {
+    return parseJsonBody(req, res, config.MAX_BODY_BYTES || 1024 * 1024, async (payload) => {
       if (!payload) return;
       try {
         await orchestrator.dispatch({ req, res, payload });
@@ -49,7 +50,7 @@ export function buildChatHandler(sessionStore, memoryStore) {
  * Adaptador de compatibilidad para el enrutador MVC y tests de integración.
  */
 export function handleChatCompletion(reqOrParams, maybeRes) {
-  let req, res, sessionStore, memoryStore, relicEngineUrl, conversationalEngineUrl, runtimeTargetManager;
+  let req, res, sessionStore, memoryStore, relicEngineUrl, conversationalEngineUrl, runtimeTargetManager, modelsService, mcpClient, allTools;
 
   if (reqOrParams && reqOrParams.req && reqOrParams.res) {
     req = reqOrParams.req;
@@ -59,14 +60,22 @@ export function handleChatCompletion(reqOrParams, maybeRes) {
     relicEngineUrl = reqOrParams.relicEngineUrl;
     conversationalEngineUrl = reqOrParams.conversationalEngineUrl;
     runtimeTargetManager = reqOrParams.runtimeTargetManager;
+    modelsService = reqOrParams.modelsService;
+    mcpClient = reqOrParams.mcpClient;
+    allTools = reqOrParams.allTools;
   } else {
     req = reqOrParams;
     res = maybeRes;
   }
 
-  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, { runtimeTargetManager });
+  const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, {
+    runtimeTargetManager,
+    modelsService,
+    mcpClient,
+    allTools,
+  });
 
-  return parseJsonBody(req, res, 1024 * 512, async (payload) => {
+  return parseJsonBody(req, res, config.MAX_BODY_BYTES || 1024 * 1024, async (payload) => {
     if (!payload) return;
     try {
       await orchestrator.dispatch({

@@ -1,0 +1,163 @@
+/**
+ * Simple Domain — Panel de Plugins y Servidores MCP Externos (< 180 líneas, SRP)
+ */
+
+import React, { useEffect, useState } from 'react';
+import { Plug, Plus, Trash2 } from 'lucide-react';
+import { buildApiUrl } from '../../config/endpoints';
+
+interface ExternalServer {
+  id: string; name: string; transport: 'stdio' | 'http';
+  command?: string; args?: string[]; url?: string;
+}
+interface McpTemplate {
+  id: string; name: string; description: string;
+  transport: 'stdio' | 'http'; command: string; args: string[];
+}
+
+export const ExternalMcpPanel: React.FC = () => {
+  const [servers, setServers] = useState<ExternalServer[]>([]);
+  const [templates, setTemplates] = useState<McpTemplate[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState('');
+  const [transport, setTransport] = useState<'stdio' | 'http'>('stdio');
+  const [command, setCommand] = useState('npx');
+  const [argsText, setArgsText] = useState('');
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const res = await fetch(buildApiUrl('/v1/mcp/servers'), { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setServers(Array.isArray(data.servers) ? data.servers : []);
+        setTemplates(Array.isArray(data.templates) ? data.templates : []);
+      }
+    } catch { /* ignorar */ }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const addServer = async (payload: Record<string, unknown>) => {
+    setError(null);
+    const res = await fetch(buildApiUrl('/v1/mcp/servers'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setError(err.error || 'No se pudo registrar el plugin MCP.');
+      return;
+    }
+    setShowForm(false); setName(''); setArgsText(''); setUrl('');
+    await load();
+  };
+
+  const removeServer = async (id: string) => {
+    await fetch(buildApiUrl(`/v1/mcp/servers/${encodeURIComponent(id)}`), { method: 'DELETE' });
+    await load();
+  };
+
+  return (
+    <div className="space-y-4 pt-2">
+      <div className="flex items-center justify-between border-b border-[#1b1e2c] pb-2">
+        <div className="flex items-center gap-2">
+          <Plug className="w-4 h-4 text-cyber-red" />
+          <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
+            Plugins y Servidores MCP Externos ({servers.length})
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowForm((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>{showForm ? 'Cancelar' : 'Agregar MCP externo'}</span>
+        </button>
+      </div>
+
+      {showForm && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addServer({
+              name, transport,
+              command: transport === 'stdio' ? command : undefined,
+              args: transport === 'stdio' ? argsText.split(/\s+/).filter(Boolean) : [],
+              url: transport === 'http' ? url : undefined,
+            });
+          }}
+          className="p-4 rounded-xl bg-[#0a0c14] border border-[#232736] space-y-3 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
+              placeholder="Nombre del plugin (ej. Mi GitHub MCP)"
+              className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none focus:border-cyber-red" />
+            <select value={transport} onChange={(e) => setTransport(e.target.value as 'stdio' | 'http')}
+              className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none">
+              <option value="stdio">STDIO (comando local / npx / python)</option>
+              <option value="http">HTTP / SSE (servidor remoto o local)</option>
+            </select>
+          </div>
+          {transport === 'stdio' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input type="text" value={command} onChange={(e) => setCommand(e.target.value)}
+                placeholder="Comando (ej. npx, python)"
+                className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+              <input type="text" value={argsText} onChange={(e) => setArgsText(e.target.value)}
+                placeholder="Argumentos (ej. -y @modelcontextprotocol/server-github)"
+                className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+            </div>
+          ) : (
+            <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://mi-servidor-mcp.local/mcp"
+              className="w-full px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+          )}
+          {error && <p role="alert" className="text-red-400">{error}</p>}
+          <div className="flex justify-end">
+            <button type="submit" className="px-3.5 py-1.5 rounded-lg bg-cyber-red text-white font-bold cursor-pointer">
+              Guardar plugin
+            </button>
+          </div>
+        </form>
+      )}
+
+      {servers.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {servers.map((s) => (
+            <div key={s.id} className="p-3.5 rounded-xl border border-[#232736] bg-[#0a0c14] flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="font-bold text-white truncate">{s.name}</div>
+                <div className="text-[11px] font-mono text-gray-400 truncate">
+                  {s.transport === 'stdio' ? `${s.command} ${(s.args || []).join(' ')}` : s.url}
+                </div>
+              </div>
+              <button type="button" onClick={() => void removeServer(s.id)} className="text-gray-500 hover:text-red-400 cursor-pointer" title="Eliminar">
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {templates.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {templates.map((tpl) => (
+            <div key={tpl.id} className="p-3 rounded-xl border border-[#1d2130] bg-[#080a10] flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="font-bold text-gray-200">{tpl.name}</div>
+                <p className="text-[11px] text-gray-500 truncate">{tpl.description}</p>
+              </div>
+              <button type="button"
+                onClick={() => void addServer({ name: tpl.name, transport: tpl.transport, command: tpl.command, args: tpl.args })}
+                className="px-2.5 py-1 rounded bg-[#141724] hover:bg-cyber-red border border-[#2a2f45] text-gray-200 hover:text-white text-[11px] font-bold cursor-pointer shrink-0">
+                Instalar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

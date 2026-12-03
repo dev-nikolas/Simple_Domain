@@ -33,16 +33,23 @@ export async function handleServicesTelemetry({
   const engineBase = String(relicEngineUrl || 'http://127.0.0.1:8080')
     .replace(/\/v1\/chat\/completions\/?$/i, '')
     .replace(/\/+$/, '');
-  const mcpBase = String(process.env.RELIC_MCP_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
-
-  const [engineProbe, mcpProbe] = await Promise.allSettled([
+  const [engineProbe, mcpPing] = await Promise.allSettled([
     probeJsonEndpoint(`${engineBase}/health`, 1500),
-    probeJsonEndpoint(`${mcpBase}/health`, 1500),
+    mcpClient && typeof mcpClient.ping === 'function'
+      ? mcpClient.ping()
+      : Promise.resolve({
+          online: Boolean(mcpClient?.isInitialized),
+          transport: 'stdio',
+          latencyMs: null,
+          toolsCount: Array.isArray(allTools) ? allTools.length : 0,
+        }),
   ]);
 
   const engineOk = engineProbe.status === 'fulfilled';
   const engineData = engineOk ? engineProbe.value.data : {};
-  const mcpOk = mcpProbe.status === 'fulfilled' || Boolean(mcpClient?.isInitialized);
+  const mcpStatus = mcpPing.status === 'fulfilled'
+    ? mcpPing.value
+    : { online: Boolean(mcpClient?.isInitialized), transport: 'stdio', latencyMs: null };
 
   return sendJson(res, 200, {
     timestamp: Date.now(),
@@ -63,10 +70,10 @@ export async function handleServicesTelemetry({
       activeModel: engineData.active_model || null,
     },
     relicMcp: {
-      online: mcpOk,
-      url: mcpBase,
-      latencyMs: mcpProbe.status === 'fulfilled' ? mcpProbe.value.latencyMs : null,
-      toolsCount: Array.isArray(allTools) ? allTools.length : 0,
+      online: Boolean(mcpStatus.online),
+      transport: mcpStatus.transport || 'stdio',
+      latencyMs: mcpStatus.latencyMs ?? null,
+      toolsCount: Array.isArray(allTools) ? allTools.length : (mcpStatus.toolsCount || 0),
     },
   });
 }

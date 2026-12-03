@@ -41,6 +41,9 @@ interface ModelsHubTabsContentProps {
   onDeleteStaging: (stagingId: string) => void;
   onCancelJob: () => void;
   autoOpenGlobalConfig?: boolean;
+  enabledModels?: string[];
+  onTogglePublishModel?: (modelId: string) => void;
+  togglingPublishModelId?: string | null;
 }
 
 export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
@@ -64,6 +67,9 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   onDeleteStaging,
   onCancelJob,
   autoOpenGlobalConfig = false,
+  enabledModels = [],
+  onTogglePublishModel,
+  togglingPublishModelId = null,
 }) => (
   <>
     {activeTab === 'installed' && (
@@ -78,6 +84,9 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
           onWarmup={onWarmup}
           isWarmingUp={isWarmingUp}
           autoOpenGlobalConfig={autoOpenGlobalConfig}
+          enabledModels={enabledModels}
+          onTogglePublishModel={onTogglePublishModel}
+          togglingPublishModelId={togglingPublishModelId}
         />
       </div>
     )}

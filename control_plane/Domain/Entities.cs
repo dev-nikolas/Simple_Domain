@@ -76,3 +76,31 @@ public sealed class TokenUsage
     public string PeriodKey { get; set; } = string.Empty;
     public DateTimeOffset Timestamp { get; set; }
 }
+
+public sealed class UserConfig
+{
+    public string UserId { get; set; } = string.Empty;
+    public bool EnableRelicAgent { get; set; } = true;
+    public string SystemPrompt { get; set; } = string.Empty;
+    public int MaxTokens { get; set; } = 1024;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class ServerNode
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string BaseUrl { get; set; } = string.Empty;
+    public string Region { get; set; } = "local";
+    public int MaxConcurrency { get; set; } = 4;
+    public string TokenHash { get; set; } = string.Empty;
+    public string Status { get; set; } = "offline";
+    public DateTimeOffset? LastSeenAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed record CloudPolicy(
+    List<string> AllowedPlans,
+    bool AllowDockerCompose,
+    List<string> AllowedRemoteHosts);

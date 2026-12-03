@@ -1,8 +1,13 @@
 {
   "version": 2,
-  "dgSpecHash": "R/qrQn1XoXI=",
+  "dgSpecHash": "gYXcH8dw86I=",
   "success": true,
-  "projectFilePath": "D:\\AltaPedagogia2\\Desktop\\Nicolas\\Proyectos\\Simple_Domain\\control_plane\\ControlPlane.csproj",
-  "expectedPackageFiles": [],
+  "projectFilePath": "/home/user/apps/Simple_Domain/control_plane/ControlPlane.csproj",
+  "expectedPackageFiles": [
+    "/home/user/.nuget/packages/bcrypt.net-next/4.0.3/bcrypt.net-next.4.0.3.nupkg.sha512",
+    "/home/user/.nuget/packages/npgsql/9.0.2/npgsql.9.0.2.nupkg.sha512",
+    "/home/user/.nuget/packages/pipelines.sockets.unofficial/2.2.8/pipelines.sockets.unofficial.2.2.8.nupkg.sha512",
+    "/home/user/.nuget/packages/stackexchange.redis/2.8.16/stackexchange.redis.2.8.16.nupkg.sha512"
+  ],
   "logs": []
 }

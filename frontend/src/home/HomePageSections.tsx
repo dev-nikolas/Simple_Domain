@@ -1,46 +1,151 @@
 import React from 'react';
 import {
-  Building2,
+  ArrowRight,
   Check,
-  Code2,
-  Crown,
+  Cpu,
+  Database,
   Download,
   HardDrive,
-  Laptop,
   Monitor,
+  Shield,
   Terminal,
-  Zap,
+  Wrench,
 } from 'lucide-react';
 import { DesktopReleaseInfo } from '../services/controlPlaneService';
 
 interface HomePageSectionsProps {
   release: DesktopReleaseInfo;
+  onLoginClick: () => void;
+  onRegisterClick: () => void;
   onPlansClick?: () => void;
 }
 
+const BENTO_CARDS = [
+  {
+    id: '01 // NATIVE INFERENCE ENGINE',
+    title: 'C99/C11 Engine + Hybrid BPE Tokenizer',
+    description:
+      'Zero-dependency C99/C11 tensor runtime with hand-tuned AVX2/FMA SIMD kernels and a deterministic Hybrid BPE tokenizer. Executes 4–8 GB .relic cartridges locally without Python overhead.',
+    tags: ['C99 / AVX2 SIMD', 'Hybrid BPE', '<4ms Tokenize', '.relic Format'],
+    accent: 'text-cyber-red',
+    borderHover: 'hover:border-red-500/40',
+    span: 'lg:col-span-7',
+    Icon: Cpu,
+  },
+  {
+    id: '02 // COGNITIVE LAYER',
+    title: 'Rust relic_mcp Cognitive Tools',
+    description:
+      'Memory-safe Rust Model Context Protocol server exposing sandboxed filesystem, shell, AST inspection, and Mikoshi episodic memory cartridges.',
+    tags: ['Rust Safe', 'MCP Stdio/SSE', 'Mikoshi Memory'],
+    accent: 'text-amber-400',
+    borderHover: 'hover:border-amber-500/40',
+    span: 'lg:col-span-5',
+    Icon: Wrench,
+  },
+  {
+    id: '03 // CONTROL PLANE',
+    title: '.NET + PostgreSQL + Redis',
+    description:
+      'High-throughput orchestration plane for multi-tenant RBAC, deterministic token metering, desktop release distribution, and live cluster telemetry.',
+    tags: ['.NET 8 API', 'PostgreSQL', 'Redis Cache'],
+    accent: 'text-cyan-400',
+    borderHover: 'hover:border-cyan-500/40',
+    span: 'lg:col-span-5',
+    Icon: Database,
+  },
+  {
+    id: '04 // ENTERPRISE SECURITY',
+    title: 'BCrypt + AES-256-GCM + Anti-DDoS',
+    description:
+      'End-to-end cryptographic isolation with BCrypt credential hashing, AES-256-GCM payload & cartridge encryption, adaptive Anti-DDoS edge protection, and air-gapped deployment.',
+    tags: ['BCrypt', 'AES-256-GCM', 'Anti-DDoS', 'Air-Gapped'],
+    accent: 'text-emerald-400',
+    borderHover: 'hover:border-emerald-500/40',
+    span: 'lg:col-span-7',
+    Icon: Shield,
+  },
+];
+
 export const HomePageSections: React.FC<HomePageSectionsProps> = ({
   release,
+  onLoginClick,
+  onRegisterClick,
   onPlansClick,
-}) => (
-  <>
-    <section className="mt-16 sm:mt-20 space-y-6">
-      <div className="rounded-xl p-6 sm:p-7 bg-gradient-to-br from-[#0D1418] via-[#0B0D14] to-[#0B0D14] border border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.12)]">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-                <HardDrive className="w-5 h-5 text-emerald-400" />
+}) => {
+  const handleSelectPlan = () => {
+    if (onPlansClick) {
+      onPlansClick();
+    } else {
+      onRegisterClick();
+    }
+  };
+
+  return (
+    <>
+      <section id="architecture" className="mt-20 sm:mt-24 space-y-7">
+        <div id="capabilities">
+          <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-cyber-red">
+            CORE ARCHITECTURE // INFRASTRUCTURE STACK
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-tech font-bold text-white mt-1.5">
+            Built from the metal up for sovereign inference
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {BENTO_CARDS.map((card) => {
+            const Icon = card.Icon;
+            return (
+              <div
+                key={card.id}
+                className={`${card.span} p-7 rounded-2xl bg-[#0B0D14]/95 border border-[#232736] ${card.borderHover} transition-colors flex flex-col justify-between gap-5`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className={`text-[11px] font-mono tracking-[0.14em] ${card.accent}`}>
+                      {card.id}
+                    </span>
+                    <Icon className={`w-4 h-4 ${card.accent}`} />
+                  </div>
+                  <h3 className="font-tech font-bold text-xl sm:text-2xl text-white">
+                    {card.title}
+                  </h3>
+                  <p className="font-sans text-xs sm:text-sm text-gray-400 leading-relaxed">
+                    {card.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {card.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 rounded-md bg-[#141824] border border-[#232736] text-[11px] text-gray-300"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <h2 className="font-tech font-bold text-lg text-white">
-                RELIC Local Desktop (Gratis · 100% Offline)
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-tech uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                {release.tag}
+            );
+          })}
+        </div>
+      </section>
+
+      <section id="desktop" className="mt-16 sm:mt-20">
+        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#0D1418] via-[#0B0D14] to-[#0B0D14] border border-emerald-500/45 shadow-[0_0_32px_rgba(16,185,129,0.12)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <HardDrive className="w-4 h-4 text-emerald-400" />
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-emerald-400">
+                RELIC LOCAL DESKTOP · FREE · 100% OFFLINE ({release.tag})
               </span>
             </div>
-            <p className="text-xs text-gray-300 leading-relaxed">
-              Instala RELIC-OS directamente en tu PC o laptop. Inferencia local sin suscripciones,
-              sin telemetría externa y 100% offline.
+            <h3 className="font-tech font-bold text-xl sm:text-2xl text-white">
+              Run RELIC-OS directly on your workstation with zero telemetry
+            </h3>
+            <p className="font-sans text-xs sm:text-sm text-gray-300">
+              Native C99/AVX2 inference on 4–8 GB RAM laptops. No cloud account or subscription required.
             </p>
           </div>
 
@@ -48,7 +153,7 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             <a
               href={release.windowsUrl}
               download
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-tech uppercase tracking-wider transition-colors shadow-[0_0_20px_rgba(16,185,129,0.25)]"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-tech font-bold uppercase tracking-wider transition-colors shadow-[0_0_20px_rgba(16,185,129,0.25)]"
             >
               <Monitor className="w-4 h-4" />
               <span>Windows (.exe)</span>
@@ -57,7 +162,7 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             <a
               href={release.linuxUrl}
               download
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-gray-100 border border-[#2A3042] text-xs font-tech uppercase tracking-wider transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-gray-100 border border-[#232736] text-xs font-tech font-bold uppercase tracking-wider transition-colors"
             >
               <Terminal className="w-4 h-4 text-emerald-400" />
               <span>Linux (.AppImage)</span>
@@ -65,94 +170,120 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             </a>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div className="p-6 rounded-xl bg-[#0D101A] border border-cyber-red/50 flex flex-col justify-between gap-4">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2.5">
-                <Zap className="w-5 h-5 text-cyber-red" />
-                <h3 className="font-tech font-bold text-base text-white uppercase tracking-wider">Cloud Pro</h3>
+      <section id="plans" className="mt-16 sm:mt-20 space-y-7">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-cyber-red">
+            SOVEREIGNTY TIERS // PRICING
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-tech font-bold text-white mt-1.5">
+            One engine, three levels of deployment
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="p-6 rounded-2xl bg-[#0B0D14] border border-[#232736] flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-tech font-bold text-lg text-white uppercase tracking-wider">
+                  Local Sovereign
+                </h3>
+                <span className="font-mono font-bold text-base text-white">$0 / forever</span>
               </div>
-              <span className="text-xl font-bold text-white">
-                $19<span className="text-xs font-normal text-gray-400">/mes</span>
-              </span>
+              <ul className="space-y-2.5 font-sans text-xs text-gray-300">
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />100% Offline Desktop runtime</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Runs on 4–8 GB RAM hardware</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Zero external telemetry</li>
+              </ul>
             </div>
-            <ul className="space-y-2 text-xs text-gray-300">
-              <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>500k tokens mensuales en Cloud</span></li>
-              <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Modelos prioritarios y Mikoshi extendido</span></li>
-            </ul>
+            <a
+              href={release.windowsUrl}
+              download
+              className="w-full py-2.5 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-white border border-[#232736] text-center text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+            >
+              Download Desktop
+            </a>
           </div>
-          {onPlansClick && (
-            <button onClick={onPlansClick} className="w-full py-2.5 rounded-lg bg-cyber-red hover:bg-red-600 text-white text-xs font-tech uppercase tracking-wider transition-colors">
-              Ver Plan Pro
-            </button>
-          )}
-        </div>
 
-        <div className="p-6 rounded-xl bg-[#0B0D14] border border-[#232736] hover:border-gray-600 flex flex-col justify-between gap-4 transition-colors">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2.5">
-                <Crown className="w-5 h-5 text-amber-400" />
-                <h3 className="font-tech font-bold text-base text-white uppercase tracking-wider">Cloud Enterprise</h3>
+          <div className="p-6 rounded-2xl bg-[#0B0D14] border border-cyber-red/70 shadow-[0_0_28px_rgba(255,31,61,0.12)] flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-tech font-bold text-lg text-white uppercase tracking-wider">
+                  Cloud Pro
+                </h3>
+                <span className="font-mono font-bold text-base text-cyber-red">$19 / mo</span>
               </div>
-              <span className="text-xl font-bold text-white">
-                $79<span className="text-xs font-normal text-gray-400">/mes</span>
-              </span>
+              <ul className="space-y-2.5 font-sans text-xs text-gray-300">
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />500k monthly Cloud tokens</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Priority curated models</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Extended Mikoshi memory</li>
+              </ul>
             </div>
-            <ul className="space-y-2 text-xs text-gray-300">
-              <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Tokens ilimitados, RBAC y herramientas MCP</span></li>
-              <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Telemetría en tiempo real y soporte dedicado</span></li>
-            </ul>
-          </div>
-          {onPlansClick && (
-            <button onClick={onPlansClick} className="w-full py-2.5 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-white border border-[#2A3042] text-xs font-tech uppercase tracking-wider transition-colors">
-              Ver Plan Enterprise
+            <button
+              type="button"
+              onClick={handleSelectPlan}
+              className="w-full py-2.5 rounded-lg bg-cyber-red hover:bg-red-600 text-white text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+            >
+              Select Cloud Pro
             </button>
-          )}
-        </div>
-      </div>
-    </section>
-
-    <section className="mt-16 sm:mt-20">
-      <div className="mb-6">
-        <span className="text-[11px] font-tech uppercase tracking-widest text-cyber-red">Diseñado para cada entorno</span>
-        <h2 className="text-xl sm:text-2xl font-tech font-bold text-white mt-1">Un mismo motor, tres niveles de soberanía</h2>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="p-6 rounded-lg bg-[#0B0D14]/90 border border-[#232736] hover:border-red-500/40 transition-colors flex flex-col">
-          <div className="w-10 h-10 rounded-lg bg-red-950/50 border border-red-500/30 flex items-center justify-center mb-4">
-            <Building2 className="w-5 h-5 text-cyber-red" />
           </div>
-          <h3 className="font-tech font-bold text-sm text-white uppercase tracking-wider mb-2">Empresas</h3>
-          <p className="text-xs text-gray-400 leading-relaxed flex-1">
-            Privacidad <span className="text-gray-200">air-gapped</span> sin fuga de datos, control de acceso <span className="text-gray-200">RBAC</span> por roles y telemetría en tiempo real para auditoría.
-          </p>
-        </div>
 
-        <div className="p-6 rounded-lg bg-[#0B0D14]/90 border border-[#232736] hover:border-cyan-500/40 transition-colors flex flex-col">
-          <div className="w-10 h-10 rounded-lg bg-cyan-950/50 border border-cyan-500/30 flex items-center justify-center mb-4">
-            <Code2 className="w-5 h-5 text-cyan-400" />
+          <div className="p-6 rounded-2xl bg-[#0B0D14] border border-[#232736] hover:border-gray-600 flex flex-col justify-between gap-6 transition-colors">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-tech font-bold text-lg text-white uppercase tracking-wider">
+                  Cloud Enterprise
+                </h3>
+                <span className="font-mono font-bold text-base text-white">$79 / mo</span>
+              </div>
+              <ul className="space-y-2.5 font-sans text-xs text-gray-300">
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Unlimited tokens & RBAC</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Full Rust relic_mcp suite</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />Air-gap & dedicated SLA</li>
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={handleSelectPlan}
+              className="w-full py-2.5 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-white border border-[#232736] text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+            >
+              Select Enterprise
+            </button>
           </div>
-          <h3 className="font-tech font-bold text-sm text-white uppercase tracking-wider mb-2">Desarrolladores</h3>
-          <p className="text-xs text-gray-400 leading-relaxed flex-1">
-            <span className="text-gray-200">API compatible con OpenAI</span>, núcleo nativo en <span className="text-gray-200">C99/AVX2</span> y ecosistema extensible de herramientas <span className="text-gray-200">MCP</span>.
-          </p>
         </div>
+      </section>
 
-        <div className="p-6 rounded-lg bg-[#0B0D14]/90 border border-[#232736] hover:border-emerald-500/40 transition-colors flex flex-col">
-          <div className="w-10 h-10 rounded-lg bg-emerald-950/50 border border-emerald-500/30 flex items-center justify-center mb-4">
-            <Laptop className="w-5 h-5 text-emerald-400" />
+      <section className="mt-16 sm:mt-20">
+        <div className="rounded-2xl p-8 sm:p-10 bg-[#141824] border border-cyber-red/45 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="space-y-1.5">
+            <h2 className="font-tech font-bold text-2xl sm:text-3xl text-white">
+              Ready to own your AI stack?
+            </h2>
+            <p className="font-sans text-xs sm:text-sm text-gray-400">
+              Deploy RELIC-OS on-prem, air-gapped, or via the Simple Domain Control Plane.
+            </p>
           </div>
-          <h3 className="font-tech font-bold text-sm text-white uppercase tracking-wider mb-2">Personas del común</h3>
-          <p className="text-xs text-gray-400 leading-relaxed flex-1">
-            IA rápida, privada y sin suscripciones con <span className="text-gray-200">RELIC Local Desktop</span> que corre fluidamente en laptops de <span className="text-gray-200">4–8 GB</span> de RAM.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onLoginClick}
+              className="px-5 py-3 rounded-lg bg-cyber-red hover:bg-red-600 text-white text-xs font-tech font-bold uppercase tracking-wider transition-colors flex items-center gap-2"
+            >
+              <span>Enter Console</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onRegisterClick}
+              className="px-5 py-3 rounded-lg bg-[#0B0D14] hover:bg-[#101420] text-gray-200 border border-[#232736] text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+            >
+              Create Account
+            </button>
+          </div>
         </div>
-      </div>
-    </section>
-  </>
-);
+      </section>
+    </>
+  );
+};

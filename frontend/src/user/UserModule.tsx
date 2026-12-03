@@ -4,9 +4,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { TopBar } from '../admin/components/layout/TopBar';
+import { TopBar } from '../components/layout/TopBar';
 import { AppRoute } from '../hooks/useRouter';
-import { ControlPlaneUser } from '../services/controlPlaneService';
+import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
@@ -37,8 +37,39 @@ export const UserModule: React.FC<UserModuleProps> = ({
   navigate,
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [enabledModels, setEnabledModels] = useState<string[]>([]);
   const chat = useChat();
   const modelsManager = useModels();
+
+  useEffect(() => {
+    if (isLocalMode || !getStoredToken()) {
+      setEnabledModels([]);
+      return;
+    }
+    let cancelled = false;
+    controlPlaneService
+      .getAvailableModels()
+      .then((res) => {
+        if (!cancelled) {
+          setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEnabledModels([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLocalMode, currentRoute]);
+
+  const hasAvailableModel = isLocalMode
+    ? Boolean(modelsManager.activeModel)
+    : enabledModels.length > 0 && Boolean(modelsManager.activeModel) && modelsManager.engineOnline;
+  const chatDisabledReason = !hasAvailableModel
+    ? 'No hay modelos activos o habilitados por el administrador en este momento.'
+    : null;
 
   useEffect(() => {
     if (conversationId) {
@@ -145,6 +176,7 @@ export const UserModule: React.FC<UserModuleProps> = ({
           onSendMessage={handleSendMessage}
           onStopGeneration={chat.stopGeneration}
           onRegenerate={chat.regenerateLastMessage}
+          chatDisabledReason={chatDisabledReason}
         />
       </div>
     </div>

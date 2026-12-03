@@ -4,12 +4,12 @@
  */
 
 import React from 'react';
-import { HomeView } from '../admin/views/HomeView';
-import { ModelsHubView } from '../admin/views/ModelsHubView';
-import { AbilitiesView } from '../admin/views/AbilitiesView';
-import { MemoryView } from '../admin/views/MemoryView';
+import { HomeView } from '../views/HomeView';
+import { AbilitiesView } from '../views/AbilitiesView';
+import { MemoryView } from '../views/MemoryView';
 import { UserAnalyticsView } from './views/UserAnalyticsView';
 import { UserConfigView } from './views/UserConfigView';
+import { UserModelsView } from './views/UserModelsView';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { Message } from '../types/relic';
@@ -31,6 +31,7 @@ export interface UserRouterSwitchProps {
   onSendMessage: (text: string) => void;
   onStopGeneration: () => void;
   onRegenerate: () => void;
+  chatDisabledReason?: string | null;
 }
 
 export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
@@ -48,6 +49,7 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   onSendMessage,
   onStopGeneration,
   onRegenerate,
+  chatDisabledReason = null,
 }) => {
   if (currentRoute === '/user/analytics') {
     return (
@@ -75,36 +77,7 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   }
 
   if (currentRoute === '/user/models') {
-    return (
-      <ModelsHubView
-        userRole="user"
-        onBackToChat={() => navigate('/user/chat')}
-        installed={modelsManager.installed}
-        staging={modelsManager.staging}
-        recommended={modelsManager.recommended}
-        activeModel={modelsManager.activeModel}
-        activeModelId={modelsManager.activeModelId}
-        activeDraftModelId={modelsManager.activeDraftModelId}
-        engineOnline={modelsManager.engineOnline}
-        engineWarmedUp={modelsManager.engineWarmedUp}
-        freeDiskGB={modelsManager.freeDiskGB}
-        isLoading={modelsManager.isLoading}
-        isSwitching={modelsManager.isSwitching}
-        isWarmingUp={modelsManager.isWarmingUp}
-        activeJob={modelsManager.activeJob}
-        actionError={modelsManager.actionError}
-        onClearError={modelsManager.clearActionError}
-        onRefresh={modelsManager.refreshModels}
-        onWarmup={modelsManager.warmupActiveModel}
-        onDownload={modelsManager.startDownload}
-        onConvert={modelsManager.startConversion}
-        onActivateModel={(id) => modelsManager.selectModel(id, null)}
-        onDeleteInstalledModel={modelsManager.removeInstalledModel}
-        onDeleteStaging={modelsManager.removeStaging}
-        onCancelJob={modelsManager.cancelActiveJob}
-        onDismissJob={modelsManager.dismissJobModal}
-      />
-    );
+    return <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
   }
 
   if (currentRoute === '/user/abilities') {
@@ -139,6 +112,7 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
         modelsManager.startDownload('Qwen/Qwen2.5-1.5B-Instruct');
       }}
       onRetryEngine={modelsManager.refreshModels}
+      chatDisabledReason={chatDisabledReason}
     />
   );
 };

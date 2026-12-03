@@ -1,27 +1,20 @@
-// Simple Domain — Token Usage Tracker (Singleton de Telemetría por Modelo)
-// Registra tokens consumidos globalmente y por modelId, persistido en data/telemetry.json.
+// Simple Domain — Token Usage Tracker (Buffer transitorio en memoria + envío a Control Plane)
+// Reenvía la telemetría de uso al Control Plane (PostgreSQL + Redis como única fuente de verdad).
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DEFAULT_TELEMETRY_PATH = path.resolve(__dirname, '..', 'data', 'telemetry.json');
+import { config } from '../config.mjs';
 
 class TokenUsageTracker {
-  constructor(storagePath = DEFAULT_TELEMETRY_PATH) {
-    this.storagePath = storagePath;
-    this.reset(false);
-    this.loadFromDisk();
+  constructor() {
+    this.reset();
   }
 
-  reset(persist = true) {
+  reset() {
     this.promptTokens = 0;
     this.completionTokens = 0;
     this.totalTokens = 0;
     this.totalRequests = 0;
     this.usageByModel = {};
+    this.usageByUser = {};
     this.lastInference = {
       timestamp: Date.now(),
       modelId: null,
@@ -30,36 +23,6 @@ class TokenUsageTracker {
       durationMs: 0,
       tokensPerSecond: 0,
     };
-    if (persist) this.saveToDisk();
-  }
-
-  loadFromDisk() {
-    try {
-      if (!fs.existsSync(this.storagePath)) return;
-      const raw = JSON.parse(fs.readFileSync(this.storagePath, 'utf8'));
-      if (!raw || typeof raw !== 'object') return;
-      this.promptTokens = Number(raw.promptTokens) || 0;
-      this.completionTokens = Number(raw.completionTokens) || 0;
-      this.totalTokens = Number(raw.totalTokens) || 0;
-      this.totalRequests = Number(raw.totalRequests) || 0;
-      this.usageByModel = raw.usageByModel && typeof raw.usageByModel === 'object' ? raw.usageByModel : {};
-      if (raw.lastInference && typeof raw.lastInference === 'object') {
-        this.lastInference = { ...this.lastInference, ...raw.lastInference };
-      }
-    } catch {
-      // Ignorar archivo corrupto o inexistente
-    }
-  }
-
-  saveToDisk() {
-    try {
-      fs.mkdirSync(path.dirname(this.storagePath), { recursive: true });
-      const tmp = `${this.storagePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.getSnapshot(), null, 2), 'utf8');
-      fs.renameSync(tmp, this.storagePath);
-    } catch {
-      // No bloquear inferencia si falla escritura de telemetría
-    }
   }
 
   recordInference({
@@ -102,6 +65,22 @@ class TokenUsageTracker {
       lastUsed: now,
     };
 
+    const uKey = userId ? String(userId).trim() : '';
+    if (uKey) {
+      const prevUser = this.usageByUser[uKey] || {
+        requests: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+      };
+      this.usageByUser[uKey] = {
+        requests: prevUser.requests + 1,
+        promptTokens: prevUser.promptTokens + pTokens,
+        completionTokens: prevUser.completionTokens + cTokens,
+        totalTokens: prevUser.totalTokens + pTokens + cTokens,
+      };
+    }
+
     this.lastInference = {
       timestamp: now,
       modelId: mKey,
@@ -111,11 +90,10 @@ class TokenUsageTracker {
       tokensPerSecond: tps,
     };
 
-    this.saveToDisk();
-
-    const bearer = authHeader || (process.env.CONTROL_PLANE_SERVICE_TOKEN ? `Bearer ${process.env.CONTROL_PLANE_SERVICE_TOKEN}` : null);
+    const serviceToken = process.env.CONTROL_PLANE_SERVICE_TOKEN || config.CONTROL_PLANE_SERVICE_TOKEN;
+    const bearer = authHeader || (serviceToken ? `Bearer ${serviceToken}` : null);
     if (bearer && (userId || authHeader)) {
-      const cpUrl = String(process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+      const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
       fetch(`${cpUrl}/api/usage/record`, {
         method: 'POST',
         headers: {
@@ -130,7 +108,15 @@ class TokenUsageTracker {
           latencyMs: dur,
           tokPerSec: tps,
         }),
-      }).catch(() => {});
+      })
+        .then((resp) => {
+          if (!resp.ok) {
+            console.warn(`[TokenUsageTracker] Control Plane /api/usage/record respondió HTTP ${resp.status}`);
+          }
+        })
+        .catch((err) => {
+          console.warn(`[TokenUsageTracker] Error enviando telemetría a Control Plane: ${err?.message || err}`);
+        });
     }
 
     return this.getSnapshot();
@@ -146,8 +132,10 @@ class TokenUsageTracker {
       lastInference: { ...this.lastInference },
       averageTokensPerSec: avgTps,
       usageByModel: { ...this.usageByModel },
+      usageByUser: { ...this.usageByUser },
     };
   }
 }
 
+export { TokenUsageTracker };
 export const tokenUsageTracker = new TokenUsageTracker();
