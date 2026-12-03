@@ -16,7 +16,7 @@ services:
       - ../RELIC-project/tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
-      - MODEL_PATH=/app/models/qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic
+      - MODEL_PATH=${MODEL_PATH:-}
       - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
       - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
       - RELIC_THREADS=${RELIC_THREADS:-0}
@@ -30,6 +30,19 @@ services:
       - RELIC_FABRIC_MODE=${RELIC_FABRIC_MODE:-standalone}
       - RELIC_FABRIC_TRANSPORT=${RELIC_FABRIC_TRANSPORT:-http}
       - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
+    command: >
+      sh -c '
+        M="$${MODEL_PATH}";
+        if [ -z "$$M" ] || [ ! -f "$$M" ]; then
+          M=$$(find /app/models -maxdepth 3 -name "*.relic" -type f | head -n 1);
+        fi;
+        while [ -z "$$M" ] || [ ! -f "$$M" ]; do
+          echo "[RELIC] Esperando un archivo .relic en /app/models...";
+          sleep 5;
+          M=$$(find /app/models -maxdepth 3 -name "*.relic" -type f | head -n 1);
+        done;
+        exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT}
+      '
     restart: unless-stopped
 
   relic_cloud_node:
