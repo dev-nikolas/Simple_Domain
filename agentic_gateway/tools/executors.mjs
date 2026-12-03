@@ -16,12 +16,23 @@ import { docSearchTool, docReadSectionTool, docStatsTool } from './docTools.mjs'
 import { runCodeTool, editFileTool } from './codeTools.mjs';
 import { writeFileTool, createFolderTool } from './fileTools.mjs';
 import { executeShellTool } from './shellExecutor.mjs';
+import { githubCloneRepoTool, githubDownloadFileTool } from './githubTools.mjs';
 
 export async function executeTool(
   name,
   args = {},
   { mcpClient, relicMemoryStore, quarantineDir, workspaceRoot, allowedPaths, requireAllowedPaths = false, abortSignal, requestedBy } = {}
 ) {
+  if (name === 'github_clone_repo') {
+    const res = await githubCloneRepoTool(args);
+    return { content: [{ type: 'text', text: res.output }], isError: res.status === 'error', ...res };
+  }
+
+  if (name === 'github_download_file') {
+    const res = await githubDownloadFileTool(args);
+    return { content: [{ type: 'text', text: res.output }], isError: res.status === 'error', ...res };
+  }
+
   if (name === 'ping') {
     const res = await pingTool(args, { abortSignal });
     return {

@@ -3,14 +3,14 @@
  */
 
 import React, { useState } from 'react';
-import { CheckCircle2, Download, GitBranch, Info, Loader2, Search, X } from 'lucide-react';
+import { CheckCircle2, Download, Eye, EyeOff, GitBranch, Info, KeyRound, Loader2, Search, X } from 'lucide-react';
 import { HfModelPreview, inspectHuggingFaceSource } from '../../../services/modelsApi';
 import { ModelJobSnapshot } from '../../../types/models';
 import { ModelJobInlineProgress } from './ModelJobInlineProgress';
 
 interface CustomModelSourceFormProps {
   isBusy: boolean;
-  onSubmitSource: (source: string) => void;
+  onSubmitSource: (source: string, hfToken?: string) => void;
   activeJob?: ModelJobSnapshot | null;
   onCancelJob?: () => void;
 }
@@ -22,6 +22,8 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   onCancelJob,
 }) => {
   const [source, setSource] = useState<string>('');
+  const [hfToken, setHfToken] = useState<string>('');
+  const [showToken, setShowToken] = useState<boolean>(false);
   const [isInspecting, setIsInspecting] = useState<boolean>(false);
   const [preview, setPreview] = useState<HfModelPreview | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
@@ -34,7 +36,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
     setInspectError(null);
     setPreview(null);
     try {
-      const info = await inspectHuggingFaceSource(trimmed);
+      const info = await inspectHuggingFaceSource(trimmed, hfToken.trim() || undefined);
       setPreview(info);
     } catch (err: unknown) {
       setInspectError(err instanceof Error ? err.message : 'No se pudo consultar el enlace');
@@ -46,7 +48,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   const handleConfirmDownload = () => {
     const trimmed = source.trim();
     if (!trimmed || isBusy) return;
-    onSubmitSource(trimmed);
+    onSubmitSource(trimmed, hfToken.trim() || undefined);
     setPreview(null);
     setSource('');
   };
@@ -94,6 +96,37 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
           <span>{isInspecting ? 'Consultando...' : 'Consultar'}</span>
         </button>
       </form>
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <label
+          htmlFor="custom-model-hf-token"
+          className="text-[11px] font-mono text-gray-400 flex items-center gap-1.5 shrink-0"
+        >
+          <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+          <span>Token HF (opcional):</span>
+        </label>
+        <div className="relative flex-1">
+          <input
+            id="custom-model-hf-token"
+            type={showToken ? 'text' : 'password'}
+            value={hfToken}
+            onChange={(e) => {
+              setHfToken(e.target.value);
+              if (inspectError) setInspectError(null);
+            }}
+            placeholder="hf_... (necesario si el repositorio es privado o gated)"
+            className="w-full bg-[#111420] border border-[#2a2f45] focus:border-amber-400/70 rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none select-text"
+          />
+          <button
+            type="button"
+            onClick={() => setShowToken((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+            title={showToken ? 'Ocultar token' : 'Mostrar token'}
+          >
+            {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
 
       {activeJob && activeJob.status === 'running' && (
         <ModelJobInlineProgress job={activeJob} onCancel={onCancelJob} />

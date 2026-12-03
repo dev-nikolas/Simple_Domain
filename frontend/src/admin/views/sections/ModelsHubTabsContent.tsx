@@ -27,7 +27,7 @@ interface ModelsHubTabsContentProps {
   activeJob: ModelJobSnapshot | null;
   isJobRunning: boolean;
   onWarmup?: () => void;
-  onDownload: (source: string) => void;
+  onDownload: (source: string, hfToken?: string) => void;
   onConvert: (params: {
     stagingId?: string;
     targetPath?: string;

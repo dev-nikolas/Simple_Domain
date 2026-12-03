@@ -130,7 +130,7 @@ export class ModelsService {
     };
   }
 
-  async startDownload(source) {
+  async startDownload(source, hfToken = '') {
     await this.ensureDirectories();
     const slug = slugifyModelSource(source);
     const stagingDir = sourceDirForModel(this.modelsDir, slug);
@@ -151,6 +151,7 @@ export class ModelsService {
           fetchImpl: this.fetchImpl,
           statfsFn: this.statfsFn,
           defaultHfOrigin: this.defaultHfOrigin,
+          hfToken: String(hfToken || process.env.HF_TOKEN || '').trim(),
           onProgress: (p) => this.jobManager.notify(job, p),
         });
         const inspected = await inspectStagingFolder(stagingDir);

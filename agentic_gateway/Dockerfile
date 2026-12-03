@@ -9,6 +9,7 @@ WORKDIR /app
 # Instalar dependencias del sistema mínimas
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    git \
     python3 \
     python3-numpy \
     python3-pip \

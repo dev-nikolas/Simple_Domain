@@ -47,10 +47,10 @@ export function useModelJobs(
   );
 
   const startDownload = useCallback(
-    async (source: string) => {
+    async (source: string, hfToken?: string) => {
       setActionError(null);
       try {
-        const job = await requestModelDownload(source);
+        const job = await requestModelDownload(source, hfToken);
         attachJobStream(job);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Error al iniciar la descarga';

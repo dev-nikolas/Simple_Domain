@@ -7,7 +7,7 @@ export function handleInspectHfModel(req, res) {
   return parseJsonBody(req, res, 16 * 1024, async (body) => {
     if (!body) return;
     try {
-      const info = await inspectHuggingFaceModel(body.source);
+      const info = await inspectHuggingFaceModel(body.source, { hfToken: body.hfToken });
       sendJson(res, 200, info);
     } catch (err) {
       sendError(res, err.httpStatus || 400, err.message || 'No se pudo inspeccionar el repositorio');
@@ -29,7 +29,7 @@ export function handleStartModelDownload(modelsService, req, res) {
   return parseJsonBody(req, res, 16 * 1024, async (body) => {
     if (!body) return;
     try {
-      const job = await modelsService.startDownload(body.source);
+      const job = await modelsService.startDownload(body.source, body.hfToken);
       sendJson(res, 202, { job });
     } catch (err) {
       sendJson(res, err.httpStatus || 400, {
