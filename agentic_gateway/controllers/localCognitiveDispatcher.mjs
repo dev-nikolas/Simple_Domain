@@ -3,6 +3,7 @@
 
 import os from 'node:os';
 import { sendSSEDelta, endSSEStream } from '../views/sseView.mjs';
+import { createSseEventEmitter } from '../services/chat/SseEventEmitter.mjs';
 
 function detectLanguage(prompt) {
   const p = prompt.toLowerCase();
@@ -271,7 +272,9 @@ export async function dispatchLocalAutonomousChat({
   sessionStore,
   relicMemoryStore,
   targetUrl,
+  emitter = null,
 }) {
+  const sse = emitter || createSseEventEmitter(res);
   const allMemories = typeof relicMemoryStore?.getAll === 'function' ? relicMemoryStore.getAll() : [];
   const relevantMemories = allMemories.filter((m) => {
     const topic = (m.topic || '').toLowerCase();
@@ -292,10 +295,10 @@ export async function dispatchLocalAutonomousChat({
   const lines = fullResponse.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const chunk = lines[i] + (i < lines.length - 1 ? '\n' : '');
-    sendSSEDelta(res, chunk);
+    sse.delta(chunk);
   }
 
-  endSSEStream(res);
+  sse.done();
 
   if (sessionId && sessionStore) {
     sessionStore.addMessage(sessionId, { role: 'user', content: prompt });

@@ -73,7 +73,7 @@ export const NETWORK_WEB_TOOLS = [
   {
     type: 'function',
     category: 'web_memory',
-    defaultEnabled: true,
+    defaultEnabled: false,
     function: {
       name: 'relic_memorize',
       description: 'Guarda un hallazgo técnico en memoria episódica persistente.',

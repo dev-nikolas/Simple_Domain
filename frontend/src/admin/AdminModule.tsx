@@ -73,10 +73,10 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
     }
   };
 
-  const handleDeleteConversation = (convId: string, title: string) => {
+  const handleDeleteConversation = async (convId: string, title: string) => {
     if (!window.confirm(`¿Eliminar la sesión "${title}"?`)) return;
-    chat.deleteSession(convId);
-    if (chat.activeSessionId === convId) {
+    const deleted = await chat.deleteSession(convId);
+    if (deleted && chat.activeSessionId === convId) {
       handleNewConversation();
     }
   };

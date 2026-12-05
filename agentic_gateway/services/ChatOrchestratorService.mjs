@@ -5,12 +5,12 @@
 // - Capa 3: Motor Conversacional SLM (puerto 8081) con contingencia local autónoma
 
 import { config } from '../config.mjs';
-import { initSSEStream, sendSSEDelta, sendSSEState, endSSEStream } from '../views/sseView.mjs';
 import { sendJson } from '../views/jsonView.mjs';
 import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs';
 import { ModelPolicyGuard } from './chat/ModelPolicyGuard.mjs';
 import { IntentRouter, CircuitBreaker, CHAT_BYPASS_REGEX, FAST_GREETING_MESSAGE } from './chat/IntentRouter.mjs';
 import { ToolLoopRunner } from './chat/ToolLoopRunner.mjs';
+import { createSseEventEmitter } from './chat/SseEventEmitter.mjs';
 
 export class ChatOrchestratorService {
   constructor(sessionStoreOrDeps, maybeMemoryStore, options = {}) {
@@ -24,6 +24,7 @@ export class ChatOrchestratorService {
     this.modelRegistryStore = deps.modelRegistryStore || null;
     this.mcpClient = deps.mcpClient || null;
     this.allTools = deps.allTools || null;
+    this.harnessPackLoader = deps.harnessPackLoader || null;
     this.conversationalEngineUrl = deps.conversationalEngineUrl || config.CONVERSATIONAL_ENGINE_URL || 'http://127.0.0.1:8081/v1/chat/completions';
     this.relicCoreUrl = deps.relicCoreUrl || (config.RELIC_SERVER_URL ? `${config.RELIC_SERVER_URL}/v1/chat/completions` : 'http://127.0.0.1:8080/v1/chat/completions');
     this.fetchClient = deps.fetchClient || globalThis.fetch;
@@ -37,6 +38,7 @@ export class ChatOrchestratorService {
       modelsService: this.modelsService,
       modelRegistryStore: this.modelRegistryStore,
       fetchClient: this.fetchClient,
+      harnessPackLoader: this.harnessPackLoader,
     });
 
     this.intentRouter = new IntentRouter({
@@ -57,6 +59,7 @@ export class ChatOrchestratorService {
       intentRouter: this.intentRouter,
       conversationalEngineUrl: this.conversationalEngineUrl,
       relicCoreUrl: this.relicCoreUrl,
+      harnessPackLoader: this.harnessPackLoader,
     });
   }
 
@@ -107,7 +110,7 @@ export class ChatOrchestratorService {
         ? Number(payload.maxTokens)
         : (effectiveSettings?.maxTokens !== undefined ? Number(effectiveSettings.maxTokens) : 512));
 
-    const quotaResult = await this.checkCloudQuota({ authHeader, maxTokens });
+    const quotaResult = await this.checkCloudQuota({ authHeader, maxTokens, modelId: activeModelId || payload?.model || 'default' });
     if (!quotaResult.allowed) {
       sendJson(res, quotaResult.status || 402, { error: quotaResult.error }, req);
       return;
@@ -119,40 +122,43 @@ export class ChatOrchestratorService {
     try {
       // CAPA 1: Router Simbólico & Cortocircuito de Saludos
       if (enableRelicAgent && (intent === INTENT.GREETING || CHAT_BYPASS_REGEX.test(prompt))) {
-        initSSEStream(res);
-        sendSSEState(res, 'queued', { position });
-        sendSSEState(res, 'processing_prompt');
-        sendSSEState(res, 'generating');
-        sendSSEDelta(res, FAST_GREETING_MESSAGE);
-        sendSSEState(res, 'done');
-        endSSEStream(res);
+        const sse = createSseEventEmitter(res);
+        sse.init();
+        sse.state('queued', { position });
+        sse.state('processing_prompt');
+        sse.state('generating');
+        sse.delta(FAST_GREETING_MESSAGE);
+        sse.state('done');
+        sse.done();
         this.saveHistory(sessionId, prompt, FAST_GREETING_MESSAGE);
         return;
       }
 
       // CAPA 2: Compilador Semántico RIR para Microkernel (Puerto 8080)
       if (intent === INTENT.RIR_SLOTS) {
-        initSSEStream(res);
-        sendSSEState(res, 'queued', { position });
-        sendSSEState(res, 'processing_prompt');
-        sendSSEState(res, 'generating');
+        const sse = createSseEventEmitter(res);
+        sse.init();
+        sse.state('queued', { position });
+        sse.state('processing_prompt');
+        sse.state('generating');
         const rirTarget = this.runtimeTargetManager?.getActiveChatUrl() || relicEngineUrl;
-        await this.routeToRelicCore(res, prompt, sessionId, payload, rirTarget, { userId, authHeader });
+        await this.routeToRelicCore(res, prompt, sessionId, payload, rirTarget, { userId, authHeader }, sse);
         return;
       }
 
       // CAPA 3: Inferencia Generativa & Conversacional (RELIC C99 Engine / Cloud)
-      initSSEStream(res);
-      sendSSEState(res, 'queued', { position });
+      const sse = createSseEventEmitter(res);
+      sse.init();
+      sse.state('queued', { position });
       const dynamicChatUrl = this.runtimeTargetManager?.getActiveChatUrl() || null;
       const targetUrl = dynamicChatUrl || conversationalEngineUrl || relicEngineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
-      await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, effectiveSettings, false, { authHeader, userId, userRole });
+      await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, effectiveSettings, false, { authHeader, userId, userRole }, sse);
     } finally {
       this._activeDispatches = Math.max(0, this._activeDispatches - 1);
     }
   }
 
-  async routeToConversationalEngine(req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, _isLocalFallbackRetry = false, authCtx = null) {
+  async routeToConversationalEngine(req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, _isLocalFallbackRetry = false, authCtx = null, emitter = null) {
     const { authHeader, userId, userRole = 'user' } = authCtx || this._extractAuthContext(req, payload);
     return this.toolLoopRunner.run({
       req,
@@ -167,23 +173,24 @@ export class ChatOrchestratorService {
       userId,
       userRole,
       isLocalFallbackRetry: _isLocalFallbackRetry,
+      emitter,
     });
   }
 
-  async routeToRelicCore(res, prompt, sessionId, payload = {}, engineUrl = null, authContext = {}) {
-    return this.intentRouter.routeToRelicCore(res, prompt, sessionId, payload, engineUrl, authContext);
+  async routeToRelicCore(res, prompt, sessionId, payload = {}, engineUrl = null, authContext = {}, emitter = null) {
+    return this.intentRouter.routeToRelicCore(res, prompt, sessionId, payload, engineUrl, authContext, emitter);
   }
 
-  async executeAutonomousFallback(res, prompt, sessionId, cartridge = 'auto', targetUrl = null) {
-    return this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, cartridge, targetUrl);
+  async executeAutonomousFallback(res, prompt, sessionId, cartridge = 'auto', targetUrl = null, emitter = null) {
+    return this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, cartridge, targetUrl, emitter);
   }
 
   sessionNeedsLlmTitle(sessionId) {
     return this.intentRouter.sessionNeedsLlmTitle(sessionId);
   }
 
-  async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}) {
-    return this.intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force, authContext);
+  async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}, emitter = null) {
+    return this.intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force, authContext, emitter);
   }
 
   saveHistory(sessionId, prompt, responseText, parts = null) {

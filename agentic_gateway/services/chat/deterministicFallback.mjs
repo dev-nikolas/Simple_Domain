@@ -1,13 +1,7 @@
 // Simple Domain — Deterministic Fallback & RLHF Recovery for ToolLoopRunner
 
 import crypto from 'node:crypto';
-import {
-  sendSSEText,
-  sendSSEToolStart,
-  sendSSEToolEnd,
-  sendSSEState,
-  endSSEStream,
-} from '../../views/sseView.mjs';
+import { createSseEventEmitter } from './SseEventEmitter.mjs';
 import { processSseStream } from '../../controllers/conversationalDispatcher.mjs';
 import { tokenUsageTracker } from '../tokenUsageTracker.mjs';
 import { executeTool, isToolEnabled } from '../../tools/index.mjs';
@@ -23,8 +17,9 @@ import {
 export async function handleDeterministicFallback({
   res, prompt, sessionId, targetUrl, engineHeaders, requestPayload, activeModelId,
   userId, userRole = 'user', authHeader, allowedPaths, activeWorkspaceRoot, connectController, connectTimer,
-  clientAbortedRef, startTimeMs, mcpClient, memoryStore, fetchClient, intentRouter,
+  clientAbortedRef, startTimeMs, mcpClient, memoryStore, fetchClient, intentRouter, emitter = null,
 }) {
+  const sse = emitter || createSseEventEmitter(res);
   const pingFallback = isToolEnabled('ping') ? extractPingFallback(prompt) : null;
   const folderFallback = !pingFallback && isToolEnabled('create_folder') ? extractCreateFolderFallback(prompt) : null;
   const findFallback = !pingFallback && !folderFallback && isToolEnabled('find_path') ? extractFindPathFallback(prompt) : null;
@@ -37,8 +32,8 @@ export async function handleDeterministicFallback({
   const parts = [];
   let fullText = '';
 
-  sendSSEState(res, 'executing_tool', { tool: fbName });
-  sendSSEToolStart(res, { id: toolId, name: fbName, input: fbInput });
+  sse.state('executing_tool', { tool: fbName });
+  sse.toolStart({ id: toolId, name: fbName, input: fbInput });
   const toolRes = await executeTool(fbName, fbInput, {
     abortSignal: connectController.signal,
     workspaceRoot: activeWorkspaceRoot,
@@ -53,17 +48,17 @@ export async function handleDeterministicFallback({
   const toolOutput = toolRes.output || toolRes.content?.[0]?.text || '(sin salida)';
   const toolMs = toolRes.ms || 0;
   const truncated = Boolean(toolRes.truncated);
-  sendSSEToolEnd(res, { id: toolId, name: fbName, output: toolOutput, status: toolStatus, ms: toolMs, truncated, code: toolRes.code });
+  sse.toolEnd({ id: toolId, name: fbName, output: toolOutput, status: toolStatus, ms: toolMs, truncated, code: toolRes.code });
   parts.push({ type: 'tool', id: toolId, name: fbName, input: fbInput, status: toolStatus, output: toolOutput, ms: toolMs, truncated, ...(toolRes.code ? { code: toolRes.code } : {}) });
 
   if (!clientAbortedRef.value && toolRes.code !== 'NO_ALLOWED_PATHS') {
     if (fbName === 'ls' && toolStatus === 'done') {
       const directMsg = `Aquí tienes el contenido de la carpeta:\n\n${toolOutput}`;
-      sendSSEText(res, directMsg);
+      sse.text(directMsg);
       appendTextPart(parts, directMsg);
       fullText = directMsg;
     } else if (fbName === 'create_folder') {
-      sendSSEText(res, toolOutput);
+      sse.text(toolOutput);
       appendTextPart(parts, toolOutput);
       fullText = toolOutput;
     } else {
@@ -78,7 +73,7 @@ export async function handleDeterministicFallback({
           { role: 'user', content: `Con base en esta salida real:\n${toolOutput}\n\nResponde al usuario con los datos reales.` },
         ],
       };
-      sendSSEState(res, 'generating');
+      sse.state('generating');
       const res2 = await fetchClient(targetUrl, {
         method: 'POST',
         headers: engineHeaders,
@@ -89,9 +84,9 @@ export async function handleDeterministicFallback({
         const reader2 = res2.body.getReader();
         connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
         const summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
-          sendSSEText(res, chunk);
+          sse.text(chunk);
           appendTextPart(parts, chunk);
-        });
+        }, null, { emitter: sse });
         fullText = summaryText;
         tokenUsageTracker.recordInference({
           modelId: activeModelId || requestPayload.model,
@@ -104,7 +99,7 @@ export async function handleDeterministicFallback({
       }
     }
   } else if (toolRes.code === 'NO_ALLOWED_PATHS') {
-    sendSSEText(res, toolOutput);
+    sse.text(toolOutput);
     appendTextPart(parts, toolOutput);
     fullText = toolOutput;
   }
@@ -113,9 +108,9 @@ export async function handleDeterministicFallback({
   if (!clientAbortedRef.value) {
     const needsLlmTitle = intentRouter.sessionNeedsLlmTitle(sessionId);
     intentRouter.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
-    await intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader });
-    sendSSEState(res, 'done');
-    endSSEStream(res);
+    await intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader }, sse);
+    sse.state('done');
+    sse.done();
   }
   return true;
 }

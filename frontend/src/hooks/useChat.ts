@@ -5,14 +5,18 @@
  */
 
 import { useState, useCallback } from 'react';
-import { useChatSessions } from './useChatSessions';
+import { useChatSessions, UseChatSessionsOptions } from './useChatSessions';
 import { useChatStream, ChatStreamState, ChatStreamStateInfo } from './useChatStream';
 import { Message } from '../types/relic';
 
 export type { ChatStreamState, ChatStreamStateInfo };
 
-export function useChat() {
-  const sessionManager = useChatSessions();
+export interface UseChatOptions {
+  sessions?: UseChatSessionsOptions;
+}
+
+export function useChat(options: UseChatOptions = {}) {
+  const sessionManager = useChatSessions(options.sessions);
   const [activeCartridge, setActiveCartridge] = useState<string>('auto');
   const [securityLevel, setSecurityLevel] = useState<number>(2);
 
@@ -42,7 +46,8 @@ export function useChat() {
 
       sessionManager.updateActiveSessionMessages(
         [...fullMessages, { role: 'assistant', content: '' }],
-        overrideSessionId
+        overrideSessionId,
+        { persist: true, syncList: true }
       );
       await startStream(fullMessages, overrideSessionId);
     },
@@ -63,7 +68,7 @@ export function useChat() {
     if (lastUserIndex === -1) return;
 
     const messagesUpToUser = currentMessages.slice(0, lastUserIndex + 1);
-    sessionManager.updateActiveSessionMessages([...messagesUpToUser, { role: 'assistant', content: '' }]);
+    sessionManager.updateActiveSessionMessages([...messagesUpToUser, { role: 'assistant', content: '' }], undefined, { persist: true, syncList: true });
     await startStream(messagesUpToUser);
   }, [isGenerating, sessionManager.getActiveMessages, sessionManager.updateActiveSessionMessages, startStream]);
 

@@ -16,7 +16,7 @@ interface UseChatStreamOptions {
   activeSessionId: string | null;
   activeCartridge: string;
   securityLevel: number;
-  updateMessages: (messages: Message[], targetId?: string) => void;
+  updateMessages: (messages: Message[], targetId?: string, opts?: { persist?: boolean; syncList?: boolean }) => void;
   onSessionTitle?: (sessionId: string, title: string) => void;
 }
 
@@ -111,21 +111,83 @@ export function useChatStream({
       let accumulated = '';
       let parts: MessagePart[] = [];
       let toolEvents: import('../types/relic').ToolEvent[] = [];
+      let pendingText = '';
+      let flushTimer: ReturnType<typeof setTimeout> | null = null;
+      let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
-      const emitAssistant = () => {
-        updateMessages(
-          [
-            ...messagesForRelic,
-            {
-              role: 'assistant',
-              content: accumulated,
-              parts: parts.length > 0 ? [...parts] : undefined,
-              toolEvents: toolEvents.length > 0 ? toolEvents : undefined,
-            },
-          ],
-          targetSessionId
-        );
+      const isActiveStream = () => {
+        const cur = streamsBySessionRef.current.get(streamKey);
+        return Boolean(cur && cur.controller === controller && !cur.userAborted);
       };
+
+      const clearFlushTimer = () => {
+        if (flushTimer) {
+          clearTimeout(flushTimer);
+          flushTimer = null;
+        }
+      };
+
+      const buildMessages = (): Message[] => [
+        ...messagesForRelic,
+        {
+          role: 'assistant',
+          content: accumulated,
+          parts: parts.length > 0 ? [...parts] : undefined,
+          toolEvents: toolEvents.length > 0 ? toolEvents : undefined,
+        },
+      ];
+
+      const emitAssistant = (persist = false, syncList = false) => {
+        if (!isActiveStream() && !persist) return;
+        updateMessages(buildMessages(), targetSessionId, { persist, syncList });
+      };
+
+      const applyPendingText = () => {
+        if (!pendingText) return false;
+        const delta = pendingText;
+        pendingText = '';
+        accumulated += delta;
+        const last = parts[parts.length - 1];
+        if (last && last.type === 'text') {
+          parts = [
+            ...parts.slice(0, -1),
+            { type: 'text', text: last.text + delta },
+          ];
+        } else {
+          parts = [...parts, { type: 'text', text: delta }];
+        }
+        return true;
+      };
+
+      const flushPending = (persist = false, syncList = false) => {
+        clearFlushTimer();
+        const had = applyPendingText();
+        if (had || persist || syncList) emitAssistant(persist, syncList);
+      };
+
+      const scheduleFlush = () => {
+        if (flushTimer) return;
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          flushPending(false, false);
+        }, 60);
+      };
+
+      const clearCheckpointTimer = () => {
+        if (checkpointTimer) {
+          clearInterval(checkpointTimer);
+          checkpointTimer = null;
+        }
+      };
+
+      checkpointTimer = setInterval(() => {
+        if (!isActiveStream()) return;
+        const snapshot = buildMessages();
+        if (targetSessionId) {
+          saveActiveSessionMessages(targetSessionId, snapshot);
+          updateMessages(snapshot, targetSessionId, { persist: false, syncList: false });
+        }
+      }, 3000);
 
       try {
         await streamChatCompletion({
@@ -135,9 +197,12 @@ export function useChatStream({
           securityLevel,
           signal: controller.signal,
           onStateChange: (stateInfo) => {
+            if (!isActiveStream()) return;
             setSessionStreamState(streamKey, stateInfo);
           },
           onToolStart: (ev) => {
+            if (!isActiveStream()) return;
+            flushPending(false, false);
             parts = [
               ...parts,
               {
@@ -151,11 +216,14 @@ export function useChatStream({
             emitAssistant();
           },
           onSessionTitle: (ev) => {
+            if (!isActiveStream()) return;
             if (onSessionTitle && ev.sessionId && ev.title) {
               onSessionTitle(ev.sessionId, ev.title);
             }
           },
           onToolEnd: (ev) => {
+            if (!isActiveStream()) return;
+            flushPending(false, false);
             const idx = parts.findIndex((p) => p.type === 'tool' && p.id === ev.id);
             if (idx >= 0) {
               const existing = parts[idx];
@@ -192,6 +260,8 @@ export function useChatStream({
             emitAssistant();
           },
           onToolEvent: (ev) => {
+            if (!isActiveStream()) return;
+            flushPending(false, false);
             const idx = toolEvents.findIndex((t) =>
               ev.callId ? t.callId === ev.callId : (t.toolName === ev.toolName && t.args?.command === ev.args?.command)
             );
@@ -201,42 +271,26 @@ export function useChatStream({
             emitAssistant();
           },
           onUpdate: (token) => {
+            if (!isActiveStream()) return;
             const delta = token ?? '';
-            accumulated += delta;
-            if (delta) {
-              const last = parts[parts.length - 1];
-              if (last && last.type === 'text') {
-                parts = [
-                  ...parts.slice(0, -1),
-                  { type: 'text', text: last.text + delta },
-                ];
-              } else {
-                parts = [...parts, { type: 'text', text: delta }];
-              }
-            }
-            emitAssistant();
+            if (!delta) return;
+            pendingText += delta;
+            scheduleFlush();
           },
         });
 
-        const finalMessages: Message[] = [
-          ...messagesForRelic,
-          {
-            role: 'assistant',
-            content: accumulated,
-            parts: parts.length > 0 ? parts : undefined,
-            toolEvents: toolEvents.length > 0 ? toolEvents : undefined,
-          },
-        ];
-        updateMessages(finalMessages, targetSessionId);
-
-        if (targetSessionId) {
-          saveActiveSessionMessages(targetSessionId, finalMessages);
-        }
+        flushPending(false, false);
+        const finalMessages = buildMessages();
+        updateMessages(finalMessages, targetSessionId, { persist: true, syncList: true });
+        clearCheckpointTimer();
         setStreamStatesBySession((prev) => {
           const cur = prev[streamKey]?.state;
           return cur === 'done' || cur === 'error' ? prev : { ...prev, [streamKey]: { state: 'done' } };
         });
       } catch (error: any) {
+        clearFlushTimer();
+        clearCheckpointTimer();
+        pendingText = '';
         const isUserAborted = error?.name === 'AbortError' && streamEntry.userAborted;
         setSessionStreamState(streamKey, isUserAborted ? IDLE_STREAM_STATE : { state: 'error' });
         if (!isUserAborted) {
@@ -255,9 +309,11 @@ export function useChatStream({
                 : `[RELIC_ERROR:${classified.tag}] ${classified.message}`,
             },
           ];
-          updateMessages(fallbackMessages, targetSessionId);
+          updateMessages(fallbackMessages, targetSessionId, { persist: true, syncList: true });
         }
       } finally {
+        clearFlushTimer();
+        clearCheckpointTimer();
         streamsBySessionRef.current.delete(streamKey);
         setGeneratingSessionIds((prev) => {
           const next = new Set(prev);

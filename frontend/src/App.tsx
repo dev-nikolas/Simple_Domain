@@ -18,7 +18,9 @@ const LOCAL_USER: ControlPlaneUser = {
 };
 
 export const App: React.FC = () => {
-  const [currentUser, setCurrentUser] = useState<ControlPlaneUser | null>(() => getStoredUser());
+  const [currentUser, setCurrentUser] = useState<ControlPlaneUser | null>(() => {
+    try { return getStoredUser(); } catch { return null; }
+  });
   const [isLocalMode, setIsLocalMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem(LOCAL_MODE_KEY) === 'true' && !getStoredToken();
@@ -26,40 +28,62 @@ export const App: React.FC = () => {
       return false;
     }
   });
-  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() => Boolean(getStoredToken()));
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() => {
+    try {
+      const token = getStoredToken();
+      const storedUser = getStoredUser();
+      return Boolean(token) && !storedUser;
+    } catch {
+      return false;
+    }
+  });
   const [serverUnavailable, setServerUnavailable] = useState<boolean>(false);
   const { currentRoute, conversationId, navigate } = useRouter();
+  const verifySessionPromiseRef = React.useRef<Promise<void> | null>(null);
 
   const verifySession = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setIsCheckingAuth(false);
-      return;
-    }
-    setIsCheckingAuth(true);
-    setServerUnavailable(false);
-    try {
-      const user = await controlPlaneService.getMe();
-      const role = normalizeRole(user.role);
-      setCurrentUser({
-        ...user,
-        role,
-        activeAccount: true,
-        name: user.name && user.name.trim() ? user.name : (role === 'admin' ? 'Administrador' : 'Usuario'),
-      });
-      setIsLocalMode(false);
-    } catch (err: unknown) {
-      const status = (err as { status?: number })?.status;
-      if (status === 401) {
-        clearSession();
-        setCurrentUser(null);
-      } else {
-        // Error de red o 5xx: mantener sesión local y avisar sin expulsar
-        setServerUnavailable(true);
+    if (verifySessionPromiseRef.current) return verifySessionPromiseRef.current;
+
+    const run = async () => {
+      const token = getStoredToken();
+      if (!token) {
+        setIsCheckingAuth(false);
+        return;
       }
-    } finally {
-      setIsCheckingAuth(false);
-    }
+
+      const hasLocalSession = Boolean(getStoredUser());
+      if (!hasLocalSession) setIsCheckingAuth(true);
+      setServerUnavailable(false);
+
+      try {
+        const user = await controlPlaneService.getMe();
+        const role = normalizeRole(user.role);
+        setCurrentUser({
+          ...user,
+          role,
+          activeAccount: true,
+          name: user.name && user.name.trim() ? user.name : (role === 'admin' ? 'Administrador' : 'Usuario'),
+        });
+        setIsLocalMode(false);
+      } catch (err: unknown) {
+        const status = (err as { status?: number })?.status;
+        if (status === 401) {
+          clearSession();
+          setCurrentUser(null);
+        } else {
+          // Error de red o 5xx/503: mantener sesión local y avisar sin expulsar
+          setServerUnavailable(true);
+        }
+      } finally {
+        setIsCheckingAuth(false);
+      }
+    };
+
+    const promise = run().finally(() => {
+      verifySessionPromiseRef.current = null;
+    });
+    verifySessionPromiseRef.current = promise;
+    return promise;
   }, []);
 
   useEffect(() => {

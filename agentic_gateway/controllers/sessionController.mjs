@@ -46,7 +46,13 @@ export async function resolveSessionUser(req, res) {
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
-      sendError(res, 401, 'Token inválido o expirado');
+      // Solo 401/403 significan credenciales inválidas. Otros códigos = fallo transitorio.
+      if (resp.status === 401 || resp.status === 403) {
+        sessionUserCache.delete(cacheKey);
+        sendError(res, 401, 'Token inválido o expirado');
+      } else {
+        sendError(res, 503, 'Control Plane no disponible para verificar autenticación');
+      }
       return null;
     }
     const data = await resp.json();
@@ -66,7 +72,8 @@ export async function resolveSessionUser(req, res) {
     return authUser;
   } catch (err) {
     console.warn('[SessionController] Error verificando token en Control Plane:', err?.message || err);
-    sendError(res, 401, 'No se pudo verificar la autenticación con Control Plane');
+    // Fallo de red/timeout NO debe invalidar sesión del cliente.
+    sendError(res, 503, 'No se pudo verificar la autenticación con Control Plane (timeout/red)');
     return null;
   }
 }
@@ -74,8 +81,32 @@ export async function resolveSessionUser(req, res) {
 export async function handleListSessions(sessionStore, res, req = null) {
   const authUser = await resolveSessionUser(req, res);
   if (!authUser) return;
-  const list = await sessionStore.list(authUser.id);
-  return sendJson(res, 200, list);
+  const cacheKey = `gw:cache:sessions:list:${authUser.id}`;
+  try {
+    const { cacheGetJson, cacheSetJson } = await import('../services/responseCache.mjs');
+    const cached = await cacheGetJson(cacheKey);
+    if (cached) {
+      if (typeof res.setHeader === 'function') res.setHeader('X-Cache', 'HIT');
+      return sendJson(res, 200, cached, req);
+    }
+    const list = await sessionStore.list(authUser.id);
+    await cacheSetJson(cacheKey, list, 15);
+    if (typeof res.setHeader === 'function') res.setHeader('X-Cache', 'MISS');
+    return sendJson(res, 200, list, req);
+  } catch {
+    const list = await sessionStore.list(authUser.id);
+    if (typeof res.setHeader === 'function') res.setHeader('X-Cache', 'MISS');
+    return sendJson(res, 200, list, req);
+  }
+}
+
+async function invalidateSessionsListCache(userId) {
+  try {
+    const { cacheDel } = await import('../services/responseCache.mjs');
+    await cacheDel(`gw:cache:sessions:list:${userId}`);
+  } catch {
+    // fail-open
+  }
 }
 
 export async function handleCreateSession(sessionStore, req, res) {
@@ -84,6 +115,7 @@ export async function handleCreateSession(sessionStore, req, res) {
   const payload = await parseJsonBody(req, res);
   if (!payload) return;
   const created = await sessionStore.create({ ...payload, ownerId: authUser.id });
+  await invalidateSessionsListCache(authUser.id);
   return sendJson(res, 201, created);
 }
 
@@ -107,6 +139,7 @@ export async function handleUpdateSessionTitle(sessionStore, sessionId, req, res
     ? await sessionStore.update(sessionId, { title: payload.title }, authUser.id)
     : await sessionStore.updateTitle(sessionId, payload.title, authUser.id);
   if (!updated) return sendError(res, 404, 'Sesión no encontrada');
+  await invalidateSessionsListCache(authUser.id);
   return sendJson(res, 200, updated);
 }
 
@@ -116,6 +149,7 @@ export async function handleDeleteSession(sessionStore, slotPersistence, session
   const deleted = await sessionStore.delete(sessionId, authUser.id);
   if (!deleted) return sendError(res, 404, 'Sesión no encontrada');
   if (slotPersistence) await slotPersistence.deleteSnapshot(sessionId);
+  await invalidateSessionsListCache(authUser.id);
   return sendNoContent(res);
 }
 
@@ -127,6 +161,7 @@ export async function handleSessionMessages(sessionStore, sessionId, req, res) {
   if (Array.isArray(payload.messages)) {
     const updated = await sessionStore.syncSessionMessages(sessionId, payload.messages, authUser.id);
     if (!updated) return sendError(res, 404, 'Sesión no encontrada');
+    await invalidateSessionsListCache(authUser.id);
     return sendJson(res, 200, updated);
   }
   if (payload.role && payload.content !== undefined) {
@@ -135,6 +170,7 @@ export async function handleSessionMessages(sessionStore, sessionId, req, res) {
       content: payload.content,
     }, authUser.id);
     if (!updated) return sendError(res, 404, 'Sesión no encontrada');
+    await invalidateSessionsListCache(authUser.id);
     return sendJson(res, 201, updated);
   }
   return sendError(res, 400, 'Payload debe incluir messages[] o role y content');

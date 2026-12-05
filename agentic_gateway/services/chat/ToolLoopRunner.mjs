@@ -2,13 +2,7 @@
 
 import crypto from 'node:crypto';
 import { config } from '../../config.mjs';
-import {
-  sendSSEText,
-  sendSSEToolStart,
-  sendSSEToolEnd,
-  sendSSEState,
-  endSSEStream,
-} from '../../views/sseView.mjs';
+import { createSseEventEmitter } from './SseEventEmitter.mjs';
 import { compactContextIfNeeded } from './ContextCompactor.mjs';
 import { processSseStream } from '../../controllers/conversationalDispatcher.mjs';
 import { tokenUsageTracker } from '../tokenUsageTracker.mjs';
@@ -23,6 +17,7 @@ import {
   createToolTagStreamFilter,
   appendTextPart,
 } from './toolCallHelpers.mjs';
+import { filterToolsByHarnessPack } from '../harness/HarnessPackLoader.mjs';
 import { handleDeterministicFallback, recoverFromRlhfRefusal } from './deterministicFallback.mjs';
 
 const MAX_TOOL_STEPS = 5;
@@ -38,6 +33,7 @@ export class ToolLoopRunner {
     intentRouter,
     conversationalEngineUrl,
     relicCoreUrl,
+    harnessPackLoader = null,
   } = {}) {
     this.memoryStore = memoryStore;
     this.fetchClient = fetchClient;
@@ -48,14 +44,15 @@ export class ToolLoopRunner {
     this.intentRouter = intentRouter;
     this.conversationalEngineUrl = conversationalEngineUrl;
     this.relicCoreUrl = relicCoreUrl;
+    this.harnessPackLoader = harnessPackLoader;
   }
 
-  async _dispatchToolCall({ res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole = 'user', parts }) {
+  async _dispatchToolCall({ sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole = 'user', parts }) {
     const toolId = `t_${crypto.randomUUID().slice(0, 8)}`;
     const toolName = toolCall.function?.name || toolCall.name;
     const input = toolCall.arguments || {};
-    sendSSEState(res, 'executing_tool', { tool: toolName });
-    sendSSEToolStart(res, { id: toolId, name: toolName, input });
+    sse.state('executing_tool', { tool: toolName });
+    sse.toolStart({ id: toolId, name: toolName, input });
 
     let toolStatus = 'done';
     let toolOutput = '';
@@ -88,7 +85,7 @@ export class ToolLoopRunner {
       toolCode = toolRes.code;
     }
 
-    sendSSEToolEnd(res, {
+    sse.toolEnd({
       id: toolId, name: toolName, output: toolOutput, status: toolStatus, ms: toolMs, truncated, approvalId,
       ...(toolCode ? { code: toolCode } : {}),
     });
@@ -119,7 +116,10 @@ export class ToolLoopRunner {
     return { name: 'ping', arguments: { host, count: 3 } };
   }
 
-  async run({ req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, authHeader = null, userId = null, userRole = 'user', isLocalFallbackRetry = false }) {
+  async run({ req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, authHeader = null, userId = null, userRole = 'user', isLocalFallbackRetry = false, emitter = null }) {
+    const sse = emitter || createSseEventEmitter(res);
+    if (!emitter) sse.init();
+
     const usingCloud = !isLocalFallbackRetry && Boolean(this.runtimeTargetManager?.isUsingCloud());
     const targetUrl = engineUrl || this.runtimeTargetManager?.getActiveChatUrl() || this.conversationalEngineUrl || this.relicCoreUrl;
     const engineHeaders = {
@@ -129,17 +129,20 @@ export class ToolLoopRunner {
 
     if (!usingCloud && this.circuitConv.isOpen()) {
       console.warn(`[Orchestrator] CircuitBreaker (${targetUrl}) ABIERTO. Cortocircuitando a fallback inmediato.`);
-      if (!isLocalFallbackRetry) sendSSEState(res, 'processing_prompt');
-      sendSSEState(res, 'error', { error: 'Circuit breaker open' });
-      await this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl);
+      if (!isLocalFallbackRetry) sse.state('processing_prompt');
+      sse.state('error', { error: 'Circuit breaker open' });
+      await this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl, sse);
       return;
     }
 
-    if (!isLocalFallbackRetry) sendSSEState(res, 'processing_prompt');
+    if (!isLocalFallbackRetry) sse.state('processing_prompt');
     const timeoutMs = config.ENGINE_TIMEOUT_MS || 180000;
-    const { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload } =
+    const harnessPack = this.harnessPackLoader?.getActivePack?.() || null;
+    const harnessFilteredTools = filterToolsByHarnessPack(this.allTools, { harnessPack, connectorsState: null });
+    const { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools = [] } =
       await buildRequestContext({
-        prompt, payload, activeModelId, modelSettings, memoryStore: this.memoryStore, allTools: this.allTools, userRole,
+        prompt, payload, activeModelId, modelSettings, memoryStore: this.memoryStore,
+        allTools: harnessFilteredTools, userRole, harnessPack,
       });
     const { messages: compactedMessages } = await compactContextIfNeeded({
       messages: finalMessages,
@@ -152,9 +155,16 @@ export class ToolLoopRunner {
       headers: engineHeaders,
       model: requestPayload.model,
       fetchImpl: this.fetchClient,
-      onCompacting: ({ ratio }) => sendSSEState(res, 'compacting', { usageRatio: ratio }),
+      onCompacting: ({ ratio }) => sse.state('compacting', { usageRatio: ratio }),
     });
     requestPayload.messages = compactedMessages;
+    // Never send an empty tools schema. This gateway executes prompt-based tool calls
+    // (<tool_call> tags) parsed by ToolLoopRunner; native tools are intentionally omitted
+    // to avoid provider-side tool_call deltas that this loop would not execute.
+    if (Array.isArray(requestPayload.tools) && requestPayload.tools.length === 0) {
+      delete requestPayload.tools;
+      delete requestPayload.tool_choice;
+    }
 
     const connectController = new AbortController();
     const connectTimer = setTimeout(() => connectController.abort(new Error('ENGINE_CONNECT_TIMEOUT')), timeoutMs);
@@ -175,7 +185,7 @@ export class ToolLoopRunner {
         res, prompt, sessionId, targetUrl, engineHeaders, requestPayload, activeModelId,
         userId, userRole, authHeader, allowedPaths, activeWorkspaceRoot, connectController, connectTimer,
         clientAbortedRef, startTimeMs, mcpClient: this.mcpClient, memoryStore: this.memoryStore,
-        fetchClient: this.fetchClient, intentRouter: this.intentRouter,
+        fetchClient: this.fetchClient, intentRouter: this.intentRouter, emitter: sse,
       });
       if (handledFallback) return;
 
@@ -189,10 +199,13 @@ export class ToolLoopRunner {
       const fileCreationIntent = isToolEnabled('write_file') ? extractFileCreationIntent(prompt) : null;
       const pingIntentPrompt = isToolEnabled('ping') && allowlist.has('ping') && /\b(ping|latencia|conectividad)\b/i.test(prompt);
       const loopMessages = [...compactedMessages];
+      let lastFailedToolSig = '';
+      let repeatedToolFailures = 0;
+      let toolErrorCount = 0;
 
       for (let step = 0; step < MAX_TOOL_STEPS; step++) {
         if (clientAbortedRef.value) break;
-        sendSSEState(res, 'generating');
+        sse.state('generating');
         const response = await this.fetchClient(targetUrl, {
           method: 'POST',
           headers: engineHeaders,
@@ -216,7 +229,7 @@ export class ToolLoopRunner {
         const filter = createToolTagStreamFilter((visibleChunk) => {
           stepVisible += visibleChunk;
           if (!shouldBufferForRefusalCheck) {
-            sendSSEText(res, visibleChunk);
+            sse.text(visibleChunk);
             appendTextPart(parts, visibleChunk);
           }
         });
@@ -227,7 +240,8 @@ export class ToolLoopRunner {
           res,
           undefined,
           (chunk) => filter.push(chunk),
-          (usage) => { stepUsage = usage; }
+          (usage) => { stepUsage = usage; },
+          { emitter: sse }
         );
         filter.flush();
 
@@ -260,7 +274,7 @@ export class ToolLoopRunner {
         }
         if (shouldBufferForRefusalCheck) {
           if (!toolCall && stepVisible) {
-            sendSSEText(res, stepVisible);
+            sse.text(stepVisible);
             appendTextPart(parts, stepVisible);
             fullText += stepVisible;
           }
@@ -271,9 +285,32 @@ export class ToolLoopRunner {
         if (!toolCall) break;
 
         const { toolStatus, toolOutput } = await this._dispatchToolCall({
-          res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole, parts,
+          sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole, parts,
         });
         if (toolStatus === 'approval_required') break;
+
+        if (toolStatus === 'error') {
+          toolErrorCount += 1;
+          const sig = JSON.stringify({
+            name: toolCall?.function?.name || toolCall?.name || '',
+            arguments: toolCall?.arguments || {},
+            output: String(toolOutput || '').slice(0, 200),
+          });
+          if (sig === lastFailedToolSig) repeatedToolFailures += 1;
+          else repeatedToolFailures = 0;
+          lastFailedToolSig = sig;
+
+          if (repeatedToolFailures >= 1 || toolErrorCount >= 3) {
+            const msg = 'No pude completar esa acción con herramientas por un error repetido de parámetros o ejecución. Responde con tu solicitud de forma más específica (o sin requerir herramientas).';
+            sse.text(msg);
+            appendTextPart(parts, msg);
+            fullText += msg;
+            break;
+          }
+        } else {
+          lastFailedToolSig = '';
+          repeatedToolFailures = 0;
+        }
 
         loopMessages.push(
           { role: 'assistant', content: ensureClosedToolCall(rawStepText) },
@@ -284,9 +321,11 @@ export class ToolLoopRunner {
       if (!clientAbortedRef.value) {
         const needsLlmTitle = this.intentRouter.sessionNeedsLlmTitle(sessionId);
         this.intentRouter.saveHistory(sessionId, prompt, fullText, parts);
-        await this.intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader });
-        sendSSEState(res, 'done');
-        endSSEStream(res);
+        await this.intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader }, sse);
+        sse.state('done');
+        sse.done();
+      } else {
+        sse.endSilently();
       }
 
       tokenUsageTracker.recordInference({
@@ -300,7 +339,7 @@ export class ToolLoopRunner {
     } catch (err) {
       clearTimeout(connectTimer);
       if (clientAbortedRef.value || err?.name === 'AbortError' || err?.message === 'CLIENT_ABORTED') {
-        if (!res.writableEnded) res.end();
+        sse.endSilently();
         return;
       }
       if (usingCloud) {
@@ -309,18 +348,18 @@ export class ToolLoopRunner {
           const localChatUrl = `${this.runtimeTargetManager.getLocalEngineUrl()}/v1/chat/completions`;
           console.warn(`[Orchestrator] Nodo cloud (${targetUrl}) falló (${err.message}). Reintentando en motor local (${localChatUrl}).`);
           res?.off?.('close', onClientClose);
-          await this.run({ req, res, prompt, sessionId, payload, engineUrl: localChatUrl, activeModelId, modelSettings, authHeader, userId, isLocalFallbackRetry: true });
+          await this.run({ req, res, prompt, sessionId, payload, engineUrl: localChatUrl, activeModelId, modelSettings, authHeader, userId, isLocalFallbackRetry: true, emitter: sse });
           return;
         }
       } else {
         this.circuitConv.recordFailure();
       }
       console.warn(`[Orchestrator] Motor de inferencia (${targetUrl}) inaccesible. Activando Fallback:`, err.message);
-      sendSSEState(res, 'error', { error: err?.message || 'Inference failed' });
+      sse.state('error', { error: err?.message || 'Inference failed' });
       if (!streamStarted) {
-        await this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl);
+        await this.intentRouter.executeAutonomousFallback(res, prompt, sessionId, payload.cartridge, targetUrl, sse);
       } else {
-        endSSEStream(res);
+        sse.done();
       }
     } finally {
       res?.off?.('close', onClientClose);

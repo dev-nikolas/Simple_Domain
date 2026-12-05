@@ -43,7 +43,7 @@ export function isToolEnabled(toolName) {
     return toolEnabledOverrides.get(toolName);
   }
   if (RELIC_MCP_CORE_TOOLS.has(toolName)) {
-    return true;
+    return false; // opt-in: evitar tool-calls automáticas en chat general
   }
   if (RELIC_MCP_DESTRUCTIVE_TOOLS.has(toolName)) {
     return false;

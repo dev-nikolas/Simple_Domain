@@ -22,7 +22,13 @@ import {
 
 export const DEFAULT_SYSTEM_PROMPT = DEFAULT_PROMPT;
 
-export function useChatSessions() {
+export interface UseChatSessionsOptions {
+  /** When true, skip the automatic initial fetch; caller must invoke hydrateInitial(). */
+  deferInitialLoad?: boolean;
+}
+
+export function useChatSessions(options: UseChatSessionsOptions = {}) {
+  const deferInitialLoad = options.deferInitialLoad === true;
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [activeSession, setActiveSession] = useState<ChatSessionDetail | null>(null);
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(null);
@@ -111,23 +117,37 @@ export function useChatSessions() {
     setIsLoading(false);
   }, []);
 
-  useEffect(() => {
+  const hydrateInitial = useCallback(async (prefetchedSessions?: ChatSessionSummary[] | null) => {
     if (hasInitializedRef.current) return;
     hasInitializedRef.current = true;
-    (async () => {
-      const list = await fetchSessions();
-      const match = window.location.pathname.match(/^\/c\/([^/]+)$/);
-      if (match) {
-        setActiveSessionIdState(match[1]);
-        await fetchSessionDetail(match[1], list);
-      } else {
-        setActiveSessionIdState(null);
-        activeSessionRef.current = null;
-        setActiveSession(null);
-      }
-      setIsLoading(false);
-    })();
+    let list: ChatSessionSummary[];
+    if (prefetchedSessions && Array.isArray(prefetchedSessions)) {
+      const reconciled = await reconcileOfflineSessions(prefetchedSessions);
+      list = reconciled;
+      setSessions(reconciled);
+      saveSessionsBackup(reconciled);
+      setIsGatewayOffline(false);
+      isOfflineRef.current = false;
+      setSessionError(null);
+    } else {
+      list = await fetchSessions();
+    }
+    const match = window.location.pathname.match(/^\/c\/([^/]+)$/);
+    if (match) {
+      setActiveSessionIdState(match[1]);
+      await fetchSessionDetail(match[1], list);
+    } else {
+      setActiveSessionIdState(null);
+      activeSessionRef.current = null;
+      setActiveSession(null);
+    }
+    setIsLoading(false);
   }, [fetchSessions, fetchSessionDetail]);
+
+  useEffect(() => {
+    if (deferInitialLoad) return;
+    void hydrateInitial();
+  }, [deferInitialLoad, hydrateInitial]);
 
   const createNewSession = useCallback(async () => {
     const { detail, nextList, error } = await createSessionRecord(isOfflineRef.current, sessionsRef.current);
@@ -171,9 +191,12 @@ export function useChatSessions() {
     }
   }, []);
 
-  const deleteSession = useCallback(async (id: string) => {
+  const deleteSession = useCallback(async (id: string): Promise<boolean> => {
     const { nextList, error } = await deleteSessionRecord(id, isOfflineRef.current, sessionsRef.current);
-    if (error) setSessionError(error);
+    if (error) {
+      setSessionError(error);
+      return false;
+    }
     setSessions(nextList);
     if (activeSessionId === id) {
       if (nextList.length > 0) {
@@ -185,22 +208,46 @@ export function useChatSessions() {
         setActiveSession(null);
       }
     }
+    return true;
   }, [activeSessionId, fetchSessionDetail]);
 
-  const updateActiveSessionMessages = useCallback((newMessages: Message[], targetId?: string) => {
+  const syncSessionListCount = useCallback((sessionId: string, newMessages: Message[]) => {
+    setSessions((prev) => {
+      const next = updateSessionsListWithCount(prev, sessionId, newMessages);
+      saveSessionsBackup(next);
+      return next;
+    });
+  }, []);
+
+  const updateActiveSessionMessages = useCallback((newMessages: Message[], targetId?: string, opts?: { persist?: boolean; syncList?: boolean }) => {
     const sessionId = targetId || activeSessionRef.current?.id || activeSessionId;
-    if (sessionId) saveActiveSessionMessages(sessionId, newMessages);
+    const shouldPersist = opts?.persist === true;
+    const shouldSyncList = opts?.syncList === true;
+
+    if (shouldPersist && sessionId) saveActiveSessionMessages(sessionId, newMessages);
+
     if (!targetId || activeSessionRef.current?.id === targetId) {
       setActiveSession((prev) => {
         const updated = buildUpdatedSessionDetail(prev, sessionId, newMessages);
         activeSessionRef.current = updated;
         return updated;
       });
+    } else {
+      // Background session update: keep storage only when explicitly requested.
+      if (shouldPersist && sessionId) saveActiveSessionMessages(sessionId, newMessages);
     }
-    if (sessionId) setSessions((prev) => updateSessionsListWithCount(prev, sessionId, newMessages));
-  }, [activeSessionId]);
+
+    if (sessionId && shouldSyncList) {
+      syncSessionListCount(sessionId, newMessages);
+    }
+  }, [activeSessionId, syncSessionListCount]);
 
   const setActiveSessionId = useCallback((id: string | null) => {
+    const prev = activeSessionRef.current;
+    if (prev?.id && prev.id !== id) {
+      saveActiveSessionMessages(prev.id, prev.messages);
+      syncSessionListCount(prev.id, prev.messages);
+    }
     startTransition(() => setActiveSessionIdState(id));
     if (id) {
       if (activeSessionRef.current?.id !== id) fetchSessionDetail(id);
@@ -208,11 +255,28 @@ export function useChatSessions() {
       activeSessionRef.current = null;
       setActiveSession(null);
     }
-  }, [fetchSessionDetail]);
+  }, [fetchSessionDetail, syncSessionListCount]);
+
+  useEffect(() => {
+    const flush = () => {
+      const current = activeSessionRef.current;
+      if (current?.id) {
+        saveActiveSessionMessages(current.id, current.messages);
+        syncSessionListCount(current.id, current.messages);
+      }
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, [syncSessionListCount]);
 
   return {
     sessions,
     allSessions: sessions,
+    hydrateInitial,
     activeSessionId,
     setActiveSessionId,
     activeSession,

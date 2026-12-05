@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { config } from '../../config.mjs';
 import { relicFileExplorer } from '../fs/RelicFileExplorerService.mjs';
 import { fetchActiveSkillsForChat } from '../skills/SkillSeederAndLoader.mjs';
+import { applyHarnessToolPolicy, isHarnessPackCompatible } from '../harness/HarnessPackLoader.mjs';
 
 export function loadActiveModelContext() {
   try {
@@ -57,13 +58,16 @@ export class ModelPolicyGuard {
     modelsService = null,
     modelRegistryStore = null,
     fetchClient = globalThis.fetch,
+    harnessPackLoader = null,
   } = {}) {
     this.runtimeTargetManager = runtimeTargetManager;
     this.modelsService = modelsService;
     this.modelRegistryStore = modelRegistryStore;
     this.fetchClient = fetchClient;
+    this.harnessPackLoader = harnessPackLoader;
     this._userConfigCache = new Map();
     this._publishedModelsCache = new Map();
+    this._quotaPreflightCache = new Map(); // key -> { result, expiresAt }
   }
 
   extractAuthContext(req, payload = {}) {
@@ -191,13 +195,16 @@ export class ModelPolicyGuard {
     const userCfg = authHeader ? await this.fetchUserConfig(authHeader) : null;
     let userRole = null;
 
+    let userSystemPromptOverride = '';
     if (userCfg && typeof userCfg === 'object') {
       const cfg = userCfg.config && typeof userCfg.config === 'object' ? userCfg.config : userCfg;
       if (cfg.enableRelicAgent !== undefined) {
         effectiveSettings.enableRelicAgent = Boolean(cfg.enableRelicAgent);
       }
       if (typeof cfg.systemPrompt === 'string' && cfg.systemPrompt.trim().length > 0) {
-        effectiveSettings.systemPrompt = cfg.systemPrompt;
+        userSystemPromptOverride = cfg.systemPrompt.trim();
+        effectiveSettings.systemPrompt = userSystemPromptOverride; // compat
+        effectiveSettings.userSystemPromptOverride = userSystemPromptOverride;
       }
       if (cfg.maxTokens !== undefined && cfg.maxTokens !== null && Number.isFinite(Number(cfg.maxTokens))) {
         effectiveSettings.maxTokens = Number(cfg.maxTokens);
@@ -245,6 +252,34 @@ export class ModelPolicyGuard {
         ? Boolean(payload.enableRelicAgent)
         : Boolean(effectiveSettings.enableRelicAgent);
 
+    let harnessPack = this.harnessPackLoader?.getActivePack?.() || null;
+    if (harnessPack) {
+      const compatible = isHarnessPackCompatible(harnessPack, {
+        modelId: payload.model || activeModelId,
+        modelFamily: effectiveSettings?.modelFamily || effectiveSettings?.model_family || null,
+      });
+      if (!compatible) {
+        console.info?.(`[HarnessPack] Pack ${harnessPack.manifest?.id}@${harnessPack.manifest?.version} no compatible con modelo activo; fallback legacy.`);
+        harnessPack = null;
+      }
+    }
+    if (harnessPack) {
+      effectiveSettings.harnessPack = {
+        id: harnessPack.manifest.id,
+        version: harnessPack.manifest.version,
+        fingerprint: harnessPack.fingerprint,
+        maxPackTokens: harnessPack.manifest.max_pack_tokens,
+      };
+      effectiveSettings.harnessPackImmutable = harnessPack.immutableBlock || null;
+      effectiveSettings.harnessPackGuardrails = harnessPack.guardrails || {};
+      effectiveSettings.harnessPackPlugins = harnessPack.pluginsMcp || {};
+      effectiveSettings.harnessPackMemoryPolicy = harnessPack.memoryPolicy || {};
+      effectiveSettings.harnessPackToolPolicy = {
+        ...((harnessPack.guardrails && typeof harnessPack.guardrails === 'object') ? harnessPack.guardrails : {}),
+        ...((harnessPack.pluginsMcp && typeof harnessPack.pluginsMcp === 'object') ? harnessPack.pluginsMcp : {}),
+      };
+    }
+
     const skillsBlock = authHeader
       ? await fetchActiveSkillsForChat({
           authHeader,
@@ -252,8 +287,16 @@ export class ModelPolicyGuard {
           fetchClient: this.fetchClient,
         })
       : '';
+    // skillsBlock de CP ya incluye user_skill_overrides aplicados por CP; se mantiene como
+    // personalizacion de usuario (va DESPUES del prefijo inmutable del pack en buildRequestContext).
     if (skillsBlock) {
-      effectiveSettings.skillsPrompt = skillsBlock;
+      effectiveSettings.userSkillsPrompt = skillsBlock;
+      effectiveSettings.skillsPrompt = skillsBlock; // compat
+    }
+
+    // Interseccion de politica de tools del pack (solo deniega, nunca habilita).
+    if (harnessPack) {
+      effectiveSettings.harnessToolPolicyEnforced = true;
     }
 
     return {
@@ -265,13 +308,14 @@ export class ModelPolicyGuard {
       effectiveSettings,
       enableRelicAgent,
       skillsBlock,
+      harnessPackMeta: harnessPack ? { id: harnessPack.manifest.id, version: harnessPack.manifest.version, fingerprint: harnessPack.fingerprint } : null,
     };
   }
 
   /**
    * Verifica cuota de tokens en Control Plane cuando ENABLE_CLOUD_BILLING está activo.
    */
-  async checkCloudQuota({ authHeader, maxTokens } = {}) {
+  async checkCloudQuota({ authHeader, maxTokens, modelId = 'default' } = {}) {
     const cloudBillingEnabled = process.env.ENABLE_CLOUD_BILLING !== undefined
       ? String(process.env.ENABLE_CLOUD_BILLING).toLowerCase() === 'true'
       : Boolean(config.ENABLE_CLOUD_BILLING);
@@ -285,6 +329,16 @@ export class ModelPolicyGuard {
       ? Number(maxTokens)
       : 512;
 
+    // Cache corto (snapshot) por usuario+maxTokens para reducir RTTs. Solo cacheamos ALLOW.
+    // CP sigue siendo autoridad de cobro; en error/timeout mantenemos fallback fail-open.
+    const authHash = crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
+    const quotaKey = `${cpUrl}:${authHash}:${String(modelId || 'default').toLowerCase()}:${estimatedMaxTokens}`;
+    const now = Date.now();
+    const cached = this._quotaPreflightCache.get(quotaKey);
+    if (cached && now < cached.expiresAt) {
+      return cached.result;
+    }
+
     try {
       const resp = await this.fetchClient(`${cpUrl}/api/user/quota/check`, {
         method: 'POST',
@@ -297,6 +351,7 @@ export class ModelPolicyGuard {
       });
 
       if (resp.status === 402) {
+        this._quotaPreflightCache.delete(quotaKey);
         return {
           allowed: false,
           status: 402,
@@ -305,6 +360,7 @@ export class ModelPolicyGuard {
       }
 
       if (resp.status === 429) {
+        this._quotaPreflightCache.delete(quotaKey);
         let errorMsg = 'Demasiadas solicitudes. Cuota temporalmente excedida.';
         try {
           const errBody = await resp.json();
@@ -328,7 +384,10 @@ export class ModelPolicyGuard {
         return { allowed: true };
       }
 
-      return { allowed: true };
+      const okResult = { allowed: true };
+      if (this._quotaPreflightCache.size > 1000) this._quotaPreflightCache.clear();
+      this._quotaPreflightCache.set(quotaKey, { result: okResult, expiresAt: now + 8_000 });
+      return okResult;
     } catch (err) {
       console.warn(`[ModelPolicyGuard] Error verificando cuota cloud: ${err?.message || err}`);
       return { allowed: true };

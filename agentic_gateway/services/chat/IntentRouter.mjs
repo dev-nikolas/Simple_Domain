@@ -1,12 +1,7 @@
 // Simple Domain — Intent Router (Capas 1 y 2 + Fallback Autónomo + Títulos LLM)
 
 import { config } from '../../config.mjs';
-import {
-  sendSSEDelta,
-  sendSSESessionTitle,
-  sendSSEState,
-  endSSEStream,
-} from '../../views/sseView.mjs';
+import { createSseEventEmitter } from './SseEventEmitter.mjs';
 import { generateChatTitle } from '../chatTitleService.mjs';
 import { processSseStream } from '../../controllers/conversationalDispatcher.mjs';
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../../controllers/rirSlotCompiler.mjs';
@@ -65,7 +60,16 @@ export class IntentRouter {
     this.circuitCore = circuitCore;
   }
 
-  async routeToRelicCore(res, prompt, sessionId, payload = {}, engineUrl = null, authContext = {}) {
+  _ensureEmitter(res, emitter = null) {
+    if (emitter) return emitter;
+    const sse = createSseEventEmitter(res);
+    // Si ya hay headers enviados, no reinicializamos; si no, iniciamos.
+    sse.init();
+    return sse;
+  }
+
+  async routeToRelicCore(res, prompt, sessionId, payload = {}, engineUrl = null, authContext = {}, emitter = null) {
+    const sse = this._ensureEmitter(res, emitter);
     let rawModelOutput = '';
     let upstreamUsage = null;
     const startTimeMs = Date.now();
@@ -114,7 +118,8 @@ export class IntentRouter {
             null,
             undefined,
             null,
-            (usage) => { upstreamUsage = usage; }
+            (usage) => { upstreamUsage = usage; },
+            { emitter: null }
           );
         }
       } catch (err) {
@@ -127,9 +132,9 @@ export class IntentRouter {
 
     const structured = extractRirJson(rawModelOutput || prompt);
     const outputText = '```json\n' + JSON.stringify(structured, null, 2) + '\n```';
-    sendSSEDelta(res, outputText);
-    sendSSEState(res, 'done');
-    endSSEStream(res);
+    sse.delta(outputText);
+    sse.state('done');
+    sse.done();
     this.saveHistory(sessionId, prompt, outputText);
 
     if (engineCalled) {
@@ -152,7 +157,8 @@ export class IntentRouter {
     }
   }
 
-  async executeAutonomousFallback(res, prompt, sessionId, cartridge = 'auto', targetUrl = null) {
+  async executeAutonomousFallback(res, prompt, sessionId, cartridge = 'auto', targetUrl = null, emitter = null) {
+    const sse = this._ensureEmitter(res, emitter);
     await dispatchLocalAutonomousChat({
       res,
       prompt,
@@ -161,6 +167,7 @@ export class IntentRouter {
       sessionStore: this.sessionStore,
       relicMemoryStore: this.memoryStore,
       targetUrl,
+      emitter: sse,
     });
   }
 
@@ -171,7 +178,7 @@ export class IntentRouter {
     return Boolean(!session.title || session.title === 'Nueva Conversación');
   }
 
-  async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}) {
+  async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}, emitter = null) {
     if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return;
     const session = await this.sessionStore.get(sessionId);
     if (!session || (!force && session.title && session.title !== 'Nueva Conversación')) return;
@@ -196,7 +203,13 @@ export class IntentRouter {
     }
     if (title && typeof this.sessionStore.updateTitle === 'function') {
       await this.sessionStore.updateTitle(sessionId, title);
-      sendSSESessionTitle(res, { sessionId, title });
+      if (emitter) {
+        emitter.sessionTitle({ sessionId, title });
+      } else {
+        // Compat: emite por res si no hay emitter.
+        const sse = createSseEventEmitter(res);
+        sse.sessionTitle({ sessionId, title });
+      }
     }
   }
 

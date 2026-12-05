@@ -23,15 +23,24 @@ const STOP_SEQUENCES = [
  * @param {string[]} [stopSequences]
  * @param {Function|null} [onDelta]
  * @param {Function|null} [onUsage]
+ * @param {{ emitter?: any }} [opts]
  * @returns {Promise<string>}
  */
-export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES, onDelta = null, onUsage = null) {
+export async function processSseStream(reader, res, stopSequences = STOP_SEQUENCES, onDelta = null, onUsage = null, opts = {}) {
   let accumulatedTotal = '';
   const decoder = new TextDecoder('utf-8');
   let sseLineBuffer = '';
   let streamBuffer = '';
   const MAX_STOP_LEN = 36;
-  const emitDelta = onDelta || ((chunk) => sendSSEDelta(res, chunk));
+  const emitter = opts?.emitter || null;
+  const emitDelta = onDelta || ((chunk) => {
+    if (emitter) emitter.delta(chunk);
+    else sendSSEDelta(res, chunk);
+  });
+  const emitToolCall = (parsed) => {
+    if (emitter) emitter.toolCall(parsed);
+    else sendSSEToolCall(res, parsed);
+  };
 
   try {
     while (true) {
@@ -106,7 +115,7 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
               streamBuffer = streamBuffer.slice(safeToEmit.length);
             }
           } else if (delta?.tool_calls) {
-            sendSSEToolCall(res, parsed);
+            emitToolCall(parsed);
           }
         } catch (err) {
           if (err instanceof SyntaxError) {
@@ -148,6 +157,7 @@ export async function dispatchConversationalStream({
   temperature = 0.3,
   conversationalEngineUrl,
   timeoutMs = 3500,
+  emitter = null,
 }) {
   const payload = {
     messages,
@@ -179,10 +189,9 @@ export async function dispatchConversationalStream({
 
   try {
     const reader = upstreamRes.body.getReader();
-    const accumulatedTotal = await processSseStream(reader, res, STOP_SEQUENCES);
+    const accumulatedTotal = await processSseStream(reader, res, STOP_SEQUENCES, null, null, { emitter });
     return { success: true, accumulatedTotal };
   } catch {
     return { success: false, accumulatedTotal: '' };
   }
 }
-

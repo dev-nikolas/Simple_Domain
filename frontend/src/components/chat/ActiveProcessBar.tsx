@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, Layers, Loader2, Sparkles, Square, Terminal, Wrench } from 'lucide-react';
 import { buildApiUrl } from '../../config/endpoints';
 import { ChatStreamStateInfo } from '../../types/relic';
+import { useUiMode } from '../../context/UiModeContext';
 
 interface ActiveProc {
   id: string;
@@ -18,7 +19,7 @@ interface ActiveProcessBarProps {
   streamState?: ChatStreamStateInfo;
 }
 
-function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
+function getStreamStateDisplay(streamState: ChatStreamStateInfo | undefined, isSimple: boolean): {
   label: string;
   badgeClass: string;
   icon: React.ReactNode;
@@ -29,14 +30,14 @@ function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
       return {
         label:
           typeof streamState.position === 'number'
-            ? `En cola (posición #${streamState.position})`
-            : 'En cola...',
+            ? (isSimple ? `Tu solicitud está en cola (#${streamState.position})` : `En cola (posición #${streamState.position})`)
+            : (isSimple ? 'Tu solicitud está en cola...' : 'En cola...'),
         badgeClass: 'border-amber-500/50 text-amber-200',
         icon: <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />,
       };
     case 'processing_prompt':
       return {
-        label: 'Procesando prompt...',
+        label: isSimple ? 'Preparando respuesta...' : 'Procesando prompt...',
         badgeClass: 'border-cyber-red/50 text-gray-200',
         icon: <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />,
       };
@@ -46,7 +47,9 @@ function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
           ? Math.round(streamState.usageRatio <= 1 ? streamState.usageRatio * 100 : streamState.usageRatio)
           : null;
       return {
-        label: pct !== null ? `Compactando contexto (${pct}%)...` : 'Compactando contexto...',
+        label: isSimple
+          ? 'Organizando el contexto...'
+          : (pct !== null ? `Compactando contexto (${pct}%)...` : 'Compactando contexto...'),
         badgeClass: 'border-cyan-500/50 text-cyan-200',
         icon: <Layers className="w-3.5 h-3.5 text-cyan-400 animate-pulse shrink-0" />,
       };
@@ -60,8 +63,8 @@ function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
     case 'executing_tool':
       return {
         label: streamState.tool
-          ? `Ejecutando herramienta: ${streamState.tool}`
-          : 'Ejecutando herramienta...',
+          ? (isSimple ? `Usando conector: ${streamState.tool}` : `Ejecutando herramienta: ${streamState.tool}`)
+          : (isSimple ? 'Usando un conector...' : 'Ejecutando herramienta...'),
         badgeClass: 'border-cyber-red/50 text-gray-200',
         icon: <Wrench className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />,
       };
@@ -72,22 +75,57 @@ function getStreamStateDisplay(streamState?: ChatStreamStateInfo): {
 
 export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState }) => {
   const [procs, setProcs] = useState<ActiveProc[]>([]);
-  const stateDisplay = getStreamStateDisplay(streamState);
+  const { isSimple } = useUiMode();
+  const stateDisplay = getStreamStateDisplay(streamState, isSimple);
 
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
     const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
       try {
         const res = await fetch(buildApiUrl('/v1/tools/active'), { cache: 'no-store' });
         if (res.ok && alive) {
           const data = await res.json();
           setProcs(Array.isArray(data.processes) ? data.processes : []);
         }
-      } catch { /* ignorar */ }
+      } catch {
+        /* ignorar */
+      }
     };
-    void poll();
-    const timer = setInterval(poll, 2000);
-    return () => { alive = false; clearInterval(timer); };
+
+    const stopPolling = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startPolling = () => {
+      if (timer || !alive) return;
+      void poll();
+      timer = setInterval(poll, 2000);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        stopPolling();
+      } else {
+        startPolling();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (document.visibilityState !== 'hidden') {
+      startPolling();
+    }
+
+    return () => {
+      alive = false;
+      stopPolling();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   if (!stateDisplay && procs.length === 0) return null;
@@ -116,9 +154,9 @@ export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState 
         >
           <div className="flex items-center gap-2 min-w-0">
             <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" />
-            <Terminal className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-            <span className="truncate">{p.command}</span>
-            <span className="text-[10px] text-gray-500 shrink-0">{(p.elapsedMs / 1000).toFixed(1)}s</span>
+            {!isSimple && <Terminal className="w-3.5 h-3.5 text-gray-400 shrink-0" />}
+            <span className="truncate">{isSimple ? 'Proceso en ejecución' : p.command}</span>
+            {!isSimple && <span className="text-[10px] text-gray-500 shrink-0">{(p.elapsedMs / 1000).toFixed(1)}s</span>}
           </div>
           <button
             type="button"

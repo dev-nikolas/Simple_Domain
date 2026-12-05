@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, Globe, Loader2, AlertCircle, ShieldAlert, Terminal } from 'lucide-react';
+import { useUiMode } from '../../context/UiModeContext';
 
 interface ToolExecutionProps {
   toolName: string;
@@ -99,6 +100,7 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
   approvalId,
   onApprove,
 }) => {
+  const { isSimple } = useUiMode();
   const isPreparing = status === 'preparing';
   const isRunning = status === 'running';
   const isError = status === 'error';
@@ -184,12 +186,15 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
             <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
             {statusBadge.label}
           </span>
-          <span className="text-[11px] font-mono text-gray-500">
-            {isRunning || isPreparing ? 'en curso' : isApproval ? `${secondsLeft}s` : `${durationMs} ms`}
-          </span>
+          {!isSimple && (
+            <span className="text-[11px] font-mono text-gray-500">
+              {isRunning || isPreparing ? 'en curso' : isApproval ? `${secondsLeft}s` : `${durationMs} ms`}
+            </span>
+          )}
         </div>
       </summary>
 
+      {(!isSimple || webItems.length > 0 || isError || isApproval) && (
       <div className="px-3 pb-3 pt-1 space-y-2 border-t border-[#1e2232]/80">
         {webItems.length > 0 ? (
           <div className="divide-y divide-[#1b1f2e] rounded-md border border-[#1f2435] bg-[#090b11]">
@@ -200,6 +205,29 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
               </div>
             ))}
           </div>
+        ) : isSimple ? (
+          <>
+            {isError && (
+              <div role="alert" className="text-[12px] text-red-200/90">
+                Ocurrió un problema al usar este conector.
+              </div>
+            )}
+            {isError && outputStr.includes('No se ha establecido ninguna carpeta') && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = window.location.pathname.startsWith('/user')
+                    ? '/user/models?configure=global'
+                    : '/admin/models?configure=global';
+                  window.history.pushState({}, '', target);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }}
+                className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer"
+              >
+                Configurar ruta →
+              </button>
+            )}
+          </>
         ) : (
           <>
             <div className="rounded-md bg-[#07080d] border border-[#1d2130] overflow-hidden">
@@ -291,6 +319,7 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
           </div>
         )}
       </div>
+      )}
     </details>
   );
 };

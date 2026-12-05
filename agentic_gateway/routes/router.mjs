@@ -25,6 +25,7 @@ export function createRouter({
   quarantineDir,
   defaultSystemPrompt,
   relicEngineUrl,
+  harnessPackLoader = null,
 }) {
   const defaultLocalBase = (relicEngineUrl || 'http://127.0.0.1:8080').replace(/\/+$/, '').split('/v1')[0];
   const activeRuntimeManager =
@@ -104,11 +105,12 @@ export function createRouter({
       sessionStore,
       relicMemoryStore,
       slotPersistence,
-      modelsService,
+      modelsService: activeModelsService,
       mcpClient,
       allTools,
       defaultSystemPrompt,
       activeRuntimeManager,
+      harnessPackLoader,
     })) {
       return;
     }

@@ -13,6 +13,7 @@ import {
   ConnectorToolsCatalogSection,
 } from './sections/ConnectorsCatalogSection';
 import { ExternalMcpPanel } from '../components/abilities/ExternalMcpPanel';
+import { OpenAiSdkPanel } from '../components/models/OpenAiSdkPanel';
 
 type PackFilter = 'all' | 'console' | 'documents' | 'network' | 'web_memory' | 'relic_mcp' | 'connectors';
 
@@ -207,6 +208,10 @@ export const ConnectorsView: React.FC<ConnectorsViewProps> = ({ userRole = 'user
 
         {(filter === 'all' || filter === 'connectors') && (
           <BaseConnectorsSection items={visibleBaseConnectors} />
+        )}
+
+        {(filter === 'all' || filter === 'connectors') && (
+          <OpenAiSdkPanel />
         )}
       </div>
     </div>

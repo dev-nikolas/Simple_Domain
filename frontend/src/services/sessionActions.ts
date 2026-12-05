@@ -57,19 +57,20 @@ export async function deleteSessionRecord(
   isOffline: boolean,
   currentSessions: ChatSessionSummary[]
 ): Promise<{ nextList: ChatSessionSummary[]; error?: string }> {
-  removeSessionStorage(id);
-  const nextList = currentSessions.filter((s) => s.id !== id);
-  saveSessionsBackup(nextList);
-  let error: string | undefined;
   if (!isOffline) {
     try {
       await sessionsApi.delete(id);
     } catch (err: unknown) {
       console.warn('[sessionActions] Error eliminando sesión en servidor:', err);
-      error = err instanceof Error ? err.message : 'No se pudo eliminar la sesión en el servidor';
+      const error = err instanceof Error ? err.message : 'No se pudo eliminar la sesión en el servidor';
+      return { nextList: currentSessions, error };
     }
   }
-  return { nextList, error };
+
+  removeSessionStorage(id);
+  const nextList = currentSessions.filter((s) => s.id !== id);
+  saveSessionsBackup(nextList);
+  return { nextList };
 }
 
 export async function renameSessionRecord(

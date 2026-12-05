@@ -7,6 +7,9 @@ namespace ControlPlane.Endpoints;
 
 internal static class EndpointHelpers
 {
+    public const string AuthenticatedUserItemKey = "auth.user";
+    public const string AuthResolvedItemKey = "auth.resolved";
+
     public static string GetClientIp(HttpContext ctx) =>
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
@@ -19,8 +22,30 @@ internal static class EndpointHelpers
     public static IResult ToResult(ServiceResult res) =>
         Results.Json(res.Body, statusCode: res.StatusCode);
 
-    public static User? Authenticate(HttpContext ctx, AuthService auth) =>
-        auth.AuthenticateToken(ctx.Request.Headers.Authorization.FirstOrDefault());
+    public static void SetAuthenticatedUser(HttpContext ctx, User? user)
+    {
+        ctx.Items[AuthenticatedUserItemKey] = user;
+        ctx.Items[AuthResolvedItemKey] = true;
+    }
+
+    public static User? GetAuthenticatedUser(HttpContext ctx) =>
+        ctx.Items.TryGetValue(AuthenticatedUserItemKey, out var value) ? value as User : null;
+
+    /// <summary>
+    /// Returns the request-authenticated user. The auth middleware resolves the Bearer token once
+    /// per request and stores it in HttpContext.Items; this helper reads that cached context and
+    /// only falls back to token validation when no middleware-populated user is present.
+    /// </summary>
+    public static User? Authenticate(HttpContext ctx, AuthService auth)
+    {
+        if (ctx.Items.ContainsKey(AuthResolvedItemKey))
+            return GetAuthenticatedUser(ctx);
+
+        // Defensive fallback (e.g. middleware not executed). Resolve once and cache.
+        var user = auth.AuthenticateToken(ctx.Request.Headers.Authorization.FirstOrDefault());
+        SetAuthenticatedUser(ctx, user);
+        return user;
+    }
 }
 
 public sealed record RegisterRequest(string Email, string Password, string? Name);

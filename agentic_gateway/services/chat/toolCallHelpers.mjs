@@ -8,49 +8,99 @@ const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
 const RELIC_AGENT_SYSTEM_PROMPT =
   'Eres RELIC, un motor neuro-simbólico local. Responde en el idioma del usuario de forma clara, precisa y técnica.';
 
-export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user' }) {
+export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null }) {
   const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
     ? payload.messages
     : [{ role: 'user', content: prompt }];
   const hasSystem = rawMessages.some((m) => m.role === 'system' && String(m.content || '').trim().length > 0);
-  let defaultSys = (modelSettings.systemPrompt && String(modelSettings.systemPrompt).trim())
-    || (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
 
+  const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
+  const harnessMemoryPolicy = harnessPack?.memoryPolicy || modelSettings?.harnessPackMemoryPolicy || null;
+
+  // 1) PREFIJO INMUTABLE (pack): system_prompt + tool_guidance + default skills deterministas.
+  //    Debe ir primero para preservar prefix-caching (Radix KV).
+  const prefixParts = [];
+  if (harnessImmutable?.systemPrompt) {
+    prefixParts.push(String(harnessImmutable.systemPrompt).trim());
+  } else {
+    const baseDefault = (modelSettings.systemPrompt && String(modelSettings.systemPrompt).trim())
+      || (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
+    prefixParts.push(baseDefault);
+  }
+  if (harnessImmutable?.toolGuidance) {
+    prefixParts.push(`## Tool Guidance (Harness Pack)\n${String(harnessImmutable.toolGuidance).trim()}`);
+  }
+  if (harnessImmutable?.skillsBlock) {
+    prefixParts.push(String(harnessImmutable.skillsBlock).trim());
+  }
+
+  // 2) Contexto dinamico estable por modelo/config (no usuario): cartridges.
+  let stableDynamic = '';
   if (Array.isArray(modelSettings.cartridges) && modelSettings.cartridges.length > 0) {
     try {
       const cartSvc = new CartridgeService();
       const { combinedRolePrompt, contextBlock } = await cartSvc.buildGlobalContext(modelSettings.cartridges, prompt);
-      if (combinedRolePrompt) defaultSys += `\n\n${combinedRolePrompt}`;
-      if (contextBlock) defaultSys += `\n\nContexto de Cartuchos:\n${contextBlock}`;
+      if (combinedRolePrompt) stableDynamic += `\n\n${combinedRolePrompt}`;
+      if (contextBlock) stableDynamic += `\n\nContexto de Cartuchos:\n${contextBlock}`;
     } catch {
       // No bloquear inferencia si falla lectura de cartuchos
     }
   }
 
-  const memCtx = memoryStore?.getSystemPromptMemoryContext?.() || '';
-  if (memCtx) defaultSys += memCtx;
-
+  // 3) Herramientas (depende de rol/conectores/policy; se filtra por interseccion antes de llegar aqui).
   const allowedPaths = Array.isArray(modelSettings.allowedPaths)
     ? modelSettings.allowedPaths.map(String).filter(Boolean)
     : [];
   const activeWorkspaceRoot = allowedPaths[0] || process.cwd();
-  const enabledTools = getEnabledChatTools(allTools, { userRole });
+  let enabledTools = getEnabledChatTools(allTools, { userRole });
+  if (enabledTools.length === 0) {
+    const fallback = getEnabledChatTools(null, { userRole });
+    if (fallback.length > 0) {
+      console.warn('[Chat] enabledTools vacío; usando fallback LOCAL_TOOLS para evitar tool-schema drop');
+      enabledTools = fallback;
+    }
+  }
   const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
   const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
   const toolsBlock = toolsSysPrompt
     ? `\n\n${toolsSysPrompt}${allowedPaths.length > 0 ? `\nCarpetas de trabajo permitidas: ${allowedPaths.join(', ')}` : ''}`
     : '';
-  if (toolsBlock) defaultSys += toolsBlock;
 
-  const skillsBlock = modelSettings.skillsPrompt ? String(modelSettings.skillsPrompt).trim() : '';
-  const skillsSuffix = skillsBlock ? `\n\n${skillsBlock}` : '';
-  if (skillsSuffix) defaultSys += skillsSuffix;
+  // 4) Personalizaciones de usuario (DESPUES del prefijo inmutable): system prompt usuario, skills CP/user overrides, memoria.
+  const userParts = [];
+  // Cuando hay pack activo, user_configs.system_prompt es personalizacion (va despues del prefijo).
+  const userOverride = typeof modelSettings.userSystemPromptOverride === 'string'
+    ? modelSettings.userSystemPromptOverride.trim()
+    : (harnessImmutable && typeof modelSettings.systemPrompt === 'string' ? modelSettings.systemPrompt.trim() : '');
+  if (userOverride) userParts.push(`## Instrucciones de usuario\n${userOverride}`);
+
+  const memCtx = memoryStore?.getSystemPromptMemoryContext?.() || '';
+  if (memCtx) {
+    const memHeader = harnessMemoryPolicy?.inject_header ? String(harnessMemoryPolicy.inject_header) : '';
+    userParts.push(`${memHeader ? `${memHeader}\n` : ''}${memCtx}`.trim());
+  }
+
+  const userSkillsBlock = (modelSettings.userSkillsPrompt || modelSettings.skillsPrompt)
+    ? String(modelSettings.userSkillsPrompt || modelSettings.skillsPrompt).trim()
+    : '';
+  if (userSkillsBlock) userParts.push(userSkillsBlock);
+
+  // 5) Guardrail de modelo pequeño (dinamico por modelo).
+  const modelIdLower = String(activeModelId || payload?.model || '').toLowerCase();
+  const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
+  const smallModelGuard = (isSmallLocalModel && enabledTools.length > 0)
+    ? '\n\nREGLA ESTRICTA (MODELO LOCAL): Está prohibido simular salidas de terminal, stdout/stderr, resultados de archivos o ejecuciones. Si necesitas leer/listar/ejecutar algo, DEBES invocar una herramienta real con <tool_call>. Si no invocaste herramienta, responde solo con texto honesto y nunca inventes resultados.'
+    : '';
+
+  const defaultSys = [prefixParts.filter(Boolean).join('\n\n').trim(), stableDynamic.trim(), toolsBlock.trim(), userParts.filter(Boolean).join('\n\n').trim()]
+    .filter(Boolean)
+    .join('\n\n') + smallModelGuard;
 
   const firstSystemIdx = hasSystem
     ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
     : -1;
   const finalMessages = hasSystem
-    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: `${m.content}${memCtx}${toolsBlock}${skillsSuffix}` } : m))
+    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: [defaultSys, String(m.content || '').trim()].filter(Boolean).join('\n\n') } : m))
     : [{ role: 'system', content: defaultSys }, ...rawMessages];
 
   const requestPayload = {
@@ -65,9 +115,10 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
       ? payload.max_tokens
       : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 512),
     ...(enabledTools.length > 0 ? { stop: ['</tool_call>', '<|im_end|>', '<|endoftext|>'] } : {}),
+    ...(enabledTools.length > 0 ? { tools: enabledTools, tool_choice: 'auto' } : {}),
   };
 
-  return { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload };
+  return { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools };
 }
 
 export function buildToolsSystemPrompt(enabledTools) {
@@ -80,12 +131,12 @@ export function buildToolsSystemPrompt(enabledTools) {
     })
     .join('\n');
   return [
-    'Eres un agente local con acceso REAL a archivos, carpetas y terminal mediante herramientas. NUNCA digas que eres solo un asistente de texto ni que no tienes acceso a la terminal o archivos. NO inventes resultados; llama la herramienta inmediatamente:',
+    'Tienes acceso opcional a herramientas. Úsalas SOLO cuando la solicitud del usuario realmente lo requiera (archivos, terminal, web, verificación, etc.).',
+    'Si la consulta es conversacional o puedes responder directamente, responde en texto normal y NO llames herramientas.',
+    'Nunca inventes resultados de herramientas. Si usas una herramienta, usa el formato estricto:',
+    '<tool_call>{"name":"nombre","arguments":{...}}</tool_call>',
+    'Herramientas disponibles:',
     list,
-    'Formato estricto de llamada: <tool_call>{"name":"nombre","arguments":{...}}</tool_call>',
-    'Ejemplos:',
-    '- Crear archivo: <tool_call>{"name":"write_file","arguments":{"path":"notas.txt","content":"Hola mundo"}}</tool_call>',
-    '- Crear carpeta: <tool_call>{"name":"create_folder","arguments":{"path":"pruebas"}}</tool_call>',
   ].join('\n');
 }
 

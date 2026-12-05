@@ -1,87 +1,140 @@
 <div align="center">
   <img src="frontend/public/relic_logo.svg" alt="RELIC Logo" width="160" />
 
-  # Simple Domain // RELIC Suite
-  
-  **Plataforma agéntica soberana para inferencia determinista, ingeniería inversa y auditoría local.**
+  # RELIC // Simple Domain
 
-  [![React 19](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TailwindCSS-00d8ff?style=flat-square&logo=react)](https://react.dev/)
-  [![Node.js MVC](https://img.shields.io/badge/Gateway-Node.js%20ESM%20%28MVC%29-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
-  [![Engine C99](https://img.shields.io/badge/Inference%20Engine-RELIC%20C99%2FAVX2-ff1f3d?style=flat-square)](../RELIC-project)
-  [![Local Sovereignty](https://img.shields.io/badge/Soberan%C3%ADa-100%25%20Local%20%2F%200%25%20Telemetr%C3%ADa-success?style=flat-square)](#)
+  **Asistente técnico local-first, determinista y verificable en sandbox.**  
+  *No es un chatbot generalista: es una suite para razonamiento técnico con trazabilidad y ejecución controlada.*
 
 </div>
 
 ---
 
-**Simple Domain** es una plataforma agéntica soberana para ingeniería inversa, auditoría de seguridad y desarrollo técnico determinista en local. Opera como la suite de interfaz y orquestación para el modelo neuronal **RELIC** (entrenado y optimizado en `../RELIC-project`), proveyendo un middleware desacoplado en arquitectura **MVC** y un frontend conversacional con estética **Cyberpunk HUD / Gemini Minimalista**.
+## Posicionamiento
 
----
+RELIC (sobre Simple Domain) está diseñado para trabajo técnico local donde importa **demostrar**, no solo responder:
 
-## Descarga Directa (Sin Compilar Código)
+- **Local-first / soberano:** inferencia y orquestación en tu máquina (sin telemetría obligatoria).
+- **Determinista y auditable:** respuestas orientadas a evidencia, trazas y contratos estables (SSE/REST).
+- **Verificable en sandbox:** ejecución de herramientas/código en entorno controlado (RELIC engine + toolchain sandbox) para validar afirmaciones.
+- **Asistente técnico, no chatbot general:** optimizado para ingeniería, análisis forense, reversing y tareas operativas reproducibles; no para conversación abierta genérica.
 
-Para usar **RELIC Desktop** directamente en Windows sin ver ni compilar código:
+## Qué incluye este repo (estado real)
 
-1. Descarga **`RELIC-Desktop-v1.0.0-win64.zip`** desde la sección de **[Releases](https://github.com/dev-nikolas/Simple_Domain/releases/latest)**.
-2. Descomprime el archivo y ejecuta **`RELIC-Desktop.bat`** (abre la interfaz web en el primer puerto libre entre `8080` y `8099`) o usa **`relic_cli.exe`** directamente en terminal.
+Simple Domain es la suite de interfaz + orquestación de RELIC:
 
----
+- **`frontend/`** (React 19 + Vite + Tailwind): UI conversacional/HUD.
+- **`agentic_gateway/`** (Node.js ESM, MVC): API/SSE (`/v1/*`), sesiones, modelos, bootstrap, orquestación de chat.
+- **`control_plane/`** (.NET 9): auth/usuarios/roles, políticas, cuota y administración (PostgreSQL + Redis).
+- **`database/`**: esquema/seed PostgreSQL 16.
+- **`relic_mcp/`**: microkernel MCP (Rust) usado por la integración RELIC.
+- **`../RELIC-project`** (externo a este repo): motor/modelos RELIC (`.relic`) y herramientas de sandbox.
 
-## Arquitectura del Ecosistema
+Puertos por defecto (Docker Compose): Frontend `5173`, Gateway `3001` (->3000 interno), Control Plane `4100`, Engine local `8086` (->8080 interno), Postgres/Redis internos.
 
-1. **RELIC Model & Engine (`../RELIC-project`)**:
-   - **Modelo Neuronal:** LLM de razonamiento técnico profundo (`<think>...</think>`) destilado y afinado mediante SFT y aprendizaje por refuerzo con recompensas verificables (Dr.GRPO). Especializado en análisis forense, seguridad de bajo nivel y arquitectura de sistemas.
-   - **Cartuchos de Dominio:** Adaptadores LoRA modulares (`.lora.relic`) y bases de conocimiento binarias compactas (`.kb.relic`) para especialización en Sistemas/Kernel, Ciberseguridad/Reversing y GIS/Topología.
-   - **Inferencia Local C-Native:** Motor de inferencia ultraligero sin telemetría externa, con gestión de slots de contexto KV y persistencia de memoria episódica.
+## Inicio rápido (< 10 min)
 
-2. **Agentic Gateway (`agentic_gateway/`)**:
-   - Orquestador desacoplado bajo patrón **MVC** en Node.js (ESM puro).
-   - Servidor HTTP/SSE con streaming en tiempo real compatible con OpenAI completions.
-   - Persistencia local atómica de sesiones y memoria episódica (`data/sessions.json`, `data/relic_memory.json`).
-   - Modo de ejecución dual: integración con el microkernel MCP en Rust y fallback autónomo soberano en JavaScript local.
+### Prerrequisitos
+- Docker + Docker Compose v2.
+- Un modelo RELIC en formato `.relic` disponible en `../RELIC-project/models/` (o define `MODEL_PATH`).
+- Puertos libres: `5173`, `3001`, `4100` (y `8086` si usas perfil local de engine).
 
-3. **Frontend Conversacional HUD (`frontend/`)**:
-   - SPA de alto rendimiento construida en **React 19**, **TypeScript** y **TailwindCSS** sobre **Vite**.
-   - Inspirada en la ergonomía de **Gemini** con estética HUD Cyberpunk (fondos puros, acentos carmesí `#ff1f3d`, bordes angulares en puntas, cero dependencias externas y tipografía monoespaciada).
-   - Navegación reactiva con rutas canónicas (`/`, `/c/:id`, `/memory-episodic`), panel lateral offcanvas y selector de cartuchos unificado.
+### 1) Configurar entorno
+Crea `.env` en la raíz de `Simple_Domain` (valores de ejemplo; cámbialos en real):
 
----
+```bash
+cat > .env << 'ENV'
+POSTGRES_PASSWORD=change_me_local_pg
+REDIS_PASSWORD=change_me_local_redis
+CONTROL_PLANE_SECRET=change_me_local_hmac_secret
+ALLOWED_ORIGINS=http://localhost:5173
+# Opcional: perfil/engine
+# MODEL_PATH=/app/models/tu_modelo.relic
+# RELIC_SERVER_URL=http://relic_ai:8080
+ENV
+```
 
-## Inicio Rápido
+### 2) Levantar la suite
+```bash
+docker compose --profile local-cpu up -d --build
+```
+Esto levanta Postgres, Redis, Control Plane, Agentic Gateway, Frontend y el engine local (perfil `local-cpu`).
 
-### Opción 1: Orquestación Unificada con `run.py` (Recomendado)
+Comprobaciones rápidas:
+```bash
+curl -fsS http://127.0.0.1:4100/api/plans
+curl -fsS http://127.0.0.1:3001/health
+```
 
-El orquestador `run.py` verifica el entorno, compila dependencias pendientes y levanta los servicios coordinados en un panel de control interactivo:
+### 3) Elegir modelo recomendado y cargar
+- **Modelo recomendado (primer arranque):** un RELIC cuantizado **Q4_K_M** (balance calidad/RAM/latencia) que quepa en tu equipo. Evita K-quants experimentales si no los habilitaste explícitamente.
+- Coloca el archivo `.relic` en `../RELIC-project/models/` (el engine lo detecta al iniciar; también puedes fijar `MODEL_PATH`).
+- Abre la UI: [http://localhost:5173](http://localhost:5173).
+- Inicia sesión con tu usuario (el control plane expone `/api/auth/login`; crea/provisiona el usuario admin según tu flujo de despliegue/seed interno). Luego ve a **Modelos**, selecciona el modelo y pulsa **Activar/Cargar** (warmup).
+
+### 4) Probar
+En la UI, crea un chat y envía un prompt técnico (ej. "Resume el estado del sistema y verifica X"). Debes ver respuesta en streaming SSE.
+
+Prueba rápida por API (opcional, con token):
+```bash
+# Obtén un TOKEN vía login (control plane) y luego:
+TOKEN="<jwt>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
+```
+
+## Smoke test E2E (W4)
+
+Script: `scripts/smoke_w4_product.mjs` (Node ESM, sin dependencias externas).
+
+Verifica:
+- `GET /v1/bootstrap` responde con estructura mínima (`sessionsSummary`, `modelsOverview`, `engineStatus`).
+- `GET /v1/models` responde con catálogo/overview válido.
+- `POST /v1/chat/completions` responde en SSE con contrato mínimo (`state`/`text`/`tool_*`/`done`/`error` o `[DONE]`).
+
+Comandos:
+```bash
+cd /home/user/apps/Simple_Domain
+node --check scripts/smoke_w4_product.mjs
+
+# Ejecución (gateway local en 3001; requiere token válido del control plane)
+TOKEN="<jwt>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
+```
+
+Variables de entorno soportadas:
+- `BASE_URL` (default `http://127.0.0.1:3001`): base del gateway.
+- `TOKEN` / `SMOKE_TOKEN`: Bearer token (JWT del control plane).
+- `USER_ID` / `SMOKE_USER_ID`: `x-user-id` opcional.
+- `TIMEOUT_MS` (default `15000`): timeout por request.
+- `SMOKE_CHAT_MODEL`: fuerza el `model` del chat (si no, lo infiere de `/v1/models`/bootstrap).
+- `SMOKE_CHAT_PROMPT` (default `Responde solo con: OK`).
+- `SMOKE_SKIP_CHAT=1`: omite el check de chat.
+- `SMOKE_ALLOW_CHAT_HTTP_ERROR=1`: no falla si chat responde HTTP no-200 (solo para diagnóstico).
+- `SMOKE_INSECURE_TLS=1`: permite TLS self-signed (entornos locales).
+- `SMOKE_VERBOSE=1`: logs de depuración.
+
+Notas:
+- Los endpoints `/v1/*` del gateway requieren auth (Bearer). Sin `TOKEN` verás `401` (fallo esperado del smoke).
+- Si no hay engine/modelo cargado, el chat puede devolver error SSE; el smoke valida el contrato SSE cuando la respuesta es 200/stream.
+
+## Ejecución local sin Docker (desarrollo)
+
+`run.py` orquesta servicios locales (engine/MCP/gateway/frontend) en puertos detectados dinámicamente:
 
 ```bash
 python run.py
 ```
 
-Puertos y puntos de enlace locales:
-- **Frontend SPA:** [http://localhost:5173](http://localhost:5173)
-- **Agentic Gateway:** [http://localhost:3000](http://localhost:3000)
-- **RELIC Neural Engine:** [http://localhost:8080](http://localhost:8080)
-- **Microkernel MCP Rust:** [http://localhost:5000](http://localhost:5000)
+Para la suite completa con auth/cuota/persistencia usa Docker Compose (incluye control plane + Postgres + Redis).
 
-### Opción 2: Ejecución Desacoplada Manual
+## Documentación
 
-Si deseas ejecutar únicamente la capa de servicio y la interfaz web:
+- **[Documentación técnica](docs/README.md)**: API/arquitectura.
+- **[Agentic Gateway](agentic_gateway/README.md)**: MVC, rutas y tests.
+- **[Frontend](frontend/README.md)**: UI y hooks.
+- **[Skills del entorno](docs/SKILLS.md)**: catálogo de skills.
+- **[Notas de conversión de modelos](NOTAS_CONVERSION_MODELOS.md)**: flujo de modelos.
 
-```bash
-# 1. Iniciar Gateway MVC (Terminal 1)
-cd agentic_gateway
-npm start
+## Seguridad y alcance
 
-# 2. Iniciar Frontend UI (Terminal 2)
-cd frontend
-npm run dev
-```
-
----
-
-## Documentación y Referencias
-
-- **[Documentación Técnica y Endpoints](docs/README.md)**: Especificación de la API REST, eventos SSE y arquitectura interna.
-- **[Catálogo de Skills del Entorno](docs/SKILLS.md)**: Registro exhaustivo de skills cognitivas y de desarrollo activas en el IDE.
-- **[Agentic Gateway MVC](agentic_gateway/README.md)**: Modelos, controladores, vistas y suite de 22 pruebas unitarias.
-- **[Frontend HUD](frontend/README.md)**: Componentes modulares, hooks de streaming y diseño de la interfaz.
+- Autenticación JWT HMAC-SHA256, RBAC admin/user, rate-limit y headers de seguridad (ver `AGENTS.md`).
+- Sin almacenamiento JSON en control plane (PostgreSQL 16 + Redis 7).
+- RELIC está pensado para tareas técnicas verificables; no sustituye juicio humano ni es un asistente generalista.

@@ -70,8 +70,8 @@ public sealed class AdminService
         if (normalizedPlan is not ("none" or "free" or "pro" or "enterprise"))
             return new ServiceResult(400, new { error = "Plan must be none, free, pro, or enterprise." });
 
-        var all = _users.GetAll();
-        if (all.Any(u => u.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase)))
+        var existing = _users.GetByIdentifier(trimmedEmail);
+        if (existing is not null && existing.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase))
             return new ServiceResult(409, new { error = "Email already registered." });
 
         var user = new User
@@ -86,8 +86,7 @@ public sealed class AdminService
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        all.Add(user);
-        _users.SaveAll(all);
+        _users.Create(user);
         _audit.Append(new AuditEntry
         {
             Id = $"aud_{Guid.NewGuid():N}"[..16],
@@ -116,8 +115,7 @@ public sealed class AdminService
     {
         if (!IsAdmin(caller)) return new ServiceResult(403, new { error = "Forbidden." });
 
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == id);
+        var target = _users.GetById(id);
         if (target is null)
             return new ServiceResult(404, new { error = "User not found." });
 
@@ -153,7 +151,8 @@ public sealed class AdminService
             var trimmedEmail = email.Trim().ToLowerInvariant();
             if (trimmedEmail.Length > 256)
                 return new ServiceResult(400, new { error = "Email exceeds maximum length." });
-            if (all.Any(u => u.Id != target.Id && u.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase)))
+            var existing = _users.GetByIdentifier(trimmedEmail);
+            if (existing is not null && existing.Id != target.Id && existing.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase))
                 return new ServiceResult(409, new { error = "Email already registered." });
             target.Email = trimmedEmail;
         }
@@ -167,7 +166,7 @@ public sealed class AdminService
             passwordChanged = true;
         }
 
-        _users.SaveAll(all);
+        _users.Update(target);
         _audit.Append(new AuditEntry
         {
             Id = $"aud_{Guid.NewGuid():N}"[..16],
@@ -189,13 +188,11 @@ public sealed class AdminService
         if (caller.Id == id)
             return new ServiceResult(400, new { error = "Cannot delete your own admin account." });
 
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == id);
+        var target = _users.GetById(id);
         if (target is null)
             return new ServiceResult(404, new { error = "User not found." });
 
-        all.Remove(target);
-        _users.SaveAll(all);
+        _users.DeleteById(id);
         _audit.Append(new AuditEntry
         {
             Id = $"aud_{Guid.NewGuid():N}"[..16],

@@ -12,6 +12,7 @@ import {
   handleDeleteSession,
   handleSessionMessages,
 } from '../controllers/sessionController.mjs';
+import { handleBootstrap } from '../controllers/bootstrapController.mjs';
 import {
   handleListMemories,
   handleCreateMemory,
@@ -37,7 +38,20 @@ export async function handleChatRoutes({
   allTools,
   defaultSystemPrompt,
   activeRuntimeManager,
+  harnessPackLoader = null,
 }) {
+  // Bootstrap consolidado post-login
+  if (pathname === '/v1/bootstrap' && req.method === 'GET') {
+    await handleBootstrap({
+      req,
+      res,
+      sessionStore,
+      modelsService,
+      activeRuntimeManager,
+    });
+    return true;
+  }
+
   // Sesiones
   if (pathname === '/v1/sessions' && req.method === 'GET') {
     await handleListSessions(sessionStore, res, req);
@@ -126,6 +140,7 @@ export async function handleChatRoutes({
         relicEngineUrl: activeRuntimeManager.getActiveChatUrl(),
         conversationalEngineUrl: process.env.CONVERSATIONAL_ENGINE_URL || activeRuntimeManager.getActiveChatUrl(),
         runtimeTargetManager: activeRuntimeManager,
+        harnessPackLoader,
       });
     } finally {
       await releaseStreamSlot(streamUserKey);

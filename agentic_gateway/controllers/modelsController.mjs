@@ -1,13 +1,18 @@
 // Simple Domain — Models Controller (REST + SSE Progress Streaming)
+import crypto from 'node:crypto';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
 import { config } from '../config.mjs';
+import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
 
 function getControlPlaneUrl() {
   return String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
 }
+
+const adminAuthCache = new Map(); // tokenHash -> { ok, role, expiresAt }
+const ADMIN_AUTH_TTL_MS = 10_000;
 
 export async function requireAdminRole(req, res) {
   const authHeader = req?.headers?.authorization || '';
@@ -16,6 +21,17 @@ export async function requireAdminRole(req, res) {
     return false;
   }
   const cpUrl = getControlPlaneUrl();
+  const tokenHash = crypto.createHash('sha256').update(String(authHeader)).digest('hex').slice(0, 24);
+  const cacheKey = `${cpUrl}:${tokenHash}`;
+  const now = Date.now();
+  const cached = adminAuthCache.get(cacheKey);
+  if (cached && now < cached.expiresAt) {
+    if (cached.role !== 'admin') {
+      sendError(res, 403, 'Acceso denegado: se requiere rol admin');
+      return false;
+    }
+    return true;
+  }
   try {
     const resp = await fetch(`${cpUrl}/api/auth/me`, {
       method: 'GET',
@@ -23,18 +39,26 @@ export async function requireAdminRole(req, res) {
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
-      sendError(res, 401, 'Token inválido o expirado');
+      if (resp.status === 401 || resp.status === 403) {
+        adminAuthCache.delete(cacheKey);
+        sendError(res, 401, 'Token inválido o expirado');
+      } else {
+        sendError(res, 503, 'Control Plane no disponible para verificar autenticación');
+      }
       return false;
     }
     const data = await resp.json();
     const role = String(data?.user?.role || data?.role || '').toLowerCase();
+    if (adminAuthCache.size > 1000) adminAuthCache.clear();
+    adminAuthCache.set(cacheKey, { role, expiresAt: now + ADMIN_AUTH_TTL_MS });
     if (role !== 'admin') {
       sendError(res, 403, 'Acceso denegado: se requiere rol admin');
       return false;
     }
     return true;
   } catch {
-    sendError(res, 401, 'No se pudo verificar la autenticación con Control Plane');
+    // Fallo de red/timeout NO debe invalidar sesión del cliente.
+    sendError(res, 503, 'No se pudo verificar la autenticación con Control Plane (timeout/red)');
     return false;
   }
 }
@@ -51,55 +75,78 @@ export function handleInspectHfModel(req, res) {
   });
 }
 
-export async function handleGetModelsOverview(modelsService, res, req = null) {
+export async function getModelsOverviewData(modelsService, req = null) {
+  const authHeader = String(req?.headers?.authorization || '');
+  const hasBearer = /^Bearer\s+\S+/i.test(authHeader);
+  const authKey = hasBearer
+    ? crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16)
+    : 'anon';
+  const cacheKey = `gw:cache:models:overview:${authKey}`;
+
   try {
-    const data = await modelsService.getOverview();
-    const authHeader = req?.headers?.authorization || '';
-    if (authHeader && /^Bearer\s+\S+/i.test(authHeader) && Array.isArray(data?.installed)) {
-      const cpUrl = getControlPlaneUrl();
-      try {
-        const meResp = await fetch(`${cpUrl}/api/auth/me`, {
-          method: 'GET',
-          headers: { Authorization: authHeader },
-          signal: AbortSignal.timeout(3000),
-        });
-        if (meResp.ok) {
-          const meData = await meResp.json();
-          const role = String(meData?.user?.role || meData?.role || '').toLowerCase();
-          if (role && role !== 'admin') {
-            const pubResp = await fetch(`${cpUrl}/api/models/published`, {
-              method: 'GET',
-              headers: { Authorization: authHeader },
-              signal: AbortSignal.timeout(3000),
-            });
-            if (pubResp.ok) {
-              const pubData = await pubResp.json();
-              const rawPub = Array.isArray(pubData)
-                ? pubData
-                : (pubData?.enabledModels ?? pubData?.models ?? []);
-              const pubList = Array.isArray(rawPub) ? rawPub : [];
-              const allowed = new Set(
-                pubList
-                  .map((m) => (typeof m === 'string' ? m : m?.modelId || m?.id || m?.slug || ''))
-                  .map((s) => String(s).trim().toLowerCase())
-                  .filter(Boolean)
-              );
-              data.installed = data.installed.filter(
-                (m) =>
-                  allowed.has(String(m?.id || '').toLowerCase()) ||
-                  allowed.has(String(m?.slug || '').toLowerCase())
-              );
-            }
+    const cached = await cacheGetJson(cacheKey);
+    if (cached) {
+      return { data: cached, cacheHit: true };
+    }
+  } catch {
+    // cache fail-open
+  }
+
+  const data = await modelsService.getOverview();
+  if (hasBearer && Array.isArray(data?.installed)) {
+    const cpUrl = getControlPlaneUrl();
+    try {
+      const meResp = await fetch(`${cpUrl}/api/auth/me`, {
+        method: 'GET',
+        headers: { Authorization: authHeader },
+        signal: AbortSignal.timeout(2500),
+      });
+      if (meResp.ok) {
+        const meData = await meResp.json();
+        const role = String(meData?.user?.role || meData?.role || '').toLowerCase();
+        if (role && role !== 'admin') {
+          const pubResp = await fetch(`${cpUrl}/api/models/published`, {
+            method: 'GET',
+            headers: { Authorization: authHeader },
+            signal: AbortSignal.timeout(2500),
+          });
+          if (pubResp.ok) {
+            const pubData = await pubResp.json();
+            const rawPub = Array.isArray(pubData)
+              ? pubData
+              : (pubData?.enabledModels ?? pubData?.models ?? []);
+            const pubList = Array.isArray(rawPub) ? rawPub : [];
+            const allowed = new Set(
+              pubList
+                .map((m) => (typeof m === 'string' ? m : m?.modelId || m?.id || m?.slug || ''))
+                .map((s) => String(s).trim().toLowerCase())
+                .filter(Boolean)
+            );
+            data.installed = data.installed.filter(
+              (m) =>
+                allowed.has(String(m?.id || '').toLowerCase()) ||
+                allowed.has(String(m?.slug || '').toLowerCase())
+            );
           }
         }
-      } catch {
-        // Si Control Plane no está disponible, devolver catálogo local sin filtrar
       }
+    } catch {
+      // Si Control Plane no está disponible, devolver catálogo local sin filtrar
     }
-    sendJson(res, 200, data);
+  }
+
+  await cacheSetJson(cacheKey, data, 15);
+  return { data, cacheHit: false };
+}
+
+export async function handleGetModelsOverview(modelsService, res, req = null) {
+  try {
+    const { data, cacheHit } = await getModelsOverviewData(modelsService, req);
+    if (typeof res.setHeader === 'function') res.setHeader('X-Cache', cacheHit ? 'HIT' : 'MISS');
+    return sendJson(res, 200, data, req);
   } catch (err) {
     console.error('[ModelsController] Error consultando modelos:', err);
-    sendError(res, err.httpStatus || 500, err.message || 'Error consultando catálogo de modelos');
+    return sendError(res, err.httpStatus || 500, err.message || 'Error consultando catálogo de modelos', req);
   }
 }
 
@@ -252,11 +299,20 @@ export async function handleCancelModelJob(modelsService, jobId, res) {
 }
 
 export async function handleGetModelSettings(modelsService, slug, res) {
+  const safeSlug = String(slug || '').trim().toLowerCase();
+  const cacheKey = `gw:cache:models:settings:${safeSlug}`;
   try {
+    const cached = await cacheGetJson(cacheKey);
+    if (cached) {
+      if (typeof res.setHeader === 'function') res.setHeader('X-Cache', 'HIT');
+      return sendJson(res, 200, cached);
+    }
     const settings = await modelsService.getModelSettings(slug);
-    sendJson(res, 200, settings);
+    await cacheSetJson(cacheKey, settings, 30);
+    if (typeof res.setHeader === 'function') res.setHeader('X-Cache', 'MISS');
+    return sendJson(res, 200, settings);
   } catch (err) {
-    sendError(res, err.httpStatus || 400, err.message);
+    return sendError(res, err.httpStatus || 400, err.message);
   }
 }
 
@@ -265,6 +321,9 @@ export function handleUpdateModelSettings(modelsService, slug, req, res) {
     if (!body) return;
     try {
       const settings = await modelsService.updateModelSettings(slug, body);
+      const safeSlug = String(slug || '').trim().toLowerCase();
+      await cacheSetJson(`gw:cache:models:settings:${safeSlug}`, settings, 30);
+      await cacheSetJson(`gw:cache:models:overview:anon`, null, 1).catch(() => {}); // no-op-ish
       sendJson(res, 200, settings);
     } catch (err) {
       sendError(res, err.httpStatus || 400, err.message);

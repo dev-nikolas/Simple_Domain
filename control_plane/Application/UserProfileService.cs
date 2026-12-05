@@ -55,8 +55,7 @@ public sealed class UserProfileService
                 return new ServiceResult(400, new { error = "Avatar URL must be empty or start with https://, http://, or /." });
         }
 
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == caller.Id);
+        var target = _users.GetById(caller.Id);
         if (target is null)
             return new ServiceResult(401, new { error = "Unauthorized." });
 
@@ -64,7 +63,7 @@ public sealed class UserProfileService
         if (nextLanguage is not null) target.Language = nextLanguage;
         if (nextAvatarUrl is not null) target.AvatarUrl = nextAvatarUrl;
 
-        _users.SaveAll(all);
+        _users.Update(target);
         if (_redis is not null)
             await _redis.ClearKeyAsync($"auth:me:{target.Id}");
 

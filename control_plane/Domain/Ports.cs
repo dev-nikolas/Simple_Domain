@@ -6,6 +6,10 @@ public interface IUserRepository
     User? GetById(string id);
     User? GetByIdentifier(string identifier);
     void SaveAll(List<User> users);
+    void Create(User user);
+    void Update(User user);
+    void UpdateLastSeenAt(string id, DateTimeOffset lastSeenAt);
+    bool DeleteById(string id);
 }
 
 public interface IModelPolicyRepository

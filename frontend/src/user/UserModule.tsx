@@ -3,11 +3,12 @@
  * Namespace /user/* aislado, mismo diseño RELIC HUD y sesiones separadas por usuario.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TopBar } from '../components/layout/TopBar';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../services/controlPlaneService';
+import { fetchBootstrap } from '../services/bootstrapApi';
 import { Conversation } from '../types/conversations';
 import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
@@ -42,8 +43,8 @@ export const UserModule: React.FC<UserModuleProps> = ({
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [enabledModels, setEnabledModels] = useState<string[]>([]);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
-  const chat = useChat();
-  const modelsManager = useModels({ enableAutoWarmup: isLocalMode });
+  const chat = useChat({ sessions: { deferInitialLoad: true } });
+  const modelsManager = useModels({ enableAutoWarmup: isLocalMode, deferInitialLoad: true });
 
   const rawError = chat.error || modelsManager.actionError || null;
   const activeError = rawError && rawError !== dismissedError ? rawError : null;
@@ -53,7 +54,67 @@ export const UserModule: React.FC<UserModuleProps> = ({
     modelsManager.clearActionError();
   };
 
+  const bootstrapRanRef = useRef(false);
+
   useEffect(() => {
+    if (bootstrapRanRef.current) return;
+    bootstrapRanRef.current = true;
+    let cancelled = false;
+
+    const loadEnabledModelsFallback = async () => {
+      if (isLocalMode || !getStoredToken()) {
+        if (!cancelled) setEnabledModels([]);
+        return;
+      }
+      try {
+        const res = await controlPlaneService.getAvailableModels();
+        if (cancelled) return;
+        setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []);
+      } catch {
+        if (!cancelled) setEnabledModels([]);
+      }
+    };
+
+    (async () => {
+      try {
+        const snap = await fetchBootstrap();
+        if (cancelled) return;
+
+        void chat.hydrateInitial(Array.isArray(snap.sessions) ? snap.sessions : null);
+        void modelsManager.hydrateInitial(snap.modelsOverview ?? null);
+
+        const raw = snap.raw as Record<string, unknown> | null;
+        const rawEnabled =
+          (raw && Array.isArray(raw.enabledModels) ? (raw.enabledModels as string[]) : null) ||
+          (raw && raw.modelsOverview && typeof raw.modelsOverview === 'object' && Array.isArray((raw.modelsOverview as Record<string, unknown>).enabledModels)
+            ? ((raw.modelsOverview as Record<string, unknown>).enabledModels as string[])
+            : null);
+        if (rawEnabled) {
+          setEnabledModels(rawEnabled);
+          } else {
+          await loadEnabledModelsFallback();
+        }
+      } catch {
+        if (cancelled) return;
+        // Fallback automático a endpoints individuales existentes.
+        void chat.hydrateInitial(null);
+        void modelsManager.hydrateInitial(null);
+        await loadEnabledModelsFallback();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Mount-once: bootstrap solo al entrar a la sesión. No refetch por cambio de ruta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Refresh explícito de enabledModels solo por cambio de modo local (no por ruta).
+  const prevLocalModeRef = useRef(isLocalMode);
+  useEffect(() => {
+    if (prevLocalModeRef.current === isLocalMode) return;
+    prevLocalModeRef.current = isLocalMode;
     if (isLocalMode || !getStoredToken()) {
       setEnabledModels([]);
       return;
@@ -62,19 +123,16 @@ export const UserModule: React.FC<UserModuleProps> = ({
     controlPlaneService
       .getAvailableModels()
       .then((res) => {
-        if (!cancelled) {
-          setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []);
-        }
+        if (cancelled) return;
+        setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []);
       })
       .catch(() => {
-        if (!cancelled) {
-          setEnabledModels([]);
-        }
+        if (!cancelled) setEnabledModels([]);
       });
     return () => {
       cancelled = true;
     };
-  }, [isLocalMode, currentRoute]);
+  }, [isLocalMode]);
 
   const hasAvailableModel = isLocalMode
     ? Boolean(modelsManager.activeModel)
@@ -113,10 +171,10 @@ export const UserModule: React.FC<UserModuleProps> = ({
     }
   };
 
-  const handleDeleteConversation = (convId: string, title: string) => {
+  const handleDeleteConversation = async (convId: string, title: string) => {
     if (!window.confirm(`¿Eliminar la conversación "${title}"?`)) return;
-    chat.deleteSession(convId);
-    if (chat.activeSessionId === convId) {
+    const deleted = await chat.deleteSession(convId);
+    if (deleted && chat.activeSessionId === convId) {
       handleNewConversation();
     }
   };

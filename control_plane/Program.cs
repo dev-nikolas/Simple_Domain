@@ -129,12 +129,17 @@ app.Use(async (ctx, next) =>
     }
 });
 
-// Force password change gate for bootstrapped / flagged accounts
+// Resolve bearer auth once per request and gate flagged accounts that must change password.
+// Endpoints read the cached user via EndpointHelpers.Authenticate(...) to avoid double HMAC/DB auth.
 app.Use(async (ctx, next) =>
 {
     var authHeader = ctx.Request.Headers.Authorization.FirstOrDefault();
     if (!string.IsNullOrWhiteSpace(authHeader))
     {
+        var auth = ctx.RequestServices.GetRequiredService<AuthService>();
+        var user = auth.AuthenticateToken(authHeader);
+        EndpointHelpers.SetAuthenticatedUser(ctx, user);
+
         var path = ctx.Request.Path.Value ?? string.Empty;
         var isExempt =
             path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase) ||
@@ -144,20 +149,15 @@ app.Use(async (ctx, next) =>
             path.Equals("/ready", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/servers/heartbeat", StringComparison.OrdinalIgnoreCase);
 
-        if (!isExempt)
+        if (!isExempt && user is { MustChangePassword: true })
         {
-            var auth = ctx.RequestServices.GetRequiredService<AuthService>();
-            var user = auth.AuthenticateToken(authHeader);
-            if (user is { MustChangePassword: true })
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new
             {
-                ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await ctx.Response.WriteAsJsonAsync(new
-                {
-                    error = "Password change required.",
-                    code = "PASSWORD_CHANGE_REQUIRED"
-                });
-                return;
-            }
+                error = "Password change required.",
+                code = "PASSWORD_CHANGE_REQUIRED"
+            });
+            return;
         }
     }
 

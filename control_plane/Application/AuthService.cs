@@ -50,8 +50,8 @@ public sealed class AuthService
         if (trimmedEmail.Length > 256 || password.Length > 256)
             return new ServiceResult(400, new { error = "Input exceeds maximum length." });
 
-        var all = _users.GetAll();
-        if (all.Any(u => u.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase)))
+        var existing = _users.GetByIdentifier(trimmedEmail);
+        if (existing is not null && existing.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase))
         {
             LogAudit("auth.register", "anonymous", null, ipAddress, false, $"Duplicate email: {trimmedEmail}");
             return new ServiceResult(409, new { error = "Email already registered." });
@@ -71,8 +71,7 @@ public sealed class AuthService
             EmailVerificationToken = verificationToken,
             CreatedAt = DateTimeOffset.UtcNow
         };
-        all.Add(user);
-        _users.SaveAll(all);
+        _users.Create(user);
 
         var token = _tokens.CreateToken(user);
         LogAudit("auth.register", user.Id, user.Id, ipAddress, true, null);
@@ -104,7 +103,7 @@ public sealed class AuthService
 
         target.EmailVerified = true;
         target.EmailVerificationToken = null;
-        _users.SaveAll(all);
+        _users.Update(target);
 
         LogAudit("auth.verify_email", target.Id, target.Id, ipAddress, true, null);
         return new ServiceResult(200, new { ok = true, emailVerified = true, user = PublicUser(target) });
@@ -159,13 +158,13 @@ public sealed class AuthService
 
     public ServiceResult GetMe(User caller)
     {
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == caller.Id);
+        var target = _users.GetById(caller.Id);
         if (target is null)
             return new ServiceResult(401, new { error = "Unauthorized." });
 
-        target.LastSeenAt = DateTimeOffset.UtcNow;
-        _users.SaveAll(all);
+        var seenAt = DateTimeOffset.UtcNow;
+        _users.UpdateLastSeenAt(target.Id, seenAt);
+        target.LastSeenAt = seenAt;
 
         return new ServiceResult(200, new
         {
@@ -197,8 +196,7 @@ public sealed class AuthService
         if (newPassword.Length > 256)
             return new ServiceResult(400, new { error = "Input exceeds maximum length." });
 
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == caller.Id);
+        var target = _users.GetById(caller.Id);
         if (target is null)
             return new ServiceResult(401, new { error = "Unauthorized." });
 
@@ -211,7 +209,7 @@ public sealed class AuthService
         target.PasswordHash = _hasher.Hash(newPassword);
         target.MustChangePassword = false;
         target.TokenVersion += 1;
-        _users.SaveAll(all);
+        _users.Update(target);
 
         var token = _tokens.CreateToken(target);
         LogAudit("auth.change_password", caller.Id, target.Id, ipAddress, true, null);
@@ -227,14 +225,13 @@ public sealed class AuthService
         if (normalized is not ("pro" or "enterprise"))
             return new ServiceResult(400, new { error = "Plan must be pro or enterprise." });
 
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == caller.Id);
+        var target = _users.GetById(caller.Id);
         if (target is null)
             return new ServiceResult(401, new { error = "Unauthorized." });
 
         target.Plan = normalized;
         target.ActiveAccount = true;
-        _users.SaveAll(all);
+        _users.Update(target);
 
         LogAudit("billing.upgrade", caller.Id, target.Id, ipAddress, true, $"plan={target.Plan}");
         return new ServiceResult(200, new { user = PublicUser(target) });
@@ -245,13 +242,12 @@ public sealed class AuthService
 
     public async Task<ServiceResult> LogoutAllDevicesAsync(User caller, string? ipAddress = null)
     {
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u => u.Id == caller.Id);
+        var target = _users.GetById(caller.Id);
         if (target is null)
             return new ServiceResult(401, new { error = "Unauthorized." });
 
         target.TokenVersion += 1;
-        _users.SaveAll(all);
+        _users.Update(target);
 
         if (_redis is not null)
         {

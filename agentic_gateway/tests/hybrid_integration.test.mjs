@@ -31,7 +31,7 @@ test('Integración Híbrida - Saludo trivial interceptado de inmediato en Capa 1
   });
 
   const dummyMemory = { getSystemPromptMemoryContext: () => '' };
-  handleChatCompletion({
+  await handleChatCompletion({
     req,
     res,
     relicMemoryStore: dummyMemory,
@@ -39,7 +39,7 @@ test('Integración Híbrida - Saludo trivial interceptado de inmediato en Capa 1
     conversationalEngineUrl: 'http://127.0.0.1:8081/v1/chat/completions'
   });
 
-  // El saludo se resuelve sincrónicamente en Capa 1
+  // El saludo se resuelve en Capa 1 (sin tocar motor)
   const output = chunks.join('');
   assert.ok(output.includes('¡Hola! Soy RELIC'));
   assert.ok(output.includes('[DONE]'));

@@ -48,6 +48,75 @@ public static class UserEndpoints
             return Results.Ok(ToUserConfigResponse(cfg, caller.Id));
         });
 
+        // Internal fast preflight for gateway chat: config + effective models + quota decision in one RTT.
+        // Read-only (no SaveAll, no token/usage writes beyond quota period ensure which is authoritative).
+        app.MapGet("/api/internal/chat-preflight", (
+            HttpContext ctx,
+            AuthService auth,
+            IUserConfigRepository configs,
+            IModelPolicyRepository policies,
+            QuotaService quota) =>
+        {
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+            if (!caller.ActiveAccount && !AdminService.IsAdmin(caller))
+                return Results.Json(new { error = "Account is inactive." }, statusCode: 403);
+
+            var maxTokensRaw = ctx.Request.Query["maxTokens"].FirstOrDefault();
+            var requestedMaxTokens = int.TryParse(maxTokensRaw, out var parsedMaxTokens) ? parsedMaxTokens : 512;
+
+            var cfg = configs.GetByUserId(caller.Id) ?? new UserConfig
+            {
+                UserId = caller.Id,
+                EnableRelicAgent = true,
+                SystemPrompt = string.Empty,
+                MaxTokens = 1024
+            };
+
+            var policy = policies.Get();
+            var enabledModels = policy.EnabledModels ?? new List<string>();
+            object models;
+            if (AdminService.IsAdmin(caller))
+            {
+                models = new
+                {
+                    enabledModels,
+                    globalRecommended = policy.GlobalRecommended,
+                    recommendedByUser = policy.RecommendedByUser
+                };
+            }
+            else
+            {
+                var userRecs = policy.RecommendedByUser.TryGetValue(caller.Id, out var list)
+                    ? list
+                    : new List<string>();
+                var recommended = policy.GlobalRecommended
+                    .Concat(userRecs)
+                    .Where(m => enabledModels.Contains(m))
+                    .Distinct()
+                    .ToList();
+                models = new { enabledModels, recommended };
+            }
+
+            var quotaResult = quota.CheckAndCapQuota(caller, requestedMaxTokens);
+
+            return Results.Ok(new
+            {
+                ok = quotaResult.StatusCode == 200,
+                user = new
+                {
+                    id = caller.Id,
+                    role = caller.Role,
+                    plan = caller.Plan,
+                    activeAccount = caller.ActiveAccount
+                },
+                config = ToUserConfigResponse(cfg, caller.Id),
+                models,
+                quota = quotaResult.Body,
+                quotaStatusCode = quotaResult.StatusCode
+            });
+        });
+
         app.MapPut("/api/user/config", async (HttpContext ctx, AuthService auth, IUserConfigRepository configs) =>
         {
             var caller = Authenticate(ctx, auth);
