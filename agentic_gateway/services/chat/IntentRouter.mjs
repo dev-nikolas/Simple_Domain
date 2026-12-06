@@ -7,6 +7,7 @@ import { processSseStream } from '../../controllers/conversationalDispatcher.mjs
 import { buildRirSlotPrompt, getRirInferenceParams, extractRirJson } from '../../controllers/rirSlotCompiler.mjs';
 import { dispatchLocalAutonomousChat } from '../../controllers/localCognitiveDispatcher.mjs';
 import { tokenUsageTracker } from '../tokenUsageTracker.mjs';
+import { SpecialistSelector } from './SpecialistSelector.mjs';
 
 export const CHAT_BYPASS_REGEX = /^(hola|buenos|buenas|hey|saludos|que tal|como estas|quien eres|explicame|resumen)[?!.\s]*$/i;
 export const FAST_GREETING_MESSAGE = '¡Hola! Soy RELIC. El motor neuro-simbólico está listo y en línea. ¿En qué te ayudo hoy?';
@@ -52,12 +53,16 @@ export class IntentRouter {
     relicCoreUrl,
     fetchClient = globalThis.fetch,
     circuitCore = new CircuitBreaker('relic-core-8080'),
+    specialistSelector = null,
+    specialistSelectorOptions = null,
   } = {}) {
     this.sessionStore = sessionStore;
     this.memoryStore = memoryStore;
     this.relicCoreUrl = relicCoreUrl || (config.RELIC_SERVER_URL ? `${config.RELIC_SERVER_URL}/v1/chat/completions` : 'http://127.0.0.1:8080/v1/chat/completions');
     this.fetchClient = fetchClient;
     this.circuitCore = circuitCore;
+    this.specialistSelector = specialistSelector || new SpecialistSelector(specialistSelectorOptions || {});
+    this.lastSwarmDecision = null;
   }
 
   _ensureEmitter(res, emitter = null) {
@@ -66,6 +71,34 @@ export class IntentRouter {
     // Si ya hay headers enviados, no reinicializamos; si no, iniciamos.
     sse.init();
     return sse;
+  }
+
+  /**
+   * C-Policy (ligera): decide Nivel A (MoC in-model) vs Nivel B (delegate_specialist_task).
+   * No fuerza delegación; solo anota/decide cuando aplique.
+   */
+  decideSwarmPolicy(input = {}, ctx = {}) {
+    const decision = this.specialistSelector.decide(input, ctx);
+    this.lastSwarmDecision = decision;
+    return decision;
+  }
+
+  annotateSwarmPolicy(prompt, payload = {}, ctx = {}) {
+    try {
+      const input = {
+        text: typeof prompt === 'string' ? prompt : '',
+        prompt: typeof prompt === 'string' ? prompt : '',
+        context_notes: typeof payload?.context_notes === 'string' ? payload.context_notes : '',
+        doc_refs: Array.isArray(payload?.doc_refs) ? payload.doc_refs : [],
+        snippets: Array.isArray(payload?.snippets) ? payload.snippets : [],
+        domain: payload?.domain || payload?.intent || '',
+        intent: payload?.intent || '',
+        cache_policy: payload?.cache_policy || ctx?.cachePolicy || 'default',
+      };
+      return this.decideSwarmPolicy(input, ctx);
+    } catch {
+      return null;
+    }
   }
 
   async routeToRelicCore(res, prompt, sessionId, payload = {}, engineUrl = null, authContext = {}, emitter = null) {
@@ -131,6 +164,8 @@ export class IntentRouter {
     }
 
     const structured = extractRirJson(rawModelOutput || prompt);
+    // C-Policy: anotación ligera (no fuerza delegación, no altera flujo).
+    this.annotateSwarmPolicy(prompt, { ...(payload || {}), intent: structured?.action || payload?.intent || '' });
     const outputText = '```json\n' + JSON.stringify(structured, null, 2) + '\n```';
     sse.delta(outputText);
     sse.state('done');

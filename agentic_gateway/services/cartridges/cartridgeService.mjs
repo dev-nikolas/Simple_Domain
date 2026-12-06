@@ -333,4 +333,310 @@ export class CartridgeService {
 
     return { combinedRolePrompt, contextBlock, selectedChunks };
   }
+
+  // ---------------------------------------------------------------------------
+  // MoC bank management (per model)
+  // ---------------------------------------------------------------------------
+
+  _validateModelId(modelId) {
+    const raw = String(modelId || '').trim();
+    if (!/^[A-Za-z0-9._-]{1,128}$/.test(raw)) {
+      const err = new Error('ID de modelo inválido para banco MoC.');
+      err.code = 'ERR_INVALID_MODEL_ID';
+      err.httpStatus = 400;
+      throw err;
+    }
+    return raw;
+  }
+
+  async _assertRealpathInsideModels(targetPath) {
+    const root = path.resolve(this.modelsDir);
+    const rootReal = await fsp.realpath(root).catch(() => root);
+    const targetReal = await fsp.realpath(targetPath).catch(() => null);
+    // For non-existent target (new bank), validate parent dir realpath.
+    const candidate = targetReal || path.resolve(targetPath);
+    const parentReal = targetReal ? null : await fsp.realpath(path.dirname(candidate)).catch(() => null);
+    const effective = targetReal || parentReal || candidate;
+    const rootWithSep = rootReal.endsWith(path.sep) ? rootReal : rootReal + path.sep;
+    if (effective !== rootReal && !effective.startsWith(rootWithSep)) {
+      const err = new Error('Ruta real fuera del volumen de modelos permitido.');
+      err.code = 'ERR_PATH_TRAVERSAL';
+      err.httpStatus = 403;
+      throw err;
+    }
+    return effective;
+  }
+
+  resolveModelDir(modelId) {
+    const cleanModel = this._validateModelId(modelId);
+    const dir = path.resolve(this.modelsDir, cleanModel);
+    const rootWithSep = this.modelsDir.endsWith(path.sep) ? this.modelsDir : this.modelsDir + path.sep;
+    if (!dir.startsWith(rootWithSep)) {
+      const err = new Error('Ruta de modelo fuera del directorio permitido.');
+      err.code = 'ERR_PATH_TRAVERSAL';
+      err.httpStatus = 403;
+      throw err;
+    }
+    return { cleanModel, dir };
+  }
+
+  async readMocBank(modelId) {
+    const { cleanModel, dir } = this.resolveModelDir(modelId);
+    const bankPath = path.join(dir, 'moc_bank.json');
+    await this._assertRealpathInsideModels(path.dirname(bankPath));
+    try {
+      const raw = await fsp.readFile(bankPath, 'utf8');
+      const bank = JSON.parse(raw);
+      return { cleanModel, dir, bankPath, bank, exists: true };
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        return {
+          cleanModel,
+          dir,
+          bankPath,
+          exists: false,
+          bank: {
+            model: cleanModel,
+            gate_dim: null,
+            default_top_k: 2,
+            eta_max: 0.15,
+            W_gate: null,
+            gate_bias: null,
+            cartridges: [],
+            updatedAt: null,
+          },
+        };
+      }
+      const e = new Error(`No se pudo leer moc_bank.json para "${cleanModel}": ${err.message}`);
+      e.code = 'ERR_MOC_BANK_READ';
+      e.httpStatus = 500;
+      throw e;
+    }
+  }
+
+  async _writeMocBankAtomic(bankPath, bank) {
+    await this._assertRealpathInsideModels(path.dirname(bankPath));
+    const tmp = `${bankPath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}`;
+    const payload = JSON.stringify(bank, null, 2);
+    await fsp.mkdir(path.dirname(bankPath), { recursive: true });
+    await fsp.writeFile(tmp, payload, 'utf8');
+    await fsp.rename(tmp, bankPath);
+  }
+
+  _normalizeModelMeta(modelMeta) {
+    const m = modelMeta && typeof modelMeta === 'object' ? modelMeta : {};
+    const hiddenDim = Number(m.hidden_dim ?? m.hiddenDim ?? m.gate_dim ?? 0) || 0;
+    const numLayers = Number(m.num_layers ?? m.numLayers ?? 0) || 0;
+    const arch = m.arch ? String(m.arch) : null;
+    return { hiddenDim, numLayers, arch };
+  }
+
+  async _resolveModelMeta(modelId, modelMetaInput) {
+    const explicit = this._normalizeModelMeta(modelMetaInput);
+    if (explicit.hiddenDim > 0 || explicit.numLayers > 0 || explicit.arch) return explicit;
+
+    // Best-effort: read model.json / manifest.json / settings.json in model dir
+    const { dir } = this.resolveModelDir(modelId);
+    const candidates = ['model.json', 'manifest.json', 'settings.json', 'config.json'];
+    for (const name of candidates) {
+      try {
+        const obj = JSON.parse(await fsp.readFile(path.join(dir, name), 'utf8'));
+        const meta = this._normalizeModelMeta(obj);
+        if (meta.hiddenDim > 0 || meta.numLayers > 0 || meta.arch) return meta;
+      } catch {
+        // ignore
+      }
+    }
+    return { hiddenDim: 0, numLayers: 0, arch: null };
+  }
+
+  _validateCartridgeLoraForActivation(manifest, modelMeta) {
+    const lora = manifest?.lora;
+    if (!lora || typeof lora !== 'object') {
+      const err = new Error(`El cartucho "${manifest?.id || '?'}" no tiene metadatos LoRA para activar en banco MoC.`);
+      err.code = 'ERR_LORA_METADATA_MISSING';
+      err.httpStatus = 422;
+      throw err;
+    }
+
+    const hidden = Number(lora.hidden_dim || 0);
+    const layers = Number(lora.num_layers || 0);
+    const rank = Number(lora.rank || 0);
+    const target = lora.target ? String(lora.target).toLowerCase() : '';
+    const arch = lora.arch ? String(lora.arch).toLowerCase() : '';
+
+    if (hidden <= 0 || layers <= 0) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible: dims LoRA inválidas (hidden_dim/num_layers).`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_DIMS';
+      err.httpStatus = 422;
+      throw err;
+    }
+    if (!Number.isFinite(rank) || rank <= 0) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible: rank LoRA inválido.`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_RANK';
+      err.httpStatus = 422;
+      throw err;
+    }
+    // Target must be lm_head-compatible for MoC bank loader (or explicitly declared lm_head/output).
+    if (target && !(target === 'lm_head' || target === 'output' || target.includes('lm_head'))) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible: target "${lora.target}" no es compatible con banco MoC (se espera lm_head).`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_TARGET';
+      err.httpStatus = 422;
+      throw err;
+    }
+
+    // Model compatibility when model meta is known.
+    if (modelMeta.hiddenDim > 0 && hidden !== modelMeta.hiddenDim) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible con modelo: hidden_dim cartucho=${hidden} != modelo=${modelMeta.hiddenDim}.`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_MODEL';
+      err.httpStatus = 422;
+      throw err;
+    }
+    if (modelMeta.numLayers > 0 && layers !== modelMeta.numLayers) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible con modelo: num_layers cartucho=${layers} != modelo=${modelMeta.numLayers}.`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_MODEL';
+      err.httpStatus = 422;
+      throw err;
+    }
+    if (modelMeta.arch && arch && arch !== String(modelMeta.arch).toLowerCase()) {
+      const err = new Error(`Cartucho "${manifest.id}" incompatible con modelo: arch cartucho=${lora.arch} != modelo=${modelMeta.arch}.`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_MODEL';
+      err.httpStatus = 422;
+      throw err;
+    }
+
+    return { hidden, layers, rank, target: target || 'lm_head', arch: lora.arch || null };
+  }
+
+  async _loadCartridgeManifest(cartridgeId) {
+    const { cleanId, dir } = this.resolveCartridgeDir(cartridgeId);
+    const manifestPath = path.join(dir, 'cartridge.json');
+    let manifest;
+    try {
+      manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8'));
+    } catch {
+      const err = new Error(`El cartucho "${cleanId}" no existe.`);
+      err.code = 'ERR_CARTRIDGE_NOT_FOUND';
+      err.httpStatus = 404;
+      throw err;
+    }
+    manifest.id = cleanId;
+    return { cleanId, dir, manifestPath, manifest };
+  }
+
+  async activateCartridgeForModel(cartridgeId, { modelId, model = null, modelMeta = null, cartridgePath = null, gate_dim = null, default_top_k = null, eta_max = null } = {}) {
+    const { cleanModel, dir: modelDir } = this.resolveModelDir(modelId || model);
+    const { cleanId, dir: cartDir, manifest } = await this._loadCartridgeManifest(cartridgeId);
+    const resolvedModelMeta = await this._resolveModelMeta(cleanModel, modelMeta);
+    const loraInfo = this._validateCartridgeLoraForActivation(manifest, resolvedModelMeta);
+
+    // Ensure adapter file exists (default adapter.lora.relic)
+    const adapterFile = String(manifest?.lora?.file || 'adapter.lora.relic');
+    const adapterAbs = path.resolve(cartDir, adapterFile);
+    const cartRoot = cartDir.endsWith(path.sep) ? cartDir : cartDir + path.sep;
+    if (!adapterAbs.startsWith(cartRoot)) {
+      const err = new Error('Ruta de adapter fuera del cartucho.');
+      err.code = 'ERR_PATH_TRAVERSAL';
+      err.httpStatus = 403;
+      throw err;
+    }
+    try {
+      await fsp.access(adapterAbs);
+    } catch {
+      const err = new Error(`El cartucho "${cleanId}" no tiene adapter LoRA (${adapterFile}).`);
+      err.code = 'ERR_LORA_ADAPTER_MISSING';
+      err.httpStatus = 422;
+      throw err;
+    }
+
+    const { bank, bankPath } = await this.readMocBank(cleanModel);
+    if (!bank || typeof bank !== 'object') {
+      const err = new Error('moc_bank.json inválido.');
+      err.code = 'ERR_MOC_BANK_INVALID';
+      err.httpStatus = 500;
+      throw err;
+    }
+    bank.model = cleanModel;
+    if (gate_dim != null && Number(gate_dim) > 0) bank.gate_dim = Number(gate_dim);
+    if (bank.gate_dim == null && resolvedModelMeta.hiddenDim > 0) bank.gate_dim = resolvedModelMeta.hiddenDim;
+    if (bank.gate_dim == null && loraInfo.hidden > 0) bank.gate_dim = loraInfo.hidden;
+    if (default_top_k != null && Number(default_top_k) > 0) bank.default_top_k = Number(default_top_k);
+    if (eta_max != null && Number(eta_max) > 0) bank.eta_max = Number(eta_max);
+    if (!Array.isArray(bank.cartridges)) bank.cartridges = [];
+
+    // Model-level consistency against existing bank gate_dim
+    if (bank.gate_dim && Number(bank.gate_dim) !== loraInfo.hidden) {
+      const err = new Error(`Cartucho "${cleanId}" incompatible con banco del modelo (gate_dim/hidden_dim banco=${bank.gate_dim} != cartucho=${loraInfo.hidden}).`);
+      err.code = 'ERR_LORA_INCOMPATIBLE_MODEL';
+      err.httpStatus = 422;
+      throw err;
+    }
+
+    const relOrAbs = cartridgePath ? String(cartridgePath) : adapterAbs;
+    const nextEntry = {
+      id: cleanId,
+      name: String(manifest.name || cleanId),
+      path: relOrAbs,
+      enabled: true,
+      rank: loraInfo.rank,
+      hidden_dim: loraInfo.hidden,
+      num_layers: loraInfo.layers,
+      arch: loraInfo.arch || undefined,
+      target: loraInfo.target,
+    };
+
+    const idx = bank.cartridges.findIndex((c) => String(c?.id || c?.name || '') === cleanId);
+    if (idx >= 0) bank.cartridges[idx] = { ...bank.cartridges[idx], ...nextEntry };
+    else bank.cartridges.push(nextEntry);
+    bank.updatedAt = new Date().toISOString();
+
+    await this._writeMocBankAtomic(bankPath, bank);
+    return { ok: true, model: cleanModel, bankPath, cartridge: nextEntry, bank };
+  }
+
+  async deactivateCartridgeForModel(cartridgeId, { modelId, model = null } = {}) {
+    const { cleanModel } = this.resolveModelDir(modelId || model);
+    const cleanId = validateCartridgeId(cartridgeId);
+    const { bank, bankPath, exists } = await this.readMocBank(cleanModel);
+    if (!exists) {
+      const err = new Error(`No existe moc_bank.json para el modelo "${cleanModel}".`);
+      err.code = 'ERR_MOC_BANK_NOT_FOUND';
+      err.httpStatus = 404;
+      throw err;
+    }
+    if (!Array.isArray(bank.cartridges)) bank.cartridges = [];
+    const idx = bank.cartridges.findIndex((c) => String(c?.id || c?.name || '') === cleanId);
+    if (idx < 0) {
+      const err = new Error(`El cartucho "${cleanId}" no está registrado en el banco del modelo "${cleanModel}".`);
+      err.code = 'ERR_MOC_BANK_ENTRY_NOT_FOUND';
+      err.httpStatus = 404;
+      throw err;
+    }
+    bank.cartridges[idx] = { ...bank.cartridges[idx], enabled: false };
+    // Keep entry for auditability but regenerate bank; loader will ignore? our bank is for gateway management.
+    // Also provide a filtered "active" view by removing disabled entries from cartridges list written for C loader?
+    // C loader does not understand "enabled"; safer to remove disabled entries from the file used by C.
+    bank.cartridges = bank.cartridges.filter((c) => String(c?.id || c?.name || '') !== cleanId || c.enabled === true);
+    // But we just set it false and filtered it out - so it removes it. That is clean.
+    // However keep explicit disabled record not needed; removal is unambiguous.
+    // Rebuild: remove the deactivated cartridge.
+    // (above line already removed it)
+    // Ensure we actually removed: re-read logic
+    bank.updatedAt = new Date().toISOString();
+    await this._writeMocBankAtomic(bankPath, bank);
+    return { ok: true, model: cleanModel, bankPath, cartridgeId: cleanId, bank };
+  }
+
+  async toggleCartridgeForModel(cartridgeId, { modelId, model = null, enabled, ...rest } = {}) {
+    const wantEnabled = Boolean(enabled);
+    if (wantEnabled) {
+      return this.activateCartridgeForModel(cartridgeId, { modelId, model, ...rest });
+    }
+    return this.deactivateCartridgeForModel(cartridgeId, { modelId, model });
+  }
+
+  async getMocBank(modelId) {
+    const { cleanModel, bankPath, bank, exists } = await this.readMocBank(modelId);
+    return { ok: true, model: cleanModel, bankPath, exists, bank };
+  }
 }

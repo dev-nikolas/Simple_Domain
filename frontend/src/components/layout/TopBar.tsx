@@ -4,8 +4,9 @@
  */
 
 import React from 'react';
-import { AlertCircle, ArrowLeft, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Menu, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
 import { ModelJobSnapshot } from '../../types/models';
+import { UiModeToggle } from '../chat/UiModeToggle';
 
 interface TopBarProps {
   onToggleSidebar?: () => void;
@@ -25,6 +26,7 @@ interface TopBarProps {
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
+  onToggleSidebar,
   isGatewayOffline = false,
   onRetryConnection,
   activeSessionTitle,
@@ -44,8 +46,19 @@ export const TopBar: React.FC<TopBarProps> = ({
     : `CONV // ${activeJob?.meta?.stagingId || 'MODEL'} · ${activeJob?.pct ?? 0}%`;
 
   return (
-    <header className="w-full h-12 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-30 select-none font-mono">
+    <header className="w-full h-12 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-20 select-none font-mono">
       <div className="flex items-center gap-2.5 min-w-0">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-[#232736] hover:border-cyber-red text-gray-300 hover:text-white transition-colors cursor-pointer cut-corner-xs shrink-0"
+            aria-label="Abrir menú"
+            title="Abrir menú"
+          >
+            <Menu className="w-4 h-4 text-cyber-red" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenModels}
@@ -97,6 +110,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <UiModeToggle compact className="hidden sm:inline-flex" />
         {showJobPill && isJobRunning && (
           <button
             type="button"

@@ -33,6 +33,7 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
   let streamBuffer = '';
   const MAX_STOP_LEN = 36;
   const emitter = opts?.emitter || null;
+  const onTelemetry = typeof opts?.onTelemetry === 'function' ? opts.onTelemetry : null;
   const emitDelta = onDelta || ((chunk) => {
     if (emitter) emitter.delta(chunk);
     else sendSSEDelta(res, chunk);
@@ -73,6 +74,9 @@ export async function processSseStream(reader, res, stopSequences = STOP_SEQUENC
           const parsed = JSON.parse(dataStr);
           if (parsed.usage && typeof onUsage === 'function') {
             onUsage(parsed.usage);
+          }
+          if (parsed.relic_telemetry && onTelemetry) {
+            try { onTelemetry(parsed.relic_telemetry); } catch { /* telemetry sink must not break stream */ }
           }
           const delta = parsed.choices?.[0]?.delta;
           if (delta?.content) {

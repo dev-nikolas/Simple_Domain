@@ -43,6 +43,7 @@ export async function executeTool(
     abortSignal,
     requestedBy,
     userRole = 'user',
+    specialistRunner = null,
   } = {}
 ) {
   const isAdmin = String(userRole || 'user').toLowerCase() === 'admin';
@@ -283,6 +284,35 @@ export async function executeTool(
       output: text,
       truncated,
       ms: res.durationMs || 0,
+    };
+  }
+
+  if (name === 'delegate_specialist_task') {
+    if (!specialistRunner || typeof specialistRunner.run !== 'function') {
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ task_id: args?.task_id || null, status: 'failed', summary: 'SpecialistRunner no disponible.', deliverables: [], evidence: [], metrics: {}, error: 'SPECIALIST_RUNNER_UNAVAILABLE' }) }],
+        isError: true,
+        status: 'error',
+        code: 'SPECIALIST_RUNNER_UNAVAILABLE',
+        output: 'SpecialistRunner no disponible.',
+      };
+    }
+    const receipt = await specialistRunner.run(args || {}, {
+      userRole,
+      activeWorkspaceRoot: workspaceRoot,
+      allowedPaths,
+      abortSignal,
+      requestedBy,
+    });
+    const text = JSON.stringify(receipt);
+    return {
+      content: [{ type: 'text', text }],
+      isError: receipt?.status === 'failed',
+      status: receipt?.status === 'failed' ? 'error' : 'done',
+      output: text,
+      truncated: Boolean(receipt?.truncated),
+      ms: Number(receipt?.metrics?.duration_ms || 0),
+      receipt,
     };
   }
 

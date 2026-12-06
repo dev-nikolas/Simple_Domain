@@ -4,6 +4,7 @@ import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { MAX_INGEST_BYTES } from '../services/cartridges/cartridgeService.mjs';
 import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
+import { runHfLoraImport } from '../services/cartridges/cartridgeImportService.mjs';
 
 export async function handleListCartridges(cartridgeService, res, req = null) {
   const cacheKey = 'gw:cache:cartridges:list';
@@ -56,4 +57,74 @@ export function handleIngestCartridge(cartridgeService, id, req, res) {
       }, req);
     }
   });
+}
+
+export function handleImportHfCartridge(req, res) {
+  return parseJsonBody(req, res, 256 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const out = await runHfLoraImport(body);
+      const status = out.ok ? 200 : 400;
+      sendJson(res, status, out, req);
+    } catch (err) {
+      sendJson(res, err.httpStatus || 400, {
+        ok: false,
+        error: err.actionable || { code: err.code || 'ERR_CARTRIDGE_IMPORT', message: err.message },
+      }, req);
+    }
+  });
+}
+
+export function handleActivateCartridgeForModel(cartridgeService, id, req, res) {
+  return parseJsonBody(req, res, 64 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const result = await cartridgeService.activateCartridgeForModel(id, body || {});
+      return sendJson(res, 200, result, req);
+    } catch (err) {
+      return sendJson(res, err.httpStatus || 400, {
+        error: err.actionable || { code: err.code || 'ERR_MOC_BANK_ACTIVATE', message: err.message },
+      }, req);
+    }
+  });
+}
+
+export function handleDeactivateCartridgeForModel(cartridgeService, id, req, res) {
+  return parseJsonBody(req, res, 64 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const result = await cartridgeService.deactivateCartridgeForModel(id, body || {});
+      return sendJson(res, 200, result, req);
+    } catch (err) {
+      return sendJson(res, err.httpStatus || 400, {
+        error: err.actionable || { code: err.code || 'ERR_MOC_BANK_DEACTIVATE', message: err.message },
+      }, req);
+    }
+  });
+}
+
+export function handleToggleCartridgeForModel(cartridgeService, id, req, res) {
+  return parseJsonBody(req, res, 64 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const enabled = Boolean(body?.enabled);
+      const result = await cartridgeService.toggleCartridgeForModel(id, { ...(body || {}), enabled });
+      return sendJson(res, 200, result, req);
+    } catch (err) {
+      return sendJson(res, err.httpStatus || 400, {
+        error: err.actionable || { code: err.code || 'ERR_MOC_BANK_TOGGLE', message: err.message },
+      }, req);
+    }
+  });
+}
+
+export async function handleGetMocBank(cartridgeService, modelId, res, req = null) {
+  try {
+    const result = await cartridgeService.getMocBank(modelId);
+    return sendJson(res, 200, result, req);
+  } catch (err) {
+    return sendJson(res, err.httpStatus || 400, {
+      error: err.actionable || { code: err.code || 'ERR_MOC_BANK_READ', message: err.message },
+    }, req);
+  }
 }

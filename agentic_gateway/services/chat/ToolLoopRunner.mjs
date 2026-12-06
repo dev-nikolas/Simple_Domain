@@ -1,6 +1,9 @@
 // Simple Domain — Tool Loop Runner (Capa 3: Inferencia + Bucle de Herramientas Locales y MCP)
 
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config } from '../../config.mjs';
 import { createSseEventEmitter } from './SseEventEmitter.mjs';
 import { compactContextIfNeeded } from './ContextCompactor.mjs';
@@ -21,6 +24,11 @@ import { filterToolsByHarnessPack } from '../harness/HarnessPackLoader.mjs';
 import { handleDeterministicFallback, recoverFromRlhfRefusal } from './deterministicFallback.mjs';
 
 const MAX_TOOL_STEPS = 5;
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_TOOLLOOP_TELEMETRY_PATH = path.resolve(__dirname, '../../data/toolloop_telemetry.ndjson');
+const DEFAULT_TOOLLOOP_TELEMETRY_MAX_BYTES = 10 * 1024 * 1024; // 10 MB: rotacion simple a .1
 
 function stableStringify(value) {
   if (value === null || value === undefined) return JSON.stringify(value);
@@ -59,6 +67,10 @@ export class ToolLoopRunner {
     conversationalEngineUrl,
     relicCoreUrl,
     harnessPackLoader = null,
+    telemetryPath = null,
+    telemetryMaxBytes = null,
+    telemetryAppend = null,
+    specialistRunner = null,
   } = {}) {
     this.memoryStore = memoryStore;
     this.fetchClient = fetchClient;
@@ -70,6 +82,52 @@ export class ToolLoopRunner {
     this.conversationalEngineUrl = conversationalEngineUrl;
     this.relicCoreUrl = relicCoreUrl;
     this.harnessPackLoader = harnessPackLoader;
+    this.telemetryPath = telemetryPath || process.env.TOOLLOOP_TELEMETRY_PATH || DEFAULT_TOOLLOOP_TELEMETRY_PATH;
+    const maxBytesRaw = telemetryMaxBytes ?? process.env.TOOLLOOP_TELEMETRY_MAX_BYTES ?? DEFAULT_TOOLLOOP_TELEMETRY_MAX_BYTES;
+    const maxBytesNum = Number(maxBytesRaw);
+    this.telemetryMaxBytes = Number.isFinite(maxBytesNum) && maxBytesNum > 0
+      ? maxBytesNum
+      : DEFAULT_TOOLLOOP_TELEMETRY_MAX_BYTES;
+    this._telemetryAppend = typeof telemetryAppend === 'function' ? telemetryAppend : null;
+    this.specialistRunner = specialistRunner;
+  }
+
+  async _rotateTelemetryIfNeeded(filePath) {
+    // Rotacion simple: si el NDJSON supera el limite, se mueve a .1 (sobrescribe .1 previo)
+    // y se crea un archivo nuevo. Estrategia append-only con ventana acotada de disco.
+    let st;
+    try {
+      st = await fs.stat(filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    if (!st || st.size < this.telemetryMaxBytes) return;
+    const rotatedPath = `${filePath}.1`;
+    await fs.rename(filePath, rotatedPath);
+  }
+
+  async _appendTelemetryRecord(record) {
+    const line = `${JSON.stringify(record)}\n`;
+    if (this._telemetryAppend) {
+      await this._telemetryAppend(this.telemetryPath, line, record);
+      return;
+    }
+    await fs.mkdir(path.dirname(this.telemetryPath), { recursive: true });
+    await this._rotateTelemetryIfNeeded(this.telemetryPath);
+    await fs.appendFile(this.telemetryPath, line, 'utf8');
+  }
+
+  _persistStepTelemetry(record) {
+    // Fire-and-forget: no bloquea el stream SSE. Errores de disco se registran sin romper la respuesta.
+    try {
+      const p = this._appendTelemetryRecord(record);
+      Promise.resolve(p).catch((err) => {
+        console.warn('[ToolLoop][telemetry] persist failed:', err?.message || err);
+      });
+    } catch (err) {
+      console.warn('[ToolLoop][telemetry] persist failed:', err?.message || err);
+    }
   }
 
   async _dispatchToolCall({ sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole = 'user', parts }) {
@@ -99,6 +157,7 @@ export class ToolLoopRunner {
         userRole,
         mcpClient: this.mcpClient,
         relicMemoryStore: this.memoryStore,
+        specialistRunner: this.specialistRunner,
       });
       toolStatus = toolRes.status === 'approval_required'
         ? 'approval_required'
@@ -273,15 +332,18 @@ export class ToolLoopRunner {
         });
 
         let stepUsage = null;
+        let stepTelemetry = null;
+        const stepInferT0 = Date.now();
         const rawStepText = await processSseStream(
           reader,
           res,
           undefined,
           (chunk) => filter.push(chunk),
           (usage) => { stepUsage = usage; },
-          { emitter: sse }
+          { emitter: sse, onTelemetry: (t) => { stepTelemetry = t && typeof t === 'object' ? t : null; } }
         );
         filter.flush();
+        const stepInferMs = Date.now() - stepInferT0;
 
         if (stepUsage) {
           if (Number.isFinite(stepUsage.prompt_tokens)) {
@@ -292,6 +354,46 @@ export class ToolLoopRunner {
             hasCompletionUsage = true;
             totalCompletionTokens += stepUsage.completion_tokens;
           }
+        }
+
+        if (stepTelemetry || stepInferMs > 0) {
+          const ttftMs = Number(stepTelemetry?.ttft_ms);
+          const prefillReused = Number(stepTelemetry?.prefill_tokens_reused);
+          const prefillComputed = Number(stepTelemetry?.prefill_tokens_computed);
+          const decodeTokS = Number(stepTelemetry?.decode_tok_s);
+          const decodeTokens = Number(stepTelemetry?.decode_tokens);
+          const decodeMs = (Number.isFinite(decodeTokens) && Number.isFinite(decodeTokS) && decodeTokS > 0)
+            ? Math.round((decodeTokens / decodeTokS) * 1000)
+            : null;
+          const prefillMs = Number.isFinite(ttftMs) ? Math.round(ttftMs) : null;
+          const telemetryRecord = {
+            ts: new Date().toISOString(),
+            session_id: sessionId,
+            step,
+            model: activeModelId,
+            infer_ms: stepInferMs,
+            ttft_ms: Number.isFinite(ttftMs) ? ttftMs : null,
+            prefill_tokens_reused: Number.isFinite(prefillReused) ? prefillReused : null,
+            prefill_tokens_computed: Number.isFinite(prefillComputed) ? prefillComputed : null,
+            decode_tok_s: Number.isFinite(decodeTokS) ? decodeTokS : null,
+            decode_tokens: Number.isFinite(decodeTokens) ? decodeTokens : null,
+            decode_ms_est: decodeMs,
+            prefill_ms_est: prefillMs,
+          };
+          console.info('[ToolLoop][telemetry]', JSON.stringify({
+            session: sessionId,
+            step,
+            model: activeModelId,
+            infer_ms: stepInferMs,
+            ttft_ms: telemetryRecord.ttft_ms,
+            prefill_tokens_reused: telemetryRecord.prefill_tokens_reused,
+            prefill_tokens_computed: telemetryRecord.prefill_tokens_computed,
+            decode_tok_s: telemetryRecord.decode_tok_s,
+            decode_tokens: telemetryRecord.decode_tokens,
+            decode_ms_est: telemetryRecord.decode_ms_est,
+            prefill_ms_est: telemetryRecord.prefill_ms_est,
+          }));
+          this._persistStepTelemetry(telemetryRecord);
         }
 
         // Forced synthesis turn: never execute tools, just accept text.

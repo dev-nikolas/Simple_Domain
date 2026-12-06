@@ -80,7 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const hasMessages = displayMessages.length > 0;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-[#050508] cyber-grid-bg relative font-sans">
+    <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden bg-[#050508] cyber-grid-bg relative font-sans">
       {errorMessage && onDismissError && (
         <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />
       )}
@@ -122,7 +122,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             />
           </div>
 
-          <section className="w-full relative z-20 shrink-0 pb-3">
+          <section className="w-full relative z-20 shrink-0 min-w-0">
             <CommandInput
               onSubmitCommand={onSendMessage}
               onStopGeneration={onStopGeneration}

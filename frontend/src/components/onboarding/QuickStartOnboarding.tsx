@@ -194,6 +194,13 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
             {step1Done && hasModels && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
           </div>
 
+          <div className="rounded-lg border border-[#2a3045] bg-[#090b12] p-3 text-[11px] font-sans text-gray-300 space-y-1.5">
+            <div className="font-semibold text-white">Qué modelo elegir (guía rápida)</div>
+            <div><span className="text-emerald-300 font-mono">1.5B – 3B</span> <span className="text-gray-400">→ recomendado para <span className="text-gray-200">herramientas/agente</span> (leer archivos, ejecutar código, pasos múltiples) con mejor seguimiento de instrucciones.</span></div>
+            <div><span className="text-amber-300 font-mono">0.5B</span> <span className="text-gray-400">→ <span className="text-gray-200">chat ligero</span> y respuestas rápidas; puede fallar en tareas con herramientas o planes multi-paso.</span></div>
+            <div className="text-[10px] text-gray-500 font-mono">Tip: si usas herramientas, empieza con Qwen 2.5 Coder/Instruct 1.5B.</div>
+          </div>
+
           {hasModels ? (
             <div className="grid grid-cols-1 gap-2">
               {models.slice(0, 3).map((m) => {
@@ -223,7 +230,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
           ) : (
             <div className="p-3 rounded-lg bg-[#050508] border border-[#1a1e2e] text-xs text-gray-300 font-sans flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <span className="font-semibold text-white">Modelo recomendado:</span> Qwen 2.5 1.5B Instruct <span className="text-gray-500">(ligero, buen arranque)</span>
+                <span className="font-semibold text-white">Modelo recomendado:</span> Qwen 2.5 1.5B Instruct <span className="text-gray-500">(buen equilibrio: chat + herramientas)</span>
               </div>
               <div className="flex items-center gap-2">
                 {onQuickDownloadRecommended && (

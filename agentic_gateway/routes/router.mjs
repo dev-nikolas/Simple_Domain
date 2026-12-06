@@ -12,6 +12,7 @@ import { handleModelsRoutes } from './modelsRoutes.mjs';
 import { handleChatRoutes } from './chatRoutes.mjs';
 import { handleAgentRoutes } from './agentRoutes.mjs';
 import { handleFsRoutes } from './fsRoutes.mjs';
+import { handleCartridgeImportRoute } from './cartridges.mjs';
 
 export function createRouter({
   sessionStore,
@@ -72,6 +73,10 @@ export function createRouter({
       activeCartridgeService,
       mcpRegistry,
     })) {
+      return;
+    }
+
+    if (await handleCartridgeImportRoute(req, res, activeCartridgeService)) {
       return;
     }
 

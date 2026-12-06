@@ -29,6 +29,7 @@ import { SlotModel } from './models/SlotModel.mjs';
 import { LOCAL_TOOLS, executeTool } from './tools/index.mjs';
 import { RelicMcpClient } from './mcpClient.mjs';
 import { createRouter } from './routes/router.mjs';
+import { handleCartridgeImportRoute } from './routes/cartridges.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
 import { startGatewayHeartbeat } from './middleware/securityGuard.mjs';
 import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
@@ -102,7 +103,20 @@ async function startServer() {
     harnessPackLoader,
   });
 
-  const server = http.createServer(requestHandler);
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (await handleCartridgeImportRoute(req, res)) return;
+    } catch (err) {
+      // fall through to main router/error handling
+      if (!res.headersSent) {
+        res.statusCode = err?.httpStatus || 500;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({ ok: false, error: { code: err?.code || 'ERR_CARTRIDGE_IMPORT', message: err?.message || String(err) } }));
+      }
+      return;
+    }
+    return requestHandler(req, res);
+  });
 
   server.listen(PORT, HOST, () => {
     console.log(`[Agentic Gateway] En línea en http://${HOST}:${PORT}`);

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Copy, Terminal } from 'lucide-react';
 import { buildApiUrl } from '../../config/endpoints';
 
-type SnippetId = 'python' | 'curl' | 'node';
+type SnippetId = 'python' | 'curl' | 'node' | 'models';
 
 function buildSnippets(baseUrl: string): Record<SnippetId, { label: string; language: string; code: string }> {
   return {
@@ -16,6 +16,11 @@ client = OpenAI(
     api_key="relic-local",  # token local / no requerido en modo local
 )
 
+# 1) Listar modelos disponibles
+for m in client.models.list().data:
+    print(m.id)
+
+# 2) Chat (usa el id del modelo activo)
 resp = client.chat.completions.create(
     model="tu-modelo-activo",
     messages=[{"role": "user", "content": "Hola, dame un resumen de este proyecto."}],
@@ -26,7 +31,12 @@ print(resp.choices[0].message.content)`,
     curl: {
       label: 'cURL',
       language: 'bash',
-      code: `curl ${baseUrl}/chat/completions \\
+      code: `# Listar modelos
+curl ${baseUrl}/models \\
+  -H "Authorization: Bearer relic-local"
+
+# Chat completion (reemplaza el model por uno listado arriba)
+curl ${baseUrl}/chat/completions \\
   -H "Content-Type: application/json" \\
   -H "Authorization: Bearer relic-local" \\
   -d '{
@@ -46,12 +56,23 @@ const client = new OpenAI({
   apiKey: "relic-local", // token local / no requerido en modo local
 });
 
+// Listar modelos
+const models = await client.models.list();
+for (const m of models.data) console.log(m.id);
+
+// Chat
 const resp = await client.chat.completions.create({
   model: "tu-modelo-activo",
   messages: [{ role: "user", content: "Hola, dame un resumen de este proyecto." }],
 });
 
 console.log(resp.choices[0].message.content);`,
+    },
+    models: {
+      label: 'Modelos (curl)',
+      language: 'bash',
+      code: `# Ver modelos y cuál está activo
+curl ${baseUrl}/models -H "Authorization: Bearer relic-local"`,
     },
   };
 }

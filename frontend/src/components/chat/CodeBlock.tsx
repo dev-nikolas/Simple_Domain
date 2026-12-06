@@ -35,14 +35,14 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   const lineCount = codeString.split('\n').length;
 
   return (
-    <div className="my-3 rounded-lg overflow-hidden border border-[#232736] bg-[#090a0f] shadow-lg shadow-black/60 group relative font-mono">
-      <div className="flex items-center justify-between bg-[#0e1017] px-3.5 py-1.5 text-[11px] border-b border-[#232736]/60 select-none">
-        <div className="flex items-center space-x-2">
-          <Terminal className="w-3.5 h-3.5 text-cyber-red" />
-          <span className="font-bold uppercase tracking-wider text-cyber-red px-1.5 py-0.2 bg-cyber-red/10 rounded border border-cyber-red/30 text-[10px]">
+    <div className="my-3 rounded-lg overflow-hidden border border-[#232736] bg-[#090a0f] shadow-lg shadow-black/60 group relative font-mono max-w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 bg-[#0e1017] px-3.5 py-1.5 text-[11px] border-b border-[#232736]/60 select-none min-w-0">
+        <div className="flex items-center space-x-2 min-w-0">
+          <Terminal className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+          <span className="font-bold uppercase tracking-wider text-cyber-red px-1.5 py-0.2 bg-cyber-red/10 rounded border border-cyber-red/30 text-[10px] shrink-0">
             {cleanLang}
           </span>
-          <span className="text-gray-500 text-[10px] hidden sm:inline">
+          <span className="text-gray-500 text-[10px] hidden sm:inline truncate">
             // {lineCount} {lineCount === 1 ? 'línea' : 'líneas'}
           </span>
         </div>
@@ -50,7 +50,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
         <button
           onClick={handleCopy}
           aria-label={`Copiar código ${cleanLang}`}
-          className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-white/5 hover:bg-cyber-red/15 text-gray-400 hover:text-white border border-transparent hover:border-cyber-red/40 transition-all cursor-pointer font-sans text-xs"
+          className="flex items-center space-x-1.5 px-2.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:py-1 rounded bg-white/5 hover:bg-cyber-red/15 text-gray-400 hover:text-white border border-transparent hover:border-cyber-red/40 transition-all cursor-pointer font-sans text-xs shrink-0 justify-center"
         >
           {copied ? (
             <>
@@ -66,7 +66,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
         </button>
       </div>
 
-      <div className="overflow-x-auto text-[12px] leading-relaxed select-text cursor-text">
+      <div className="overflow-x-auto max-w-full min-w-0 text-[12px] leading-relaxed select-text cursor-text">
         <SyntaxHighlighter
           style={vscDarkPlus as any}
           language={cleanLang}

@@ -4,6 +4,8 @@ import { UserModule } from './user/UserModule';
 import { PublicHomeRouter, PublicViewMode } from './home/PublicHomeRouter';
 import { ForcePasswordChangeModal } from './home/ForcePasswordChangeModal';
 import { useRouter } from './hooks/useRouter';
+import { useIsMobile } from './hooks/useIsMobile';
+import { MobileShell } from './components/layout/MobileShell';
 import { getDefaultRouteForRole, isRouteAllowedForRole, normalizeRole } from './config/routeConfig';
 import { ControlPlaneUser, clearSession, controlPlaneService, getStoredToken, getStoredUser } from './services/controlPlaneService';
 
@@ -40,6 +42,7 @@ export const App: React.FC = () => {
   const [serverUnavailable, setServerUnavailable] = useState<boolean>(false);
   const { currentRoute, conversationId, navigate } = useRouter();
   const verifySessionPromiseRef = React.useRef<Promise<void> | null>(null);
+  const isMobile = useIsMobile();
 
   const verifySession = useCallback(async () => {
     if (verifySessionPromiseRef.current) return verifySessionPromiseRef.current;
@@ -119,16 +122,16 @@ export const App: React.FC = () => {
     }
   }, [isCheckingAuth, isLocalMode, currentUser, currentRoute, navigate]);
 
+  let content: React.ReactNode;
+
   if (isCheckingAuth) {
-    return (
+    content = (
       <div className="h-screen w-full bg-[#050508] text-gray-400 flex items-center justify-center font-mono text-xs">
         Verificando sesión…
       </div>
     );
-  }
-
-  if (isLocalMode) {
-    return (
+  } else if (isLocalMode) {
+    content = (
       <UserModule
         currentUser={LOCAL_USER}
         isLocalMode={true}
@@ -143,13 +146,11 @@ export const App: React.FC = () => {
         navigate={navigate}
       />
     );
-  }
-
-  if (!currentUser) {
+  } else if (!currentUser) {
     const publicMode: PublicViewMode =
       currentRoute === '/login' ? 'login' : currentRoute === '/register' ? 'register' : currentRoute === '/plans' ? 'plans' : 'landing';
 
-    return (
+    content = (
       <div className="relative">
         <PublicHomeRouter
           mode={publicMode}
@@ -163,68 +164,71 @@ export const App: React.FC = () => {
         />
       </div>
     );
-  }
-
-  const serverBanner = serverUnavailable ? (
-    <div className="w-full bg-amber-950/80 border-b border-amber-500/40 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center justify-between z-50">
-      <span>Servidor no disponible — tu sesión se mantiene activa localmente.</span>
-      <button
-        type="button"
-        onClick={() => void verifySession()}
-        className="px-2.5 py-0.5 border border-amber-400/50 hover:bg-amber-900/50 text-amber-100 cursor-pointer"
-      >
-        Reintentar
-      </button>
-    </div>
-  ) : null;
-
-  if (currentUser.mustChangePassword) {
-    return (
-      <div className="h-screen flex flex-col bg-[#050508]">
-        {serverBanner}
-        <ForcePasswordChangeModal
-          userEmail={currentUser.email}
-          onPasswordChanged={(updated) => setCurrentUser(updated)}
-          onLogout={handleLogout}
-        />
+  } else {
+    const serverBanner = serverUnavailable ? (
+      <div className="w-full bg-amber-950/80 border-b border-amber-500/40 px-4 py-1.5 text-xs font-mono text-amber-200 flex items-center justify-between z-50">
+        <span>Servidor no disponible — tu sesión se mantiene activa localmente.</span>
+        <button
+          type="button"
+          onClick={() => void verifySession()}
+          className="px-2.5 py-0.5 border border-amber-400/50 hover:bg-amber-900/50 text-amber-100 cursor-pointer"
+        >
+          Reintentar
+        </button>
       </div>
-    );
-  }
+    ) : null;
 
-  if (normalizeRole(currentUser.role) !== 'admin') {
-    return (
-      <div className="h-screen flex flex-col">
-        {serverBanner}
-        <div className="flex-1 min-h-0">
-          <UserModule
-            currentUser={currentUser}
-            isLocalMode={false}
-            onUpdateUser={setCurrentUser}
+    if (currentUser.mustChangePassword) {
+      content = (
+        <div className="h-screen flex flex-col bg-[#050508]">
+          {serverBanner}
+          <ForcePasswordChangeModal
+            userEmail={currentUser.email}
+            onPasswordChanged={(updated) => setCurrentUser(updated)}
             onLogout={handleLogout}
-            currentRoute={currentRoute}
-            conversationId={conversationId}
-            navigate={navigate}
           />
         </div>
-      </div>
-    );
+      );
+    } else if (normalizeRole(currentUser.role) !== 'admin') {
+      content = (
+        <div className="h-screen flex flex-col">
+          {serverBanner}
+          <div className="flex-1 min-h-0">
+            <UserModule
+              currentUser={currentUser}
+              isLocalMode={false}
+              onUpdateUser={setCurrentUser}
+              onLogout={handleLogout}
+              currentRoute={currentRoute}
+              conversationId={conversationId}
+              navigate={navigate}
+            />
+          </div>
+        </div>
+      );
+    } else {
+      content = (
+        <div className="h-screen flex flex-col">
+          {serverBanner}
+          <div className="flex-1 min-h-0">
+            <AdminModule
+              currentUser={currentUser}
+              onUpdateUser={setCurrentUser}
+              onLogout={handleLogout}
+              currentRoute={currentRoute}
+              conversationId={conversationId}
+              navigate={navigate}
+            />
+          </div>
+        </div>
+      );
+    }
   }
 
-  return (
-    <div className="h-screen flex flex-col">
-      {serverBanner}
-      <div className="flex-1 min-h-0">
-        <AdminModule
-          currentUser={currentUser}
-          onUpdateUser={setCurrentUser}
-          onLogout={handleLogout}
-          currentRoute={currentRoute}
-          conversationId={conversationId}
-          navigate={navigate}
-        />
-      </div>
-    </div>
-  );
+  // M1: wrapper estable (mismo tipo) para no desmontar el chat al cruzar 768px.
+  // MobileShell adapta layout internamente según isMobile.
+  const appContent = <div className="w-full max-w-full overflow-x-hidden min-w-0">{content}</div>;
+  return <MobileShell isMobile={isMobile}>{appContent}</MobileShell>;
 };
 
 export default App;

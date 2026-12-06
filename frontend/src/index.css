@@ -8,6 +8,20 @@
   color-scheme: dark;
 }
 
+html,
+body,
+#root {
+  min-height: 100dvh;
+}
+
+@supports not (height: 100dvh) {
+  html,
+  body,
+  #root {
+    min-height: 100vh;
+  }
+}
+
 body {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -109,4 +123,29 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #ff1f3d;
+}
+
+/* M5: contención de desborde en chat (código/tablas/KaTeX/media) */
+.markdown-renderer {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.markdown-renderer img,
+.markdown-renderer video,
+.markdown-renderer iframe,
+.markdown-renderer svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown-renderer pre,
+.markdown-renderer .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown-renderer table {
+  max-width: 100%;
 }

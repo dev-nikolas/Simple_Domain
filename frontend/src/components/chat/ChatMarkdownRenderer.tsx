@@ -13,7 +13,7 @@ import 'katex/dist/katex.min.css';
 import { CodeBlock } from './CodeBlock';
 
 export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content }) => (
-  <div className="markdown-renderer break-words [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1 [&_.katex-display>.katex]:whitespace-normal [&_.katex]:text-inherit">
+  <div className="markdown-renderer min-w-0 max-w-full break-words [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:max-w-full [&_.katex-display]:py-1 [&_.katex-display>.katex]:whitespace-normal [&_.katex]:text-inherit [&_.katex]:max-w-full">
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
@@ -56,8 +56,8 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
         },
         table({ children }) {
           return (
-            <div className="overflow-x-auto my-4">
-              <table className="w-full border-collapse text-left font-sans text-[13px] tabular-nums">{children}</table>
+            <div className="overflow-x-auto max-w-full min-w-0 my-4">
+              <table className="w-full min-w-[320px] border-collapse text-left font-sans text-[13px] tabular-nums">{children}</table>
             </div>
           );
         },
@@ -69,7 +69,7 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
         },
         blockquote({ children }) {
           return (
-            <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-none">
+            <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-none min-w-0">
               {children}
             </blockquote>
           );
@@ -78,13 +78,16 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
           return <p className="mb-2.5 last:mb-0 break-words [overflow-wrap:anywhere]">{children}</p>;
         },
         ul({ children }) {
-          return <ul className="list-disc pl-5 mb-2.5 space-y-1">{children}</ul>;
+          return <ul className="list-disc pl-5 mb-2.5 space-y-1 min-w-0">{children}</ul>;
         },
         ol({ children }) {
-          return <ol className="list-decimal pl-5 mb-2.5 space-y-1">{children}</ol>;
+          return <ol className="list-decimal pl-5 mb-2.5 space-y-1 min-w-0">{children}</ol>;
         },
         li({ children }) {
-          return <li className="break-words [overflow-wrap:anywhere]">{children}</li>;
+          return <li className="break-words [overflow-wrap:anywhere] min-w-0">{children}</li>;
+        },
+        img({ src, alt, ...props }) {
+          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded border border-[#232736]" loading="lazy" {...props} />;
         },
         hr() {
           return <hr className="my-3 border-[#232736]" />;

@@ -11,6 +11,7 @@ import { ModelPolicyGuard } from './chat/ModelPolicyGuard.mjs';
 import { IntentRouter, CircuitBreaker, CHAT_BYPASS_REGEX, FAST_GREETING_MESSAGE } from './chat/IntentRouter.mjs';
 import { ToolLoopRunner } from './chat/ToolLoopRunner.mjs';
 import { createSseEventEmitter } from './chat/SseEventEmitter.mjs';
+import { SpecialistRunner } from './chat/SpecialistRunner.mjs';
 
 export class ChatOrchestratorService {
   constructor(sessionStoreOrDeps, maybeMemoryStore, options = {}) {
@@ -49,6 +50,15 @@ export class ChatOrchestratorService {
       circuitCore: this.circuitCore,
     });
 
+    this.specialistRunner = new SpecialistRunner({
+      fetchClient: this.fetchClient,
+      runtimeTargetManager: this.runtimeTargetManager,
+      modelRegistryStore: this.modelRegistryStore,
+      allTools: this.allTools,
+      mcpClient: this.mcpClient,
+      defaultModel: null,
+    });
+
     this.toolLoopRunner = new ToolLoopRunner({
       memoryStore: this.memoryStore,
       fetchClient: this.fetchClient,
@@ -60,6 +70,7 @@ export class ChatOrchestratorService {
       conversationalEngineUrl: this.conversationalEngineUrl,
       relicCoreUrl: this.relicCoreUrl,
       harnessPackLoader: this.harnessPackLoader,
+      specialistRunner: this.specialistRunner,
     });
   }
 
