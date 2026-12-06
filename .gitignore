@@ -77,3 +77,14 @@ target/
 *.pdb
 *.zip
 *.tar.gz
+
+# Hygiene (autonomous cycle)
+.env*
+*.pem
+*.key
+*.4x4.cache
+*.radix.mmap
+obj/
+bin/
+models/
+*.relic
