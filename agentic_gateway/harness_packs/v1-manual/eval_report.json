@@ -1,0 +1,14 @@
+{
+  "schema": "harness_eval_report.v1",
+  "status": "bootstrap_manual",
+  "pack_id": "simple-domain-base",
+  "pack_version": "1.0.0",
+  "baseline": null,
+  "candidate": null,
+  "gates": {
+    "max_pack_tokens": {"pass": true, "limit": 1500},
+    "latency_p95_regression": {"pass": null, "reason": "requiere corrida offline"},
+    "holdout_security": {"pass": null, "reason": "requiere corrida offline"}
+  },
+  "notes": "Pack manual inicial. Reemplazar por reporte real de eval runner antes de promoción en entornos no-dev."
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "harness_pack.v1",
+  "id": "simple-domain-base",
+  "version": "1.0.0",
+  "name": "Simple Domain Base Harness Pack",
+  "model_family": "generic",
+  "target_models": ["*"],
+  "max_pack_tokens": 1500,
+  "description": "Pack manual base MVP A. Bloque inmutable pequeño y seguro; personalizaciones de usuario se aplican después.",
+  "created_at": "2026-12-04T00:00:00Z",
+  "artifacts": {
+    "system_prompt": "system_prompt.md",
+    "tool_guidance": "tool_guidance.md",
+    "skills_dir": "skills",
+    "guardrails": "guardrails.json",
+    "plugins_mcp": "plugins_mcp.json",
+    "memory_policy": "memory_policy.json",
+    "eval_report": "eval_report.json"
+  }
+}

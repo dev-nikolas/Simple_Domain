@@ -55,7 +55,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         disabled={isSwitching}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        title="Cambiar modelo .relic activo"
+        title="Cambiar modelo activo"
         className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-[#141622] hover:bg-[#1a1e2e] border border-[#262a3d] hover:border-cyber-red text-gray-200 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyber-red active:scale-95 max-w-[140px] xs:max-w-[170px] sm:max-w-[220px]"
       >
         {isSwitching ? <Loader2 className="w-3.5 h-3.5 text-cyber-red animate-spin shrink-0" /> : <Cpu className="w-3.5 h-3.5 text-cyber-red shrink-0" />}
@@ -69,12 +69,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          aria-label="Modelos RELIC disponibles"
+          aria-label="Modelos disponibles"
           className="absolute bottom-full right-0 mb-2.5 w-72 sm:w-80 max-w-[calc(100vw-2rem)] bg-[#0d0f17] border border-[#2b3044] rounded-2xl p-2 z-50 shadow-[0_20px_50px_rgba(0,0,0,0.92)] motion-reduce:transition-none"
         >
           <div className="px-3 py-1.5 border-b border-[#1f2333] flex items-center justify-between">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-gray-400 font-bold">Modelo RELIC</span>
-            <span className="text-[10px] font-mono text-cyber-red font-semibold">{models.length} .relic</span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-gray-400 font-bold">Modelo</span>
+            <span className="text-[10px] font-mono text-cyber-red font-semibold">{models.length} disponibles</span>
           </div>
 
           <div className="py-1.5 max-h-64 overflow-y-auto space-y-1">

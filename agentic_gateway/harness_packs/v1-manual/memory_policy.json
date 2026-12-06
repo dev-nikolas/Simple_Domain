@@ -1,0 +1,6 @@
+{
+  "schema": "harness_memory_policy.v1",
+  "inject_header": "Contexto de memoria (usuario/sesión):",
+  "max_items": 10,
+  "notes": "La memoria es personalización de usuario/sesión y se inyecta después del prefijo inmutable."
+}

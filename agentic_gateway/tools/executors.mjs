@@ -15,7 +15,7 @@ import {
 } from './namedTools.mjs';
 import { docSearchTool, docReadSectionTool, docStatsTool } from './docTools.mjs';
 import { runCodeTool, editFileTool } from './codeTools.mjs';
-import { writeFileTool, createFolderTool } from './fileTools.mjs';
+import { writeFileTool, createFolderTool, resolveAllowedPath } from './fileTools.mjs';
 import { executeShellTool } from './shellExecutor.mjs';
 import { githubCloneRepoTool, githubDownloadFileTool } from './githubTools.mjs';
 import { createDocumentInSandbox } from './documentSandbox.mjs';
@@ -155,7 +155,33 @@ export async function executeTool(
   }
 
   if (name === 'create_folder') {
+    const rawPath = String(args?.path ?? args?.name ?? '').trim();
+    let existedBefore = null; // null = unknown, true/false = known
+    let resolvedHint = '';
+    if (rawPath) {
+      try {
+        const check = await resolveAllowedPath(rawPath, allowedPaths);
+        if (check?.resolved) {
+          resolvedHint = check.resolved;
+          const st = await fs.lstat(check.resolved).catch(() => null);
+          existedBefore = st ? st.isDirectory() : false;
+        }
+      } catch (_err) {
+        // Best-effort hint only; createFolderTool performs the real validation.
+      }
+    }
     const res = await createFolderTool(args, { allowedPaths });
+    if (res.status === 'done') {
+      const resolvedPath = resolvedHint || String(res.output || '').replace(/^Carpeta creada:\s*/i, '').trim() || rawPath;
+      if (existedBefore === true) {
+        res.output = `Directory already existed: ${resolvedPath}`;
+      } else if (existedBefore === false) {
+        res.output = `Created directory: ${resolvedPath}`;
+      } else {
+        // Fallback: normalize legacy Spanish message without guessing existence.
+        res.output = String(res.output || '').replace(/^Carpeta creada:\s*/i, 'Created/ensured directory: ');
+      }
+    }
     return {
       content: [{ type: 'text', text: res.output }],
       isError: res.status === 'error',
@@ -351,13 +377,59 @@ async function handleFsModify(args, quarantineDir) {
     }
 
     if (action === 'mkdir') {
+      let existedAsDir = false;
+      try {
+        const st = await fs.lstat(targetPath);
+        if (st.isDirectory()) {
+          existedAsDir = true;
+        } else {
+          return {
+            content: [{ type: 'text', text: `Error: path exists but is not a directory: ${targetPath}` }],
+            isError: true,
+            status: 'error',
+            action,
+            path: targetPath,
+          };
+        }
+      } catch (err) {
+        if (err?.code !== 'ENOENT') throw err;
+      }
       await fs.mkdir(targetPath, { recursive: true });
-      return { content: [{ type: 'text', text: `[OK] Directorio creado: ${targetPath}` }], isError: false, action, path: targetPath };
+      const msg = existedAsDir
+        ? `Directory already existed: ${targetPath}`
+        : `Created directory: ${targetPath}`;
+      return { content: [{ type: 'text', text: msg }], isError: false, status: 'done', action, path: targetPath, existed: existedAsDir };
     }
 
-    if (action === 'delete') {
-      await fs.rm(targetPath, { recursive: true, force: true });
-      return { content: [{ type: 'text', text: `[OK] Eliminado: ${targetPath}` }], isError: false, action, path: targetPath };
+    if (action === 'delete' || action === 'rmdir' || action === 'rm') {
+      let st;
+      try {
+        st = await fs.lstat(targetPath);
+      } catch (err) {
+        if (err?.code === 'ENOENT') {
+          return {
+            content: [{ type: 'text', text: `Path does not exist, nothing to delete: ${targetPath}` }],
+            isError: false,
+            status: 'done',
+            action,
+            path: targetPath,
+            existed: false,
+            deleted: false,
+          };
+        }
+        throw err;
+      }
+      const kind = st.isDirectory() ? 'directory' : 'file';
+      await fs.rm(targetPath, { recursive: st.isDirectory(), force: false });
+      return {
+        content: [{ type: 'text', text: `Deleted ${kind}: ${targetPath}` }],
+        isError: false,
+        status: 'done',
+        action,
+        path: targetPath,
+        existed: true,
+        deleted: kind,
+      };
     }
 
     if (action === 'list') {
@@ -366,9 +438,9 @@ async function handleFsModify(args, quarantineDir) {
       return { content: [{ type: 'text', text: JSON.stringify(summary, null, 2) }], isError: false, action, path: targetPath, entries: summary };
     }
 
-    return { content: [{ type: 'text', text: `Acción no soportada: '${action}'.` }], isError: true };
+    return { content: [{ type: 'text', text: `Unsupported action: '${action}'. Supported: read, create, write, mkdir, delete, list.` }], isError: true, status: 'error' };
   } catch (err) {
-    return { content: [{ type: 'text', text: `Error en relic_fs_modify: ${err.message}` }], isError: true };
+    return { content: [{ type: 'text', text: `Error in relic_fs_modify: ${err.message}` }], isError: true, status: 'error' };
   }
 }
 

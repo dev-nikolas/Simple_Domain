@@ -4,9 +4,9 @@ import { CartridgeService } from '../cartridges/cartridgeService.mjs';
 import { getEnabledChatTools } from '../../tools/index.mjs';
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
-  'Eres un asistente técnico claro, preciso y honesto. Responde en el idioma del usuario de forma directa y útil. Si no sabes algo o no tienes evidencia verificada por una herramienta, dilo explícitamente con honestidad sin inventar archivos, comandos, nombres ni cifras.';
+  'You are a clear, precise, and honest technical assistant. Answer directly and usefully. If you do not know something or lack tool-verified evidence, say so explicitly. Never invent files, commands, names, or numbers. Always reply to the user in Spanish.';
 const RELIC_AGENT_SYSTEM_PROMPT =
-  'Eres RELIC, un motor neuro-simbólico local. Responde en el idioma del usuario de forma clara, precisa y técnica.';
+  'You are RELIC, a local neuro-symbolic engine. Answer clearly, precisely, and technically. Always reply to the user in Spanish.';
 
 export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null }) {
   const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
@@ -41,7 +41,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
       const cartSvc = new CartridgeService();
       const { combinedRolePrompt, contextBlock } = await cartSvc.buildGlobalContext(modelSettings.cartridges, prompt);
       if (combinedRolePrompt) stableDynamic += `\n\n${combinedRolePrompt}`;
-      if (contextBlock) stableDynamic += `\n\nContexto de Cartuchos:\n${contextBlock}`;
+      if (contextBlock) stableDynamic += `\n\nCartridge context:\n${contextBlock}`;
     } catch {
       // No bloquear inferencia si falla lectura de cartuchos
     }
@@ -63,7 +63,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
   const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
   const toolsBlock = toolsSysPrompt
-    ? `\n\n${toolsSysPrompt}${allowedPaths.length > 0 ? `\nCarpetas de trabajo permitidas: ${allowedPaths.join(', ')}` : ''}`
+    ? `\n\n${toolsSysPrompt}${allowedPaths.length > 0 ? `\nAllowed workspace folders: ${allowedPaths.join(', ')}` : ''}`
     : '';
 
   // 4) Personalizaciones de usuario (DESPUES del prefijo inmutable): system prompt usuario, skills CP/user overrides, memoria.
@@ -72,7 +72,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const userOverride = typeof modelSettings.userSystemPromptOverride === 'string'
     ? modelSettings.userSystemPromptOverride.trim()
     : (harnessImmutable && typeof modelSettings.systemPrompt === 'string' ? modelSettings.systemPrompt.trim() : '');
-  if (userOverride) userParts.push(`## Instrucciones de usuario\n${userOverride}`);
+  if (userOverride) userParts.push(`## User instructions\n${userOverride}`);
 
   const memCtx = memoryStore?.getSystemPromptMemoryContext?.() || '';
   if (memCtx) {
@@ -89,7 +89,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const modelIdLower = String(activeModelId || payload?.model || '').toLowerCase();
   const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
   const smallModelGuard = (isSmallLocalModel && enabledTools.length > 0)
-    ? '\n\nREGLA ESTRICTA (MODELO LOCAL): Está prohibido simular salidas de terminal, stdout/stderr, resultados de archivos o ejecuciones. Si necesitas leer/listar/ejecutar algo, DEBES invocar una herramienta real con <tool_call>. Si no invocaste herramienta, responde solo con texto honesto y nunca inventes resultados.'
+    ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
     : '';
 
   const defaultSys = [prefixParts.filter(Boolean).join('\n\n').trim(), stableDynamic.trim(), toolsBlock.trim(), userParts.filter(Boolean).join('\n\n').trim()]
@@ -131,12 +131,15 @@ export function buildToolsSystemPrompt(enabledTools) {
     })
     .join('\n');
   return [
-    'Tienes acceso opcional a herramientas. Úsalas SOLO cuando la solicitud del usuario realmente lo requiera (archivos, terminal, web, verificación, etc.).',
-    'Si la consulta es conversacional o puedes responder directamente, responde en texto normal y NO llames herramientas.',
-    'Nunca inventes resultados de herramientas. Si usas una herramienta, usa el formato estricto:',
-    '<tool_call>{"name":"nombre","arguments":{...}}</tool_call>',
-    'Herramientas disponibles:',
+    'Tools are optional. Use a tool only when the user request requires a real action (files, terminal, web, verification).',
+    'For conceptual/theoretical questions, answer directly in text. Do NOT call tools.',
+    'Never repeat a tool call with identical arguments.',
+    'Use `fs` only for actual filesystem operations the user requested.',
+    'If you use a tool, use this exact format:',
+    '<tool_call>{"name":"tool_name","arguments":{...}}</tool_call>',
+    'Never invent tool results. Available tools:',
     list,
+    'Always reply to the user in Spanish.',
   ].join('\n');
 }
 

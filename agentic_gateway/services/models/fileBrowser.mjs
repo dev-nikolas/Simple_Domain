@@ -10,6 +10,32 @@ const RELIC_MAGIC_RELC = 0x52454c43;
 const GGUF_MAGIC = 0x46554747;
 const SUPPORTED_MODEL_TYPES = new Set(['qwen2', 'llama', 'mistral']);
 
+// GGML tensor types understood by the Python converter with the flag OFF.
+const GGUF_BASE_TYPES = new Map([
+  [0, 'F32'],
+  [1, 'F16'],
+  [2, 'Q4_0'],
+  [8, 'Q8_0'],
+  [30, 'BF16'],
+]);
+// Additional types enabled only when RELIC_ALLOW_KQUANT=1.
+const GGUF_GATED_TYPES = new Map([
+  [7, 'Q5_1'],
+  [12, 'Q4_K'],
+  [13, 'Q5_K'],
+  [14, 'Q6_K'],
+]);
+const GGUF_TYPE_NAMES = new Map([
+  ...GGUF_BASE_TYPES,
+  ...GGUF_GATED_TYPES,
+  [3, 'Q4_1'], [6, 'Q5_0'], [9, 'Q8_1'], [10, 'Q2_K'], [11, 'Q3_K'],
+  [15, 'Q8_K'], [16, 'IQ2_XXS'], [19, 'IQ4_NL'], [20, 'IQ4_XS'],
+]);
+
+export function isKquantAllowed(env = process.env) {
+  return ['1', 'true', 'yes', 'on'].includes(String(env.RELIC_ALLOW_KQUANT || '').trim().toLowerCase());
+}
+
 export function buildActionableError({
   code,
   title,
@@ -107,21 +133,198 @@ export async function browseModelsDirectory(modelsDir, relPath = '', activeModel
   };
 }
 
-async function inspectGgufHeaderQuick(filePath) {
-  let fh = null;
-  try {
-    const st = await fsp.stat(filePath);
-    if (st.size < 24) return { ok: false, reason: 'Archivo GGUF demasiado pequeño' };
-    fh = await fsp.open(filePath, 'r');
-    const hdr = Buffer.alloc(Math.min(st.size, 8192));
-    await fh.read(hdr, 0, hdr.length, 0);
-    if (hdr.readUInt32LE(0) !== GGUF_MAGIC) return { ok: false, reason: 'Firma mágica GGUF inválida' };
-    const textPreview = hdr.toString('latin1');
-    const hasKQuant = /Q[2-6]_K|IQ[1-4]_/i.test(path.basename(filePath)) || /Q[2-6]_K/.test(textPreview);
-    return { ok: true, sizeBytes: st.size, likelyKQuant: hasKQuant };
-  } finally {
-    if (fh) await fh.close();
+const MAX_GGUF_HEADER_BYTES = 512 * 1024 * 1024;
+const MAX_GGUF_STRING_BYTES = 64 * 1024 * 1024;
+const MAX_GGUF_TENSORS = 2_000_000;
+const MAX_GGUF_KV = 1_000_000;
+
+function ggufScalarSize(vtype) {
+  switch (vtype) {
+    case 0:
+    case 1:
+    case 7:
+      return 1;
+    case 2:
+    case 3:
+      return 2;
+    case 4:
+    case 5:
+    case 6:
+      return 4;
+    case 10:
+    case 11:
+    case 12:
+      return 8;
+    default:
+      return -1;
   }
+}
+
+class GgufHeaderCursor {
+  constructor(fh, size, chunkSize = 1 << 20) {
+    this.fh = fh;
+    this.size = size;
+    this.chunkSize = chunkSize;
+    this.buf = Buffer.alloc(0);
+    this.bufStart = 0;
+    this.absPos = 0;
+    this.consumed = 0;
+  }
+
+  async _ensure(n) {
+    const rel = this.absPos - this.bufStart;
+    if (rel >= 0 && rel + n <= this.buf.length) return;
+    this.buf = Buffer.alloc(0);
+    this.bufStart = this.absPos;
+    while (this.buf.length < n) {
+      const absEnd = this.bufStart + this.buf.length;
+      const remaining = this.size - absEnd;
+      if (remaining <= 0) throw new Error('Cabecera GGUF truncada');
+      const toRead = Math.min(Math.max(this.chunkSize, n - this.buf.length), remaining);
+      const chunk = Buffer.allocUnsafe(toRead);
+      const { bytesRead } = await this.fh.read(chunk, 0, toRead, absEnd);
+      if (bytesRead <= 0) throw new Error('Cabecera GGUF truncada');
+      this.buf = this.buf.length === 0 ? chunk.subarray(0, bytesRead) : Buffer.concat([this.buf, chunk.subarray(0, bytesRead)]);
+      if (bytesRead < toRead) break;
+    }
+    if (this.buf.length < n) throw new Error('Cabecera GGUF truncada');
+  }
+
+  _advance(n) {
+    this.absPos += n;
+    this.consumed += n;
+    if (this.absPos > this.size) throw new Error('Cabecera GGUF truncada');
+    if (this.consumed > MAX_GGUF_HEADER_BYTES) throw new Error('Metadatos GGUF exceden el presupuesto de inspección');
+  }
+
+  async bytes(n) {
+    await this._ensure(n);
+    const rel = this.absPos - this.bufStart;
+    const out = this.buf.subarray(rel, rel + n);
+    this._advance(n);
+    return out;
+  }
+
+  async u32() {
+    return (await this.bytes(4)).readUInt32LE(0);
+  }
+
+  async u64() {
+    const v = (await this.bytes(8)).readBigUInt64LE(0);
+    if (v > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Valor GGUF fuera de rango');
+    return Number(v);
+  }
+
+  async skip(n) {
+    this._advance(n);
+  }
+
+  async str() {
+    const len = await this.u64();
+    if (len > MAX_GGUF_STRING_BYTES) throw new Error('String GGUF demasiado grande');
+    return (await this.bytes(len)).toString('utf8');
+  }
+}
+
+async function skipGgufValue(cursor, vtype) {
+  if (vtype === 8) {
+    const len = await cursor.u64();
+    if (len > MAX_GGUF_STRING_BYTES) throw new Error('String GGUF demasiado grande');
+    await cursor.skip(len);
+    return;
+  }
+  if (vtype === 9) {
+    const elemType = await cursor.u32();
+    const count = await cursor.u64();
+    if (count > MAX_GGUF_TENSORS * 8) throw new Error('Array GGUF fuera de límites');
+    if (elemType === 8) {
+      for (let i = 0; i < count; i += 1) {
+        const len = await cursor.u64();
+        if (len > MAX_GGUF_STRING_BYTES) throw new Error('String GGUF demasiado grande');
+        await cursor.skip(len);
+      }
+      return;
+    }
+    if (elemType === 9) throw new Error('Arrays GGUF anidados no soportados');
+    const elemSize = ggufScalarSize(elemType);
+    if (elemSize < 0) throw new Error(`Tipo de metadato GGUF desconocido (${elemType})`);
+    await cursor.skip(count * elemSize);
+    return;
+  }
+  const size = ggufScalarSize(vtype);
+  if (size < 0) throw new Error(`Tipo de metadato GGUF desconocido (${vtype})`);
+  await cursor.skip(size);
+}
+
+async function parseGgufHeader(filePath, size) {
+  const fh = await fsp.open(filePath, 'r');
+  try {
+    const cursor = new GgufHeaderCursor(fh, size);
+    if ((await cursor.u32()) !== GGUF_MAGIC) throw new Error('Firma mágica GGUF inválida');
+    const version = await cursor.u32();
+    if (version !== 2 && version !== 3) throw new Error(`Versión GGUF no soportada (v${version})`);
+    const nTensors = await cursor.u64();
+    const nKv = await cursor.u64();
+    if (nTensors > MAX_GGUF_TENSORS || nKv > MAX_GGUF_KV) throw new Error('Cabecera GGUF fuera de límites');
+
+    for (let i = 0; i < nKv; i += 1) {
+      await cursor.str();
+      const vtype = await cursor.u32();
+      await skipGgufValue(cursor, vtype);
+    }
+
+    const typeIds = [];
+    for (let i = 0; i < nTensors; i += 1) {
+      await cursor.str();
+      const nDims = await cursor.u32();
+      if (nDims > 8) throw new Error(`Dimensión GGUF inválida (${nDims})`);
+      await cursor.skip(8 * nDims);
+      const ggmlType = await cursor.u32();
+      await cursor.skip(8);
+      typeIds.push(ggmlType);
+    }
+    return { ok: true, typeIds };
+  } finally {
+    await fh.close();
+  }
+}
+
+async function inspectGgufHeaderQuick(filePath, { allowKquant = isKquantAllowed() } = {}) {
+  let st;
+  try {
+    st = await fsp.stat(filePath);
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+  if (st.size < 24) return { ok: false, reason: 'Archivo GGUF demasiado pequeño' };
+
+  let parsed;
+  try {
+    parsed = await parseGgufHeader(filePath, st.size);
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+
+  const allowed = new Set(GGUF_BASE_TYPES.keys());
+  if (allowKquant) {
+    for (const t of GGUF_GATED_TYPES.keys()) allowed.add(t);
+  }
+  const uniqueTypes = [...new Set(parsed.typeIds)];
+  const unsupported = uniqueTypes
+    .filter((t) => !allowed.has(t))
+    .map((t) => GGUF_TYPE_NAMES.get(t) || `type_${t}`);
+  const kquantTypes = uniqueTypes
+    .filter((t) => GGUF_GATED_TYPES.has(t))
+    .map((t) => GGUF_TYPE_NAMES.get(t));
+
+  return {
+    ok: true,
+    sizeBytes: st.size,
+    typeIds: uniqueTypes,
+    unsupported,
+    kquantTypes,
+    kquant: kquantTypes.length > 0,
+  };
 }
 
 export async function analyzeModelTarget(
@@ -182,8 +385,22 @@ export async function analyzeModelTarget(
       }
     }
     if (lower.endsWith('.gguf')) {
-      const g = await inspectGgufHeaderQuick(canonTarget);
-      if (!g.ok || g.likelyKQuant) {
+      const allowKquant = isKquantAllowed();
+      const g = await inspectGgufHeaderQuick(canonTarget, { allowKquant });
+      const filenameLooksKquant = /Q[2-6]_K|IQ[1-4]_/i.test(path.basename(canonTarget));
+
+      let incompatibleReason = '';
+      if (!g.ok) {
+        if (filenameLooksKquant) {
+          incompatibleReason = `Cabecera ilegible (${g.reason}); la heurística de nombre detectó una cuantización K-quant.`;
+        }
+      } else if (g.unsupported.length > 0) {
+        incompatibleReason = `Tipos GGML no soportados: ${g.unsupported.join(', ')}.`;
+      } else if (g.kquant && !allowKquant) {
+        incompatibleReason = `K-quants presentes (${g.kquantTypes.join(', ')}); habilita RELIC_ALLOW_KQUANT=1 para dequantizarlos.`;
+      }
+
+      if (incompatibleReason) {
         return {
           ok: false,
           classification: 'GGUF_INCOMPATIBLE',
@@ -192,7 +409,7 @@ export async function analyzeModelTarget(
             title: 'GGUF con cuantización comprimida no convertible directamente',
             explanation: `"${path.basename(canonTarget)}" usa bloques K-quant/I-quant que degradan la precisión si se re-cuantizan.`,
             recoveryAction: { type: 'download_hf', label: 'Ver recomendados Safetensors en /models' },
-            technicalDetails: `file=${relativePath}\nsize=${st.size}\nreason=${g.reason || 'K-quant detected'}`,
+            technicalDetails: `file=${relativePath}\nsize=${st.size}\nreason=${incompatibleReason}`,
           }),
         };
       }

@@ -19,8 +19,16 @@ import {
 } from '../services/modelsApi';
 import { useModelJobs } from './useModelJobs';
 
-export function useModels(options?: { enableAutoWarmup?: boolean }) {
-  const enableAutoWarmup = options?.enableAutoWarmup ?? true;
+export interface UseModelsOptions {
+  enableAutoWarmup?: boolean;
+  /** When true, skip the automatic initial overview fetch; caller must invoke hydrateInitial(). */
+  deferInitialLoad?: boolean;
+}
+
+export function useModels(options: UseModelsOptions = {}) {
+  const enableAutoWarmup = options.enableAutoWarmup ?? true;
+  const deferInitialLoad = options.deferInitialLoad === true;
+  const hasInitializedRef = useRef(false);
   const [overview, setOverview] = useState<ModelsOverviewResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSwitching, setIsSwitching] = useState<boolean>(false);
@@ -54,9 +62,24 @@ export function useModels(options?: { enableAutoWarmup?: boolean }) {
     }
   }, [attachIfIdle]);
 
+  const hydrateInitial = useCallback(async (prefetchedOverview?: ModelsOverviewResponse | null) => {
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+    if (prefetchedOverview) {
+      setOverview(prefetchedOverview);
+      attachIfIdle(prefetchedOverview.activeJobs || []);
+      setIsLoading(false);
+      return;
+    }
+    await refreshModels();
+  }, [attachIfIdle, refreshModels]);
+
   useEffect(() => {
-    refreshModels();
-  }, [refreshModels]);
+    if (deferInitialLoad) return;
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+    void refreshModels();
+  }, [deferInitialLoad, refreshModels]);
 
   const selectModel = useCallback(
     async (modelId: string, draftModelId: string | null = null) => {
@@ -154,6 +177,7 @@ export function useModels(options?: { enableAutoWarmup?: boolean }) {
     activeJob,
     actionError,
     clearActionError: () => setActionError(null),
+    hydrateInitial,
     refreshModels,
     startDownload,
     startConversion,

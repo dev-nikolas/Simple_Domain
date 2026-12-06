@@ -1,0 +1,326 @@
+// Simple Domain — Models Controller (REST + SSE Progress Streaming)
+import { parseJsonBody } from '../utils/httpBodyParser.mjs';
+import { sendJson, sendError } from '../views/jsonView.mjs';
+import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
+import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
+import { config } from '../config.mjs';
+
+function getControlPlaneUrl() {
+  return String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+}
+
+export async function requireAdminRole(req, res) {
+  const authHeader = req?.headers?.authorization || '';
+  if (!authHeader || !/^Bearer\s+\S+/i.test(authHeader)) {
+    sendError(res, 401, 'Token de autorización requerido');
+    return false;
+  }
+  const cpUrl = getControlPlaneUrl();
+  try {
+    const resp = await fetch(`${cpUrl}/api/auth/me`, {
+      method: 'GET',
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) {
+      sendError(res, 401, 'Token inválido o expirado');
+      return false;
+    }
+    const data = await resp.json();
+    const role = String(data?.user?.role || data?.role || '').toLowerCase();
+    if (role !== 'admin') {
+      sendError(res, 403, 'Acceso denegado: se requiere rol admin');
+      return false;
+    }
+    return true;
+  } catch {
+    sendError(res, 401, 'No se pudo verificar la autenticación con Control Plane');
+    return false;
+  }
+}
+
+export function handleInspectHfModel(req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const info = await inspectHuggingFaceModel(body.source, { hfToken: body.hfToken });
+      sendJson(res, 200, info);
+    } catch (err) {
+      sendError(res, err.httpStatus || 400, err.message || 'No se pudo inspeccionar el repositorio');
+    }
+  });
+}
+
+export async function handleGetModelsOverview(modelsService, res, req = null) {
+  try {
+    const data = await modelsService.getOverview();
+    const authHeader = req?.headers?.authorization || '';
+    if (authHeader && /^Bearer\s+\S+/i.test(authHeader) && Array.isArray(data?.installed)) {
+      const cpUrl = getControlPlaneUrl();
+      try {
+        const meResp = await fetch(`${cpUrl}/api/auth/me`, {
+          method: 'GET',
+          headers: { Authorization: authHeader },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (meResp.ok) {
+          const meData = await meResp.json();
+          const role = String(meData?.user?.role || meData?.role || '').toLowerCase();
+          if (role && role !== 'admin') {
+            const pubResp = await fetch(`${cpUrl}/api/models/published`, {
+              method: 'GET',
+              headers: { Authorization: authHeader },
+              signal: AbortSignal.timeout(3000),
+            });
+            if (pubResp.ok) {
+              const pubData = await pubResp.json();
+              const rawPub = Array.isArray(pubData)
+                ? pubData
+                : (pubData?.enabledModels ?? pubData?.models ?? []);
+              const pubList = Array.isArray(rawPub) ? rawPub : [];
+              const allowed = new Set(
+                pubList
+                  .map((m) => (typeof m === 'string' ? m : m?.modelId || m?.id || m?.slug || ''))
+                  .map((s) => String(s).trim().toLowerCase())
+                  .filter(Boolean)
+              );
+              data.installed = data.installed.filter(
+                (m) =>
+                  allowed.has(String(m?.id || '').toLowerCase()) ||
+                  allowed.has(String(m?.slug || '').toLowerCase())
+              );
+            }
+          }
+        }
+      } catch {
+        // Si Control Plane no está disponible, devolver catálogo local sin filtrar
+      }
+    }
+    sendJson(res, 200, data);
+  } catch (err) {
+    console.error('[ModelsController] Error consultando modelos:', err);
+    sendError(res, err.httpStatus || 500, err.message || 'Error consultando catálogo de modelos');
+  }
+}
+
+export function handleStartModelDownload(modelsService, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const job = await modelsService.startDownload(body.source, body.hfToken);
+      sendJson(res, 202, { job });
+    } catch (err) {
+      sendJson(res, err.httpStatus || 400, {
+        error: {
+          code: err.code || 'ERR_DOWNLOAD_START',
+          message: err.message,
+        },
+      });
+    }
+  });
+}
+
+export function handleBrowseModels(modelsService, parsedUrl, res) {
+  const relPath = parsedUrl.searchParams.get('path') || '';
+  const rootDir = parsedUrl.searchParams.get('root') || '';
+  return modelsService
+    .browseModels(relPath, rootDir)
+    .then((data) => sendJson(res, 200, data))
+    .catch((err) => {
+      sendJson(res, err.httpStatus || 400, {
+        error: err.actionable || {
+          code: err.code || 'ERR_BROWSE_FAILED',
+          title: 'No se pudo listar el directorio',
+          explanation: err.message,
+          recoveryAction: { type: 'open_browser', label: 'Volver a la raíz models/' },
+          technicalDetails: err.message,
+        },
+      });
+    });
+}
+
+export function handleAnalyzeModelTarget(modelsService, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const analysis = await modelsService.analyzeTarget(body.targetPath || '', body.rootDir || '');
+      sendJson(res, analysis.ok ? 200 : 422, analysis);
+    } catch (err) {
+      sendJson(res, err.httpStatus || 400, {
+        ok: false,
+        error: err.actionable || {
+          code: err.code || 'ERR_ANALYZE_FAILED',
+          title: 'Error analizando el destino',
+          explanation: err.message,
+          recoveryAction: { type: 'open_browser', label: 'Seleccionar otra carpeta' },
+          technicalDetails: err.message,
+        },
+      });
+    }
+  });
+}
+
+export function handleStartModelConversion(modelsService, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const job = await modelsService.startConversion({
+        modelId: body.modelId || body.stagingId,
+        stagingId: body.stagingId,
+        targetPath: body.targetPath || null,
+        quant: body.quant || 'q4_0_4x4',
+        fwht: body.fwht !== undefined ? Boolean(body.fwht) : true,
+        removeStagingAfter: body.removeStagingAfter !== undefined ? Boolean(body.removeStagingAfter) : false,
+        autoWarmup: Boolean(body.autoWarmup),
+      });
+      sendJson(res, 202, { job });
+    } catch (err) {
+      sendJson(res, err.httpStatus || 400, {
+        error: err.actionable || {
+          code: err.code || 'ERR_CONVERT_START',
+          title: 'No se pudo iniciar la conversión',
+          explanation: err.message,
+          recoveryAction: { type: 'none', label: 'Cerrar' },
+          technicalDetails: err.technicalDetails || err.message,
+        },
+      });
+    }
+  });
+}
+
+export function handleActivateModel(modelsService, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const result = await modelsService.activateModel({
+        modelId: body.modelId,
+        draftModelId: body.draftModelId || null,
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, err.httpStatus || 400, {
+        error: {
+          code: err.code || 'ERR_ACTIVATE_MODEL',
+          message: err.message,
+        },
+      });
+    }
+  });
+}
+
+export function handleWarmupModel(modelsService, res) {
+  return modelsService
+    .warmupModel()
+    .then((result) => sendJson(res, 200, result))
+    .catch((err) => {
+      sendJson(res, err.httpStatus || 500, {
+        error: {
+          code: err.code || 'ERR_WARMUP_FAILED',
+          message: err.message,
+        },
+      });
+    });
+}
+
+export async function handleRunBenchmark(modelsService, res) {
+  try {
+    const hardwareProfile = detectHardwareProfile();
+    const result = await runShortBenchmark({
+      engineClient: modelsService?.engineClient || null,
+      hardwareProfile,
+    });
+    sendJson(res, 200, result);
+  } catch (err) {
+    console.error('[ModelsController] Error ejecutando benchmark:', err);
+    sendError(res, err.httpStatus || 500, err.message || 'Error ejecutando benchmark de hardware');
+  }
+}
+
+export function handleGetModelJob(modelsService, jobId, res) {
+  const job = modelsService.getJob(jobId);
+  if (!job) return sendError(res, 404, 'Trabajo no encontrado');
+  return sendJson(res, 200, { job });
+}
+
+export async function handleCancelModelJob(modelsService, jobId, res) {
+  try {
+    const job = await modelsService.cancelJob(jobId);
+    sendJson(res, 200, { job });
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
+export async function handleGetModelSettings(modelsService, slug, res) {
+  try {
+    const settings = await modelsService.getModelSettings(slug);
+    sendJson(res, 200, settings);
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
+export function handleUpdateModelSettings(modelsService, slug, req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    try {
+      const settings = await modelsService.updateModelSettings(slug, body);
+      sendJson(res, 200, settings);
+    } catch (err) {
+      sendError(res, err.httpStatus || 400, err.message);
+    }
+  });
+}
+
+export async function handleDeleteInstalledModel(modelsService, rawModelId, res) {
+  try {
+    const modelId = decodeURIComponent(rawModelId || '');
+    const out = await modelsService.deleteInstalledModel(modelId);
+    sendJson(res, 200, out);
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
+export async function handleDeleteModelSource(modelsService, modelId, res) {
+  try {
+    const out = await modelsService.deleteModelSource(modelId);
+    sendJson(res, 200, out);
+  } catch (err) {
+    sendError(res, err.httpStatus || 400, err.message);
+  }
+}
+
+export async function handleDeleteStaging(modelsService, stagingId, res) {
+  return handleDeleteModelSource(modelsService, stagingId, res);
+}
+
+export function handleStreamModelJob(modelsService, jobId, req, res) {
+  const initial = modelsService.getJob(jobId);
+  if (!initial) return sendError(res, 404, 'Trabajo no encontrado');
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'Access-Control-Allow-Origin': '*',
+  });
+
+  let closed = false;
+  const unsubscribe = modelsService.subscribeJob(jobId, (snap) => {
+    if (closed) return;
+    res.write(`data: ${JSON.stringify(snap)}\n\n`);
+    if (snap.status === 'completed' || snap.status === 'failed' || snap.status === 'cancelled') {
+      closed = true;
+      setImmediate(() => {
+        unsubscribe?.();
+        res.end();
+      });
+    }
+  });
+
+  req.on('close', () => {
+    closed = true;
+    unsubscribe?.();
+  });
+}

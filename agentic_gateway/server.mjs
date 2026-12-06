@@ -16,6 +16,11 @@ import {
   MAX_SLOTS_CACHE_BYTES,
   KV_SAVE_TOKEN_THRESHOLD,
   DEFAULT_SYSTEM_PROMPT,
+  HARNESS_PACKS_ENABLED,
+  HARNESS_PACKS_DIR,
+  HARNESS_PACK_ACTIVE_POINTER,
+  HARNESS_PACK_MAX_TOKENS,
+  HARNESS_PACK_RELOAD_MS,
 } from './config.mjs';
 
 import { SessionModel } from './models/SessionModel.mjs';
@@ -27,6 +32,7 @@ import { createRouter } from './routes/router.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
 import { startGatewayHeartbeat } from './middleware/securityGuard.mjs';
 import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
+import { HarnessPackLoader } from './services/harness/HarnessPackLoader.mjs';
 
 async function startServer() {
   // 1. Inicializar Gestor Dinámico Local <-> Cloud y Modelos de Dominio
@@ -41,10 +47,24 @@ async function startServer() {
     maxBytes: MAX_SLOTS_CACHE_BYTES,
     tokenThreshold: KV_SAVE_TOKEN_THRESHOLD,
   });
+  const harnessPackLoader = new HarnessPackLoader({
+    enabled: HARNESS_PACKS_ENABLED,
+    packsDir: HARNESS_PACKS_DIR,
+    activePointerFile: HARNESS_PACK_ACTIVE_POINTER,
+    maxPackTokens: HARNESS_PACK_MAX_TOKENS,
+  });
 
   await sessionModel.init();
   await memoryModel.init();
   await slotModel.init();
+  await harnessPackLoader.load({ force: true }).catch((err) => {
+    console.warn('[HarnessPack] Carga inicial omitida:', err?.message || err);
+  });
+  if (HARNESS_PACK_RELOAD_MS > 0) {
+    setInterval(() => {
+      harnessPackLoader.load({ force: false }).catch(() => {});
+    }, HARNESS_PACK_RELOAD_MS).unref?.();
+  }
 
   try {
     await fs.mkdir(QUARANTINE_DIR, { recursive: true });
@@ -79,6 +99,7 @@ async function startServer() {
     defaultSystemPrompt: DEFAULT_SYSTEM_PROMPT,
     relicEngineUrl: RELIC_ENGINE_URL,
     conversationalEngineUrl: engineTargetUrl,
+    harnessPackLoader,
   });
 
   const server = http.createServer(requestHandler);

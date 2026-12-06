@@ -161,7 +161,7 @@
     ]
   },
   "packageFolders": {
-    "/home/user/.nuget/packages/": {}
+    "/root/.nuget/packages/": {}
   },
   "project": {
     "version": "1.0.0",
@@ -169,11 +169,11 @@
       "projectUniqueName": "/home/user/apps/Simple_Domain/control_plane/ControlPlane.csproj",
       "projectName": "ControlPlane",
       "projectPath": "/home/user/apps/Simple_Domain/control_plane/ControlPlane.csproj",
-      "packagesPath": "/home/user/.nuget/packages/",
+      "packagesPath": "/root/.nuget/packages/",
       "outputPath": "/home/user/apps/Simple_Domain/control_plane/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/home/user/.nuget/NuGet/NuGet.Config"
+        "/root/.nuget/NuGet/NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net11.0"

@@ -55,10 +55,17 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
     try {
       const qs = new URLSearchParams({ path: relPath });
       if (activeRoot) qs.set('root', activeRoot);
-      const token = getStoredToken();
-      const res = await fetch(buildApiUrl(`/v1/models/browse?${qs.toString()}`), {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
+      const doFetch = async () => {
+        const token = getStoredToken();
+        return fetch(buildApiUrl(`/v1/models/browse?${qs.toString()}`), {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+      };
+      let res = await doFetch();
+      if (res.status === 401 || res.status === 503) {
+        await new Promise((r) => setTimeout(r, 500));
+        res = await doFetch();
+      }
       const data = await res.json();
       if (res.ok) {
         setBrowseData(data);

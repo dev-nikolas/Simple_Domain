@@ -5,17 +5,48 @@ import http from 'node:http';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { EventEmitter } from 'node:events';
 
 import { downloadModelToStaging } from '../services/models/hfDownloader.mjs';
 import { readRelicBinaryMetadata } from '../services/models/relicHeaderReader.mjs';
 import { browseModelsDirectory, analyzeModelTarget } from '../services/models/fileBrowser.mjs';
 import { sourceDirForModel, scanAllSourceFolders, pruneAlternateSources } from '../services/models/stagingInspector.mjs';
+import { runRelicConversionSubprocess } from '../services/models/conversionRunner.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
 import { detectHardwareProfile } from '../services/models/hardwareProfiler.mjs';
 import { SlotModel } from '../models/SlotModel.mjs';
 import { createRouter } from '../routes/router.mjs';
 import { SessionModel } from '../models/SessionModel.mjs';
 import { MemoryModel } from '../models/MemoryModel.mjs';
+
+function buildMinimalGguf(ggmlTypes) {
+  const u32 = (v) => {
+    const b = Buffer.alloc(4);
+    b.writeUInt32LE(v >>> 0, 0);
+    return b;
+  };
+  const u64 = (v) => {
+    const b = Buffer.alloc(8);
+    b.writeBigUInt64LE(BigInt(v), 0);
+    return b;
+  };
+  const str = (s) => {
+    const b = Buffer.from(s, 'utf8');
+    return Buffer.concat([u64(b.length), b]);
+  };
+
+  const chunks = [Buffer.from('GGUF', 'ascii'), u32(3), u64(ggmlTypes.length), u64(0)];
+  ggmlTypes.forEach((ggmlType, i) => {
+    chunks.push(str(`blk.0.tensor_${i}.weight`));
+    chunks.push(u32(2));
+    chunks.push(u64(256), u64(256));
+    chunks.push(u32(ggmlType));
+    chunks.push(u64(i * 65536));
+  });
+  const header = Buffer.concat(chunks);
+  const pad = (32 - (header.length % 32)) % 32;
+  return Buffer.concat([header, Buffer.alloc(pad)]);
+}
 
 function buildMockRelicBuffer({ hiddenDim = 1536, numLayers = 28, vocabSize = 151936, quantDtype = 6 } = {}) {
   const headerSize = 64;
@@ -372,6 +403,89 @@ test('fileBrowser & analyzeModelTarget - tope 200 entradas, 5-tipos, RAM totalme
     assert.equal(rSt.ok, true);
     assert.equal(rSt.classification, 'BASE_SAFETENSORS');
     assert.equal(rSt.warnings.length, 1);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('fileBrowser - parsea tipos GGML reales y respeta RELIC_ALLOW_KQUANT (sin falso bloqueo por nombre)', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-gguf-types-'));
+  const modelsDir = path.join(tmpRoot, 'models');
+  await fsp.mkdir(modelsDir, { recursive: true });
+  const previous = process.env.RELIC_ALLOW_KQUANT;
+
+  try {
+    delete process.env.RELIC_ALLOW_KQUANT;
+
+    // F16 real con nombre engañoso: el header manda, no debe bloquearse.
+    const misleading = path.join(modelsDir, 'model.Q4_K_M.gguf');
+    await fsp.writeFile(misleading, buildMinimalGguf([1]));
+    const rF16 = await analyzeModelTarget(modelsDir, 'model.Q4_K_M.gguf');
+    assert.equal(rF16.ok, true);
+    assert.equal(rF16.classification, 'GGUF_FILE');
+
+    // Q5_1/Q4_K/Q5_K/Q6_K reales: bloqueados con el flag OFF.
+    const kquant = path.join(modelsDir, 'real_kquant.gguf');
+    await fsp.writeFile(kquant, buildMinimalGguf([7, 12, 13, 14]));
+    const rOff = await analyzeModelTarget(modelsDir, 'real_kquant.gguf');
+    assert.equal(rOff.ok, false);
+    assert.equal(rOff.error.code, 'ERR_GGUF_KQUANT_UNSUPPORTED');
+    assert.match(rOff.error.technicalDetails, /Q5_1|Q4_K|Q5_K|Q6_K/);
+
+    // El mismo archivo pasa con RELIC_ALLOW_KQUANT=1.
+    process.env.RELIC_ALLOW_KQUANT = '1';
+    const rOn = await analyzeModelTarget(modelsDir, 'real_kquant.gguf');
+    assert.equal(rOn.ok, true);
+    assert.equal(rOn.classification, 'GGUF_FILE');
+
+    // Aun con el flag ON, un I-quant sigue siendo rechazado.
+    const iq = path.join(modelsDir, 'real_iq.gguf');
+    await fsp.writeFile(iq, buildMinimalGguf([16]));
+    const rIq = await analyzeModelTarget(modelsDir, 'real_iq.gguf');
+    assert.equal(rIq.ok, false);
+    assert.equal(rIq.error.code, 'ERR_GGUF_KQUANT_UNSUPPORTED');
+    assert.match(rIq.error.technicalDetails, /IQ2_XXS/);
+  } finally {
+    if (previous === undefined) delete process.env.RELIC_ALLOW_KQUANT;
+    else process.env.RELIC_ALLOW_KQUANT = previous;
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('conversionRunner - añade --allow-kquant solo cuando se solicita', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'relic-runner-'));
+  const capture = { args: [] };
+  const fakeSpawn = (bin, args) => {
+    capture.bin = bin;
+    capture.args = args;
+    const proc = new EventEmitter();
+    proc.stdout = new EventEmitter();
+    proc.stderr = new EventEmitter();
+    proc.kill = () => {};
+    process.nextTick(() => proc.emit('close', 0));
+    return proc;
+  };
+
+  const run = (allowKquant) => runRelicConversionSubprocess({
+    pythonBin: 'python3',
+    exportScriptPath: '/opt/relic/tools/export_base_and_golden.py',
+    relicProjectRoot: tmpRoot,
+    stagingDir: tmpRoot,
+    outRelicPath: path.join(tmpRoot, 'out.relic'),
+    quant: 'q4_0_4x4',
+    fwht: true,
+    statfsFn: async () => ({ bavail: 10_000_000, bsize: 4096 }),
+    spawnImpl: fakeSpawn,
+    allowKquant,
+  });
+
+  try {
+    await run(true);
+    assert.ok(capture.args.includes('--allow-kquant'));
+    assert.ok(capture.args.includes('--fwht'));
+
+    await run(false);
+    assert.ok(!capture.args.includes('--allow-kquant'));
   } finally {
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }

@@ -38,7 +38,8 @@ services:
           sleep 5;
           M=$$(find /app/models -maxdepth 3 -name "*.relic" -type f | head -n 1);
         done;
-        exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT}
+        TH="$${RELIC_THREADS:-0}";
+        exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT} --threads "$${TH}"
       '
     restart: unless-stopped
 
@@ -110,7 +111,7 @@ services:
     environment:
       - POSTGRES_DB=relic_db
       - POSTGRES_USER=relic
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-relic_pg_dev}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -123,11 +124,11 @@ services:
   redis:
     image: redis:7-alpine
     container_name: relic_redis
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:-relic_redis_dev}
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-relic_redis_dev}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -159,9 +160,9 @@ services:
       - "4100:4100"
     environment:
       - PORT=4100
-      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:-relic-control-plane-dev-secret-key-change-me}
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:-relic_pg_dev}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-relic_redis_dev}@redis:6379
+      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
       - DOCKER_PROXY_URL=http://docker_proxy:2375
     depends_on:
@@ -184,17 +185,24 @@ services:
       - ../RELIC-project/models:/app/relic_project/models
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
       - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./agentic_gateway/harness_packs:/app/harness_packs:ro
     environment:
       - PORT=3000
       - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
       - CONTROL_PLANE_URL=http://control_plane:4100
-      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:-relic-control-plane-dev-secret-key-change-me}
+      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
       - RELIC_MODELS_DIR=/app/relic_project/models
       - RELIC_PROJECT_ROOT=/app/relic_project
       - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-relic_redis_dev}@redis:6379
-      - DATABASE_URL=postgres://relic:${POSTGRES_PASSWORD:-relic_pg_dev}@postgres:5432/relic_db
+      - RELIC_ALLOW_KQUANT=${RELIC_ALLOW_KQUANT:-0}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+      - DATABASE_URL=postgres://relic:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/relic_db
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
+      - HARNESS_PACKS_ENABLED=${HARNESS_PACKS_ENABLED:-false}
+      - HARNESS_PACKS_DIR=${HARNESS_PACKS_DIR:-/app/harness_packs}
+      - HARNESS_PACK_ACTIVE_POINTER=${HARNESS_PACK_ACTIVE_POINTER:-active.json}
+      - HARNESS_PACK_MAX_TOKENS=${HARNESS_PACK_MAX_TOKENS:-1500}
+      - HARNESS_PACK_RELOAD_MS=${HARNESS_PACK_RELOAD_MS:-15000}
     depends_on:
       postgres:
         condition: service_healthy

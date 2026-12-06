@@ -1,0 +1,11 @@
+{
+  "schema": "harness_pack_pointer.v1",
+  "version": "1.0.0",
+  "pack_dir": "v1-manual",
+  "pack_id": "simple-domain-base",
+  "promoted_at": "2026-12-04T23:58:32.273Z",
+  "promoted_by": "root",
+  "sha256": "45e3da8533386b99fabdeca59e0485baa24bd1f697e80d0d8b3a3ad4c6be3800",
+  "token_estimate": 206,
+  "max_pack_tokens": 1500
+}

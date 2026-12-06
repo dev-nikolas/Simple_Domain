@@ -1,0 +1,8 @@
+{
+  "schema": "harness_plugins_mcp.v1",
+  "mode": "restrict_only",
+  "disabled_servers": [],
+  "tool_denylist": [],
+  "tool_allowlist": [],
+  "notes": "Intersección/restricción únicamente. No habilita MCP/tools apagados por admin."
+}

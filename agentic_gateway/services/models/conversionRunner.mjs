@@ -22,6 +22,7 @@ export async function runRelicConversionSubprocess({
   onProgress,
   statfsFn = fsp.statfs,
   spawnImpl = spawn,
+  allowKquant = process.env.RELIC_ALLOW_KQUANT === '1',
 }) {
   // Estimación conservadora del tamaño .relic de salida (~60% de FP16 para INT8, ~35% para Q4_0)
   const ratio = quant.startsWith('q4_0') ? 0.42 : 0.65;
@@ -41,6 +42,9 @@ export async function runRelicConversionSubprocess({
   ];
   if (fwht && quant.startsWith('q4_0')) {
     args.push('--fwht');
+  }
+  if (allowKquant) {
+    args.push('--allow-kquant');
   }
 
   return new Promise((resolve, reject) => {

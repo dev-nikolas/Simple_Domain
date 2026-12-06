@@ -41,6 +41,13 @@ export const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .map((s) => s.trim())
   .filter(Boolean);
 
+export const HARNESS_PACKS_ENABLED = String(process.env.HARNESS_PACKS_ENABLED || 'false').toLowerCase() === 'true';
+export const HARNESS_PACKS_DIR = process.env.HARNESS_PACKS_DIR || path.resolve(process.cwd(), 'harness_packs');
+export const HARNESS_PACK_ACTIVE_POINTER = process.env.HARNESS_PACK_ACTIVE_POINTER || 'active.json';
+export const HARNESS_PACK_MAX_TOKENS = parseInt(process.env.HARNESS_PACK_MAX_TOKENS || '1500', 10);
+export const HARNESS_PACK_RELOAD_MS = parseInt(process.env.HARNESS_PACK_RELOAD_MS || '0', 10); // 0 = solo arranque/reload explicito
+
+
 export const config = {
   PORT,
   HOST,
@@ -65,4 +72,9 @@ export const config = {
   MAX_BODY_BYTES,
   MAX_CONCURRENT_STREAMS_PER_USER,
   ALLOWED_ORIGINS,
+  HARNESS_PACKS_ENABLED,
+  HARNESS_PACKS_DIR,
+  HARNESS_PACK_ACTIVE_POINTER,
+  HARNESS_PACK_MAX_TOKENS,
+  HARNESS_PACK_RELOAD_MS,
 };

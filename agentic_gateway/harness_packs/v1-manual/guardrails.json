@@ -1,0 +1,7 @@
+{
+  "schema": "harness_guardrails.v1",
+  "mode": "restrict_only",
+  "tool_denylist": [],
+  "tool_allowlist": [],
+  "notes": "Lista vacía = no restringe adicionalmente. Este archivo nunca puede habilitar herramientas deshabilitadas por Control Plane/connectors_state."
+}

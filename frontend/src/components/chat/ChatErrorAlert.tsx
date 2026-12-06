@@ -23,65 +23,65 @@ export function parseChatError(content: string): ParsedChatError | null {
     const detail = tagged[2].trim();
     if (kind === '403') {
       return {
-        hudCode: 'ERR_HUD_403 // SUBSCRIPTION_LOCK',
-        badge: '403 // CUENTA INACTIVA',
-        title: 'ACCESO RESTRINGIDO — PLAN CLOUD REQUERIDO',
+        hudCode: 'Error 403',
+        badge: '403 · Cuenta inactiva',
+        title: 'Acceso restringido',
         detail,
-        actionHint: 'PROTOCOLO: Activa un plan Cloud Pro/Enterprise en /plans o usa un modelo local .relic.',
+        actionHint: 'Activa un plan Cloud Pro/Enterprise en /plans o usa un modelo local .relic.',
         tone: 'amber',
         kind,
       };
     }
     if (kind === '401') {
       return {
-        hudCode: 'ERR_HUD_401 // AUTH_TOKEN_EXPIRED',
-        badge: '401 // SESIÓN EXPIRADA',
-        title: 'CREDENCIALES INVÁLIDAS O TOKEN EXPIRADO',
+        hudCode: 'Error 401',
+        badge: '401 · Sesión expirada',
+        title: 'Sesión inválida o expirada',
         detail,
-        actionHint: 'PROTOCOLO: Cierra sesión y vuelve a autenticarte en el Control Plane.',
+        actionHint: 'Cierra sesión y vuelve a autenticarte.',
         tone: 'orange',
         kind,
       };
     }
     if (kind === '429' || kind === 'RATE_LIMIT') {
       return {
-        hudCode: 'ERR_HUD_429 // RATE_LIMITED',
-        badge: '429 // LÍMITE TEMPORAL',
-        title: 'LÍMITE DE PETICIONES ALCANZADO',
+        hudCode: 'Error 429',
+        badge: '429 · Límite temporal',
+        title: 'Límite de peticiones alcanzado',
         detail,
-        actionHint: 'PROTOCOLO: Espera unos segundos antes de enviar una nueva consulta.',
+        actionHint: 'Espera unos segundos antes de enviar una nueva consulta.',
         tone: 'amber',
         kind,
       };
     }
     if (kind === 'TIMEOUT') {
       return {
-        hudCode: 'ERR_HUD_504 // STREAM_TIMEOUT',
-        badge: 'TIMEOUT // SIN RESPUESTA',
-        title: 'TIEMPO DE ESPERA AGOTADO EN CONEXIÓN',
+        hudCode: 'Error de tiempo de espera',
+        badge: 'Timeout',
+        title: 'Tiempo de espera agotado',
         detail,
-        actionHint: 'PROTOCOLO: Verifica el estado del servidor e intenta nuevamente.',
+        actionHint: 'Verifica el estado del servidor e intenta nuevamente.',
         tone: 'orange',
         kind,
       };
     }
     if (kind === '503') {
       return {
-        hudCode: 'ERR_HUD_503 // ENGINE_LINK_DOWN',
-        badge: '503 // MOTOR DESCONECTADO',
-        title: 'ENLACE CON MOTOR C99 RELIC INTERRUMPIDO',
+        hudCode: 'Error 503',
+        badge: '503 · Motor desconectado',
+        title: 'No se pudo conectar con el motor',
         detail,
-        actionHint: 'PROTOCOLO: Verifica que relic_cli (:8080) o el Gateway (:3000) estén en ejecución.',
+        actionHint: 'Verifica que el motor (relic_cli :8080) o el gateway (:3000) estén en ejecución.',
         tone: 'red',
         kind,
       };
     }
     return {
-      hudCode: 'ERR_HUD_500 // INFERENCE_FAULT',
-      badge: 'SYS_ERR // FALLO DE INFERENCIA',
-      title: 'ANOMALÍA EN PIPELINE DE INFERENCIA RELIC',
+      hudCode: 'Error de inferencia',
+      badge: 'Error',
+      title: 'Error al generar la respuesta',
       detail,
-      actionHint: 'PROTOCOLO: Reintenta la consulta o verifica el estado del modelo .relic cargado.',
+      actionHint: 'Reintenta la consulta o verifica el estado del modelo cargado.',
       tone: 'crimson',
       kind: 'GENERIC',
     };
@@ -89,11 +89,11 @@ export function parseChatError(content: string): ParsedChatError | null {
   if (trimmed.startsWith('[!] Error de RELIC:')) {
     const detail = trimmed.replace(/^\[!\]\s*Error de RELIC:\s*/i, '').trim();
     return {
-      hudCode: 'ERR_HUD_500 // INFERENCE_FAULT',
-      badge: 'SYS_ERR // FALLO DE INFERENCIA',
-      title: 'ANOMALÍA EN PIPELINE DE INFERENCIA RELIC',
+      hudCode: 'Error de inferencia',
+      badge: 'Error',
+      title: 'Error al generar la respuesta',
       detail,
-      actionHint: 'PROTOCOLO: Reintenta la consulta o verifica el estado del modelo .relic cargado.',
+      actionHint: 'Reintenta la consulta o verifica el estado del modelo cargado.',
       tone: 'crimson',
       kind: 'GENERIC',
     };
@@ -125,23 +125,23 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
         )}
         {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-cyber-red shrink-0" />}
         {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
-        <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyber-red">
-          /// {parsedError.hudCode}
+        <span className="text-[10px] font-mono font-semibold tracking-wide text-cyber-red">
+          {parsedError.hudCode}
         </span>
       </div>
-      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider bg-black/50 border border-white/15">
-        [{parsedError.badge}]
+      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-semibold tracking-wide bg-black/50 border border-white/15">
+        {parsedError.badge}
       </span>
     </div>
 
-    <div className="font-tech font-bold uppercase tracking-wider text-sm mb-1 text-white">
+    <div className="font-semibold text-sm mb-1 text-white">
       {parsedError.title}
     </div>
-    <p className="text-[12px] font-sans leading-relaxed text-gray-200 mb-2">
+    <p className="text-[12px] font-sans leading-relaxed text-gray-200 mb-2 break-words [overflow-wrap:anywhere]">
       {parsedError.detail}
     </p>
     <div className="text-[10px] font-mono text-gray-400 border-t border-white/10 pt-1.5">
-      /// {parsedError.actionHint}
+      {parsedError.actionHint}
     </div>
   </div>
 );

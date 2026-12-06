@@ -22,6 +22,31 @@ import { handleDeterministicFallback, recoverFromRlhfRefusal } from './determini
 
 const MAX_TOOL_STEPS = 5;
 
+function stableStringify(value) {
+  if (value === null || value === undefined) return JSON.stringify(value);
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v)).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+function toolCallSignature(toolCall) {
+  const name = String(toolCall?.function?.name || toolCall?.name || '').trim();
+  const args = toolCall?.arguments && typeof toolCall.arguments === 'object' ? toolCall.arguments : {};
+  return `${name}\n${stableStringify(args)}`;
+}
+
+function buildToolObservationSummary(toolObservations = [], maxItems = 6) {
+  const items = Array.isArray(toolObservations) ? toolObservations.slice(-maxItems) : [];
+  if (items.length === 0) return '';
+  return items
+    .map((o, i) => {
+      const out = String(o?.output || '').trim().replace(/\s+/g, ' ').slice(0, 240);
+      return `${i + 1}. ${o?.name || 'tool'}: ${out || '(sin salida)'}`;
+    })
+    .join('\n');
+}
+
 export class ToolLoopRunner {
   constructor({
     memoryStore = null,
@@ -202,14 +227,27 @@ export class ToolLoopRunner {
       let lastFailedToolSig = '';
       let repeatedToolFailures = 0;
       let toolErrorCount = 0;
+      let lastToolSig = '';
+      let lastToolOutput = '';
+      let toolObservations = [];
+      let forceTextOnlyNext = false;
 
       for (let step = 0; step < MAX_TOOL_STEPS; step++) {
         if (clientAbortedRef.value) break;
         sse.state('generating');
+
+        const stepPayload = { ...requestPayload, messages: loopMessages };
+        if (forceTextOnlyNext) {
+          // Final synthesis turn: no tools, so the model must answer in text.
+          delete stepPayload.tools;
+          delete stepPayload.tool_choice;
+          // Keep stop tokens harmlessly; removing tool stop is not required.
+        }
+
         const response = await this.fetchClient(targetUrl, {
           method: 'POST',
           headers: engineHeaders,
-          body: JSON.stringify({ ...requestPayload, messages: loopMessages }),
+          body: JSON.stringify(stepPayload),
           signal: connectController.signal,
         });
         clearTimeout(connectTimer);
@@ -224,7 +262,7 @@ export class ToolLoopRunner {
         const reader = response.body.getReader();
         connectController.signal.addEventListener('abort', () => { reader.cancel().catch(() => {}); }, { once: true });
 
-        const shouldBufferForRefusalCheck = Boolean((fileCreationIntent || pingIntentPrompt) && !recoveryUsed && step === 0);
+        const shouldBufferForRefusalCheck = Boolean((fileCreationIntent || pingIntentPrompt) && !recoveryUsed && step === 0 && !forceTextOnlyNext);
         let stepVisible = '';
         const filter = createToolTagStreamFilter((visibleChunk) => {
           stepVisible += visibleChunk;
@@ -256,6 +294,12 @@ export class ToolLoopRunner {
           }
         }
 
+        // Forced synthesis turn: never execute tools, just accept text.
+        if (forceTextOnlyNext) {
+          if (stepVisible) fullText += stepVisible;
+          break;
+        }
+
         let toolCall = !clientAbortedRef.value ? parseToolCall(rawStepText) : null;
         if (!toolCall && !recoveryUsed && isRlhfRefusal(stepVisible)) {
           if (fileCreationIntent && step === 0) {
@@ -284,21 +328,54 @@ export class ToolLoopRunner {
 
         if (!toolCall) break;
 
+        const sig = toolCallSignature(toolCall);
+        if (sig && sig === lastToolSig) {
+          const dupName = String(toolCall?.function?.name || toolCall?.name || 'tool');
+          const dupArgs = toolCall?.arguments && typeof toolCall.arguments === 'object' ? toolCall.arguments : {};
+          const prevOut = String(lastToolOutput || '(no previous output)');
+          const observation = [
+            `Duplicate tool call blocked: "${dupName}" was already executed with identical arguments.`,
+            `Arguments: ${stableStringify(dupArgs)}`,
+            `Previous result: ${prevOut}`,
+            'Do not repeat this tool call. Respond to the user now in Spanish using the available result.',
+          ].join('\n');
+
+          // Keep an internal record for fallback synthesis.
+          toolObservations.push({ name: dupName, output: observation, duplicated: true });
+
+          // Inject observation into conversation and force one text-only synthesis turn.
+          loopMessages.push(
+            { role: 'assistant', content: ensureClosedToolCall(rawStepText) },
+            { role: 'tool', content: observation },
+            { role: 'user', content: 'The previous tool call was blocked because it was duplicated (same tool and same arguments). Do not call any tool. Answer the user now in Spanish, clearly summarizing the result of the action already performed.' }
+          );
+          forceTextOnlyNext = true;
+          continue;
+        }
+
         const { toolStatus, toolOutput } = await this._dispatchToolCall({
           sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole, parts,
         });
         if (toolStatus === 'approval_required') break;
 
+        lastToolSig = sig;
+        lastToolOutput = String(toolOutput || '');
+        toolObservations.push({
+          name: String(toolCall?.function?.name || toolCall?.name || 'tool'),
+          output: lastToolOutput,
+          status: toolStatus,
+        });
+
         if (toolStatus === 'error') {
           toolErrorCount += 1;
-          const sig = JSON.stringify({
+          const errSig = JSON.stringify({
             name: toolCall?.function?.name || toolCall?.name || '',
             arguments: toolCall?.arguments || {},
             output: String(toolOutput || '').slice(0, 200),
           });
-          if (sig === lastFailedToolSig) repeatedToolFailures += 1;
+          if (errSig === lastFailedToolSig) repeatedToolFailures += 1;
           else repeatedToolFailures = 0;
-          lastFailedToolSig = sig;
+          lastFailedToolSig = errSig;
 
           if (repeatedToolFailures >= 1 || toolErrorCount >= 3) {
             const msg = 'No pude completar esa acción con herramientas por un error repetido de parámetros o ejecución. Responde con tu solicitud de forma más específica (o sin requerir herramientas).';
@@ -316,6 +393,16 @@ export class ToolLoopRunner {
           { role: 'assistant', content: ensureClosedToolCall(rawStepText) },
           { role: 'tool', content: toolOutput }
         );
+      }
+
+      if (!clientAbortedRef.value && !String(fullText || '').trim() && toolObservations.length > 0) {
+        const summary = buildToolObservationSummary(toolObservations);
+        const fallbackMsg = summary
+          ? `Acción completada. Resumen de resultados de herramientas:\n${summary}`
+          : 'La acción solicitada ya se ejecutó, pero no pude generar una respuesta detallada. Revisa el resultado de la herramienta anterior.';
+        sse.text(fallbackMsg);
+        appendTextPart(parts, fallbackMsg);
+        fullText += fallbackMsg;
       }
 
       if (!clientAbortedRef.value) {
