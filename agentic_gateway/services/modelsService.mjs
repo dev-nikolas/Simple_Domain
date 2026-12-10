@@ -249,7 +249,29 @@ export class ModelsService {
     return analyzeModelTarget(effectiveRoot, targetPath, { statfsFn: this.statfsFn });
   }
 
-  async startConversion({ modelId = null, stagingId = null, targetPath = null, quant = 'q4_0_4x4', fwht = true, removeStagingAfter = false, autoWarmup = false }) {
+  async _readSourceModelHints(sourceDir) {
+    const hints = {};
+    const readJson = async (name) => {
+      try { return JSON.parse(await fsp.readFile(path.join(sourceDir, name), 'utf8')); }
+      catch { return null; }
+    };
+    const cfg = await readJson('config.json');
+    const tok = await readJson('tokenizer_config.json');
+    const gen = await readJson('generation_config.json');
+    const maxSeq = cfg?.max_position_embeddings ?? cfg?.max_seq_len ?? cfg?.seq_length ?? cfg?.n_ctx;
+    if (Number.isFinite(Number(maxSeq)) && Number(maxSeq) > 0) hints.max_seq_len = Number(maxSeq);
+    const chatTemplate = tok?.chat_template ?? cfg?.chat_template;
+    if (typeof chatTemplate === 'string' && chatTemplate.trim()) hints.chat_template = chatTemplate;
+    const sampling = {};
+    for (const [k, srcKey] of [['temperature','temperature'], ['top_p','top_p'], ['top_k','top_k'], ['repeat_penalty','repetition_penalty']]) {
+      const v = gen?.[srcKey];
+      if (Number.isFinite(Number(v))) sampling[k] = Number(v);
+    }
+    if (Object.keys(sampling).length > 0) hints.sampling = sampling;
+    return hints;
+  }
+
+  async startConversion({ modelId = null, stagingId = null, targetPath = null, quant = undefined, fwht = undefined, removeStagingAfter = false, autoWarmup = false }) {
     const running = this.jobManager.getRunningConversion();
     if (running) {
       const busyErr = new Error(
@@ -310,9 +332,21 @@ export class ModelsService {
     const outRelicPath = path.join(outFolder, `${cleanSlug}.relic`);
     const resolvedOut = path.resolve(outRelicPath);
 
+    const recMatch = RECOMMENDED_MODELS.find((r) => slugifyModelSource(r.repoId) === cleanSlug);
+    const quantExplicit = typeof quant === 'string' && quant.trim().length > 0;
+    const quantIsBlindDefault = quantExplicit && quant.trim() === 'q4_0_4x4';
+    const resolvedQuant = quantExplicit && !(quantIsBlindDefault && recMatch?.recommendedQuant)
+      ? quant.trim()
+      : (recMatch?.recommendedQuant || (quantExplicit ? quant.trim() : 'q4_0_4x4'));
+    const fwhtExplicit = typeof fwht === 'boolean';
+    const fwhtIsBlindDefault = fwhtExplicit && fwht === true;
+    const resolvedFwht = fwhtExplicit && !(fwhtIsBlindDefault && recMatch && typeof recMatch.recommendedFwht === 'boolean')
+      ? fwht
+      : (typeof recMatch?.recommendedFwht === 'boolean' ? recMatch.recommendedFwht : (fwhtExplicit ? fwht : true));
+
     const hiddenSize = stagingInfo?.archInfo?.hiddenSize || 0;
-    const effectiveFwht = Boolean(fwht) && (hiddenSize === 0 || hiddenSize % 256 === 0);
-    const job = this.jobManager.createJob('convert', { stagingId: cleanSlug, quant, fwht: effectiveFwht });
+    const effectiveFwht = Boolean(resolvedFwht) && (hiddenSize === 0 || hiddenSize % 256 === 0);
+    const job = this.jobManager.createJob('convert', { stagingId: cleanSlug, quant: resolvedQuant, fwht: effectiveFwht });
     this.jobManager.activeConversionJobId = job.id;
     this.writingPaths.add(resolvedOut);
 
@@ -323,7 +357,7 @@ export class ModelsService {
           relicProjectRoot: this.relicProjectRoot,
           stagingDir: sourceDir,
           outRelicPath,
-          quant,
+          quant: resolvedQuant,
           fwht: effectiveFwht,
           estimatedInputBytes: stagingInfo.totalBytes,
           statfsFn: this.statfsFn,
@@ -332,24 +366,25 @@ export class ModelsService {
           onProgress: (p) => this.jobManager.notify(job, p),
         });
 
-        const recMatch = RECOMMENDED_MODELS.find((r) => slugifyModelSource(r.repoId) === cleanSlug);
-        await fsp.writeFile(
-          path.join(outFolder, 'metadata.json'),
-          JSON.stringify(
-            {
-              slug: cleanSlug,
-              displayName: recMatch?.displayName || stagingInfo.displayName || cleanSlug,
-              geminiTier: recMatch?.geminiTier || undefined,
-              sourceRepo: stagingInfo.sourceRepo,
-              quant,
-              fwht: effectiveFwht,
-              convertedAt: new Date().toISOString(),
-            },
-            null,
-            2
-          ),
-          'utf8'
-        );
+        const sourceHints = await this._readSourceModelHints(sourceDir);
+        const recommendedSampling = recMatch?.recommendedSampling || undefined;
+        const metadata = {
+          slug: cleanSlug,
+          displayName: recMatch?.displayName || stagingInfo.displayName || cleanSlug,
+          geminiTier: recMatch?.geminiTier || undefined,
+          sourceRepo: stagingInfo.sourceRepo,
+          quant: resolvedQuant,
+          fwht: effectiveFwht,
+          convertedAt: new Date().toISOString(),
+        };
+        const maxSeqLen = sourceHints.max_seq_len ?? recMatch?.recommendedMaxSeqLen;
+        if (Number.isFinite(Number(maxSeqLen)) && Number(maxSeqLen) > 0) metadata.max_seq_len = Number(maxSeqLen);
+        if (typeof sourceHints.chat_template === 'string' && sourceHints.chat_template.trim()) {
+          metadata.chat_template = sourceHints.chat_template;
+        }
+        const sampling = sourceHints.sampling || recommendedSampling;
+        if (sampling && typeof sampling === 'object') metadata.sampling = sampling;
+        await fsp.writeFile(path.join(outFolder, 'metadata.json'), JSON.stringify(metadata, null, 2), 'utf8');
 
         // Deja una sola fuente (BF16/F16) dentro de models/<slug>/source/.
         // Nunca se borra el .relic; solo cuantizaciones alternativas y .part.

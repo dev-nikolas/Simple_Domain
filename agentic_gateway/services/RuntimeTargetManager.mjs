@@ -7,6 +7,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
+import { buildPrefixWarmupRequest, TOOL_PROFILE } from './chat/toolCallHelpers.mjs';
+
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -102,6 +104,8 @@ export class RuntimeTargetManager {
     controlPlaneUrl,
     fetchImpl = globalThis.fetch,
     execFileImpl = execFileAsync,
+    autoPrefixWarmup = true,
+    harnessPackLoader = null,
   } = {}) {
     this.relicProjectRoot = path.resolve(
       relicProjectRoot || process.env.RELIC_PROJECT_ROOT || path.resolve(__dirname, '..', '..', '..', 'RELIC-project')
@@ -130,8 +134,13 @@ export class RuntimeTargetManager {
     this.cloudCircuitOpenUntil = 0;
     this.nodeCircuitState = new Map();
     this._rrIndex = 0;
+    this.harnessPackLoader = harnessPackLoader || null;
+    this._prefixWarmup = { inFlight: null, lastOkAt: 0, lastKey: null, lastError: null, timer: null, started: false };
 
     this._loadSync();
+    // Auto-warmup solo en runtime real (evita side-effects en tests con fetch mock / node --test).
+    const isTestRuntime = process.execArgv.includes('--test') || process.argv.includes('--test') || process.env.NODE_ENV === 'test';
+    if (autoPrefixWarmup && fetchImpl === globalThis.fetch && !isTestRuntime) this._startPrefixWarmupMonitor();
   }
 
   _normalizeEndpointList(endpoint, endpoints) {
@@ -298,6 +307,119 @@ export class RuntimeTargetManager {
     return this.isUsingCloud() ? this.getCloudAuthHeaders() : {};
   }
 
+  _getPrefixWarmupKey(baseUrl, modelSettings = {}, harnessPack = null) {
+    const hp = harnessPack || this.harnessPackLoader?.getActivePack?.() || null;
+    const hpId = hp?.meta?.id || hp?.id || hp?.name || 'no-pack';
+    const modelId = String(modelSettings?.modelId || modelSettings?.activeModelId || '');
+    return `${normalizeBaseUrl(baseUrl)}|${hpId}|${modelId}|${TOOL_PROFILE.CHAT_NO_TOOLS}`;
+  }
+
+  async warmImmutablePrefix({
+    baseUrl = null,
+    modelSettings = {},
+    harnessPack = null,
+    activeModelId = '',
+    reason = 'manual',
+    timeoutMs = 8000,
+  } = {}) {
+    const targetBase = normalizeBaseUrl(baseUrl || this.getLocalEngineUrl(), this.getLocalEngineUrl());
+    const hp = harnessPack || this.harnessPackLoader?.getActivePack?.() || null;
+    const key = this._getPrefixWarmupKey(targetBase, { ...modelSettings, activeModelId }, hp);
+    if (this._prefixWarmup.inFlight && this._prefixWarmup.lastKey === key) {
+      return this._prefixWarmup.inFlight;
+    }
+
+    const payload = buildPrefixWarmupRequest({
+      modelSettings,
+      harnessPack: hp,
+      activeModelId: activeModelId || modelSettings?.modelId || 'relic_core',
+      toolProfile: TOOL_PROFILE.CHAT_NO_TOOLS,
+    });
+
+    const run = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new Error('PREFIX_WARMUP_TIMEOUT')), timeoutMs);
+      try {
+        const res = await this.fetchImpl(`${targetBase}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        // Consumir body para no filtrar sockets; no bloquea flujo principal.
+        try { await res.text(); } catch { /* noop */ }
+        if (!res.ok) {
+          const err = new Error(`PREFIX_WARMUP_HTTP_${res.status}`);
+          this._prefixWarmup.lastError = err.message;
+          return { ok: false, status: res.status, reason, key };
+        }
+        this._prefixWarmup.lastOkAt = Date.now();
+        this._prefixWarmup.lastError = null;
+        this._prefixWarmup.lastKey = key;
+        return { ok: true, status: res.status, reason, key };
+      } catch (err) {
+        this._prefixWarmup.lastError = err?.message || String(err);
+        return { ok: false, error: this._prefixWarmup.lastError, reason, key };
+      } finally {
+        clearTimeout(timer);
+        if (this._prefixWarmup.inFlight === run) this._prefixWarmup.inFlight = null;
+      }
+    })();
+
+    this._prefixWarmup.inFlight = run;
+    this._prefixWarmup.lastKey = key;
+    return run;
+  }
+
+  scheduleImmutablePrefixWarmup(options = {}) {
+    const baseUrl = normalizeBaseUrl(options.baseUrl || this.getLocalEngineUrl(), this.getLocalEngineUrl());
+    const hp = options.harnessPack || this.harnessPackLoader?.getActivePack?.() || null;
+    const key = this._getPrefixWarmupKey(baseUrl, { ...(options.modelSettings || {}), activeModelId: options.activeModelId || '' }, hp);
+    const now = Date.now();
+    const cooldownMs = Number(options.cooldownMs ?? 120000);
+    if (this._prefixWarmup.inFlight && this._prefixWarmup.lastKey === key) return this._prefixWarmup.inFlight;
+    if (this._prefixWarmup.lastKey === key && this._prefixWarmup.lastOkAt && (now - this._prefixWarmup.lastOkAt) < cooldownMs) {
+      return Promise.resolve({ ok: true, skipped: 'cooldown', key });
+    }
+    const p = this.warmImmutablePrefix({ ...options, baseUrl, harnessPack: hp });
+    // Silencioso: nunca lanzar excepción al caller.
+    Promise.resolve(p).catch(() => {});
+    return p;
+  }
+
+  _startPrefixWarmupMonitor() {
+    if (this._prefixWarmup.started) return;
+    this._prefixWarmup.started = true;
+    const tick = async () => {
+      try {
+        const localUrl = this.getLocalEngineUrl();
+        const health = await this.probeHealth(localUrl, { timeoutMs: 1500 });
+        if (health?.online) {
+          const warmed = health?.data?.warmed_up === true || health?.data?.warmed === true;
+          const ageMs = Date.now() - (this._prefixWarmup.lastOkAt || 0);
+          // Warmup al arrancar (primera vez online) o tras reload (engine reporta no-warmed).
+          if (!warmed || ageMs > 10 * 60 * 1000) {
+            this.scheduleImmutablePrefixWarmup({ baseUrl: localUrl, reason: warmed ? 'periodic' : 'health-not-warmed' });
+          }
+        }
+      } catch {
+        // silencioso
+      }
+    };
+
+    // Disparo inmediato no bloqueante (arranque).
+    setTimeout(() => { tick().catch(() => {}); }, 0).unref?.();
+    this._prefixWarmup.timer = setInterval(() => { tick().catch(() => {}); }, 15000);
+    this._prefixWarmup.timer.unref?.();
+  }
+
+  stopPrefixWarmupMonitor() {
+    if (this._prefixWarmup?.timer) {
+      clearInterval(this._prefixWarmup.timer);
+      this._prefixWarmup.timer = null;
+    }
+  }
+
   async probeHealth(baseUrl, { headers = {}, timeoutMs = 2500 } = {}) {
     const target = `${normalizeBaseUrl(baseUrl)}/health`;
     const t0 = Date.now();
@@ -311,6 +433,22 @@ export class RuntimeTargetManager {
         return { online: false, status: res.status, latencyMs, data: null };
       }
       const data = await res.json().catch(() => ({}));
+
+      // Warmup automático de prefijo inmutable (Radix KV) al detectar motor local sano.
+      // Cubre arranque (primera health OK) y post-reload (warmed_up=false).
+      try {
+        const normalized = normalizeBaseUrl(baseUrl);
+        const isLocal = normalized === this.getLocalEngineUrl();
+        const warmed = data?.warmed_up === true || data?.warmed === true;
+        if (isLocal && !warmed) {
+          this.scheduleImmutablePrefixWarmup({ baseUrl: normalized, reason: 'probeHealth-not-warmed' });
+        } else if (isLocal && warmed && !this._prefixWarmup.lastOkAt) {
+          // Motor ya caliente (p.ej. warmup externo) — evitar disparo redundante.
+          this._prefixWarmup.lastOkAt = Date.now();
+          this._prefixWarmup.lastKey = this._getPrefixWarmupKey(normalized, {}, this.harnessPackLoader?.getActivePack?.() || null);
+        }
+      } catch { /* silencioso */ }
+
       return { online: true, status: res.status, latencyMs, data };
     } catch (err) {
       return { online: false, status: 0, latencyMs: Date.now() - t0, error: err.message, data: null };

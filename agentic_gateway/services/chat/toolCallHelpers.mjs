@@ -8,22 +8,65 @@ const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
 const RELIC_AGENT_SYSTEM_PROMPT =
   'You are a helpful, precise technical assistant. Answer clearly and directly. Always reply to the user in Spanish.';
 
-export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null }) {
-  const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
-    ? payload.messages
-    : [{ role: 'user', content: prompt }];
-  const hasSystem = rawMessages.some((m) => m.role === 'system' && String(m.content || '').trim().length > 0);
+export const TOOL_PROFILE = Object.freeze({
+  CHAT_NO_TOOLS: 'CHAT_NO_TOOLS',
+  AGENT_TOOLS: 'AGENT_TOOLS',
+});
 
+const TOOL_INTENT_REGEX = /\b(ping|latencia|conectividad|archivo|archivos|fichero|ficheros|carpeta|directorio|folder|path|ruta|\.\/|~\/|[A-Za-z]:\\|ls\b|dir\b|pwd\b|cat\b|grep\b|ripgrep|rg\b|find\b|sed\b|awk\b|curl\b|wget\b|https?:\/\/|www\.|terminal|shell|bash|zsh|powershell|cmd\.exe|comando|workspace|repositorio|repo\b|memoria|recuerda|remember|memory|conector|connector|mcp|navega|browser|web\s*search|busca\s+en\s+(?:la\s+)?web|screenshot|scrape|npm\b|npx\b|pnpm\b|yarn\b|node\b|python\b|pip\b|git\b|docker\b|kubectl\b)\b/i;
+const TOOL_ACTION_REGEX = /\b(ejecuta|ejecutar|corre|correr|run|abre|abrir|open|lee|leer|read|escribe|escribir|write|crea|crear|create|guarda|guardar|save|borra|borrar|delete|mueve|mover|move|copia|copiar|copy|renombra|renombrar|rename|lista|listar|list|muestra|mostrar|show|busca|buscar|search|find|descarga|download|instala|instalar|install|compila|compilar|build|test(?:ea|ear)?|verifica|verificar|check|hazme|haz|make|deploy|diagnostica|diagnostic)\b/i;
+const TOOL_TARGET_REGEX = /\b(archivo|archivos|fichero|carpeta|directorio|folder|file|files|script|c[oó]digo\s+(?:fuente|en\s+el|del\s+)|proyecto|workspace|repo|repositorio|terminal|shell|comando|command|web|url|p[aá]gina|sitio|internet|memoria|conector|mcp|herramienta|tool|proceso|puerto|servidor|log|logs|dependencia|paquete|tests?\b)\b/i;
+const PURE_CODE_REQUEST_REGEX = /\b(explica|expl[ií]came|qu[eé]\s+es|c[oó]mo\s+funciona|diferencia\s+entre|ejemplo\s+de|teor[ií]a|concepto|resume|resumen|cu[aá]l\s+es)\b/i;
+
+export function resolveToolProfile({ prompt = '', messages = null, forceProfile = null } = {}) {
+  if (forceProfile === TOOL_PROFILE.CHAT_NO_TOOLS || forceProfile === TOOL_PROFILE.AGENT_TOOLS) {
+    return forceProfile;
+  }
+  const texts = [];
+  if (typeof prompt === 'string' && prompt.trim()) texts.push(prompt.trim());
+  if (Array.isArray(messages)) {
+    // incluir ultimo user y cualquier mensaje tool (indica sesion con herramientas)
+    for (let i = messages.length - 1; i >= 0 && texts.length < 6; i--) {
+      const m = messages[i];
+      if (!m) continue;
+      if (m.role === 'tool' || m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+        return TOOL_PROFILE.AGENT_TOOLS;
+      }
+      if (m.role !== 'user') continue;
+      const c = typeof m.content === 'string' ? m.content : '';
+      if (c.trim()) texts.push(c.trim().slice(0, 1200));
+    }
+  }
+  const haystack = texts.join('\n').trim();
+  if (!haystack) return TOOL_PROFILE.CHAT_NO_TOOLS;
+
+  // Señales fuertes directas (rutas/URLs/comandos concretos/ping/memoria/conectores)
+  if (TOOL_INTENT_REGEX.test(haystack)) return TOOL_PROFILE.AGENT_TOOLS;
+
+  // Acción + objetivo operativo (archivo/terminal/web/memoria/tool)
+  if (TOOL_ACTION_REGEX.test(haystack) && TOOL_TARGET_REGEX.test(haystack)) {
+    // Evitar falso positivo de "explica cómo crear..." puramente conceptual
+    if (PURE_CODE_REQUEST_REGEX.test(haystack) && !/\b(en\s+mi|en\s+el\s+proyecto|en\s+este\s+repo|en\s+la\s+carpeta|en\s+mi\s+workspace|en\s+mi\s+m[aá]quina|aqui|aqu[ií])\b/i.test(haystack)) {
+      return TOOL_PROFILE.CHAT_NO_TOOLS;
+    }
+    return TOOL_PROFILE.AGENT_TOOLS;
+  }
+
+  return TOOL_PROFILE.CHAT_NO_TOOLS;
+}
+
+export function buildImmutableSystemPrompt({
+  modelSettings = {},
+  harnessPack = null,
+  activeModelId = '',
+  toolProfile = TOOL_PROFILE.AGENT_TOOLS,
+  enabledToolsCount = 0,
+} = {}) {
   const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
-  const harnessMemoryPolicy = harnessPack?.memoryPolicy || modelSettings?.harnessPackMemoryPolicy || null;
-
-  // 1) PREFIJO INMUTABLE (stable): base prompt + tool guidance + skills deterministas del pack.
-  //    Debe ser byte-estable entre turnos para preservar Radix KV (binding_hash depende de system prompt).
   const prefixParts = [];
   if (harnessImmutable?.systemPrompt) {
     prefixParts.push(String(harnessImmutable.systemPrompt).trim());
   } else {
-    // Mantener base por defecto estable (sin inyectar override de usuario aquí).
     const baseDefault = (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
     prefixParts.push(baseDefault);
   }
@@ -33,6 +76,33 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   if (harnessImmutable?.skillsBlock) {
     prefixParts.push(String(harnessImmutable.skillsBlock).trim());
   }
+
+  const hasTools = toolProfile === TOOL_PROFILE.AGENT_TOOLS && Number(enabledToolsCount) > 0;
+  const modelIdLower = String(activeModelId || '').toLowerCase();
+  const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
+  const codeWorkflowGuard = hasTools
+    ? '\n\nCODE & FILE WORKFLOW: When asked for a program, script, or file: (1) if file/execution tools are available, write the complete file in the workspace and run quick verification tests before answering; (2) never truncate code or leave incomplete stubs; (3) deliver the complete verified code in a fenced block with language tag so the user can download it, plus a concise summary of what was tested. Always reply in Spanish.'
+    : '';
+  const smallModelGuard = (isSmallLocalModel && hasTools)
+    ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
+    : '';
+  const minimalToolHint = hasTools
+    ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
+    : '';
+
+  return [prefixParts.filter(Boolean).join('\n\n').trim(), minimalToolHint.trim()]
+    .filter(Boolean)
+    .join('\n\n') + codeWorkflowGuard + smallModelGuard;
+}
+
+export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null, toolProfile = null }) {
+  const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
+    ? payload.messages
+    : [{ role: 'user', content: prompt }];
+  const hasSystem = rawMessages.some((m) => m.role === 'system' && String(m.content || '').trim().length > 0);
+
+  const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
+  const harnessMemoryPolicy = harnessPack?.memoryPolicy || modelSettings?.harnessPackMemoryPolicy || null;
 
   // 2) Herramientas (depende de rol/policy; estable por sesión/config).
   //    Se envían UNA sola vez como schema OpenAI nativo (`tools`); no se duplica lista textual.
@@ -48,24 +118,26 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
       enabledTools = fallback;
     }
   }
+
+  // Gating condicional de herramientas MCP: 2 perfiles estables para preservar Radix KV.
+  const resolvedToolProfile = resolveToolProfile({
+    prompt,
+    messages: rawMessages,
+    forceProfile: toolProfile,
+  });
+  if (resolvedToolProfile === TOOL_PROFILE.CHAT_NO_TOOLS) {
+    enabledTools = [];
+  }
   const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
 
-  const modelIdLower = String(activeModelId || payload?.model || '').toLowerCase();
-  const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
-  const codeWorkflowGuard = enabledTools.length > 0
-    ? '\n\nCODE & FILE WORKFLOW: When asked for a program, script, or file: (1) if file/execution tools are available, write the complete file in the workspace and run quick verification tests before answering; (2) never truncate code or leave incomplete stubs; (3) deliver the complete verified code in a fenced block with language tag so the user can download it, plus a concise summary of what was tested. Always reply in Spanish.'
-    : '';
-  const smallModelGuard = (isSmallLocalModel && enabledTools.length > 0)
-    ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
-    : '';
-  const minimalToolHint = enabledTools.length > 0
-    ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
-    : '';
-
   // System message 1 (INMUTABLE): prefijo estable para Radix KV.
-  const stableSystem = [prefixParts.filter(Boolean).join('\n\n').trim(), minimalToolHint.trim()]
-    .filter(Boolean)
-    .join('\n\n') + codeWorkflowGuard + smallModelGuard;
+  const stableSystem = buildImmutableSystemPrompt({
+    modelSettings,
+    harnessPack,
+    activeModelId: activeModelId || payload?.model || '',
+    toolProfile: resolvedToolProfile,
+    enabledToolsCount: enabledTools.length,
+  });
 
   // 3) SUFIJO DINÁMICO (no muta prefijo): cartuchos BM25 por query, memoria, skills de usuario, overrides.
   //    Va en un segundo system message para no invalidar binding_hash/prefix del primero.
@@ -142,6 +214,33 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   return { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools };
 }
 
+
+export function buildPrefixWarmupRequest({
+  modelSettings = {},
+  harnessPack = null,
+  activeModelId = '',
+  toolProfile = TOOL_PROFILE.CHAT_NO_TOOLS,
+} = {}) {
+  // Warmup del prefijo inmutable: mismo system estable que producción para el perfil dado.
+  // Se usa CHAT_NO_TOOLS por defecto (perfil de la mayoría de chats) para calentar Radix KV.
+  const stableSystem = buildImmutableSystemPrompt({
+    modelSettings,
+    harnessPack,
+    activeModelId: activeModelId || 'relic_core',
+    toolProfile,
+    enabledToolsCount: 0,
+  });
+  return {
+    model: activeModelId || 'relic_core',
+    messages: [
+      { role: 'system', content: stableSystem },
+      { role: 'user', content: 'hola' },
+    ],
+    stream: false,
+    temperature: 0,
+    max_tokens: 1,
+  };
+}
 export function buildToolsSystemPrompt(enabledTools) {
   if (!Array.isArray(enabledTools) || enabledTools.length === 0) return '';
   // Compact hint only (no full tool list / no allowed paths) to keep prompt stable and small.
