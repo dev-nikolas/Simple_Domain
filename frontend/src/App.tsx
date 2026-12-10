@@ -142,7 +142,7 @@ export const App: React.FC = () => {
 
   if (isCheckingAuth) {
     content = (
-      <div className="h-screen w-full bg-[#050508] text-gray-400 flex items-center justify-center font-mono text-xs">
+      <div className="h-screen w-full bg-canvas-deep text-gray-400 flex items-center justify-center font-mono text-xs">
         Verificando sesión…
       </div>
     );
@@ -203,7 +203,7 @@ export const App: React.FC = () => {
 
     if (currentUser.mustChangePassword) {
       content = (
-        <div className="h-screen flex flex-col bg-[#050508]">
+        <div className="h-screen flex flex-col bg-canvas-deep">
           {serverBanner}
           <ForcePasswordChangeModal
             userEmail={currentUser.email}

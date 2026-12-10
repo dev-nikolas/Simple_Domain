@@ -18,10 +18,10 @@ export const ModelJobInlineProgress: React.FC<ModelJobInlineProgressProps> = ({ 
     : `${remainingSec}s restantes`;
 
   return (
-    <div className="p-4 rounded-2xl bg-[#0d0e11] border border-[#b83244]/40 space-y-2.5 font-sans">
+    <div className="p-4 rounded-2xl bg-canvas border border-accent/40 space-y-2.5 font-sans">
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-2 truncate pr-2">
-          {isRunning && <Loader2 className="w-3.5 h-3.5 text-[#e05264] animate-spin shrink-0" />}
+          {isRunning && <Loader2 className="w-3.5 h-3.5 text-accent-soft animate-spin shrink-0" />}
           <span className="font-semibold text-white text-xs">
             {job.type === 'download' ? 'Descargando modelo' : 'Convirtiendo a .relic'}
           </span>
@@ -30,12 +30,12 @@ export const ModelJobInlineProgress: React.FC<ModelJobInlineProgressProps> = ({ 
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[#e05264] font-mono font-semibold text-xs">{job.pct}%</span>
+          <span className="text-accent-soft font-mono font-semibold text-xs">{job.pct}%</span>
           {isRunning && onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="p-1 rounded-full bg-[#9e2a3b]/20 hover:bg-[#9e2a3b] text-[#f28b99] hover:text-white transition-colors cursor-pointer"
+              className="p-1 rounded-full bg-accent-muted/20 hover:bg-accent-muted text-danger-soft hover:text-white transition-colors cursor-pointer"
               title="Cancelar descarga"
             >
               <X className="w-3.5 h-3.5" />
@@ -44,16 +44,16 @@ export const ModelJobInlineProgress: React.FC<ModelJobInlineProgressProps> = ({ 
         </div>
       </div>
 
-      <div className="w-full h-2 bg-[#14161c] rounded-full overflow-hidden border border-white/10">
+      <div className="w-full h-2 bg-surface rounded-full overflow-hidden border border-white/10">
         <div
-          className="h-full bg-gradient-to-r from-[#7a1e2c] via-[#9e2a3b] to-[#b83244] transition-all duration-300"
+          className="h-full bg-gradient-to-r from-accent-muted via-accent-muted to-accent transition-all duration-300"
           style={{ width: `${Math.max(3, Math.min(100, job.pct))}%` }}
         />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-gray-400 pt-0.5">
         <span>Progreso: <strong className="text-gray-200">{dlMB} MB</strong> / {totMB} MB</span>
-        {job.speedMBps > 0 && <span>Velocidad: <strong className="text-[#e05264]">{job.speedMBps} MB/s</strong></span>}
+        {job.speedMBps > 0 && <span>Velocidad: <strong className="text-accent-soft">{job.speedMBps} MB/s</strong></span>}
         {remainingSec > 0 && isRunning && (
           <span className="text-gray-300">Tiempo estimado: <strong className="text-white">{timeText}</strong></span>
         )}

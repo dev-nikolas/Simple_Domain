@@ -67,13 +67,13 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium text-xs text-gray-400 uppercase tracking-wider flex items-center gap-2">
-          <Network className="w-3.5 h-3.5 text-[#e05264]" />
+          <Network className="w-3.5 h-3.5 text-accent-soft" />
           <span>Matriz de Latencia Inter-Servicio</span>
         </h2>
         <div className="flex items-center gap-3 text-[11px] font-mono text-gray-400">
           <span className="text-emerald-300">● &lt;15 ms</span>
           <span className="text-amber-300">● 15–60 ms</span>
-          <span className="text-[#f28b99]">● &gt;60 ms</span>
+          <span className="text-danger-soft">● &gt;60 ms</span>
         </div>
       </div>
 
@@ -83,12 +83,12 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
           return (
             <div
               key={`${row.from}-${row.to}`}
-              className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 hover:bg-[#171a22] px-4 py-3.5 flex items-center justify-between gap-3 transition-all duration-200"
+              className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 hover:bg-surface-raised px-4 py-3.5 flex items-center justify-between gap-3 transition-all duration-200"
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
                   <span>{row.from}</span>
-                  <ArrowLeftRight className="w-3 h-3 text-[#e05264] shrink-0" />
+                  <ArrowLeftRight className="w-3 h-3 text-accent-soft shrink-0" />
                   <span>{row.to}</span>
                 </div>
                 <div className="text-[11px] text-gray-500">RTT de enlace interno</div>

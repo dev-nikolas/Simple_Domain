@@ -38,16 +38,16 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
   }, [isLocalMode]);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
+    <main className="flex-1 overflow-y-auto bg-canvas text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={onBackToChat}
-              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
               <span>Volver al chat</span>
             </button>
             <div>
@@ -76,18 +76,18 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         </div>
 
         {!isLocalMode && cloudQuota && !cloudQuota.exempt && (
-          <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 space-y-3">
+          <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <span className="text-gray-300 font-medium">Límite de tokens asignado por el administrador</span>
               <span className="text-white font-mono font-semibold">
                 {cloudQuota.used.toLocaleString()} / {cloudQuota.limit != null ? cloudQuota.limit.toLocaleString() : '∞'} tokens ({cloudQuota.pctUsed ?? 0}%)
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-surface-elevated overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
                   (cloudQuota.pctUsed ?? 0) >= 100
-                    ? 'bg-[#b83244]'
+                    ? 'bg-accent'
                     : (cloudQuota.pctUsed ?? 0) >= 80
                       ? 'bg-amber-400'
                       : 'bg-emerald-400'
@@ -103,7 +103,7 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         )}
 
         {!isLocalMode && cloudData && (
-          <section className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4">
+          <section className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4">
             <h2 className="text-sm font-semibold text-white">Consumo por Modelo</h2>
             {loadingCloud ? (
               <p className="text-xs sm:text-sm text-gray-400">Cargando consumo…</p>

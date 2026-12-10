@@ -123,7 +123,7 @@ export const OpenAiSdkPanel: React.FC = () => {
   const current = snippets[active];
 
   return (
-    <section className="border border-[#232736] bg-[#0b0d14] rounded-xl p-4 sm:p-5 space-y-4">
+    <section className="border border-line-muted bg-canvas rounded-xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export const OpenAiSdkPanel: React.FC = () => {
             Usa el endpoint local compatible con OpenAI. Cambia <code className="text-gray-200">model</code> por tu modelo activo.
           </p>
         </div>
-        <div className="text-[11px] font-mono text-gray-400 bg-[#050508] border border-[#1f2334] rounded px-2.5 py-1.5 break-all">
+        <div className="text-[11px] font-mono text-gray-400 bg-canvas-deep border border-line-muted rounded px-2.5 py-1.5 break-all">
           <span className="text-gray-500">Base URL: </span>
           <span className="text-cyber-red">{baseUrl}</span>
         </div>
@@ -152,7 +152,7 @@ export const OpenAiSdkPanel: React.FC = () => {
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               active === id
                 ? 'bg-cyber-red text-white'
-                : 'bg-[#10131f] border border-[#1f2334] text-gray-400 hover:text-white hover:border-[#323850]'
+                : 'bg-surface-alt border border-line-muted text-gray-400 hover:text-white hover:border-line-muted'
             }`}
           >
             {snippets[id].label}
@@ -162,7 +162,7 @@ export const OpenAiSdkPanel: React.FC = () => {
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#10131f] border border-[#1f2334] text-gray-200 hover:text-white hover:border-[#323850] text-xs font-medium cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-alt border border-line-muted text-gray-200 hover:text-white hover:border-line-muted text-xs font-medium cursor-pointer"
           aria-label="Copiar snippet"
         >
           {copied === active ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -172,7 +172,7 @@ export const OpenAiSdkPanel: React.FC = () => {
 
       <div className="relative">
         <div className="absolute top-2 right-2 text-[10px] font-mono text-gray-500 uppercase">{current.language}</div>
-        <pre className="bg-[#050508] border border-[#1a1e2e] rounded-lg p-4 overflow-x-auto text-[11px] leading-relaxed font-mono text-gray-200">
+        <pre className="bg-canvas-deep border border-line-muted rounded-lg p-4 overflow-x-auto text-[11px] leading-relaxed font-mono text-gray-200">
           <code>{current.code}</code>
         </pre>
       </div>

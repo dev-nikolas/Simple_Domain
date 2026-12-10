@@ -26,7 +26,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
   inputCls,
 }) => (
   <>
-    <section className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
+    <section className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-white">Sesiones Activas</h2>
         {hasCloud && (
@@ -34,7 +34,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
             type="button"
             onClick={onLogoutAll}
             disabled={busy}
-            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-red-200 text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-accent-muted/20 border border-white/10 hover:border-accent-muted/50 text-red-200 text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Cerrar en otros dispositivos</span>
@@ -46,7 +46,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
           {sessions.map((s) => (
             <li
               key={s.id}
-              className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/10 bg-[#0d0e11] px-4 py-2.5"
+              className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/10 bg-canvas px-4 py-2.5"
             >
               <span className="font-medium text-gray-200">
                 {s.device || 'Dispositivo'}{' '}
@@ -67,9 +67,9 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
       )}
     </section>
 
-    <section className="rounded-2xl bg-[#14161c] border border-[#9e2a3b]/30 hover:border-[#9e2a3b]/50 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
+    <section className="rounded-2xl bg-surface border border-accent-muted/30 hover:border-accent-muted/50 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
       <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-        <Shield className="w-4 h-4 text-[#d65a6b]" />
+        <Shield className="w-4 h-4 text-accent-soft" />
         <span>Derechos Habeas Data — Ley 1581 de 2012</span>
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -80,9 +80,9 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
           type="button"
           onClick={onExportData}
           disabled={busy}
-          className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
-          <Download className="w-3.5 h-3.5 text-[#d65a6b]" />
+          <Download className="w-3.5 h-3.5 text-accent-soft" />
           <span>Exportar mis datos (JSON)</span>
         </button>
       </div>
@@ -108,7 +108,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
         <button
           type="submit"
           disabled={busy}
-          className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
           <Trash2 className="w-3.5 h-3.5" />
           <span>Eliminar mi cuenta</span>

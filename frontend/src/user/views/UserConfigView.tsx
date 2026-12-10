@@ -16,8 +16,8 @@ interface UserConfigViewProps {
   onLogout: () => void;
 }
 
-const CARD_CLS = 'rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
-const INPUT_CLS = 'w-full rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
+const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
+const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
 
 export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isLocalMode, onBackToChat, onOpenCloudLogin, onLogout }) => {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
@@ -70,16 +70,16 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
   };
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
+    <main className="flex-1 overflow-y-auto bg-canvas text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={onBackToChat}
-              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
               <span>Volver al chat</span>
             </button>
             <div>
@@ -94,7 +94,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
         <section className={`${CARD_CLS} space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10">
+              <div className="p-2.5 rounded-xl bg-surface-elevated border border-white/10">
                 {isLocalMode ? <Cpu className="w-5 h-5 text-emerald-400" /> : <Cloud className="w-5 h-5 text-sky-400" />}
               </div>
               <div>
@@ -122,12 +122,12 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
               </span>
 
               {isLocalMode && onOpenCloudLogin ? (
-                <button type="button" onClick={onOpenCloudLogin} className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer">
+                <button type="button" onClick={onOpenCloudLogin} className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer">
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Iniciar sesión en nube</span>
                 </button>
               ) : (
-                <button type="button" onClick={onLogout} className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-red-200 text-xs font-medium transition-all duration-200 cursor-pointer">
+                <button type="button" onClick={onLogout} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-accent-muted/20 border border-white/10 hover:border-accent-muted/50 text-red-200 text-xs font-medium transition-all duration-200 cursor-pointer">
                   Cerrar sesión
                 </button>
               )}
@@ -142,10 +142,10 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                   {sub.used.toLocaleString()} / {sub.limit != null ? sub.limit.toLocaleString() : '∞'} tokens ({sub.pctUsed ?? 0}%)
                 </span>
               </div>
-              <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
+              <div className="h-2.5 rounded-full bg-surface-elevated overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    (sub.pctUsed ?? 0) >= 100 ? 'bg-[#b83244]' : (sub.pctUsed ?? 0) >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                    (sub.pctUsed ?? 0) >= 100 ? 'bg-accent' : (sub.pctUsed ?? 0) >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
                   }`}
                   style={{ width: `${Math.min(100, sub.pctUsed ?? 0)}%` }}
                 />
@@ -171,7 +171,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
         <section className={`${CARD_CLS} space-y-4`}>
           <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3.5">
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-[#d65a6b]" />
+              <Sliders className="w-4 h-4 text-accent-soft" />
               <h2 className="text-sm font-semibold text-white">Preferencias de Inferencia</h2>
             </div>
             {isLoadingConfig && <span className="text-xs text-gray-400">Cargando…</span>}
@@ -183,7 +183,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
             </p>
           ) : (
             <form onSubmit={handleSaveConfig} className="space-y-4">
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0d0e11] p-3.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-canvas p-3.5">
                 <div>
                   <label htmlFor="user-config-relic-agent" className="text-xs sm:text-sm font-medium text-white block">Usar RelicAgent</label>
                   <span className="text-xs text-gray-400">Habilita capacidades agénticas en tus conversaciones.</span>
@@ -193,7 +193,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                   type="checkbox"
                   checked={enableRelicAgent}
                   onChange={(e) => { setEnableRelicAgent(e.target.checked); setConfigSaved(false); }}
-                  className="h-4 w-4 accent-[#9e2a3b] cursor-pointer"
+                  className="h-4 w-4 accent-accent-muted cursor-pointer"
                 />
               </div>
 
@@ -221,7 +221,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                   step={64}
                   value={maxTokens}
                   onChange={(e) => { setMaxTokens(Number(e.target.value)); setConfigSaved(false); }}
-                  className="w-44 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] outline-none px-3.5 py-2 text-sm font-mono text-gray-100 transition-colors"
+                  className="w-44 rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2 text-sm font-mono text-gray-100 transition-colors"
                 />
               </div>
 
@@ -233,7 +233,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                 </div>
               )}
               <div className="flex justify-end">
-                <button type="submit" disabled={isSavingConfig || isLoadingConfig} className="px-5 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
+                <button type="submit" disabled={isSavingConfig || isLoadingConfig} className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
                   <Save className="w-4 h-4" />
                   <span>{isSavingConfig ? 'Guardando...' : 'Guardar configuración'}</span>
                 </button>
@@ -245,8 +245,8 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
         <section className={CARD_CLS}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
-                <FolderOpen className="w-4 h-4 text-[#d65a6b]" />
+              <div className="p-2.5 rounded-xl bg-surface-elevated border border-white/10 shrink-0">
+                <FolderOpen className="w-4 h-4 text-accent-soft" />
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-white">Sandbox de Trabajo</h2>
@@ -255,7 +255,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                 </p>
               </div>
             </div>
-            <button type="button" onClick={() => setIsSandboxOpen(true)} className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer shrink-0">
+            <button type="button" onClick={() => setIsSandboxOpen(true)} className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer shrink-0">
               <FolderOpen className="w-3.5 h-3.5" />
               <span>Explorar mi Sandbox</span>
             </button>

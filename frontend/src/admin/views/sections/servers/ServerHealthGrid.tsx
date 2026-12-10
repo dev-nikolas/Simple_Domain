@@ -62,10 +62,10 @@ export const ServerHealthGrid: React.FC<ServerHealthGridProps> = ({ services }) 
         const status = normalizeServiceHealthStatus(svc?.status);
         const checkedAt = formatTimestampTime(svc?.lastCheckedAt);
         return (
-          <div key={key} className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 hover:bg-[#171a22] p-4 space-y-2 transition-all duration-200">
+          <div key={key} className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 hover:bg-surface-raised p-4 space-y-2 transition-all duration-200">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
-                <Icon className="w-4 h-4 text-[#e05264] shrink-0" />
+                <Icon className="w-4 h-4 text-accent-soft shrink-0" />
                 <span className="truncate">{svc?.name || label}</span>
               </span>
               <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-medium shrink-0 ${formatServerStatusBadge(status)}`}>

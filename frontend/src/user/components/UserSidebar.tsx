@@ -149,7 +149,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
         <button
           type="button"
           onClick={wrapClose(onNewConversation)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm"
           title="Iniciar nueva conversación"
         >
           <Plus className="h-4 w-4" />
@@ -165,7 +165,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
           title="Cambiar modelo activo"
         >
           <span className="flex items-center gap-2.5">
-            <Cpu className="h-4 w-4 text-[#cf475a]" />
+            <Cpu className="h-4 w-4 text-accent-hover" />
             <span>Modelos de IA</span>
           </span>
           <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-300 text-[11px] font-medium">
@@ -173,19 +173,19 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
           </span>
         </button>
         <button type="button" onClick={wrapClose(onOpenSkills)} className={navBtnCls} title="Skills e instrucciones personalizadas">
-          <BookOpen className="h-4 w-4 text-[#cf475a]" />
+          <BookOpen className="h-4 w-4 text-accent-hover" />
           <span>Skills</span>
         </button>
         <button type="button" onClick={wrapClose(onOpenAnalytics)} className={navBtnCls} title="Analítica y consumo">
-          <Activity className="h-4 w-4 text-[#cf475a]" />
+          <Activity className="h-4 w-4 text-accent-hover" />
           <span>Analítica</span>
         </button>
         <button type="button" onClick={wrapClose(onOpenConfig)} className={navBtnCls} title="Configuración">
-          <Settings className="h-4 w-4 text-[#cf475a]" />
+          <Settings className="h-4 w-4 text-accent-hover" />
           <span>Configuración</span>
         </button>
         <button type="button" onClick={wrapClose(onOpenProfile)} className={navBtnCls} title="Mi Perfil y Privacidad">
-          <User className="h-4 w-4 text-[#cf475a]" />
+          <User className="h-4 w-4 text-accent-hover" />
           <span>Mi Perfil</span>
         </button>
       </nav>
@@ -213,7 +213,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                   key={conv.id}
                   className={`group px-3 py-2 rounded-xl border transition-colors ${
                     isActive
-                      ? 'bg-[#9e2a3b]/15 border-[#b83244]/40 text-white'
+                      ? 'bg-accent-muted/15 border-accent/40 text-white'
                       : 'bg-transparent border-transparent hover:bg-white/[0.05] text-gray-300 hover:text-white'
                   }`}
                 >
@@ -232,7 +232,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                       type="button"
                       onClick={() => onDeleteConversation(conv.id, conv.title)}
                       title="Eliminar conversación"
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-gray-500 hover:text-[#cf475a] hover:bg-white/10 cursor-pointer transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-gray-500 hover:text-accent-hover hover:bg-white/10 cursor-pointer transition-opacity"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -254,7 +254,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
   );
 
   const userFooter = (collapsed: boolean) => (
-    <div className="relative shrink-0 p-2.5 border-t border-white/10 bg-[#111318]">
+    <div className="relative shrink-0 p-2.5 border-t border-white/10 bg-surface-alt">
       <UserSettingsPopover
         isOpen={menuOpen}
         onClose={() => setMenuOpen(false)}
@@ -275,8 +275,8 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
             onClick={() => setMenuOpen((v) => !v)}
             className={`w-10 h-10 rounded-full border flex items-center justify-center text-xs font-semibold cursor-pointer transition-colors ${
               menuOpen
-                ? 'bg-[#9e2a3b] text-white border-[#b83244]'
-                : 'bg-[#16181f] hover:bg-[#1c1f29] text-[#f29aa6] border-white/10 hover:border-white/20'
+                ? 'bg-accent-muted text-white border-accent'
+                : 'bg-surface-alt2 hover:bg-surface-hover text-danger-soft border-white/10 hover:border-white/20'
             }`}
             title={displayName}
             aria-label="Abrir menú de usuario"
@@ -288,16 +288,16 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
-          className={`w-full rounded-2xl bg-[#16181f] border transition-colors cursor-pointer flex items-center justify-between gap-2.5 px-3 py-2.5 text-left ${
+          className={`w-full rounded-2xl bg-surface-alt2 border transition-colors cursor-pointer flex items-center justify-between gap-2.5 px-3 py-2.5 text-left ${
             menuOpen
-              ? 'border-[#b83244]/60 bg-[#1a1d26]'
-              : 'border-white/10 hover:border-white/20 hover:bg-[#1a1d26]'
+              ? 'border-accent/60 bg-surface-elevated'
+              : 'border-white/10 hover:border-white/20 hover:bg-surface-elevated'
           }`}
           title={displayName}
           aria-label="Abrir menú de usuario"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <span className="w-8 h-8 rounded-full bg-[#9e2a3b]/20 border border-[#b83244]/40 text-xs font-semibold text-[#f29aa6] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-accent-muted/20 border border-accent/40 text-xs font-semibold text-danger-soft flex items-center justify-center shrink-0">
               {initials}
             </span>
             <div className="min-w-0 flex-1">
@@ -338,7 +338,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
       )}
 
       <aside
-        className={`fixed sm:relative top-0 bottom-0 left-0 z-50 sm:z-40 shrink-0 bg-[#111318] border-r border-white/10 transition-all duration-200 font-sans flex flex-col justify-between select-none ${
+        className={`fixed sm:relative top-0 bottom-0 left-0 z-50 sm:z-40 shrink-0 bg-surface-alt border-r border-white/10 transition-all duration-200 font-sans flex flex-col justify-between select-none ${
           isOpen ? 'w-[84vw] max-w-xs sm:w-72' : 'w-16'
         }`}
       >
@@ -359,7 +359,7 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
               onClick={onNewConversation}
               title="Nueva conversación"
               aria-label="Nueva conversación"
-              className="w-10 h-10 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white flex items-center justify-center cursor-pointer transition-colors shadow-sm"
+              className="w-10 h-10 rounded-full bg-accent-muted hover:bg-accent text-white flex items-center justify-center cursor-pointer transition-colors shadow-sm"
             >
               <Plus className="w-4 h-4" />
             </button>

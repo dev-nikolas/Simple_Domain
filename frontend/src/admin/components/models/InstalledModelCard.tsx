@@ -35,7 +35,7 @@ const PolicySwitch: React.FC<{
     onClick={onClick}
     title={title}
     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-sans transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-      checked ? activeClass : 'bg-[#1a1d24] border-white/10 text-gray-300 hover:text-white hover:bg-[#222630]'
+      checked ? activeClass : 'bg-surface-elevated border-white/10 text-gray-300 hover:text-white hover:bg-surface-hover'
     }`}
   >
     {icon}
@@ -115,8 +115,8 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
     <div
       className={`rounded-2xl p-4 sm:p-5 border transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
         isActive
-          ? 'bg-[#171922] border-[#b83244]/50'
-          : 'bg-[#14161c] border-white/10 hover:border-white/20 hover:bg-[#171a22]'
+          ? 'bg-surface-raised border-accent/50'
+          : 'bg-surface border-white/10 hover:border-white/20 hover:bg-surface-raised'
       }`}
     >
       <div className="flex items-start gap-3.5 min-w-0">
@@ -195,8 +195,8 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
             aria-expanded={isMenuOpen}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-sans transition-all duration-200 cursor-pointer ${
               isMenuOpen || isEditorOpen
-                ? 'bg-[#222630] border-[#b83244]/60 text-white'
-                : 'bg-[#1a1d24] hover:bg-[#222630] border-white/10 text-gray-300 hover:text-white'
+                ? 'bg-surface-hover border-accent/60 text-white'
+                : 'bg-surface-elevated hover:bg-surface-hover border-white/10 text-gray-300 hover:text-white'
             }`}
             title="Opciones de este modelo"
           >
@@ -205,9 +205,9 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
           </button>
 
           {isMenuOpen && (
-            <div role="menu" className="absolute right-0 mt-1.5 w-60 rounded-2xl bg-[#14161c] border border-white/10 shadow-2xl shadow-black/80 py-1.5 z-40 font-sans text-xs">
+            <div role="menu" className="absolute right-0 mt-1.5 w-60 rounded-2xl bg-surface border border-white/10 shadow-2xl shadow-black/80 py-1.5 z-40 font-sans text-xs">
               <button type="button" role="menuitem" onClick={onOpenCustomEditor} className="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2 cursor-pointer">
-                <Sliders className="w-3.5 h-3.5 text-[#e05264] shrink-0" />
+                <Sliders className="w-3.5 h-3.5 text-accent-soft shrink-0" />
                 <span>{isEditorOpen ? 'Cerrar personalización' : 'Personalizar este modelo'}</span>
               </button>
               <button type="button" role="menuitem" onClick={onResetToGlobal} className="w-full px-3 py-2 text-left text-gray-300 hover:bg-white/5 flex items-center gap-2 cursor-pointer">
@@ -254,7 +254,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
                       onCloseMenu();
                       onRequestDelete();
                     }}
-                    className="w-full px-3.5 py-2 text-left text-[#f28b99] hover:bg-[#9e2a3b]/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full px-3.5 py-2 text-left text-danger-soft hover:bg-accent-muted/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Eliminar modelo</span>
@@ -275,7 +275,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
             type="button"
             disabled={isSwitching}
             onClick={onActivate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             <span>Activar</span>

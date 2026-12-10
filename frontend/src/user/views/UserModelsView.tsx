@@ -42,21 +42,21 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
   const recommendedSet = new Set(recommended);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
+    <main className="flex-1 overflow-y-auto bg-canvas text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={onBackToChat}
-              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
               <span>Volver al chat</span>
             </button>
             <div>
               <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
-                <Cpu className="w-5 h-5 text-[#d65a6b]" />
+                <Cpu className="w-5 h-5 text-accent-soft" />
                 <span>Modelos Disponibles</span>
               </h1>
               <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
@@ -69,14 +69,14 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
             type="button"
             onClick={loadModels}
             disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#d65a6b]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-accent-soft' : ''}`} />
             <span>Actualizar</span>
           </button>
         </div>
 
-        <div className="rounded-2xl bg-[#14161c] border border-white/10 p-4 flex items-start gap-3 text-xs sm:text-sm text-gray-300">
+        <div className="rounded-2xl bg-surface border border-white/10 p-4 flex items-start gap-3 text-xs sm:text-sm text-gray-300">
           <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20 shrink-0">
             <Info className="w-4 h-4 text-sky-400" />
           </div>
@@ -92,7 +92,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
         )}
 
         {recommended.length > 0 && (
-          <section className="rounded-2xl bg-[#14161c] border border-white/10 p-5 sm:p-6 space-y-4">
+          <section className="rounded-2xl bg-surface border border-white/10 p-5 sm:p-6 space-y-4">
             <h2 className="text-sm font-semibold text-amber-300 flex items-center gap-2">
               <Star className="w-4 h-4" />
               <span>Modelos Recomendados</span>
@@ -101,7 +101,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
               {recommended.map((modelId) => (
                 <div
                   key={`rec-${modelId}`}
-                  className="rounded-2xl bg-[#1a1d24]/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
+                  className="rounded-2xl bg-surface-elevated/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <ModelFamilyLogo modelIdOrName={modelId} size={42} />
@@ -121,7 +121,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
           </section>
         )}
 
-        <section className="rounded-2xl bg-[#14161c] border border-white/10 p-5 sm:p-6 space-y-4">
+        <section className="rounded-2xl bg-surface border border-white/10 p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-white">
               Modelos Habilitados{' '}
@@ -140,7 +140,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
               {enabledModels.map((modelId) => (
                 <div
                   key={modelId}
-                  className="rounded-2xl bg-[#1a1d24]/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
+                  className="rounded-2xl bg-surface-elevated/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <ModelFamilyLogo modelIdOrName={modelId} size={42} />

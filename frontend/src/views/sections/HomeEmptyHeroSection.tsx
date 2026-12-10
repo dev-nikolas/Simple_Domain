@@ -74,9 +74,9 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
               <button
                 type="button"
                 onClick={onQuickDownloadRecommended || onOpenModelsHub}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 hover:text-white transition-all duration-200 cursor-pointer text-xs font-medium"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 hover:text-white transition-all duration-200 cursor-pointer text-xs font-medium"
               >
-                <Cpu className="w-3.5 h-3.5 text-[#d65a6b]" />
+                <Cpu className="w-3.5 h-3.5 text-accent-soft" />
                 <span>Instalar modelo recomendado</span>
               </button>
             )}

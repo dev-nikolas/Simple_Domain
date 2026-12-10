@@ -54,10 +54,10 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-sans">
-      <div className="bg-[#14161c] border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div className="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-            <Server className="w-4 h-4 text-[#e05264]" />
+            <Server className="w-4 h-4 text-accent-soft" />
             <span>Conectar nuevo servidor</span>
           </h3>
           <button
@@ -79,12 +79,12 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
               <code className="font-mono">nodeToken</code> para autenticar el agente de métricas en el servidor remoto:
             </div>
 
-            <div className="flex items-center gap-2 bg-[#0d0e11] border border-white/10 rounded-xl p-3">
+            <div className="flex items-center gap-2 bg-canvas border border-white/10 rounded-xl p-3">
               <code className="flex-1 text-xs font-mono text-cyan-300 break-all select-all">{createdToken}</code>
               <button
                 type="button"
                 onClick={() => void handleCopyToken()}
-                className="px-3 py-1.5 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1 cursor-pointer shrink-0 transition-all duration-200"
+                className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1 cursor-pointer shrink-0 transition-all duration-200"
               >
                 {copiedToken ? (
                   <>
@@ -107,7 +107,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
                   setCopiedToken(false);
                   onClose();
                 }}
-                className="px-5 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 Listo
               </button>
@@ -123,7 +123,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
                 value={nodeName}
                 onChange={(e) => setNodeName(e.target.value)}
                 placeholder="ej: gpu-worker-02"
-                className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
+                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
               />
             </div>
             <div className="grid grid-cols-3 gap-2.5">
@@ -135,7 +135,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
                   value={nodeHost}
                   onChange={(e) => setNodeHost(e.target.value)}
                   placeholder="10.0.1.24"
-                  className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-[#b83244] transition-colors"
+                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
                 />
               </div>
               <div>
@@ -146,7 +146,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
                   max={65535}
                   value={nodePort}
                   onChange={(e) => setNodePort(e.target.value)}
-                  className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-[#b83244] transition-colors"
+                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
                 />
               </div>
             </div>
@@ -155,7 +155,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
               <select
                 value={nodeRole}
                 onChange={(e) => setNodeRole(e.target.value)}
-                className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] transition-colors"
+                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-accent transition-colors"
               >
                 <option value="worker">worker (Inferencia)</option>
                 <option value="gateway">gateway (Proxy)</option>
@@ -167,14 +167,14 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium transition-all duration-200 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium transition-all duration-200 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isRegistering}
-                className="px-5 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 {isRegistering ? 'Registrando...' : 'Registrar nodo'}
               </button>

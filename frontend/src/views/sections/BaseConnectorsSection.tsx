@@ -48,7 +48,7 @@ export const SYSTEM_CONNECTORS: BaseConnectorItem[] = [
 export const BaseConnectorsSection: React.FC<{ items: BaseConnectorItem[] }> = ({ items }) => (
   <section className="space-y-3 pt-2 font-sans">
     <div className="flex items-center gap-2 text-xs font-semibold text-gray-300">
-      <SlidersHorizontal className="w-4 h-4 text-[#d65a6b]" />
+      <SlidersHorizontal className="w-4 h-4 text-accent-soft" />
       <span>
         Conectores base <span className="font-mono text-gray-400">({items.length})</span>
       </span>
@@ -59,9 +59,9 @@ export const BaseConnectorsSection: React.FC<{ items: BaseConnectorItem[] }> = (
         return (
           <div
             key={item.id}
-            className="p-4 rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 flex items-start gap-3.5"
+            className="p-4 rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 flex items-start gap-3.5"
           >
-            <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
+            <div className="p-2.5 rounded-xl bg-surface-elevated border border-white/10 shrink-0">
               <Icon className="w-4 h-4 text-gray-300" />
             </div>
             <div className="flex-1 min-w-0 space-y-1">

@@ -58,7 +58,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
       ref={ref}
       role="dialog"
       aria-label="Menú de usuario"
-      className={`absolute z-50 rounded-2xl bg-[#16181f] border border-white/10 shadow-cyber-panel p-2.5 text-xs text-gray-200 font-sans max-h-[calc(100vh-2rem)] overflow-y-auto animate-m3-slide-right ${
+      className={`absolute z-50 rounded-2xl bg-surface-alt2 border border-white/10 shadow-cyber-panel p-2.5 text-xs text-gray-200 font-sans max-h-[calc(100vh-2rem)] overflow-y-auto animate-m3-slide-right ${
         isCollapsedRail
           ? 'left-full bottom-2 ml-3 w-64'
           : 'bottom-full left-2 right-2 mb-2 sm:left-full sm:right-auto sm:bottom-2 sm:ml-3 sm:mb-0 sm:w-64'
@@ -66,8 +66,8 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
     >
       <div className="px-3 py-2.5 mb-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-[#9e2a3b]/20 border border-[#b83244]/40 flex items-center justify-center shrink-0">
-            <UserIcon className="w-4 h-4 text-[#cf475a]" />
+          <div className="w-8 h-8 rounded-full bg-accent-muted/20 border border-accent/40 flex items-center justify-center shrink-0">
+            <UserIcon className="w-4 h-4 text-accent-hover" />
           </div>
           <div className="min-w-0">
             <div className="text-[13px] font-semibold text-white truncate">{displayName}</div>
@@ -82,7 +82,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
           onClick={() => { onOpenModels(); onClose(); }}
           className={itemBtnCls}
         >
-          <Cpu className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <Cpu className="w-4 h-4 text-accent-hover shrink-0" />
           <span>Modelos de IA</span>
         </button>
         <button
@@ -90,7 +90,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
           onClick={() => { onOpenSkills(); onClose(); }}
           className={itemBtnCls}
         >
-          <BookOpen className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <BookOpen className="w-4 h-4 text-accent-hover shrink-0" />
           <span>Skills</span>
         </button>
         <button
@@ -98,7 +98,7 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
           onClick={() => { onOpenAnalytics(); onClose(); }}
           className={itemBtnCls}
         >
-          <Activity className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <Activity className="w-4 h-4 text-accent-hover shrink-0" />
           <span>Consumo de tokens</span>
         </button>
       </div>
@@ -107,9 +107,9 @@ export const UserSettingsPopover: React.FC<UserSettingsPopoverProps> = ({
         <button
           type="button"
           onClick={() => { onLogout(); onClose(); }}
-          className="w-full px-3 py-2 rounded-xl text-left text-[13px] font-medium text-red-300 hover:text-white hover:bg-[#9e2a3b]/25 flex items-center gap-2.5 cursor-pointer transition-colors"
+          className="w-full px-3 py-2 rounded-xl text-left text-[13px] font-medium text-red-300 hover:text-white hover:bg-accent-muted/25 flex items-center gap-2.5 cursor-pointer transition-colors"
         >
-          <LogOut className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <LogOut className="w-4 h-4 text-accent-hover shrink-0" />
           <span>Cerrar sesión</span>
         </button>
       </div>

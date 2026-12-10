@@ -129,7 +129,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
       <div className="flex items-center justify-between pt-1">
         <div>
           <h2 id="installed-models-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-[#e05264]" />
+            <HardDrive className="w-4 h-4 text-accent-soft" />
             <span>Modelos de IA Instalados <span className="font-mono text-gray-400">({models.length})</span></span>
           </h2>
           <p className="text-xs text-gray-400 font-sans mt-0.5">
@@ -139,7 +139,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
       </div>
 
       {models.length === 0 ? (
-        <div className="border border-dashed border-white/15 rounded-2xl p-8 text-center text-xs text-gray-400 font-sans bg-[#14161c]/50">
+        <div className="border border-dashed border-white/15 rounded-2xl p-8 text-center text-xs text-gray-400 font-sans bg-surface/50">
           No hay modelos instalados todavía. Descarga uno desde la pestaña Recomendados.
         </div>
       ) : (
@@ -184,9 +184,9 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
 
       {modelToDelete && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#14161c] border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl font-sans">
-            <div className="flex items-center gap-3 text-[#e05264]">
-              <div className="p-2.5 rounded-xl bg-[#9e2a3b]/15 border border-[#b83244]/30">
+          <div className="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl font-sans">
+            <div className="flex items-center gap-3 text-accent-soft">
+              <div className="p-2.5 rounded-xl bg-accent-muted/15 border border-accent/30">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
@@ -205,7 +205,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
               <button
                 type="button"
                 onClick={() => setModelToDelete(null)}
-                className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 hover:text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 hover:text-white text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 Cancelar
               </button>
@@ -215,7 +215,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
                   if (onDeleteModel && modelToDelete) onDeleteModel(modelToDelete.id);
                   setModelToDelete(null);
                 }}
-                className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Confirmar eliminación</span>

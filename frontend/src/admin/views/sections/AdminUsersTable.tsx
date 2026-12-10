@@ -88,7 +88,7 @@ export const AdminUsersTableSection: React.FC<{
   };
 
   return (
-    <div className="rounded-2xl bg-[#14161c] border border-white/10 overflow-hidden transition-all duration-200">
+    <div className="rounded-2xl bg-surface border border-white/10 overflow-hidden transition-all duration-200">
       <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
         <h2 className="font-semibold text-sm text-white tracking-tight">
           Cuentas Registradas <span className="font-mono text-gray-400">({users.length})</span>
@@ -98,8 +98,8 @@ export const AdminUsersTableSection: React.FC<{
           onClick={() => setShowCreateForm((v) => !v)}
           className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${
             showCreateForm
-              ? 'bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200'
-              : 'bg-[#9e2a3b] hover:bg-[#b83244] text-white'
+              ? 'bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200'
+              : 'bg-accent-muted hover:bg-accent text-white'
           }`}
         >
           {showCreateForm ? <X className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
@@ -112,7 +112,7 @@ export const AdminUsersTableSection: React.FC<{
       )}
 
       {editingUser && (
-        <form onSubmit={(e) => void handleEditSubmit(e)} className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+        <form onSubmit={(e) => void handleEditSubmit(e)} className="p-4 border-b border-white/10 bg-surface-raised grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-gray-300 mb-1">Editar Nombre</label>
             <input
@@ -120,7 +120,7 @@ export const AdminUsersTableSection: React.FC<{
               required
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
+              className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
             />
           </div>
           <div>
@@ -130,17 +130,17 @@ export const AdminUsersTableSection: React.FC<{
               required
               value={editEmail}
               onChange={(e) => setEditEmail(e.target.value)}
-              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
+              className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
             />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-gray-300 mb-1">Acceso Cloud</label>
-            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0d0e11] border border-white/10 text-xs text-gray-200 cursor-pointer">
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-canvas border border-white/10 text-xs text-gray-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={editCloudAccess}
                 onChange={(e) => setEditCloudAccess(e.target.checked)}
-                className="accent-[#b83244]"
+                className="accent-accent"
               />
               <span>Permitir proveedores cloud</span>
             </label>
@@ -153,7 +153,7 @@ export const AdminUsersTableSection: React.FC<{
               value={editTokenLimit}
               onChange={(e) => setEditTokenLimit(e.target.value)}
               placeholder="Ilimitado"
-              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-[#b83244] transition-colors"
+              className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
             />
           </div>
           <div>
@@ -164,14 +164,14 @@ export const AdminUsersTableSection: React.FC<{
               value={editPassword}
               onChange={(e) => setEditPassword(e.target.value)}
               placeholder="Dejar vacío para no cambiar"
-              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
+              className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
             />
           </div>
           <div className="flex items-center gap-2">
             <button
               type="submit"
               disabled={isSavingEdit}
-              className="flex-1 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all duration-200 cursor-pointer"
+              className="flex-1 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all duration-200 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSavingEdit ? 'Guardando...' : 'Guardar'}</span>
@@ -179,7 +179,7 @@ export const AdminUsersTableSection: React.FC<{
             <button
               type="button"
               onClick={() => setEditingUser(null)}
-              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white text-xs transition-all duration-200 cursor-pointer"
+              className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white text-xs transition-all duration-200 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -197,7 +197,7 @@ export const AdminUsersTableSection: React.FC<{
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-[#0d0e11] text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+          <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
             <tr>
               <th className="px-5 py-3 font-medium">Nombre</th>
               <th className="px-5 py-3 font-medium">Correo</th>
@@ -210,7 +210,7 @@ export const AdminUsersTableSection: React.FC<{
           </thead>
           <tbody className="divide-y divide-white/5">
             {users.map((u) => (
-              <tr key={u.id} className="hover:bg-[#171a22] transition-colors">
+              <tr key={u.id} className="hover:bg-surface-raised transition-colors">
                 <td className="px-5 py-3.5 text-white font-medium">{u.name}</td>
                 <td className="px-5 py-3.5 text-gray-400 font-mono">{u.email}</td>
                 <td className="px-5 py-3.5">
@@ -218,7 +218,7 @@ export const AdminUsersTableSection: React.FC<{
                     value={u.role}
                     onChange={(e) => onRoleChange(u, e.target.value as UserRole)}
                     disabled={u.id === currentUserId}
-                    className="bg-[#0d0e11] border border-white/10 rounded-xl px-2.5 py-1 text-xs text-gray-200 outline-none focus:border-[#b83244] disabled:opacity-50"
+                    className="bg-canvas border border-white/10 rounded-xl px-2.5 py-1 text-xs text-gray-200 outline-none focus:border-accent disabled:opacity-50"
                   >
                     <option value="user">user</option>
                     <option value="analyst">analyst</option>
@@ -227,7 +227,7 @@ export const AdminUsersTableSection: React.FC<{
                 </td>
                 <td className="px-5 py-3.5">
                   {u.cloudAccess || u.role === 'admin' ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#8ab4f8]/10 border border-[#8ab4f8]/30 text-[#8ab4f8] font-medium">
+                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-info/10 border border-info/30 text-info font-medium">
                       {u.role === 'admin' ? 'Admin' : 'Permitido'}
                     </span>
                   ) : (
@@ -245,7 +245,7 @@ export const AdminUsersTableSection: React.FC<{
                       <CheckCircle2 className="w-3 h-3" /> Activa
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#9e2a3b]/15 border border-[#b83244]/40 text-[#f28b99] font-medium">
+                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-accent-muted/15 border border-accent/40 text-danger-soft font-medium">
                       <XCircle className="w-3 h-3" /> Inactiva
                     </span>
                   )}
@@ -254,15 +254,15 @@ export const AdminUsersTableSection: React.FC<{
                   <button
                     type="button"
                     onClick={() => openQuota(u)}
-                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
+                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
                   >
-                    <Coins className="w-3 h-3 text-[#e05264]" />
+                    <Coins className="w-3 h-3 text-accent-soft" />
                     <span>Ajustar tokens</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => openEdit(u)}
-                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
+                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
                   >
                     <KeyRound className="w-3 h-3 text-amber-400" />
                     <span>Editar / Clave</span>
@@ -273,7 +273,7 @@ export const AdminUsersTableSection: React.FC<{
                     disabled={u.id === currentUserId}
                     className={`px-3 py-1 rounded-full text-[11px] font-medium border transition-all duration-200 cursor-pointer disabled:opacity-40 ${
                       u.activeAccount
-                        ? 'bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border-white/10 hover:border-[#b83244]/40 text-gray-200 hover:text-[#f28b99]'
+                        ? 'bg-surface-elevated hover:bg-accent-muted/20 border-white/10 hover:border-accent/40 text-gray-200 hover:text-danger-soft'
                         : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-300'
                     }`}
                   >
@@ -287,7 +287,7 @@ export const AdminUsersTableSection: React.FC<{
                       }
                     }}
                     disabled={u.id === currentUserId}
-                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/30 border border-[#b83244]/40 text-[#f28b99] inline-flex items-center gap-1 transition-all duration-200 cursor-pointer disabled:opacity-40"
+                    className="px-3 py-1 rounded-full text-[11px] font-medium bg-accent-muted/15 hover:bg-accent-muted/30 border border-accent/40 text-danger-soft inline-flex items-center gap-1 transition-all duration-200 cursor-pointer disabled:opacity-40"
                     title="Eliminar usuario"
                   >
                     <Trash2 className="w-3 h-3" />

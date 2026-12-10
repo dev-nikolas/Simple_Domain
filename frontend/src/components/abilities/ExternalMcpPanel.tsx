@@ -60,7 +60,7 @@ export const ExternalMcpPanel: React.FC = () => {
 
   return (
     <div className="space-y-4 pt-2">
-      <div className="flex items-center justify-between border-b border-[#1b1e2c] pb-2">
+      <div className="flex items-center justify-between border-b border-line-muted pb-2">
         <div className="flex items-center gap-2">
           <Plug className="w-4 h-4 text-cyber-red" />
           <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
@@ -88,14 +88,14 @@ export const ExternalMcpPanel: React.FC = () => {
               url: transport === 'http' ? url : undefined,
             });
           }}
-          className="p-4 rounded-xl bg-[#0a0c14] border border-[#232736] space-y-3 text-xs"
+          className="p-4 rounded-xl bg-canvas border border-line-muted space-y-3 text-xs"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input type="text" required value={name} onChange={(e) => setName(e.target.value)}
               placeholder="Nombre del plugin (ej. Mi GitHub MCP)"
-              className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none focus:border-cyber-red" />
+              className="px-3 py-2 rounded-lg bg-canvas-deep border border-line-muted text-gray-200 outline-none focus:border-cyber-red" />
             <select value={transport} onChange={(e) => setTransport(e.target.value as 'stdio' | 'http')}
-              className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none">
+              className="px-3 py-2 rounded-lg bg-canvas-deep border border-line-muted text-gray-200 outline-none">
               <option value="stdio">STDIO (comando local / npx / python)</option>
               <option value="http">HTTP / SSE (servidor remoto o local)</option>
             </select>
@@ -104,15 +104,15 @@ export const ExternalMcpPanel: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <input type="text" value={command} onChange={(e) => setCommand(e.target.value)}
                 placeholder="Comando (ej. npx, python)"
-                className="px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+                className="px-3 py-2 rounded-lg bg-canvas-deep border border-line-muted text-gray-200 outline-none" />
               <input type="text" value={argsText} onChange={(e) => setArgsText(e.target.value)}
                 placeholder="Argumentos (ej. -y @modelcontextprotocol/server-github)"
-                className="sm:col-span-2 px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+                className="sm:col-span-2 px-3 py-2 rounded-lg bg-canvas-deep border border-line-muted text-gray-200 outline-none" />
             </div>
           ) : (
             <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
               placeholder="https://mi-servidor-mcp.local/mcp"
-              className="w-full px-3 py-2 rounded-lg bg-[#05060a] border border-[#232736] text-gray-200 outline-none" />
+              className="w-full px-3 py-2 rounded-lg bg-canvas-deep border border-line-muted text-gray-200 outline-none" />
           )}
           {error && <p role="alert" className="text-red-400">{error}</p>}
           <div className="flex justify-end">
@@ -126,7 +126,7 @@ export const ExternalMcpPanel: React.FC = () => {
       {servers.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {servers.map((s) => (
-            <div key={s.id} className="p-3.5 rounded-xl border border-[#232736] bg-[#0a0c14] flex items-center justify-between gap-2 text-xs">
+            <div key={s.id} className="p-3.5 rounded-xl border border-line-muted bg-canvas flex items-center justify-between gap-2 text-xs">
               <div className="min-w-0">
                 <div className="font-bold text-white truncate">{s.name}</div>
                 <div className="text-[11px] font-mono text-gray-400 truncate">
@@ -144,14 +144,14 @@ export const ExternalMcpPanel: React.FC = () => {
       {templates.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {templates.map((tpl) => (
-            <div key={tpl.id} className="p-3 rounded-xl border border-[#1d2130] bg-[#080a10] flex items-center justify-between gap-2 text-xs">
+            <div key={tpl.id} className="p-3 rounded-xl border border-line-muted bg-canvas-deep flex items-center justify-between gap-2 text-xs">
               <div className="min-w-0">
                 <div className="font-bold text-gray-200">{tpl.name}</div>
                 <p className="text-[11px] text-gray-500 truncate">{tpl.description}</p>
               </div>
               <button type="button"
                 onClick={() => void addServer({ name: tpl.name, transport: tpl.transport, command: tpl.command, args: tpl.args })}
-                className="px-2.5 py-1 rounded bg-[#141724] hover:bg-cyber-red border border-[#2a2f45] text-gray-200 hover:text-white text-[11px] font-bold cursor-pointer shrink-0">
+                className="px-2.5 py-1 rounded bg-surface-alt hover:bg-cyber-red border border-line-muted text-gray-200 hover:text-white text-[11px] font-bold cursor-pointer shrink-0">
                 Instalar
               </button>
             </div>

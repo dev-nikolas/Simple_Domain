@@ -55,10 +55,10 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
   });
 
   return (
-    <section className="rounded-2xl bg-[#14161c] border border-white/10 overflow-hidden font-sans transition-all duration-200">
+    <section className="rounded-2xl bg-surface border border-white/10 overflow-hidden font-sans transition-all duration-200">
       <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
         <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-          <Box className="w-4 h-4 text-[#e05264]" />
+          <Box className="w-4 h-4 text-accent-soft" />
           <span>Contenedores Docker <span className="font-mono text-gray-400">({containers.length})</span></span>
         </h2>
         <span className="text-xs text-gray-400">Docker Engine · Recursos por servicio</span>
@@ -66,7 +66,7 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-[#0d0e11] text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+          <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
             <tr>
               <th className="px-5 py-3 font-medium">Contenedor</th>
               <th className="px-5 py-3 font-medium">Estado</th>
@@ -88,7 +88,7 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
               sortedContainers.map((c) => {
                 const displayName = normalizeContainerName(c.name) || c.id;
                 return (
-                  <tr key={c.id || displayName} className="hover:bg-[#171a22] transition-colors">
+                  <tr key={c.id || displayName} className="hover:bg-surface-raised transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="font-semibold font-mono text-white">{displayName}</div>
                       {c.id && (

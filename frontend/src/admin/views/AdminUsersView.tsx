@@ -141,19 +141,19 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-[#0d0e11] text-gray-200 font-sans p-6 space-y-6">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-canvas text-gray-200 font-sans p-6 space-y-6">
       <div className="max-w-6xl w-full mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
               onClick={onBackToChat}
-              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
+              className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
               <h1 className="font-semibold text-lg text-white tracking-tight flex items-center gap-2">
-                <Shield className="w-5 h-5 text-[#e05264]" />
+                <Shield className="w-5 h-5 text-accent-soft" />
                 <span>Administración de Usuarios</span>
               </h1>
               <p className="text-xs text-gray-400">
@@ -165,7 +165,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
           <button
             onClick={() => void loadData()}
             disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Recargar</span>
@@ -173,7 +173,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-xs text-[#f28b99]">
+          <div className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
             {error}
           </div>
         )}

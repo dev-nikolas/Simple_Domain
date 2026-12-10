@@ -106,8 +106,8 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
 
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 font-mono">
-      <div className="w-full max-w-2xl bg-[#0B0D14] border border-[#232736] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] min-w-0">
-        <header className="bg-[#050508] border-b border-[#232736] px-4 py-3 flex items-center justify-between gap-2">
+      <div className="w-full max-w-2xl bg-canvas border border-line-muted rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] min-w-0">
+        <header className="bg-canvas-deep border-b border-line-muted px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <FolderOpen className="w-4 h-4 text-cyber-red shrink-0" />
             <h2 className="font-tech text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">{title}</h2>
@@ -118,9 +118,9 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
         </header>
 
         {roots.length > 1 && (
-          <div className="bg-[#050508] border-b border-[#232736] px-4 py-2 flex flex-wrap items-center gap-1.5">
+          <div className="bg-canvas-deep border-b border-line-muted px-4 py-2 flex flex-wrap items-center gap-1.5">
             {roots.map((r) => (
-              <button key={r.path} type="button" onClick={() => void loadPath(r.path)} className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${r.path === activeRootPath ? 'bg-cyber-red/20 border-cyber-red text-white font-bold' : 'bg-[#0B0D14] border-[#232736] text-gray-300 hover:text-white hover:border-[#3a4158]'}`}>
+              <button key={r.path} type="button" onClick={() => void loadPath(r.path)} className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors ${r.path === activeRootPath ? 'bg-cyber-red/20 border-cyber-red text-white font-bold' : 'bg-canvas border-line-muted text-gray-300 hover:text-white hover:border-line-muted'}`}>
                 {r.label}
               </button>
             ))}
@@ -129,20 +129,20 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
 
         <div className="p-3 sm:p-4 space-y-3 flex-1 overflow-hidden flex flex-col">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={loading || !data?.parentPath} onClick={() => data?.parentPath && void loadPath(data.parentPath)} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-[#050508] hover:bg-[#141826] border border-[#232736] text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            <button type="button" disabled={loading || !data?.parentPath} onClick={() => data?.parentPath && void loadPath(data.parentPath)} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
               <ArrowUp className="w-3.5 h-3.5 text-cyber-red" />
               <span>Subir un nivel</span>
             </button>
-            <button type="button" disabled={loading || !currentPath} onClick={() => setShowNewFolder((prev) => !prev)} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-[#050508] hover:bg-[#141826] border border-[#232736] text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40">
+            <button type="button" disabled={loading || !currentPath} onClick={() => setShowNewFolder((prev) => !prev)} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40">
               <FolderPlus className="w-3.5 h-3.5 text-cyber-red" />
               <span>Nueva carpeta</span>
             </button>
-            <button type="button" disabled={loading} onClick={() => void loadPath(currentPath || initialPath)} aria-label="Actualizar" className="ml-auto min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-1.5 rounded-lg bg-[#050508] hover:bg-[#141826] border border-[#232736] text-gray-300 cursor-pointer disabled:opacity-40">
+            <button type="button" disabled={loading} onClick={() => void loadPath(currentPath || initialPath)} aria-label="Actualizar" className="ml-auto min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-gray-300 cursor-pointer disabled:opacity-40">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyber-red' : ''}`} />
             </button>
           </div>
 
-          <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs bg-[#050508] border border-[#232736] rounded-lg px-3 py-2">
+          <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs bg-canvas-deep border border-line-muted rounded-lg px-3 py-2">
             {breadcrumbs.length === 0 ? (
               <span className="text-gray-500">Cargando ruta…</span>
             ) : (
@@ -162,19 +162,19 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
           </nav>
 
           {showNewFolder && (
-            <form onSubmit={handleCreateFolder} className="flex flex-wrap items-center gap-2 bg-[#050508] border border-[#232736] rounded-lg p-2">
+            <form onSubmit={handleCreateFolder} className="flex flex-wrap items-center gap-2 bg-canvas-deep border border-line-muted rounded-lg p-2">
               <input
                 type="text"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 placeholder="Nombre de la nueva carpeta..."
                 autoFocus
-                className="flex-1 min-w-[160px] min-h-[44px] bg-[#0B0D14] border border-[#232736] focus:border-cyber-red rounded px-2.5 py-1 text-[16px] md:text-xs text-gray-100 outline-none"
+                className="flex-1 min-w-[160px] min-h-[44px] bg-canvas border border-line-muted focus:border-cyber-red rounded px-2.5 py-1 text-[16px] md:text-xs text-gray-100 outline-none"
               />
               <button type="submit" disabled={creating || !newFolderName.trim()} className="min-h-[44px] px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer disabled:opacity-50">
                 {creating ? 'Creando…' : 'Crear'}
               </button>
-              <button type="button" onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} className="min-h-[44px] px-2.5 py-1 rounded bg-[#0B0D14] border border-[#232736] text-xs text-gray-300 hover:text-white cursor-pointer">
+              <button type="button" onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} className="min-h-[44px] px-2.5 py-1 rounded bg-canvas border border-line-muted text-xs text-gray-300 hover:text-white cursor-pointer">
                 Cancelar
               </button>
             </form>
@@ -182,7 +182,7 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
 
           {error && <div role="alert" className="text-xs text-red-300 bg-red-950/40 border border-red-500/40 rounded-lg px-3 py-2">{error}</div>}
 
-          <div className="bg-[#050508] border border-[#232736] rounded-lg divide-y divide-[#161a28] overflow-y-auto flex-1 min-h-[220px]">
+          <div className="bg-canvas-deep border border-line-muted rounded-lg divide-y divide-line-muted overflow-y-auto flex-1 min-h-[220px]">
             {loading && !data ? (
               <div className="p-6 text-center text-xs text-gray-400">Cargando directorio…</div>
             ) : !data || data.entries.length === 0 ? (
@@ -205,10 +205,10 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
           </div>
         </div>
 
-        <footer className="bg-[#050508] border-t border-[#232736] px-4 py-3 flex items-center justify-between gap-3 min-w-0">
+        <footer className="bg-canvas-deep border-t border-line-muted px-4 py-3 flex items-center justify-between gap-3 min-w-0">
           <span className="text-[11px] text-gray-400 truncate min-w-0">{currentPath || '—'}</span>
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" onClick={onClose} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0B0D14] hover:bg-[#141826] border border-[#232736] text-xs text-gray-300 cursor-pointer">
+            <button type="button" onClick={onClose} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-canvas hover:bg-surface-alt border border-line-muted text-xs text-gray-300 cursor-pointer">
               {onSelectPath ? 'Cancelar' : 'Cerrar'}
             </button>
             {onSelectPath && (

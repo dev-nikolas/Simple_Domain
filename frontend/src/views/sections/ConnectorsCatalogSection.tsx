@@ -98,9 +98,9 @@ const ConnectorRow: React.FC<{
             <button
               type="button"
               onClick={() => setTesting((v) => !v)}
-              className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer flex items-center gap-1"
+              className="px-3 py-1 rounded-full text-[11px] font-medium bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer flex items-center gap-1"
             >
-              <Play className="w-2.5 h-2.5 text-[#d65a6b]" />
+              <Play className="w-2.5 h-2.5 text-accent-soft" />
               <span>{testing ? 'Cerrar' : 'Probar'}</span>
             </button>
           )}
@@ -131,7 +131,7 @@ const ConnectorRow: React.FC<{
       </div>
 
       {testing && canTest && (
-        <form onSubmit={handleExecute} className="ml-7 p-3.5 rounded-xl bg-[#0d0e11] border border-white/10 space-y-2.5">
+        <form onSubmit={handleExecute} className="ml-7 p-3.5 rounded-xl bg-canvas border border-white/10 space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {paramKeys.map((key) => (
               <label key={key} className="block space-y-1">
@@ -140,7 +140,7 @@ const ConnectorRow: React.FC<{
                   type="text"
                   value={formArgs[key] ?? ''}
                   onChange={(e) => setFormArgs((prev) => ({ ...prev, [key]: e.target.value }))}
-                  className="w-full px-3 py-1.5 rounded-xl bg-[#14161c] border border-white/10 focus:border-[#9e2a3b] text-xs font-mono text-gray-200 outline-none transition-colors"
+                  className="w-full px-3 py-1.5 rounded-xl bg-surface border border-white/10 focus:border-accent-muted text-xs font-mono text-gray-200 outline-none transition-colors"
                 />
               </label>
             ))}
@@ -149,7 +149,7 @@ const ConnectorRow: React.FC<{
             <button
               type="submit"
               disabled={running}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               {running ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
               <span>{running ? 'Ejecutando…' : 'Ejecutar'}</span>
@@ -160,7 +160,7 @@ const ConnectorRow: React.FC<{
               className={`p-3 rounded-xl border text-[11px] font-mono overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto ${
                 testResult.isError
                   ? 'bg-red-950/30 border-red-500/30 text-red-200'
-                  : 'bg-[#14161c] border-white/10 text-gray-300'
+                  : 'bg-surface border-white/10 text-gray-300'
               }`}
             >
               {testResult.output}
@@ -195,14 +195,14 @@ export const ConnectorToolsCatalogSection: React.FC<{
 
   if (isLoading) {
     return (
-      <div className="p-8 rounded-2xl bg-[#14161c] border border-white/10 text-center text-xs text-gray-400">
+      <div className="p-8 rounded-2xl bg-surface border border-white/10 text-center text-xs text-gray-400">
         Sincronizando conectores…
       </div>
     );
   }
   if (tools.length === 0) {
     return (
-      <div className="p-8 rounded-2xl bg-[#14161c] border border-dashed border-white/15 text-center space-y-1.5">
+      <div className="p-8 rounded-2xl bg-surface border border-dashed border-white/15 text-center space-y-1.5">
         <p className="text-sm font-medium text-gray-300">No se encontraron conectores</p>
         <p className="text-xs text-gray-500">{search ? 'Prueba con otra palabra.' : 'Verifica que el gateway esté activo.'}</p>
       </div>
@@ -228,15 +228,15 @@ export const ConnectorToolsCatalogSection: React.FC<{
         return (
           <div
             key={pack.id}
-            className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 overflow-hidden"
+            className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 overflow-hidden"
           >
             <div
               onClick={() => setOpenPacks((p) => ({ ...p, [pack.id]: !open }))}
               className="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
-                  <Icon className="w-4 h-4 text-[#d65a6b]" />
+                <div className="p-2.5 rounded-xl bg-surface-elevated border border-white/10 shrink-0">
+                  <Icon className="w-4 h-4 text-accent-soft" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -261,7 +261,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
                     className={`px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-all duration-200 disabled:opacity-50 ${
                       allEnabled
                         ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
-                        : 'bg-[#1a1d24] hover:bg-[#222630] border-white/10 text-gray-300 hover:text-white'
+                        : 'bg-surface-elevated hover:bg-surface-hover border-white/10 text-gray-300 hover:text-white'
                     }`}
                   >
                     {allEnabled ? 'Desactivar paquete' : 'Activar todo'}

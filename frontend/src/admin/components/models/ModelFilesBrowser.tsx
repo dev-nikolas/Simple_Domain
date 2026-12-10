@@ -122,11 +122,11 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
   const parts = currentPath ? currentPath.split('/').filter(Boolean) : [];
 
   return (
-    <section aria-labelledby="files-browser-heading" className="bg-[#14161c] border border-white/10 rounded-2xl p-5 space-y-4 font-sans transition-all duration-200">
+    <section aria-labelledby="files-browser-heading" className="bg-surface border border-white/10 rounded-2xl p-5 space-y-4 font-sans transition-all duration-200">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="files-browser-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-[#e05264]" />
+            <HardDrive className="w-4 h-4 text-accent-soft" />
             <span>Explorador de Modelos Locales</span>
           </h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -138,7 +138,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
             type="button"
             onClick={() => setIsExplorerOpen(true)}
             disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Seleccionar carpeta…</span>
@@ -148,7 +148,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
               type="button"
               onClick={handleResetRoot}
               title="Volver a la carpeta por defecto models/"
-              className="px-3.5 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-mono text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
+              className="px-3.5 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-mono text-gray-200 inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>models/</span>
@@ -158,16 +158,16 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
             type="button"
             onClick={() => loadDir(currentPath)}
             disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#e05264]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-accent-soft' : ''}`} />
             <span>Actualizar</span>
           </button>
         </div>
       </div>
 
-      <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs font-mono bg-[#0d0e11] border border-white/10 rounded-xl px-3.5 py-2.5">
-        <button type="button" onClick={() => loadDir('')} className="text-[#e05264] hover:underline font-semibold cursor-pointer">
+      <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs font-mono bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5">
+        <button type="button" onClick={() => loadDir('')} className="text-accent-soft hover:underline font-semibold cursor-pointer">
           {customRoot || 'models'}
         </button>
         {parts.map((p, idx) => {
@@ -180,35 +180,35 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
           );
         })}
         {currentPath && (
-          <button type="button" onClick={() => analyzeTarget(currentPath)} className="ml-auto px-3 py-1 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-sans text-[11px] font-medium transition-all duration-200 cursor-pointer">
+          <button type="button" onClick={() => analyzeTarget(currentPath)} className="ml-auto px-3 py-1 rounded-full bg-accent-muted hover:bg-accent text-white font-sans text-[11px] font-medium transition-all duration-200 cursor-pointer">
             Analizar esta carpeta
           </button>
         )}
       </nav>
 
       {browseData && (
-        <div className="border border-white/10 rounded-xl divide-y divide-white/5 max-h-60 overflow-y-auto bg-[#0d0e11]">
+        <div className="border border-white/10 rounded-xl divide-y divide-white/5 max-h-60 overflow-y-auto bg-canvas">
           {browseData.items.length === 0 ? (
             <div className="p-4 text-center text-xs text-gray-400">Carpeta vacía.</div>
           ) : (
             browseData.items.map((item) => (
-              <div key={item.relativePath} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 hover:bg-[#171a22] text-xs transition-colors">
+              <div key={item.relativePath} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 hover:bg-surface-raised text-xs transition-colors">
                 <button
                   type="button"
                   onClick={() => (item.isDirectory ? loadDir(item.relativePath) : analyzeTarget(item.relativePath))}
                   className="flex items-center gap-2 min-w-0 text-left text-gray-200 hover:text-white cursor-pointer flex-1 font-mono"
                 >
-                  {item.isDirectory ? <Folder className="w-4 h-4 text-[#e05264] shrink-0" /> : <FileCode2 className="w-4 h-4 text-gray-400 shrink-0" />}
+                  {item.isDirectory ? <Folder className="w-4 h-4 text-accent-soft shrink-0" /> : <FileCode2 className="w-4 h-4 text-gray-400 shrink-0" />}
                   <span className="truncate">{item.name}</span>
                 </button>
                 <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 pl-6 sm:pl-0">
                   {item.isActive && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium">Activo</span>}
                   {item.isRelic && !item.isActive && onActivateModel && (
-                    <button type="button" disabled={isBusy} onClick={() => onActivateModel(item.relativePath)} className="px-3 py-1 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-[11px] text-white font-medium transition-all duration-200 cursor-pointer active:scale-95">Montar</button>
+                    <button type="button" disabled={isBusy} onClick={() => onActivateModel(item.relativePath)} className="px-3 py-1 rounded-full bg-accent-muted hover:bg-accent text-[11px] text-white font-medium transition-all duration-200 cursor-pointer active:scale-95">Montar</button>
                   )}
                   {!item.isDirectory && <span className="text-[11px] font-mono text-gray-400">{item.sizeMB} MB</span>}
                   {(item.isDirectory || /\.(gguf|safetensors|relic)$/i.test(item.name)) && (
-                    <button type="button" onClick={() => analyzeTarget(item.relativePath)} className="px-3 py-1 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-[11px] text-gray-200 hover:text-white font-medium transition-all duration-200 cursor-pointer active:scale-95">Analizar</button>
+                    <button type="button" onClick={() => analyzeTarget(item.relativePath)} className="px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-[11px] text-gray-200 hover:text-white font-medium transition-all duration-200 cursor-pointer active:scale-95">Analizar</button>
                   )}
                 </div>
               </div>

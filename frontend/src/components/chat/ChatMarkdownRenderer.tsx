@@ -12,8 +12,10 @@ import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { CodeBlock } from './CodeBlock';
 
-export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content }) => (
-  <div className="markdown-renderer min-w-0 max-w-full break-words [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:max-w-full [&_.katex-display]:py-1 [&_.katex-display>.katex]:whitespace-normal [&_.katex]:text-inherit [&_.katex]:max-w-full">
+export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content }) => {
+  const normalizedContent = (content || '').replace(/^\._\.\s*/g, '');
+  return (
+    <div className="markdown-renderer min-w-0 max-w-full break-words [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:max-w-full [&_.katex-display]:py-1 [&_.katex-display>.katex]:whitespace-normal [&_.katex]:text-inherit [&_.katex]:max-w-full">
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkMath]}
       rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
@@ -30,7 +32,7 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
 
           return (
             <code
-              className="bg-white/10 text-red-300 px-1.5 py-0.5 rounded-none text-[11px] font-mono border border-white/10 break-words [overflow-wrap:anywhere]"
+              className="bg-white/[0.06] text-danger-soft px-1.5 py-0.5 rounded-md text-[12px] font-mono border border-white/10 break-words [overflow-wrap:anywhere]"
               {...props}
             >
               {children}
@@ -69,7 +71,7 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
         },
         blockquote({ children }) {
           return (
-            <blockquote className="border-l-2 border-cyber-red/70 pl-3 my-2 text-gray-400 italic text-[12px] bg-red-950/20 py-1 rounded-none min-w-0">
+            <blockquote className="border-l-2 border-accent/70 pl-3 my-2 text-gray-300 italic text-[13px] bg-accent-muted/10 py-1.5 rounded-r-lg min-w-0">
               {children}
             </blockquote>
           );
@@ -87,14 +89,15 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
           return <li className="break-words [overflow-wrap:anywhere] min-w-0">{children}</li>;
         },
         img({ src, alt, ...props }) {
-          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded border border-line-muted" loading="lazy" {...props} />;
+          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded-xl border border-white/10" loading="lazy" {...props} />;
         },
         hr() {
-          return <hr className="my-3 border-line-muted" />;
+          return <hr className="my-3 border-white/10" />;
         },
       }}
     >
-      {content}
+      {normalizedContent}
     </ReactMarkdown>
   </div>
-);
+  );
+};

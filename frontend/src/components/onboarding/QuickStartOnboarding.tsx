@@ -91,9 +91,9 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
   return (
     <div className="w-full min-w-0 max-w-full overflow-x-hidden mt-6 space-y-4 text-left font-sans">
-      <div className="rounded-2xl bg-[#14161c] border border-white/10 p-4 sm:p-5 space-y-5">
+      <div className="rounded-2xl bg-surface border border-white/10 p-4 sm:p-5 space-y-5">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#9e2a3b]/15 border border-[#b83244]/35 text-[#f08c98] text-[11px] font-medium mb-2.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-muted/15 border border-accent/35 text-danger-soft text-[11px] font-medium mb-2.5">
             Inicio rápido · &lt; 10 min
           </div>
           <h2 className="text-base sm:text-lg font-semibold text-white">Empieza en 3 pasos</h2>
@@ -104,7 +104,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
         <div className="space-y-2.5">
           {!engineOnline && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#181510] border border-amber-500/35 text-amber-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-warning-bg border border-amber-500/35 text-amber-100">
               <div className="flex items-start gap-2.5 text-xs min-w-0">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                 <div className="min-w-0">
@@ -121,16 +121,16 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
           )}
 
           {engineOnline && !hasModels && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#1a1114] border border-[#b83244]/40 text-red-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-danger-bg border border-accent/40 text-red-100">
               <div className="flex items-start gap-2.5 text-xs min-w-0">
-                <AlertTriangle className="w-4 h-4 text-[#e06c7a] shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                 <div className="min-w-0">
                   <div className="font-semibold">No hay modelo cargado/instalado</div>
                   <div className="text-red-100/80 mt-0.5">Descarga el modelo recomendado para empezar (ligero, ideal para 8-16 GB de RAM).</div>
                 </div>
               </div>
               {onQuickDownloadRecommended && (
-                <button type="button" onClick={onQuickDownloadRecommended} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-colors cursor-pointer shrink-0">
+                <button type="button" onClick={onQuickDownloadRecommended} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer shrink-0">
                   <Download className="w-3.5 h-3.5 shrink-0" />
                   <span>Descargar recomendado</span>
                 </button>
@@ -139,7 +139,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
           )}
 
           {engineOnline && hasModels && !activeModel && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[#181510] border border-amber-500/35 text-amber-100 text-xs">
+            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-warning-bg border border-amber-500/35 text-amber-100 text-xs">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="font-semibold">No hay modelo activo</div>
@@ -149,8 +149,8 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
           )}
 
           {memoryIssue && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[#1a1114] border border-[#b83244]/45 text-red-100 text-xs">
-              <AlertTriangle className="w-4 h-4 text-[#e06c7a] shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-danger-bg border border-accent/45 text-red-100 text-xs">
+              <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
               <div className="min-w-0">
                 <div className="font-semibold">Memoria insuficiente</div>
                 <div className="text-red-100/80 mt-0.5">El modelo puede no caber en la RAM disponible. Prueba un modelo más pequeño (recomendado: Qwen 2.5 1.5B) o cierra otras aplicaciones.</div>
@@ -162,12 +162,12 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-medium">
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${step1Done ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-[#0d0e11] border-white/15 text-gray-300'}`}>1</span>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${step1Done ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-canvas border-white/15 text-gray-300'}`}>1</span>
             <span className={step1Done ? 'text-emerald-300' : 'text-white'}>Elegir modelo recomendado</span>
             {step1Done && hasModels && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-[#0d0e11]/70 p-3.5 text-xs text-gray-300 space-y-1.5">
+          <div className="rounded-2xl border border-white/10 bg-canvas/70 p-3.5 text-xs text-gray-300 space-y-1.5">
             <div className="font-semibold text-white">Qué modelo elegir (guía rápida)</div>
             <div><span className="text-emerald-300 font-mono text-[11px]">1.5B – 3B</span> <span className="text-gray-400">→ recomendado para <span className="text-gray-200">herramientas/agente</span> (leer archivos, ejecutar código, pasos múltiples).</span></div>
             <div><span className="text-amber-300 font-mono text-[11px]">0.5B</span> <span className="text-gray-400">→ <span className="text-gray-200">chat ligero</span> y respuestas rápidas; puede fallar en tareas multi-paso.</span></div>
@@ -181,7 +181,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setSelectedModelId(m.id)}
-                  className={`w-full text-left rounded-2xl border p-2.5 transition-colors cursor-pointer min-w-0 ${selectedModel?.id === m.id ? 'border-[#b83244]/60 bg-[#9e2a3b]/10' : 'border-white/10 bg-[#0d0e11]/40 hover:bg-[#1a1d24] hover:border-white/20'}`}
+                  className={`w-full text-left rounded-2xl border p-2.5 transition-colors cursor-pointer min-w-0 ${selectedModel?.id === m.id ? 'border-accent/60 bg-accent-muted/10' : 'border-white/10 bg-canvas/40 hover:bg-surface-elevated hover:border-white/20'}`}
                 >
                   <ModelMetaCard model={m} isActive={activeModel?.id === m.id} isRecommended={isRecommendedModel(m)} compact />
                 </button>
@@ -193,19 +193,19 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
               )}
             </div>
           ) : (
-            <div className="p-3.5 rounded-2xl bg-[#0d0e11]/70 border border-white/10 text-xs text-gray-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-canvas/70 border border-white/10 text-xs text-gray-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="font-semibold text-white">Modelo recomendado:</span> Qwen 2.5 1.5B Instruct <span className="text-gray-400">(buen equilibrio: chat + herramientas)</span>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                 {onQuickDownloadRecommended && (
-                  <button type="button" onClick={onQuickDownloadRecommended} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-colors cursor-pointer">
+                  <button type="button" onClick={onQuickDownloadRecommended} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer">
                     <Download className="w-3.5 h-3.5 shrink-0" />
                     <span>Descargar</span>
                   </button>
                 )}
                 {onOpenModelsHub && (
-                  <button type="button" onClick={onOpenModelsHub} className="px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-[#1a1d24] hover:bg-[#232732] border border-white/10 hover:border-white/20 text-gray-200 text-xs font-medium transition-colors cursor-pointer">
+                  <button type="button" onClick={onOpenModelsHub} className="px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 hover:border-white/20 text-gray-200 text-xs font-medium transition-colors cursor-pointer">
                     Abrir Modelos
                   </button>
                 )}
@@ -216,7 +216,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-medium">
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${step2Done ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-[#0d0e11] border-white/15 text-gray-300'}`}>2</span>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${step2Done ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-canvas border-white/15 text-gray-300'}`}>2</span>
             <span className={step2Done ? 'text-emerald-300' : 'text-white'}>Cargar modelo</span>
             {step2Done && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
           </div>
@@ -225,7 +225,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
               type="button"
               onClick={handleLoadSelected}
               disabled={step2Disabled}
-              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${step2Done ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200' : 'bg-[#9e2a3b] hover:bg-[#b83244] text-white'}`}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${step2Done ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200' : 'bg-accent-muted hover:bg-accent text-white'}`}
             >
               {isWarmingUp || isSwitchingModel ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : step2Done ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
               <span>{step2Label}</span>
@@ -238,7 +238,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-medium">
-            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${canChat ? 'bg-[#9e2a3b]/15 border-[#b83244]/40 text-[#f08c98]' : 'bg-[#0d0e11] border-white/15 text-gray-500'}`}>3</span>
+            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold border ${canChat ? 'bg-accent-muted/15 border-accent/40 text-danger-soft' : 'bg-canvas border-white/15 text-gray-500'}`}>3</span>
             <span className={canChat ? 'text-white' : 'text-gray-400'}>Escribe tu consulta</span>
           </div>
           <p className="text-xs text-gray-400 pl-8">

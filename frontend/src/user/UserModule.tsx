@@ -193,7 +193,7 @@ export const UserModule: React.FC<UserModuleProps> = ({
   const activeConversation = mapSessionDetailToConversation(chat.activeSession);
 
   return (
-    <div className="h-screen w-full bg-[#050508] text-gray-200 flex overflow-hidden font-mono relative">
+    <div className="h-screen w-full bg-canvas-deep text-gray-200 flex overflow-hidden font-mono relative">
       <UserSidebar
         isOpen={isSidebarOpen}
         onOpen={() => setIsSidebarOpen(true)}

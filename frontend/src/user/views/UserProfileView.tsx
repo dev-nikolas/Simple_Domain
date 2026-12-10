@@ -4,8 +4,8 @@ import { ActiveSessionDevice, ControlPlaneUser, controlPlaneService, getStoredTo
 import { UserProfilePrivacySection } from './UserProfilePrivacySection';
 
 const LOCAL_PROFILE_KEY = 'relic_local_profile';
-const CARD_CLS = 'rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
-const INPUT_CLS = 'w-full rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] outline-none px-3.5 py-2.5 text-sm text-gray-100 placeholder-gray-500 transition-colors';
+const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
+const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2.5 text-sm text-gray-100 placeholder-gray-500 transition-colors';
 
 interface UserProfileViewProps {
   currentUser: ControlPlaneUser;
@@ -173,23 +173,23 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
   };
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
+    <main className="flex-1 overflow-y-auto bg-canvas text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
-            <button type="button" onClick={onBackToChat} className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer">
-              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+            <button type="button" onClick={onBackToChat} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer">
+              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
               <span>Volver al chat</span>
             </button>
             <div>
               <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
-                <User className="w-5 h-5 text-[#d65a6b]" />
+                <User className="w-5 h-5 text-accent-soft" />
                 <span>Mi Perfil y Privacidad</span>
               </h1>
               <p className="text-xs sm:text-sm text-gray-400 mt-0.5">Datos personales, instrucciones base, sesiones y derechos Ley 1581 de 2012.</p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full text-xs font-medium border border-white/10 bg-[#14161c] text-gray-300">
+          <span className="px-3 py-1 rounded-full text-xs font-medium border border-white/10 bg-surface text-gray-300">
             {isLocalMode ? 'Modo Local' : emailVerified ? 'Correo verificado' : 'Modo Nube'}
           </span>
         </div>
@@ -205,7 +205,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
             {avatarUrl ? (
               <img src={avatarUrl} alt={name || currentUser.email} className="w-14 h-14 rounded-full object-cover border border-white/15 shrink-0" />
             ) : (
-              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#9e2a3b] to-[#3a121a] border border-white/15 flex items-center justify-center text-lg font-semibold text-white shrink-0">
+              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-accent-muted to-red-950 border border-white/15 flex items-center justify-center text-lg font-semibold text-white shrink-0">
                 {getInitials(name, currentUser.email)}
               </div>
             )}
@@ -235,14 +235,14 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
 
           <div className="space-y-1.5 pt-1">
             <label htmlFor="profile-system-prompt" className="text-xs font-medium text-gray-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <Sparkles className="w-3.5 h-3.5 text-accent-soft" />
               <span>System Prompt personal</span>
             </label>
             <textarea id="profile-system-prompt" rows={3} value={systemPrompt} onChange={(e) => setSystemPrompt(e.target.value)} placeholder="Instrucciones personales para el estilo y contexto del asistente..." className={INPUT_CLS} />
           </div>
 
           <div className="flex justify-end">
-            <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
+            <button type="submit" disabled={busy} className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
               <Save className="w-4 h-4" />
               <span>Guardar perfil</span>
             </button>
@@ -252,7 +252,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
         {hasCloud && (
           <form onSubmit={handleChangePassword} className={`${CARD_CLS} space-y-4`}>
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#d65a6b]" />
+              <KeyRound className="w-4 h-4 text-accent-soft" />
               <span>Cambiar Contraseña</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -261,7 +261,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
               <input type="password" value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} placeholder="Confirmar nueva" className={INPUT_CLS} required />
             </div>
             <div className="flex justify-end">
-              <button type="submit" disabled={busy} className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-white transition-all duration-200 cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={busy} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-white transition-all duration-200 cursor-pointer disabled:opacity-50">
                 Actualizar contraseña
               </button>
             </div>

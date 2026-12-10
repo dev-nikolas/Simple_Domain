@@ -82,7 +82,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-sans">
-      <div className="w-full max-w-xl bg-[#14161c] border border-white/10 border-t-2 border-t-[#9e2a3b] rounded-2xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl bg-surface border border-white/10 border-t-2 border-t-accent-muted rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
           <h2 className="text-base font-semibold text-white">
             {initial ? `Editar Skill: ${initial.name}` : 'Nueva Skill Personalizada'}
@@ -109,7 +109,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 placeholder="Ej. Analista Financiero"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-white outline-none transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-white/10 focus:border-accent-muted text-white outline-none transition-colors"
                 required
               />
             </label>
@@ -120,7 +120,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
                 value={slug}
                 onChange={(e) => { setSlugTouched(true); setSlug(e.target.value); }}
                 placeholder="analista-financiero"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 font-mono outline-none transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-white/10 focus:border-accent-muted text-gray-200 font-mono outline-none transition-colors"
                 required
               />
             </label>
@@ -133,7 +133,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Cuándo y para qué debe activarse esta skill"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 outline-none transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-white/10 focus:border-accent-muted text-gray-200 outline-none transition-colors"
             />
           </label>
 
@@ -144,7 +144,7 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
               value={instructionsMd}
               onChange={(e) => setInstructionsMd(e.target.value)}
               placeholder="# Instrucciones&#10;Define el rol, reglas y formato de respuesta..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 font-mono outline-none resize-y transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-white/10 focus:border-accent-muted text-gray-200 font-mono outline-none resize-y transition-colors"
             />
           </label>
 
@@ -156,13 +156,13 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
                   type="checkbox"
                   checked={allModels}
                   onChange={(e) => setAllModels(e.target.checked)}
-                  className="accent-[#9e2a3b]"
+                  className="accent-accent-muted"
                 />
                 <span>Todos los modelos disponibles (*)</span>
               </label>
             </div>
             {!allModels && (
-              <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-[#0d0e11] border border-white/10">
+              <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-canvas border border-white/10">
                 {availableModels.length === 0 ? (
                   <span className="text-gray-500">No hay modelos habilitados disponibles.</span>
                 ) : (
@@ -175,8 +175,8 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
                         onClick={() => toggleModel(modelId)}
                         className={`px-3 py-1 rounded-full border font-mono text-[11px] cursor-pointer transition-all duration-200 ${
                           active
-                            ? 'bg-[#9e2a3b]/25 border-[#9e2a3b] text-white'
-                            : 'bg-[#14161c] border-white/10 text-gray-400 hover:text-white'
+                            ? 'bg-accent-muted/25 border-accent-muted text-white'
+                            : 'bg-surface border-white/10 text-gray-400 hover:text-white'
                         }`}
                       >
                         {modelId}
@@ -192,14 +192,14 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white font-medium transition-all duration-200 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white font-medium transition-all duration-200 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-accent-muted hover:bg-accent text-white font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{initial ? 'Guardar cambios' : 'Crear Skill'}</span>

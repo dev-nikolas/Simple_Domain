@@ -95,10 +95,10 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         title="Cambiar modelo activo"
-        className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-full bg-[#14161c] hover:bg-[#1a1d24] border border-white/10 hover:border-white/20 text-gray-100 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] active:scale-[0.98] max-w-[180px] sm:max-w-[240px] min-w-0"
+        className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-full bg-surface hover:bg-surface-elevated border border-white/10 hover:border-white/20 text-gray-100 text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] max-w-[180px] sm:max-w-[240px] min-w-0"
       >
         {isSwitching ? (
-          <Loader2 className="w-4 h-4 text-[#e06c7a] animate-spin shrink-0" />
+          <Loader2 className="w-4 h-4 text-danger animate-spin shrink-0" />
         ) : activeModel ? (
           <ModelFamilyLogo
             modelIdOrName={activeModel.displayName || activeModel.id}
@@ -106,7 +106,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             className="!rounded-full !p-0.5"
           />
         ) : (
-          <Cpu className="w-4 h-4 text-[#e06c7a] shrink-0" />
+          <Cpu className="w-4 h-4 text-danger shrink-0" />
         )}
         <span className="truncate font-medium tracking-tight">{shortLabel}</span>
         <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180 text-white' : ''}`} />
@@ -116,7 +116,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         <div
           role="listbox"
           aria-label="Modelos disponibles"
-          className="absolute bottom-full right-0 mb-2 w-68 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-[#14161c] border border-white/10 rounded-2xl p-1.5 z-50 shadow-2xl shadow-black/80 animate-m3-enter"
+          className="absolute bottom-full right-0 mb-2 w-68 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-surface border border-white/10 rounded-2xl p-1.5 z-50 shadow-2xl shadow-black/80 animate-m3-enter"
         >
           {families.length > 1 && (
             <div className="flex items-center gap-1 px-1 pb-1.5 mb-1 border-b border-white/10 overflow-x-auto">
@@ -127,7 +127,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                   onClick={() => setSelectedFamily(fam)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
                     fam === currentFamily
-                      ? 'bg-[#9e2a3b] text-white'
+                      ? 'bg-accent-muted text-white'
                       : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
                   }`}
                 >
@@ -157,14 +157,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     }}
                     className={`w-full text-left px-2.5 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 ${
                       isSelected
-                        ? 'bg-[#9e2a3b]/18 border border-[#b83244]/50 text-white'
-                        : 'hover:bg-[#1a1d24] border border-transparent text-gray-200'
+                        ? 'bg-accent-muted/18 border border-accent/50 text-white'
+                        : 'hover:bg-surface-elevated border border-transparent text-gray-200'
                     }`}
                   >
                     <ModelFamilyLogo modelIdOrName={m.displayName || m.id} size={22} className="!rounded-lg !p-0.5" />
                     <span className="text-xs font-medium truncate flex-1">{formatCompactName(m.displayName)}</span>
                     <span className="text-[10px] font-mono text-gray-400 shrink-0">{(m.sizeMB / 1024).toFixed(1)}G</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-danger shrink-0" />}
                   </button>
                 );
               })
@@ -180,14 +180,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                   onSelectModel(activeModel.id, activeDraftModelId ? null : compatibleDrafts[0].id);
                 }}
                 className={`w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                  activeDraftModelId ? 'bg-[#9e2a3b]/15 text-[#f08c98]' : 'text-gray-400 hover:bg-[#1a1d24] hover:text-gray-200'
+                  activeDraftModelId ? 'bg-accent-muted/15 text-danger-soft' : 'text-gray-400 hover:bg-surface-elevated hover:text-gray-200'
                 }`}
               >
                 <span className="flex items-center gap-1.5 truncate">
-                  <Zap className="w-3 h-3 text-[#e06c7a] shrink-0" />
+                  <Zap className="w-3 h-3 text-danger shrink-0" />
                   <span className="truncate">Draft rápido ({formatCompactName(compatibleDrafts[0].displayName)})</span>
                 </span>
-                {activeDraftModelId && <Check className="w-3 h-3 text-[#e06c7a] shrink-0" />}
+                {activeDraftModelId && <Check className="w-3 h-3 text-danger shrink-0" />}
               </button>
             </div>
           )}
@@ -196,7 +196,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
             <button
               type="button"
               onClick={() => { setIsOpen(false); onOpenModelsHub(); }}
-              className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#f08c98] hover:bg-[#9e2a3b]/15 transition-colors cursor-pointer"
+              className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-danger-soft hover:bg-accent-muted/15 transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>Administrar modelos</span>

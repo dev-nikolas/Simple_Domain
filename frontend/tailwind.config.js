@@ -38,12 +38,16 @@ export default {
           soft: '#e05264',
         },
         success: '#34d399',
-        warning: '#fbbf24',
         info: '#8ab4f8',
         danger: {
           DEFAULT: '#e06c7a',
           soft: '#f28b99',
           bg: '#1a1114',
+        },
+        warning: {
+          DEFAULT: '#fbbf24',
+          soft: '#f59e0b',
+          bg: '#181510',
         },
         focus: '#b83244',
 

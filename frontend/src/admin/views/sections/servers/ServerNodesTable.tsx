@@ -36,10 +36,10 @@ export interface ServerNodesTableProps {
 }
 
 export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoading, onDeleteNode }) => (
-  <section className="rounded-2xl bg-[#14161c] border border-white/10 overflow-hidden transition-all duration-200">
+  <section className="rounded-2xl bg-surface border border-white/10 overflow-hidden transition-all duration-200">
     <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
       <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-        <HardDrive className="w-4 h-4 text-[#e05264]" />
+        <HardDrive className="w-4 h-4 text-accent-soft" />
         <span>Nodos Conectados <span className="font-mono text-gray-400">({nodes.length})</span></span>
       </h2>
       <span className="text-xs text-gray-400">Escalado horizontal</span>
@@ -47,7 +47,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
 
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
-        <thead className="bg-[#0d0e11] text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+        <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
           <tr>
             <th className="px-4 py-3 font-medium">Nodo</th>
             <th className="px-4 py-3 font-medium">Host / Rol</th>
@@ -86,7 +86,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
               const lastSeen = node.metrics?.recordedAt || node.lastSeenAt;
 
               return (
-                <tr key={node.id} className="hover:bg-[#171a22] transition-colors">
+                <tr key={node.id} className="hover:bg-surface-raised transition-colors">
                   <td className="px-4 py-3.5 font-semibold text-white">{node.name}</td>
                   <td className="px-4 py-3.5 text-gray-400">
                     <div className="font-mono">
@@ -124,7 +124,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
                     <button
                       type="button"
                       onClick={() => onDeleteNode(node)}
-                      className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/30 border border-[#b83244]/40 text-[#f28b99] inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
+                      className="px-3 py-1 rounded-full text-[11px] font-medium bg-accent-muted/15 hover:bg-accent-muted/30 border border-accent/40 text-danger-soft inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
                       title="Eliminar nodo"
                     >
                       <Trash2 className="w-3 h-3" />

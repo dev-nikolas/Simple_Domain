@@ -62,7 +62,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
   return (
     <section
       aria-labelledby="user-recommendations-heading"
-      className="rounded-2xl bg-[#14161c] border border-white/10 p-5 space-y-3.5 font-sans transition-all duration-200"
+      className="rounded-2xl bg-surface border border-white/10 p-5 space-y-3.5 font-sans transition-all duration-200"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
@@ -87,7 +87,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
           value={effectiveUserId}
           onChange={(e) => setSelectedUserId(e.target.value)}
           disabled={isLoadingUsers || users.length === 0}
-          className="bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] disabled:opacity-50"
+          className="bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-accent disabled:opacity-50"
         >
           {isLoadingUsers ? (
             <option value="">Cargando usuarios...</option>
@@ -104,7 +104,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
       </div>
 
       {usersError && (
-        <div className="p-3 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-xs text-[#f28b99]">
+        <div className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
           {usersError}
         </div>
       )}
@@ -112,7 +112,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
       {effectiveUserId && (
         <>
           {enabledModels.length === 0 ? (
-            <div className="p-3.5 rounded-xl bg-[#0d0e11] border border-dashed border-white/15 text-xs text-gray-400">
+            <div className="p-3.5 rounded-xl bg-canvas border border-dashed border-white/15 text-xs text-gray-400">
               Publica al menos un modelo (&ldquo;Visible para usuarios&rdquo;) para asignarlo como recomendado por usuario.
             </div>
           ) : (
@@ -129,7 +129,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
                     className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50 ${
                       isAssigned
                         ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/25'
-                        : 'bg-[#1a1d24] border-white/10 text-gray-300 hover:bg-[#222630] hover:text-white'
+                        : 'bg-surface-elevated border-white/10 text-gray-300 hover:bg-surface-hover hover:text-white'
                     }`}
                   >
                     {isAssigned ? (
@@ -156,7 +156,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
                     disabled={isToggling}
                     onClick={() => onToggleUserRecommend(effectiveUserId, modelId, false)}
                     title="Quitar recomendación"
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#1a1d24] border border-white/10 text-xs text-gray-400 hover:text-[#f28b99] hover:border-[#b83244]/40 cursor-pointer disabled:opacity-50 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated border border-white/10 text-xs text-gray-400 hover:text-danger-soft hover:border-accent/40 cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     <span className="truncate max-w-[180px]">{getDisplayName(modelId)}</span>
                     <X className="w-3 h-3 shrink-0" />

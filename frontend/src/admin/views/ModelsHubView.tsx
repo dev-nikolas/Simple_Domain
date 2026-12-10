@@ -121,7 +121,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   }, []);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#0d0e11] p-3 sm:p-8 font-sans pb-20 sm:pb-8">
+    <main className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-8 font-sans pb-20 sm:pb-8">
       <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
         <ModelsHubHeader
           onBackToChat={onBackToChat}
@@ -143,15 +143,15 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
         />
 
         {actionError && (
-          <div className="p-4 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 flex items-center justify-between gap-3 text-xs text-[#f28b99]">
+          <div className="p-4 rounded-2xl bg-accent-muted/15 border border-accent/40 flex items-center justify-between gap-3 text-xs text-danger-soft">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-[#e05264] shrink-0" />
+              <AlertCircle className="w-4 h-4 text-accent-soft shrink-0" />
               <span className="select-text">{actionError}</span>
             </div>
             <button
               type="button"
               onClick={onClearError}
-              className="px-3 py-1 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 cursor-pointer"
+              className="px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 cursor-pointer"
             >
               Cerrar
             </button>

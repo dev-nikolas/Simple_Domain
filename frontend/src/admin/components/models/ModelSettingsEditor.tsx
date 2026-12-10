@@ -54,7 +54,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
 
   return (
   <>
-  <div className="mt-2.5 p-4 rounded-2xl bg-[#171a22] border border-white/10 space-y-3.5 text-xs font-sans">
+  <div className="mt-2.5 p-4 rounded-2xl bg-surface-raised border border-white/10 space-y-3.5 text-xs font-sans">
     <div className="space-y-1.5">
       <label className="block text-xs font-medium text-gray-300">
         Rol / System Prompt (vacío = asistente técnico neutral)
@@ -64,7 +64,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         value={draftSettings.systemPrompt}
         onChange={(e) => setDraftSettings({ ...draftSettings, systemPrompt: e.target.value })}
         placeholder="Ej: Eres un asistente técnico claro y directo..."
-        className="w-full bg-[#0d0e11] border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 focus:outline-none focus:border-[#b83244] transition-colors"
+        className="w-full bg-canvas border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 focus:outline-none focus:border-accent transition-colors"
       />
     </div>
     <div className="flex flex-wrap items-center gap-4">
@@ -79,7 +79,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, temperature: Number(e.target.value) })
           }
-          className="w-16 bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
+          className="w-16 bg-canvas border border-white/10 focus:border-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
         />
       </label>
       <label className="inline-flex items-center gap-2 text-gray-300">
@@ -93,7 +93,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, maxTokens: Number(e.target.value) })
           }
-          className="w-20 bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
+          className="w-20 bg-canvas border border-white/10 focus:border-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
         />
       </label>
       <label className="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer">
@@ -103,7 +103,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, enableRelicAgent: e.target.checked })
           }
-          className="accent-[#b83244]"
+          className="accent-accent"
         />
         <span>Activar identidad de agente RELIC</span>
       </label>
@@ -111,7 +111,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         type="button"
         disabled={savingSettings}
         onClick={onSave}
-        className="ml-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium transition-all duration-200 cursor-pointer"
+        className="ml-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white font-medium transition-all duration-200 cursor-pointer"
       >
         <Save className="w-3.5 h-3.5" />
         <span>{savingSettings ? 'Guardando...' : 'Guardar'}</span>
@@ -130,7 +130,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         <button
           type="button"
           onClick={() => setIsExplorerOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer"
         >
           <FolderOpen className="w-3.5 h-3.5" />
           <span>Seleccionar carpeta…</span>
@@ -146,14 +146,14 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
             }
           }}
           placeholder="O escribe una ruta de ejemplo: C:\Proyectos\mi-carpeta"
-          className="flex-1 min-w-[200px] bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-[#b83244] transition-colors"
+          className="flex-1 min-w-[200px] bg-canvas border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-accent transition-colors"
         />
         <button
           type="button"
           onClick={() => handleAddFolder()}
-          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer"
         >
-          <FolderPlus className="w-3.5 h-3.5 text-[#e05264]" />
+          <FolderPlus className="w-3.5 h-3.5 text-accent-soft" />
           <span>Agregar</span>
         </button>
       </div>
@@ -162,13 +162,13 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           {allowedPaths.map((folder) => (
             <li
               key={folder}
-              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#0d0e11] border border-white/10 font-mono text-gray-300"
+              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-canvas border border-white/10 font-mono text-gray-300"
             >
               <span className="truncate">{folder}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveFolder(folder)}
-                className="text-gray-500 hover:text-[#f28b99] cursor-pointer shrink-0 transition-colors"
+                className="text-gray-500 hover:text-danger-soft cursor-pointer shrink-0 transition-colors"
                 title="Quitar carpeta"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -201,7 +201,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
                       : prev.filter((id) => id !== c.id);
                     setDraftSettings({ ...draftSettings, cartridges: next });
                   }}
-                  className="accent-[#b83244]"
+                  className="accent-accent"
                 />
                 <span>
                   {c.name} (<span className="font-mono">{c.chunkCount}</span> fragmentos)
