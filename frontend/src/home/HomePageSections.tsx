@@ -36,7 +36,7 @@ const BENTO_CARDS = [
     id: '02 · Cognitive Layer',
     title: 'Rust relic_mcp Cognitive Tools',
     description:
-      'Memory-safe Rust Model Context Protocol server exposing sandboxed filesystem, shell, AST inspection, and Mikoshi episodic memory cartridges.',
+      'Memory-safe Rust Model Context Protocol server exposing sandboxed filesystem, shell, AST inspection, and persistent context cartridges.',
     tags: ['Rust Safe', 'MCP Stdio/SSE', 'Mikoshi Memory'],
     accent: 'text-amber-300',
     span: 'lg:col-span-5',

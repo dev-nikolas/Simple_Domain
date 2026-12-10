@@ -177,7 +177,7 @@ const PACK_META: Array<{ id: string; title: string; subtitle: string; icon: Reac
   { id: 'documents', title: 'Documentos', subtitle: 'Búsqueda, lectura por secciones y estadísticas de documentos autorizados.', icon: FileText, defaultOpen: true },
   { id: 'network', title: 'Red y Acceso Remoto', subtitle: 'Diagnóstico con ping, escaneo de puertos TCP y comandos SSH en red local.', icon: Terminal, defaultOpen: false },
   { id: 'web_memory', title: 'Web y Memoria', subtitle: 'Búsqueda de información actualizada y recuerdos persistentes entre sesiones.', icon: Globe, defaultOpen: false },
-  { id: 'relic_mcp', title: 'RELIC MCP', subtitle: 'Primitivas neuro-simbólicas, verificación y recuperación de memoria episódica.', icon: Sparkles, defaultOpen: false },
+  { id: 'relic_mcp', title: 'RELIC MCP', subtitle: 'Primitivas neuro-simbólicas, verificación y recuperación de contexto.', icon: Sparkles, defaultOpen: false },
   { id: 'internal', title: 'Avanzado / Motor Interno', subtitle: 'Herramientas de consola avanzada y primitivas internas del sistema.', icon: Wrench, defaultOpen: false },
 ];
 
