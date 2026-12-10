@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { relicPrismTheme } from '../chat/relicPrismTheme';
 import { Check, Code2, Copy, Download, X } from 'lucide-react';
 import { useArtifacts } from './ArtifactContext';
+
+const SyntaxHighlighter = lazy(() =>
+  import('react-syntax-highlighter').then((m) => ({ default: m.Prism as unknown as React.ComponentType<any> })),
+);
 
 export const ArtifactSplitPanel: React.FC = () => {
   const ctx = useArtifacts();
@@ -38,6 +41,12 @@ export const ArtifactSplitPanel: React.FC = () => {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
+
+  const rawCode = (
+    <pre className="m-0 p-3.5 text-[12.5px] leading-[1.65] font-mono text-[#e8eaed] whitespace-pre overflow-x-auto">
+      {activeArtifact.code}
+    </pre>
+  );
 
   return (
     <aside
@@ -104,32 +113,32 @@ export const ArtifactSplitPanel: React.FC = () => {
       {/* Code Canvas */}
       <div className="flex-1 overflow-auto bg-canvas p-2">
         {isStreamingCode ? (
-          <pre className="m-0 p-3.5 text-[12.5px] leading-[1.65] font-mono text-[#e8eaed] whitespace-pre overflow-x-auto">
-            {activeArtifact.code}
-          </pre>
+          rawCode
         ) : (
-          <SyntaxHighlighter
-            style={relicPrismTheme}
-            language={activeArtifact.language || 'text'}
-            PreTag="div"
-            showLineNumbers
-            lineNumberStyle={{
-              color: '#6b7280',
-              fontSize: '11px',
-              minWidth: '2.75em',
-              paddingRight: '1em',
-              userSelect: 'none',
-            }}
-            customStyle={{
-              margin: 0,
-              padding: '12px 14px',
-              background: 'transparent',
-              fontSize: '12.5px',
-              lineHeight: '1.65',
-            }}
-          >
-            {activeArtifact.code}
-          </SyntaxHighlighter>
+          <Suspense fallback={rawCode}>
+            <SyntaxHighlighter
+              style={relicPrismTheme}
+              language={activeArtifact.language || 'text'}
+              PreTag="div"
+              showLineNumbers
+              lineNumberStyle={{
+                color: '#6b7280',
+                fontSize: '11px',
+                minWidth: '2.75em',
+                paddingRight: '1em',
+                userSelect: 'none',
+              }}
+              customStyle={{
+                margin: 0,
+                padding: '12px 14px',
+                background: 'transparent',
+                fontSize: '12.5px',
+                lineHeight: '1.65',
+              }}
+            >
+              {activeArtifact.code}
+            </SyntaxHighlighter>
+          </Suspense>
         )}
       </div>
     </aside>

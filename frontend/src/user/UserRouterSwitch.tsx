@@ -1,18 +1,20 @@
-import React from 'react';
-import { HomeView } from '../views/HomeView';
-import { ConnectorsView } from '../views/ConnectorsView';
-import { SkillsView } from '../views/SkillsView';
-import { UserAnalyticsView } from './views/UserAnalyticsView';
-import { UserConfigView } from './views/UserConfigView';
-import { UserModelsView } from './views/UserModelsView';
-import { UserProfileView } from './views/UserProfileView';
+import React, { Suspense, lazy } from 'react';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
 import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
-import { ModelsHubView } from '../admin/views/ModelsHubView';
 import { buildHomeViewModelProps, buildModelsHubSharedProps } from '../views/homeViewModelProps';
+import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
+
+const HomeView = lazy(() => import('../views/HomeView').then((m) => ({ default: m.HomeView })));
+const ConnectorsView = lazy(() => import('../views/ConnectorsView').then((m) => ({ default: m.ConnectorsView })));
+const SkillsView = lazy(() => import('../views/SkillsView').then((m) => ({ default: m.SkillsView })));
+const UserAnalyticsView = lazy(() => import('./views/UserAnalyticsView').then((m) => ({ default: m.UserAnalyticsView })));
+const UserConfigView = lazy(() => import('./views/UserConfigView').then((m) => ({ default: m.UserConfigView })));
+const UserModelsView = lazy(() => import('./views/UserModelsView').then((m) => ({ default: m.UserModelsView })));
+const UserProfileView = lazy(() => import('./views/UserProfileView').then((m) => ({ default: m.UserProfileView })));
+const ModelsHubView = lazy(() => import('../admin/views/ModelsHubView').then((m) => ({ default: m.ModelsHubView })));
 
 export interface UserRouterSwitchProps {
   currentRoute: AppRoute;
@@ -41,37 +43,38 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   navigate, modelsManager, isGatewayOffline, activeConversation, messages, isGenerating, streamState,
   onSendMessage, onStopGeneration, onRegenerate, chatDisabledReason = null, errorMessage = null, onDismissError,
 }) => {
+  let content: React.ReactNode;
   if (currentRoute === '/user/analytics') {
-    return <UserAnalyticsView isLocalMode={isLocalMode} engineOnline={modelsManager.engineOnline} onBackToChat={() => navigate('/user/chat')} />;
+    content = <UserAnalyticsView isLocalMode={isLocalMode} engineOnline={modelsManager.engineOnline} onBackToChat={() => navigate('/user/chat')} />;
+  } else if (currentRoute === '/user/profile') {
+    content = <UserProfileView currentUser={currentUser} isLocalMode={isLocalMode} onUpdateUser={onUpdateUser} onBackToChat={() => navigate('/user/chat')} onLogout={onLogout} />;
+  } else if (currentRoute === '/user/config') {
+    content = <UserConfigView currentUser={currentUser} isLocalMode={isLocalMode} onBackToChat={() => navigate('/user/chat')} onOpenCloudLogin={onOpenCloudLogin} onLogout={onLogout} />;
+  } else if (currentRoute === '/user/models') {
+    content = isLocalMode
+      ? <ModelsHubView userRole="user" onBackToChat={() => navigate('/user/chat')} {...buildModelsHubSharedProps(modelsManager)} />
+      : <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
+  } else if (currentRoute === '/user/connectors') {
+    content = <ConnectorsView userRole="user" />;
+  } else if (currentRoute === '/user/skills') {
+    content = <SkillsView />;
+  } else {
+    content = (
+      <HomeView
+        activeConversation={activeConversation}
+        streamMessages={messages}
+        isGenerating={isGenerating}
+        streamState={streamState}
+        onSendMessage={onSendMessage}
+        onStopGeneration={onStopGeneration}
+        onRegenerate={onRegenerate}
+        isGatewayOffline={isGatewayOffline}
+        {...buildHomeViewModelProps(modelsManager, { isLocalMode, isAdminMode: false, modelsRoute: '/user/models', navigate, chatDisabledReason })}
+        errorMessage={errorMessage}
+        onDismissError={onDismissError}
+      />
+    );
   }
-  if (currentRoute === '/user/profile') {
-    return <UserProfileView currentUser={currentUser} isLocalMode={isLocalMode} onUpdateUser={onUpdateUser} onBackToChat={() => navigate('/user/chat')} onLogout={onLogout} />;
-  }
-  if (currentRoute === '/user/config') {
-    return <UserConfigView currentUser={currentUser} isLocalMode={isLocalMode} onBackToChat={() => navigate('/user/chat')} onOpenCloudLogin={onOpenCloudLogin} onLogout={onLogout} />;
-  }
-  if (currentRoute === '/user/models') {
-    if (isLocalMode) {
-      return <ModelsHubView userRole="user" onBackToChat={() => navigate('/user/chat')} {...buildModelsHubSharedProps(modelsManager)} />;
-    }
-    return <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
-  }
-  if (currentRoute === '/user/connectors') return <ConnectorsView userRole="user" />;
-  if (currentRoute === '/user/skills') return <SkillsView />;
 
-  return (
-    <HomeView
-      activeConversation={activeConversation}
-      streamMessages={messages}
-      isGenerating={isGenerating}
-      streamState={streamState}
-      onSendMessage={onSendMessage}
-      onStopGeneration={onStopGeneration}
-      onRegenerate={onRegenerate}
-      isGatewayOffline={isGatewayOffline}
-      {...buildHomeViewModelProps(modelsManager, { isLocalMode, isAdminMode: false, modelsRoute: '/user/models', navigate, chatDisabledReason })}
-      errorMessage={errorMessage}
-      onDismissError={onDismissError}
-    />
-  );
+  return <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>;
 };

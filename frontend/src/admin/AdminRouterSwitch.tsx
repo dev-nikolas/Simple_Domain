@@ -1,12 +1,4 @@
-import React from 'react';
-import { HomeView } from '../views/HomeView';
-import { ConnectorsView } from '../views/ConnectorsView';
-import { SkillsView } from '../views/SkillsView';
-import { ModelsHubView } from './views/ModelsHubView';
-import { AnalystDashboardView } from './views/AnalystDashboardView';
-import { AdminUsersView } from './views/AdminUsersView';
-import { AdminDashboardView } from './views/AdminDashboardView';
-import { AdminServersView } from './views/AdminServersView';
+import React, { Suspense, lazy } from 'react';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
@@ -14,6 +6,16 @@ import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
 import { useAdminModelsPolicy } from './hooks/useAdminModelsPolicy';
 import { buildHomeViewModelProps, buildModelsHubSharedProps } from '../views/homeViewModelProps';
+import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
+
+const HomeView = lazy(() => import('../views/HomeView').then((m) => ({ default: m.HomeView })));
+const ConnectorsView = lazy(() => import('../views/ConnectorsView').then((m) => ({ default: m.ConnectorsView })));
+const SkillsView = lazy(() => import('../views/SkillsView').then((m) => ({ default: m.SkillsView })));
+const ModelsHubView = lazy(() => import('./views/ModelsHubView').then((m) => ({ default: m.ModelsHubView })));
+const AnalystDashboardView = lazy(() => import('./views/AnalystDashboardView').then((m) => ({ default: m.AnalystDashboardView })));
+const AdminUsersView = lazy(() => import('./views/AdminUsersView').then((m) => ({ default: m.AdminUsersView })));
+const AdminDashboardView = lazy(() => import('./views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })));
+const AdminServersView = lazy(() => import('./views/AdminServersView').then((m) => ({ default: m.AdminServersView })));
 
 export interface AdminRouterSwitchProps {
   currentRoute: AppRoute;
@@ -42,8 +44,9 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   const publishedSet = new Set(policy.modelsPolicy?.enabledModels ?? []);
   const recommendedSet = new Set(policy.modelsPolicy?.globalRecommended ?? []);
 
+  let content: React.ReactNode;
   if (currentRoute === '/admin') {
-    return (
+    content = (
       <AdminDashboardView
         currentUser={currentUser}
         engineOnline={modelsManager.engineOnline}
@@ -53,12 +56,14 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         onNavigate={(route) => navigate(route)}
       />
     );
-  }
-  if (currentRoute === '/admin/users') return <AdminUsersView currentUser={currentUser} onBackToChat={() => navigate('/admin/chat')} />;
-  if (currentRoute === '/admin/servers') return <AdminServersView onBackToChat={() => navigate('/admin/chat')} />;
-  if (currentRoute === '/admin/analytics') return <AnalystDashboardView currentUser={currentUser} onLogout={onLogout} onBackToChat={() => navigate('/admin/chat')} />;
-  if (currentRoute === '/admin/models') {
-    return (
+  } else if (currentRoute === '/admin/users') {
+    content = <AdminUsersView currentUser={currentUser} onBackToChat={() => navigate('/admin/chat')} />;
+  } else if (currentRoute === '/admin/servers') {
+    content = <AdminServersView onBackToChat={() => navigate('/admin/chat')} />;
+  } else if (currentRoute === '/admin/analytics') {
+    content = <AnalystDashboardView currentUser={currentUser} onLogout={onLogout} onBackToChat={() => navigate('/admin/chat')} />;
+  } else if (currentRoute === '/admin/models') {
+    content = (
       <ModelsHubView
         userRole="admin"
         onBackToChat={() => navigate('/admin/chat')}
@@ -72,23 +77,27 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
         togglingUserModelKey={policy.togglingUserModelKey}
       />
     );
+  } else if (currentRoute === '/admin/connectors') {
+    content = <ConnectorsView userRole="admin" />;
+  } else if (currentRoute === '/admin/skills') {
+    content = <SkillsView />;
+  } else {
+    content = (
+      <HomeView
+        activeConversation={activeConversation}
+        streamMessages={messages}
+        isGenerating={isGenerating}
+        streamState={streamState}
+        onSendMessage={onSendMessage}
+        onStopGeneration={onStopGeneration}
+        onRegenerate={onRegenerate}
+        isGatewayOffline={isGatewayOffline}
+        {...buildHomeViewModelProps(modelsManager, { isAdminMode: true, modelsRoute: '/admin/models', navigate })}
+        errorMessage={errorMessage}
+        onDismissError={onDismissError}
+      />
+    );
   }
-  if (currentRoute === '/admin/connectors') return <ConnectorsView userRole="admin" />;
-  if (currentRoute === '/admin/skills') return <SkillsView />;
 
-  return (
-    <HomeView
-      activeConversation={activeConversation}
-      streamMessages={messages}
-      isGenerating={isGenerating}
-      streamState={streamState}
-      onSendMessage={onSendMessage}
-      onStopGeneration={onStopGeneration}
-      onRegenerate={onRegenerate}
-      isGatewayOffline={isGatewayOffline}
-      {...buildHomeViewModelProps(modelsManager, { isAdminMode: true, modelsRoute: '/admin/models', navigate })}
-      errorMessage={errorMessage}
-      onDismissError={onDismissError}
-    />
-  );
+  return <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>;
 };

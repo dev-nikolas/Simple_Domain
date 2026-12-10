@@ -4,13 +4,16 @@
  * Bloques cortos (< 6 líneas) se renderizan inline con Copiar y Descargar.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Copy, Check, Download, Terminal } from 'lucide-react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { relicPrismTheme } from './relicPrismTheme';
 import { useArtifacts } from '../artifacts/ArtifactContext';
 import { ArtifactCard } from '../artifacts/ArtifactCard';
 import { computeArtifactId, getExtensionForLanguage, inferArtifactMeta } from '../artifacts/artifactTypes';
+
+const SyntaxHighlighter = lazy(() =>
+  import('react-syntax-highlighter').then((m) => ({ default: m.Prism as unknown as React.ComponentType<any> })),
+);
 
 interface CodeBlockProps {
   language: string;
@@ -83,6 +86,12 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
     URL.revokeObjectURL(url);
   };
 
+  const rawFallback = (
+    <pre className="m-0 p-3 text-[12px] leading-relaxed font-mono text-gray-200 whitespace-pre overflow-x-auto">
+      {codeString}
+    </pre>
+  );
+
   return (
     <div className="my-3 rounded-2xl overflow-hidden border border-white/10 bg-canvas shadow-cyber-panel group relative font-mono max-w-full min-w-0">
       <div className="flex items-center justify-between gap-2 bg-surface px-3.5 py-2 text-[11px] border-b border-white/10 select-none min-w-0">
@@ -119,29 +128,31 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
       </div>
 
       <div className="overflow-x-auto max-w-full min-w-0 text-[12px] leading-relaxed select-text cursor-text">
-        <SyntaxHighlighter
-          style={relicPrismTheme}
-          language={cleanLang}
-          PreTag="div"
-          showLineNumbers={lineCount > 3}
-          lineNumberStyle={{
-            color: '#6b7280',
-            fontSize: '10px',
-            minWidth: '2.5em',
-            paddingRight: '1em',
-            userSelect: 'none',
-          }}
-          customStyle={{
-            margin: 0,
-            padding: '12px 14px',
-            background: 'transparent',
-            fontSize: '12px',
-            lineHeight: '1.6',
-          }}
-          {...props}
-        >
-          {codeString}
-        </SyntaxHighlighter>
+        <Suspense fallback={rawFallback}>
+          <SyntaxHighlighter
+            style={relicPrismTheme}
+            language={cleanLang}
+            PreTag="div"
+            showLineNumbers={lineCount > 3}
+            lineNumberStyle={{
+              color: '#6b7280',
+              fontSize: '10px',
+              minWidth: '2.5em',
+              paddingRight: '1em',
+              userSelect: 'none',
+            }}
+            customStyle={{
+              margin: 0,
+              padding: '12px 14px',
+              background: 'transparent',
+              fontSize: '12px',
+              lineHeight: '1.6',
+            }}
+            {...props}
+          >
+            {codeString}
+          </SyntaxHighlighter>
+        </Suspense>
       </div>
     </div>
   );

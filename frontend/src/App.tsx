@@ -1,13 +1,20 @@
-import React, { useEffect } from 'react';
-import { AdminModule } from './admin/AdminModule';
-import { UserModule } from './user/UserModule';
-import { PublicHomeRouter, PublicViewMode } from './home/PublicHomeRouter';
-import { ForcePasswordChangeModal } from './home/ForcePasswordChangeModal';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { useRouter } from './hooks/useRouter';
 import { useIsMobile } from './hooks/useIsMobile';
-import { MobileShell } from './components/layout/MobileShell';
 import { getDefaultRouteForRole, isRouteAllowedForRole, normalizeRole } from './config/routeConfig';
 import { useAppSessionController, LOCAL_USER } from './hooks/useAppSessionController';
+
+const AdminModule = lazy(() => import('./admin/AdminModule').then((m) => ({ default: m.AdminModule })));
+const UserModule = lazy(() => import('./user/UserModule').then((m) => ({ default: m.UserModule })));
+const PublicHomeRouter = lazy(() => import('./home/PublicHomeRouter').then((m) => ({ default: m.PublicHomeRouter })));
+const ForcePasswordChangeModal = lazy(() => import('./home/ForcePasswordChangeModal').then((m) => ({ default: m.ForcePasswordChangeModal })));
+const MobileShell = lazy(() => import('./components/layout/MobileShell').then((m) => ({ default: m.MobileShell })));
+
+const BootFallback = () => (
+  <div className="h-screen w-full bg-canvas-deep text-ink-muted flex items-center justify-center font-mono text-xs">
+    Cargando…
+  </div>
+);
 
 export const App: React.FC = () => {
   const { currentRoute, conversationId, navigate } = useRouter();
@@ -39,7 +46,7 @@ export const App: React.FC = () => {
   } else if (isLocalMode) {
     content = <UserModule currentUser={LOCAL_USER} isLocalMode={true} onLogout={handleLogout} onOpenCloudLogin={openCloudLogin} currentRoute={currentRoute} conversationId={conversationId} navigate={navigate} />;
   } else if (!currentUser) {
-    const publicMode: PublicViewMode = currentRoute === '/login' || currentRoute === '/register' ? 'login' : 'landing';
+    const publicMode = currentRoute === '/login' || currentRoute === '/register' ? 'login' : 'landing';
     content = (
       <div className="relative">
         <PublicHomeRouter mode={publicMode} onModeChange={(next) => navigate(next === 'landing' ? '/home' : `/${next}`)} onAuthSuccess={handleAuthSuccess} />
@@ -65,7 +72,11 @@ export const App: React.FC = () => {
   }
 
   const appContent = <div className="w-full max-w-full overflow-x-hidden min-w-0">{content}</div>;
-  return <MobileShell isMobile={isMobile}>{appContent}</MobileShell>;
+  return (
+    <Suspense fallback={<BootFallback />}>
+      <MobileShell isMobile={isMobile}>{appContent}</MobileShell>
+    </Suspense>
+  );
 };
 
 export default App;
