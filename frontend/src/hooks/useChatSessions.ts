@@ -8,7 +8,6 @@ import { sessionsApi, ChatSessionSummary, ChatSessionDetail } from '../services/
 import { Message } from '../types/relic';
 import { saveSessionsBackup, loadSessionsBackup, saveActiveSessionMessages } from '../services/sessionStorage';
 import {
-  DEFAULT_PROMPT,
   createSessionRecord,
   deleteSessionRecord,
   renameSessionRecord,
@@ -19,8 +18,6 @@ import {
   loadSessionDetailWithFallback,
   updateSessionsListWithCount,
 } from './chatSessionHelpers';
-
-export const DEFAULT_SYSTEM_PROMPT = DEFAULT_PROMPT;
 
 export interface UseChatSessionsOptions {
   /** When true, skip the automatic initial fetch; caller must invoke hydrateInitial(). */

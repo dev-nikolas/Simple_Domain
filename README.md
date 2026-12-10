@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="frontend/public/relic_logo.svg" alt="RELIC Logo" width="160" />
+  <img src="frontend/public/relic_mark.svg" alt="RELIC Logo" width="160" />
 
   # RELIC // Simple Domain
 

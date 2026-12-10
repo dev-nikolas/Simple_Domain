@@ -23,19 +23,6 @@ function getStoredRole(): 'admin' | 'user' | null {
   }
 }
 
-export function stashPendingConversationFromLocation(): string | null {
-  try {
-    const id = extractConversationIdFromSearch(window.location.search);
-    if (id) {
-      sessionStorage.setItem(PENDING_CONVERSATION_KEY, id);
-      return id;
-    }
-    return sessionStorage.getItem(PENDING_CONVERSATION_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export function consumePendingConversationId(): string | null {
   try {
     const id = sessionStorage.getItem(PENDING_CONVERSATION_KEY);

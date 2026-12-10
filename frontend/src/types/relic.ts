@@ -85,14 +85,6 @@ export interface ChatOptions {
   temperature?: number;
 }
 
-export interface EpisodicMemoryRule {
-  id: string;
-  topic: string;
-  conclusion: string;
-  timestamp: string;
-  verified?: boolean;
-  source?: string;
-}
 
 export interface CartridgeInfo {
   id: string;
