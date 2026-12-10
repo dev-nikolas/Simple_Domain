@@ -96,23 +96,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {hasMessages ? (
         <>
-          <div className="px-3 sm:px-6 pt-2 relative z-10 shrink-0">
-            <div className="max-w-4xl mx-auto flex items-center justify-between bg-[#0b0d14] border border-[#232736] border-l-2 border-l-cyber-red px-3 py-1.5 text-xs text-gray-400 rounded-none">
-              <div className="flex items-center gap-2 truncate mr-2 font-mono">
-                <Terminal className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-                <span className="text-gray-200 font-semibold truncate">
-                  {activeConversation?.title || 'Chat'}
-                </span>
-              </div>
-
-              {isGenerating && (
-                <span className="text-[10px] text-cyber-red font-mono font-semibold tracking-wide animate-pulse">
-                  Generando...
-                </span>
-              )}
-            </div>
-          </div>
-
           <div className="flex-1 flex flex-col min-h-0 relative z-10">
             <ChatFeed
               messages={displayMessages}

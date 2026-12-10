@@ -212,6 +212,19 @@ export class ModelPolicyGuard {
       const rawRole = userCfg.role || cfg.role || userCfg.user?.role || null;
       userRole = rawRole ? String(rawRole).toLowerCase() : null;
     }
+    if (!userRole && authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      try {
+        const parts = authHeader.slice(7).trim().split('.');
+        if (parts.length >= 2) {
+          const payloadPart = parts.length === 2 ? parts[0] : parts[1];
+          const payloadJson = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
+          const jwtRole = payloadJson?.role || payloadJson?.['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || null;
+          if (jwtRole) userRole = String(jwtRole).toLowerCase();
+        }
+      } catch (jwtErr) {
+        console.warn('[ModelPolicyGuard] Could not decode role from Bearer token:', jwtErr?.message || jwtErr);
+      }
+    }
 
     const resolvedRole = userRole || 'user';
     const effectiveUserId = userId || userCfg?.userId || userCfg?.id || userCfg?.user?.id || null;

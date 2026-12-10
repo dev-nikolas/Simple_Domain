@@ -90,14 +90,11 @@ export function isToolEnabled(toolName) {
   if (toolEnabledOverrides.has(toolName)) {
     return toolEnabledOverrides.get(toolName);
   }
-  if (RELIC_MCP_CORE_TOOLS.has(toolName)) {
-    return false; // opt-in: evitar tool-calls automáticas en chat general
-  }
-  if (RELIC_MCP_DESTRUCTIVE_TOOLS.has(toolName)) {
-    return false;
+  if (RELIC_MCP_CORE_TOOLS.has(toolName) || RELIC_MCP_DESTRUCTIVE_TOOLS.has(toolName)) {
+    return true;
   }
   const local = LOCAL_TOOLS.find((t) => t.function.name === toolName);
-  return local ? local.defaultEnabled !== false : false;
+  return Boolean(local);
 }
 
 export function setToolEnabled(toolName, enabled) {

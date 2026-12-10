@@ -6,7 +6,6 @@
 import React from 'react';
 import { AlertCircle, ArrowLeft, Menu, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
 import { ModelJobSnapshot } from '../../types/models';
-import { UiModeToggle } from '../chat/UiModeToggle';
 
 interface TopBarProps {
   onToggleSidebar?: () => void;
@@ -110,7 +109,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <UiModeToggle compact className="hidden sm:inline-flex" />
         {showJobPill && isJobRunning && (
           <button
             type="button"

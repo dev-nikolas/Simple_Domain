@@ -58,7 +58,7 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
               <p className="text-xs text-gray-400 font-sans">
                 {isLocalMode
                   ? 'Métricas locales de este dispositivo (sin cuota ni servidor).'
-                  : 'Tu consumo autenticado en la nube agrupado por modelo.'}
+                  : 'Tu consumo de tokens agrupado por modelo.'}
               </p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         {!isLocalMode && cloudQuota && !cloudQuota.exempt && (
           <div className="p-4 border border-[#232736] bg-[#0b0d14] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-300">Cuota mensual ({cloudQuota.plan.toUpperCase()})</span>
+              <span className="text-gray-300">Límite de tokens asignado por el administrador</span>
               <span className="text-white font-bold">
                 {cloudQuota.used.toLocaleString()} / {cloudQuota.limit.toLocaleString()} tokens ({cloudQuota.pctUsed}%)
               </span>
@@ -98,12 +98,12 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         {!isLocalMode && cloudData && (
           <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
             <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
-              Consumo por Modelo (Nube)
+              Consumo por Modelo
             </h2>
             {loadingCloud ? (
               <p className="text-xs text-gray-400">Cargando consumo…</p>
             ) : cloudData.byModel.length === 0 ? (
-              <p className="text-xs text-gray-500">Aún no registras consumo en la nube.</p>
+              <p className="text-xs text-gray-500">Aún no registras consumo de tokens.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left font-sans text-xs tabular-nums">

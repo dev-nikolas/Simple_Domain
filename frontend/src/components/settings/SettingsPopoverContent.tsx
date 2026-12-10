@@ -82,13 +82,6 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
           <span className="text-[10px] font-tech uppercase text-gray-300 bg-[#0b0d14] border border-[#232736] px-1.5 py-0.5">CYBER-DARK</span>
         </div>
 
-        <button type="button" onClick={onToggleDevMode} role="switch" aria-checked={devMode} className={`${itemBtnCls} justify-between`}>
-          <span className="flex items-center gap-2"><Code2 className="w-3.5 h-3.5 text-cyber-red" /><span>Modo Desarrollador</span></span>
-          <span className={`px-1.5 py-0.5 text-[10px] font-tech uppercase border ${devMode ? 'bg-cyber-red/20 border-cyber-red text-cyber-red' : 'bg-[#0b0d14] border-[#232736] text-gray-500'}`}>
-            {devMode ? 'ON' : 'OFF'}
-          </span>
-        </button>
-
         {onOpenConnectors && (
           <button type="button" onClick={() => { onOpenConnectors(); onClose(); }} className={itemBtnCls}>
             <Plug className="w-3.5 h-3.5 text-cyber-red" /><span>Conectores</span>
