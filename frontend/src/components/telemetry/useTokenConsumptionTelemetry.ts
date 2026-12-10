@@ -23,27 +23,26 @@ export function useTokenConsumptionTelemetry({
   const [services, setServices] = useState<ServicesTelemetry | null>(null);
   const [myUsage, setMyUsage] = useState<UserUsageSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchTelemetry = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
       if (userRole === 'user') {
         if (isLocalMode || !getStoredToken()) {
           const cons = await fetchTelemetryConsumption();
-          if (cons) {
-            setMyUsage({
-              userId: 'local',
-              activeAccount: true,
-              promptTokens: cons.promptTokens ?? 0,
-              completionTokens: cons.completionTokens ?? 0,
-              totalTokens: cons.totalTokens ?? 0,
-              totalRequests: cons.totalRequests ?? 0,
-              avgTokPerSec: cons.averageTokensPerSec ?? 0,
-              avgLatencyMs: cons.lastInference?.durationMs ?? 0,
-            });
-          } else {
-            setMyUsage(null);
-          }
+          if (!cons) throw new Error('No se pudo cargar la telemetría local.');
+          setMyUsage({
+            userId: 'local',
+            activeAccount: true,
+            promptTokens: cons.promptTokens ?? 0,
+            completionTokens: cons.completionTokens ?? 0,
+            totalTokens: cons.totalTokens ?? 0,
+            totalRequests: cons.totalRequests ?? 0,
+            avgTokPerSec: cons.averageTokensPerSec ?? 0,
+            avgLatencyMs: cons.lastInference?.durationMs ?? 0,
+          });
           return;
         }
         const summary = await controlPlaneService.getAnalyticsSummary();
@@ -54,10 +53,12 @@ export function useTokenConsumptionTelemetry({
         fetch(buildApiUrl('/v1/telemetry/consumption')),
         fetch(buildApiUrl('/v1/telemetry/services')),
       ]);
-      if (consRes.status === 'fulfilled' && consRes.value.ok) setTelemetry(await consRes.value.json());
-      if (svcRes.status === 'fulfilled' && svcRes.value.ok) setServices(await svcRes.value.json());
+      let gotAny = false;
+      if (consRes.status === 'fulfilled' && consRes.value.ok) { setTelemetry(await consRes.value.json()); gotAny = true; }
+      if (svcRes.status === 'fulfilled' && svcRes.value.ok) { setServices(await svcRes.value.json()); gotAny = true; }
+      if (!gotAny) throw new Error('No se pudo cargar la telemetría del motor.');
     } catch (err) {
-      console.warn('[TokenConsumptionSection] Error cargando telemetria:', err);
+      setError(err instanceof Error ? err.message : 'No se pudo cargar la telemetría.');
     } finally {
       setIsLoading(false);
     }
@@ -77,5 +78,5 @@ export function useTokenConsumptionTelemetry({
     fetchTelemetry();
   }, [fetchTelemetry]);
 
-  return { telemetry, services, myUsage, isLoading, fetchTelemetry, handleReset };
+  return { telemetry, services, myUsage, isLoading, error, fetchTelemetry, handleReset };
 }

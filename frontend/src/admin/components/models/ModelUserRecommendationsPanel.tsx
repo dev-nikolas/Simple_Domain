@@ -27,29 +27,23 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
   const [usersError, setUsersError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadUsers = React.useCallback(async () => {
     setIsLoadingUsers(true);
     setUsersError(null);
-    controlPlaneService
-      .getAdminUsers()
-      .then((list) => {
-        if (cancelled) return;
-        setUsers(list);
-        setSelectedUserId((prev) => (prev && list.some((u) => u.id === prev) ? prev : list[0]?.id ?? ''));
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setUsersError(err instanceof Error ? err.message : 'No se pudieron cargar los usuarios');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingUsers(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const list = await controlPlaneService.getAdminUsers();
+      setUsers(list);
+      setSelectedUserId((prev) => (prev && list.some((u) => u.id === prev) ? prev : list[0]?.id ?? ''));
+    } catch (err) {
+      setUsersError(err instanceof Error ? err.message : 'No se pudieron cargar los usuarios');
+    } finally {
+      setIsLoadingUsers(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
 
   const effectiveUserId = selectedUserId || users[0]?.id || '';
   const userAssigned = effectiveUserId ? recommendedByUser[effectiveUserId] ?? [] : [];
@@ -104,8 +98,16 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
       </div>
 
       {usersError && (
-        <div className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
-          {usersError}
+        <div role="alert" className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+          <span>{usersError}</span>
+          <button
+            type="button"
+            onClick={() => void loadUsers()}
+            disabled={isLoadingUsers}
+            className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+          >
+            {isLoadingUsers ? 'Reintentando...' : 'Reintentar'}
+          </button>
         </div>
       )}
 

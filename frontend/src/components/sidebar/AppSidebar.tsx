@@ -63,13 +63,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       <button
         type="button"
         onClick={() => setIsMenuOpen((v) => !v)}
-        className={`w-full flex items-center gap-3 px-2 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer ${
+        className={`w-full flex items-center gap-3 px-2 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt ${
           isMenuOpen ? 'bg-surface-elevated text-white' : 'hover:bg-white/[0.05] text-gray-300 hover:text-white'
         }`}
         title="Cuenta y ajustes"
         aria-label="Abrir menú de usuario"
         aria-expanded={isMenuOpen}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
+        aria-controls="user-menu-popover"
       >
         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 border ${identity.isAdmin ? 'bg-accent-muted/30 text-accent-hover border-accent/30' : 'bg-surface-elevated text-gray-200 border-white/10'}`}>
           {initials}

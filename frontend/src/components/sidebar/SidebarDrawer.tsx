@@ -20,7 +20,7 @@ interface SidebarDrawerProps {
 }
 
 const navBtnCls =
-  'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer text-left';
+  'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-gray-300 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt';
 
 const iconById: Record<string, React.ComponentType<{ className?: string }>> = {
   models: Cpu, connectors: Plug, skills: BookOpen, admin: Users, servers: Server, analytics: BarChart3, config: Shield, profile: UserCircle2,
@@ -40,14 +40,14 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           <span className="text-[11px] text-gray-400 truncate">{brandSubtitle}</span>
         </div>
       </div>
-      <button type="button" onClick={onClose} className="w-8 h-8 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title={closeLabel} aria-label={closeLabel}>
+      <button type="button" onClick={onClose} className="w-8 h-8 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt" title={closeLabel} aria-label={closeLabel}>
         <PanelLeftClose className="h-4 w-4" />
       </button>
     </div>
 
     {onNewConversation && (
       <div className="mb-3 shrink-0">
-        <button type="button" onClick={() => { onNewConversation(); onClose(); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm" title={`Iniciar ${newConversationLabel.toLowerCase()}`}>
+        <button type="button" onClick={() => { onNewConversation(); onClose(); }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt" title={`Iniciar ${newConversationLabel.toLowerCase()}`} aria-label={newConversationLabel}>
           <Plus className="h-4 w-4" />
           <span>{newConversationLabel}</span>
         </button>
@@ -58,7 +58,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
       {navItems.filter((i) => i.visible !== false && i.onClick).map((item) => {
         const Icon = iconById[item.id] || Cpu;
         return (
-          <button key={item.id} type="button" onClick={() => { item.onClick?.(); onClose(); }} className={`${navBtnCls}${item.badge !== undefined ? ' justify-between' : ''}`} title={item.label}>
+          <button key={item.id} type="button" onClick={() => { item.onClick?.(); onClose(); }} className={`${navBtnCls}${item.badge !== undefined ? ' justify-between' : ''}`} title={item.label} aria-label={item.label}>
             <span className="flex items-center gap-2.5">
               <Icon className="h-4 w-4 text-accent-hover" />
               <span>{item.label}</span>

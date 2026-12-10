@@ -121,15 +121,26 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
             <button
               type="button"
               onClick={reconnectNow}
-              className="px-3.5 py-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-xs font-medium transition-all duration-200 cursor-pointer shrink-0"
+              disabled={wsState === 'reconnecting'}
+              className="px-3.5 py-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-xs font-medium transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Reconectar ahora
+              {wsState === 'reconnecting' ? 'Reconectando...' : 'Reconectar ahora'}
             </button>
           </div>
         )}
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">{error}</div>
+          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={isLoading}
+              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+            >
+              {isLoading ? 'Reintentando...' : 'Reintentar'}
+            </button>
+          </div>
         )}
 
         <ServerHealthGrid services={overview?.services} />

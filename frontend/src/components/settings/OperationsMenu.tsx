@@ -19,16 +19,23 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const menuId = 'operations-menu-popover';
 
   useEffect(() => {
     const handleDocumentClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsOpen(false);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        e.preventDefault();
         setIsOpen(false);
+        (menuRef.current?.querySelector('button') as HTMLButtonElement | null)?.focus();
       }
     };
     document.addEventListener('mousedown', handleDocumentClick);
-    return () => document.removeEventListener('mousedown', handleDocumentClick);
-  }, []);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => { document.removeEventListener('mousedown', handleDocumentClick); document.removeEventListener('keydown', handleKeyDown); };
+  }, [isOpen]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg(null);
@@ -71,7 +78,10 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
           setIsOpen((prev) => !prev);
         }}
         disabled={isProcessing}
-        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-50"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-controls={menuId}
+        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 cursor-pointer disabled:opacity-50"
         title="Adjuntar archivo CSV o JSON al chat"
         aria-label="Adjuntar archivo CSV o JSON al chat"
       >
@@ -84,6 +94,9 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
 
       {isOpen && (
         <div
+          id={menuId}
+          role="menu"
+          aria-label="Adjuntar archivo"
           onClick={(e) => e.stopPropagation()}
           className="absolute bottom-full left-0 mb-2 w-72 bg-surface-alt2 border border-white/10 rounded-2xl p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
         >
@@ -101,7 +114,10 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
 
           <label
             htmlFor="chat-file-upload-input"
-            className="w-full flex items-center gap-3 p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors group cursor-pointer rounded-xl"
+            tabIndex={0}
+            role="button"
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+            className="w-full flex items-center gap-3 p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors group cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2"
           >
             <div className="p-2 bg-accent-muted/20 text-accent-hover rounded-xl shrink-0">
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}

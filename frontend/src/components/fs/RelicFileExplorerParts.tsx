@@ -13,7 +13,7 @@ export const BreadcrumbsNav: React.FC<{
       breadcrumbs.map((crumb, idx) => (
         <React.Fragment key={crumb.path}>
           {idx > 0 && crumb.label !== '/' && <ChevronRight className="w-3 h-3 text-gray-500 shrink-0" />}
-          <button type="button" onClick={() => onNavigate(crumb.path)} className={`hover:underline cursor-pointer ${idx === breadcrumbs.length - 1 ? 'text-cyber-red font-bold' : 'text-gray-300 hover:text-white'}`}>
+          <button type="button" onClick={() => onNavigate(crumb.path)} aria-label={`Ir a ${crumb.label}`} className={`hover:underline cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${idx === breadcrumbs.length - 1 ? 'text-cyber-red font-bold' : 'text-gray-300 hover:text-white'}`}>
             {crumb.label}
           </button>
         </React.Fragment>
@@ -36,7 +36,7 @@ export const FileExplorerEntries: React.FC<{
     ) : (
       entries.map((entry) =>
         entry.isDirectory ? (
-          <button key={entry.path} type="button" onClick={() => onOpenDir(entry.path)} className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 text-left text-xs text-gray-200 hover:text-white hover:bg-white/5 cursor-pointer">
+          <button key={entry.path} type="button" onClick={() => onOpenDir(entry.path)} aria-label={`Abrir carpeta ${entry.name}`} className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 text-left text-xs text-gray-200 hover:text-white hover:bg-white/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <Folder className="w-4 h-4 text-cyber-red shrink-0" />
             <span className="truncate">{entry.name}</span>
           </button>

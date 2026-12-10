@@ -35,7 +35,17 @@ export const AdminUsersTableContent: React.FC<AdminUsersTableContentProps> = ({
         </tr>
       </thead>
       <tbody className="divide-y divide-white/5">
-        {users.map((u) => (
+        {users.length === 0 ? (
+          <tr>
+            <td colSpan={7} className="px-5 py-10 text-center text-gray-400">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-gray-200">No hay usuarios registrados</p>
+                <p className="text-xs text-gray-500">Crea una cuenta nueva para comenzar a administrar accesos.</p>
+              </div>
+            </td>
+          </tr>
+        ) : (
+          users.map((u) => (
           <tr key={u.id} className="hover:bg-surface-raised transition-colors">
             <td className="px-5 py-3.5 text-white font-medium">{u.name}</td>
             <td className="px-5 py-3.5 text-gray-400 font-mono">{u.email}</td>
@@ -121,7 +131,7 @@ export const AdminUsersTableContent: React.FC<AdminUsersTableContentProps> = ({
               </button>
             </td>
           </tr>
-        ))}
+        )))}
       </tbody>
     </table>
   </div>

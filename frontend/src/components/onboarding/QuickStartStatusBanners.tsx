@@ -25,7 +25,7 @@ export const QuickStartStatusBanners: React.FC<Props> = ({
           </div>
         </div>
         {onRetryEngine && (
-          <button type="button" onClick={onRetryEngine} className="w-full sm:w-auto px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-100 text-xs font-medium transition-colors cursor-pointer shrink-0">Reintentar conexión</button>
+          <button type="button" onClick={onRetryEngine} className="w-full sm:w-auto px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-100 text-xs font-medium transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Reintentar conexión</button>
         )}
       </div>
     )}
@@ -40,7 +40,7 @@ export const QuickStartStatusBanners: React.FC<Props> = ({
           </div>
         </div>
         {onQuickDownloadRecommended && (
-          <button type="button" onClick={onQuickDownloadRecommended} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer shrink-0">
+          <button type="button" onClick={onQuickDownloadRecommended} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Descargar recomendado</span>
           </button>

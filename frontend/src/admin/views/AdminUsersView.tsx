@@ -59,12 +59,20 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
-            {error}
+          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              disabled={isLoading}
+              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+            >
+              {isLoading ? 'Reintentando...' : 'Reintentar'}
+            </button>
           </div>
         )}
         {statusMsg && (
-          <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+          <div role="status" className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
             {statusMsg}
           </div>
         )}

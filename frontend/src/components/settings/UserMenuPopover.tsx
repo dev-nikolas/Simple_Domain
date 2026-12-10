@@ -58,7 +58,7 @@ export const UserMenuPopover: React.FC<UserMenuPopoverProps> = ({
         key={action.id}
         type="button"
         onClick={() => { action.onClick?.(); onClose(); }}
-        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer text-left ${
+        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 ${
           danger ? 'text-gray-300 hover:bg-danger/15 hover:text-danger' : 'text-gray-200 hover:bg-white/[0.06]'
         }`}
       >
@@ -71,6 +71,9 @@ export const UserMenuPopover: React.FC<UserMenuPopoverProps> = ({
   return (
     <div
       ref={popoverRef}
+      id="user-menu-popover"
+      role="dialog"
+      aria-label="Menú de usuario"
       className={`absolute z-50 w-64 bg-surface-alt2 border border-white/10 rounded-2xl shadow-cyber-panel animate-m3-slide-right font-sans overflow-hidden ${isCollapsedRail ? 'left-14 bottom-2' : 'left-3 right-3 bottom-[76px]'}`}
     >
       <div className="px-4 py-3.5 border-b border-white/10 bg-surface">

@@ -65,12 +65,13 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
           <button
             type="button"
             onClick={onToggleRaw}
-            className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
+            className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
               showRaw
                 ? 'bg-accent-muted/20 text-danger-soft'
                 : 'hover:bg-white/5 hover:text-gray-100'
             }`}
             title={showRaw ? 'Ver renderizado' : 'Ver texto crudo'}
+            aria-label={showRaw ? 'Ver renderizado' : 'Ver texto crudo'}
             aria-pressed={showRaw}
           >
             <FileText className="w-3.5 h-3.5 shrink-0" />
@@ -81,12 +82,13 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
         <button
           type="button"
           onClick={handleCopy}
-          className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
+          className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
             copied
               ? 'bg-accent-muted/20 text-danger-soft'
               : 'hover:bg-white/5 hover:text-gray-100'
           }`}
           title="Copiar texto completo"
+          aria-label={copied ? 'Texto copiado' : 'Copiar texto completo'}
         >
           {copied ? (
             <>
@@ -105,8 +107,9 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
           <button
             type="button"
             onClick={onRegenerate}
-            className="flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full hover:bg-white/5 hover:text-gray-100 transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full hover:bg-white/5 hover:text-gray-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             title="Regenerar respuesta"
+            aria-label="Regenerar respuesta"
           >
             <RotateCcw className="w-3.5 h-3.5 shrink-0" />
             <span className="text-[11px] font-medium hidden sm:inline">Reintentar</span>

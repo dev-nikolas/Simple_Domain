@@ -72,7 +72,19 @@ export const ConnectorsView: React.FC<ConnectorsViewProps> = ({ userRole = 'user
           </div>
         </div>
 
-        {vm.error && <div className="px-4 py-3 rounded-2xl bg-red-950/40 border border-red-500/30 text-xs text-red-200">{vm.error}</div>}
+        {vm.error && (
+          <div role="alert" className="px-4 py-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+            <span>{vm.error}</span>
+            <button
+              type="button"
+              onClick={vm.fetchConnectors}
+              disabled={vm.isLoading}
+              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+            >
+              {vm.isLoading ? 'Reintentando...' : 'Reintentar'}
+            </button>
+          </div>
+        )}
 
         {vm.filter !== 'connectors' && (
           <ConnectorToolsCatalogSection tools={vm.filteredTools} isLoading={vm.isLoading} search={vm.search} readOnly={vm.readOnly} onToggle={vm.handleToggle} onTogglePack={vm.handleTogglePack} onRunTest={vm.handleRunTest} />

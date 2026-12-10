@@ -59,18 +59,18 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
           {hasModels ? (
             <div className="grid grid-cols-1 gap-2">
               {models.slice(0, 3).map((m) => (
-                <button key={m.id} type="button" onClick={() => setSelectedModelId(m.id)} className={`w-full text-left rounded-2xl border p-2.5 transition-colors cursor-pointer min-w-0 ${selectedModel?.id === m.id ? 'border-accent/60 bg-accent-muted/10' : 'border-white/10 bg-canvas/40 hover:bg-surface-elevated hover:border-white/20'}`}>
+                <button key={m.id} type="button" onClick={() => setSelectedModelId(m.id)} aria-pressed={selectedModel?.id === m.id} aria-label={`Seleccionar modelo ${m.displayName || m.id}`} className={`w-full text-left rounded-2xl border p-2.5 transition-colors cursor-pointer min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${selectedModel?.id === m.id ? 'border-accent/60 bg-accent-muted/10' : 'border-white/10 bg-canvas/40 hover:bg-surface-elevated hover:border-white/20'}`}>
                   <ModelMetaCard model={m} isActive={activeModel?.id === m.id} isRecommended={isRecommendedModel(m)} compact />
                 </button>
               ))}
-              {models.length > 3 && onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="text-xs text-gray-300 hover:text-white underline underline-offset-2 cursor-pointer self-start min-h-[44px] sm:min-h-0 flex items-center">Ver todos los modelos ({models.length})</button>}
+              {models.length > 3 && onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="text-xs text-gray-300 hover:text-white underline underline-offset-2 cursor-pointer self-start min-h-[44px] sm:min-h-0 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas rounded-sm">Ver todos los modelos ({models.length})</button>}
             </div>
           ) : (
             <div className="p-3.5 rounded-2xl bg-canvas/70 border border-white/10 text-xs text-gray-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0"><span className="font-semibold text-white">Modelo recomendado:</span> Qwen 2.5 1.5B Instruct <span className="text-gray-400">(buen equilibrio: chat + herramientas)</span></div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-                {onQuickDownloadRecommended && <button type="button" onClick={onQuickDownloadRecommended} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer"><Download className="w-3.5 h-3.5 shrink-0" /><span>Descargar</span></button>}
-                {onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 hover:border-white/20 text-gray-200 text-xs font-medium transition-colors cursor-pointer">Abrir Modelos</button>}
+                {onQuickDownloadRecommended && <button type="button" onClick={onQuickDownloadRecommended} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"><Download className="w-3.5 h-3.5 shrink-0" /><span>Descargar</span></button>}
+                {onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="px-4 py-2 min-h-[44px] sm:min-h-[36px] rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 hover:border-white/20 text-gray-200 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Abrir Modelos</button>}
               </div>
             </div>
           )}
@@ -83,7 +83,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
             {step2Done && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-            <button type="button" onClick={handleLoadSelected} disabled={step2Disabled} className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${step2Done ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200' : 'bg-accent-muted hover:bg-accent text-white'}`}>
+            <button type="button" onClick={handleLoadSelected} disabled={step2Disabled} aria-label={step2Label} className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${step2Done ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200' : 'bg-accent-muted hover:bg-accent text-white'}`}>
               {isWarmingUp || isSwitchingModel ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : step2Done ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <Play className="w-3.5 h-3.5 shrink-0" />}
               <span>{step2Label}</span>
             </button>
@@ -102,7 +102,7 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-1 text-xs text-gray-400">
         <div className="flex items-center gap-2"><Cpu className="w-3.5 h-3.5 text-gray-500 shrink-0" /><span>Sin telemetría externa. Ejecución local verificable.</span></div>
-        {onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="sm:ml-auto text-gray-300 hover:text-white underline underline-offset-2 cursor-pointer text-left min-h-[44px] sm:min-h-0 flex items-center">Abrir hub de modelos</button>}
+        {onOpenModelsHub && <button type="button" onClick={onOpenModelsHub} className="sm:ml-auto text-gray-300 hover:text-white underline underline-offset-2 cursor-pointer text-left min-h-[44px] sm:min-h-0 flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas rounded-sm">Abrir hub de modelos</button>}
       </div>
     </div>
   );

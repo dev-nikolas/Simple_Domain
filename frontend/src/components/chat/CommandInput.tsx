@@ -85,7 +85,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
           disabled={isWarmupBlocking || isGateBlocked}
           rows={1}
           placeholder={chatDisabledReason ? 'Chat deshabilitado: no hay modelos activos o habilitados.' : isGatewayOffline ? 'Gateway desconectado. Esperando conexión…' : isWarmupBlocking ? 'Calentando modelo, espera un momento…' : 'Escribe un mensaje…'}
-          className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-ink-primary placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-ink-primary placeholder:text-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 rounded-md resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
         />
 
         <div className="flex items-center justify-between pt-2 mt-1 gap-2 min-w-0">
@@ -102,12 +102,12 @@ export const CommandInput: React.FC<CommandInputProps> = ({
             )}
 
             {isProcessing ? (
-              <button type="button" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-accent-muted hover:bg-accent text-white transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm">
+              <button type="button" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-accent-muted hover:bg-accent text-white transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2">
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="hidden sm:inline">Detener</span>
               </button>
             ) : (
-              <button type="submit" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-3.5 rounded-full flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium ${canSubmit ? 'bg-accent-muted hover:bg-accent text-white shadow-sm cursor-pointer' : 'bg-white/[0.06] text-gray-500 cursor-not-allowed'}`}>
+              <button type="submit" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-3.5 rounded-full flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 ${canSubmit ? 'bg-accent-muted hover:bg-accent text-white shadow-sm cursor-pointer' : 'bg-white/[0.06] text-gray-500 cursor-not-allowed'}`}>
                 <span className="hidden sm:inline">Enviar</span>
                 <ArrowUp className="h-4 w-4 stroke-[2.25]" />
               </button>
