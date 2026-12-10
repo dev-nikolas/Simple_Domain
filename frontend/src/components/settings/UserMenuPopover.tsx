@@ -58,11 +58,11 @@ export const UserMenuPopover: React.FC<UserMenuPopoverProps> = ({
         key={action.id}
         type="button"
         onClick={() => { action.onClick?.(); onClose(); }}
-        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 ${
-          danger ? 'text-gray-300 hover:bg-danger/15 hover:text-danger' : 'text-gray-200 hover:bg-white/[0.06]'
+        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 ${
+          danger ? 'text-gray-300 hover:bg-danger/15 hover:text-danger' : 'text-gray-200 hover:bg-white/[0.06] hover:translate-x-0.5'
         }`}
       >
-        <Icon className={`w-4 h-4 ${danger ? 'text-gray-400' : 'text-accent-hover'}`} />
+        <Icon className={`w-4 h-4 transition-colors duration-200 ${danger ? 'text-gray-400' : 'text-accent-hover'}`} />
         <span>{action.label}</span>
       </button>
     );
@@ -74,7 +74,10 @@ export const UserMenuPopover: React.FC<UserMenuPopoverProps> = ({
       id="user-menu-popover"
       role="dialog"
       aria-label="Menú de usuario"
-      className={`absolute z-50 w-64 bg-surface-alt2 border border-white/10 rounded-2xl shadow-cyber-panel animate-m3-slide-right font-sans overflow-hidden ${isCollapsedRail ? 'left-14 bottom-2' : 'left-3 right-3 bottom-[76px]'}`}
+      className={`absolute z-50 w-64 bg-surface-alt2 border border-white/10 rounded-2xl shadow-cyber-panel font-sans overflow-hidden transition-all duration-200 ease-out origin-bottom-left ${
+        isCollapsedRail ? 'left-[calc(100%+8px)] bottom-2' : 'left-[calc(100%+8px)] bottom-3'
+      }`}
+      style={{ animation: 'relicMenuIn 180ms cubic-bezier(0.2,0.8,0.2,1)' }}
     >
       <div className="px-4 py-3.5 border-b border-white/10 bg-surface">
         {(identity.roleLabel || identity.showAccountStatus) && (

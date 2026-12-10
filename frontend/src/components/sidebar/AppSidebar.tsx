@@ -127,18 +127,21 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   return (
     <>
-      {menu}
       {!isOpen && (
-        <SidebarCollapsedRail
-          onOpen={onOpen}
-          onNewConversation={onNewConversation}
-          navItems={navItems}
-          newConversationLabel={newConversationLabel}
-        />
+        <div className="relative hidden md:flex shrink-0 z-30 h-full">
+          <SidebarCollapsedRail
+            onOpen={onOpen}
+            onNewConversation={onNewConversation}
+            navItems={navItems}
+            newConversationLabel={newConversationLabel}
+          />
+          {menu}
+        </div>
       )}
       {isOpen && (
         <aside className="hidden md:flex relative flex-col shrink-0 w-72 border-r border-white/10 bg-surface-alt h-full overflow-visible z-30">
           {drawerContent}
+          {menu}
         </aside>
       )}
     </>
