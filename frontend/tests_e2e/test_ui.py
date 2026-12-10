@@ -72,26 +72,6 @@ def test_routing_and_views(base_url="http://localhost:5173", output_dir="screens
         print("[PASS 3] 'NUEVO CHAT' regresa limpiamente a la raíz '/'.")
         results.append("NUEVO CHAT regresa a la raíz limpia (5173/): PASS")
 
-        # ----------------------------------------------------
-        # TEST 4: Navegación a /memory-episodic y regreso a '/'
-        # ----------------------------------------------------
-        print("[TEST 4] Abriendo Sidebar para ir a Memoria Episódica...")
-        page.locator("header button[aria-label='Abrir panel lateral']").first.click()
-        time.sleep(0.5)
-
-        page.locator("aside button:has-text('MEMORIA EPISÓDICA')").click()
-        time.sleep(1)
-
-        mem_url = page.url
-        print(f"[TEST 4] URL Memoria: {mem_url}")
-        assert "/memory-episodic" in mem_url, f"FALLO: URL no es /memory-episodic ({mem_url})"
-        assert page.locator("h1:has-text('MEMORIA EPISÓDICA RELIC')").is_visible()
-
-        page.locator("button:has-text('VOLVER')").click()
-        time.sleep(1)
-        assert page.url.rstrip("/") == base_url.rstrip("/"), f"FALLO: Botón VOLVER no regresó a la raíz! ({page.url})"
-        print("[PASS 4] Navegación y retorno de /memory-episodic correctos.")
-        results.append("Página /memory-episodic y retorno a raíz: PASS")
 
         context.close()
         browser.close()

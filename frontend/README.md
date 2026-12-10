@@ -8,7 +8,6 @@ Interfaz web de usuario basada en una estética **Cyberpunk HUD (Kitsch 2077 / E
 
 - **Cyberpunk HUD Kitsch:** Estética con bordes biselados (`clip-path`), barras de telemetría de seguridad (`SEC LEVEL [01][02][03][04]`), medidor de sesiones (`08 / 18 SESS`), tipografía `Rajdhani` / `Orbitron` y paleta neón ámbar/cian.
 - **Selector de Cartuchos LoRA (`CartridgeSelector.tsx`):** Cambio dinámico de dominio técnico (Auto, Sistemas, Ciberseguridad, GIS_Datos) con telemetría de adaptación y latencia.
-- **Drawer de Memoria Episódica (`EpisodicMemoryDrawer.tsx`):** Inspección y gestión de las conclusiones persistidas por el motor de inferencia RELIC.
 - **Feedback de Sandbox (`SandboxFeedbackCard.tsx`):** Tarjetas interactivas que muestran código de salida, salida estándar y errores de bloques de código verificados por el microkernel.
 - **Acordeón de Herramientas MCP (`ToolExecutionCard.tsx`):** Desglose colapsable de llamadas a herramientas y sus argumentos.
 - **Editor de Código con Resaltado Sintáctico (`CodeBlock.tsx`):** Resaltado Prism `vscDarkPlus`, contador de líneas y botón de copiado.
@@ -20,10 +19,6 @@ Interfaz web de usuario basada en una estética **Cyberpunk HUD (Kitsch 2077 / E
 ```text
 src/
 ├── components/          # Componentes visuales HUD (< 180 líneas)
-│   ├── CartridgeSelector.tsx     # Selector de cartucho LoRA/BM25
-│   ├── EpisodicMemoryDrawer.tsx  # Drawer lateral de conclusiones técnicas
-│   ├── EpisodicRuleForm.tsx      # Formulario de alta de memoria
-│   ├── EpisodicRuleItem.tsx      # Elemento de regla en lista
 │   ├── SandboxFeedbackCard.tsx   # Tarjeta de validación determinista
 │   ├── ToolExecutionCard.tsx     # Acordeón de ejecución de herramientas
 │   ├── CodeBlock.tsx             # Resaltado de sintaxis Prism

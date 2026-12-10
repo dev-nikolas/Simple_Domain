@@ -17,6 +17,12 @@ test('normalizeAppPath: ruta desconocida cae a /home (fallback neutro), no a /ad
   assert.equal(normalizeAppPath('/admin/does-not-exist', ''), '/home');
 });
 
+test('normalizeAppPath: rutas legacy de planes/versiones redirigen a /home', () => {
+  assert.equal(normalizeAppPath('/plans', ''), '/home');
+  assert.equal(normalizeAppPath('/admin/versions', ''), '/home');
+  assert.equal(normalizeAppPath('/versions', ''), '/home');
+});
+
 test('normalizeAppPath: /?c=abc se resuelve según rol de sesión', () => {
   assert.equal(normalizeAppPath('/', '?c=abc', 'user'), '/user/c/abc');
   assert.equal(normalizeAppPath('/', '?c=abc', 'admin'), '/admin/c/abc');

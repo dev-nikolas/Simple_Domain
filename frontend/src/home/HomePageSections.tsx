@@ -36,7 +36,7 @@ const BENTO_CARDS = [
     id: '03 · Control Plane',
     title: '.NET + PostgreSQL + Redis',
     description:
-      'High-throughput orchestration plane for multi-tenant RBAC, deterministic token metering, desktop release distribution, and live cluster telemetry.',
+      'High-throughput orchestration plane for multi-tenant RBAC, deterministic token metering, and live cluster telemetry.',
     tags: ['.NET 8 API', 'PostgreSQL', 'Redis Cache'],
     accent: 'text-[#8ab4f8]',
     span: 'lg:col-span-5',

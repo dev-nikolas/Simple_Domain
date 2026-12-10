@@ -56,7 +56,7 @@ return (
 );
 ```
 
-Aplicado en: `RelicFileExplorerModal`, `EpisodicMemoryDrawer` (overlays reales).
+Aplicado en: `RelicFileExplorerModal` (overlay real).
 
 ## M3 — Scroll lock / inert / focus trap (drawer)
 - Cuando el drawer móvil está abierto: bloquear scroll del body (`overflow: hidden`) y marcar el contenido principal como inert/aria-hidden.
