@@ -220,15 +220,24 @@ export function buildPrefixWarmupRequest({
   harnessPack = null,
   activeModelId = '',
   toolProfile = TOOL_PROFILE.CHAT_NO_TOOLS,
+  allTools = null,
+  userRole = 'user',
 } = {}) {
-  // Warmup del prefijo inmutable: mismo system estable que producción para el perfil dado.
-  // Se usa CHAT_NO_TOOLS por defecto (perfil de la mayoría de chats) para calentar Radix KV.
+  // Warmup del prefijo inmutable: mismo system estable + tool schemas que producción para el perfil dado.
+  let enabledTools = [];
+  if (toolProfile === TOOL_PROFILE.AGENT_TOOLS) {
+    enabledTools = getEnabledChatTools(allTools, { userRole });
+    if (enabledTools.length === 0) {
+      const fallback = getEnabledChatTools(null, { userRole });
+      if (fallback.length > 0) enabledTools = fallback;
+    }
+  }
   const stableSystem = buildImmutableSystemPrompt({
     modelSettings,
     harnessPack,
     activeModelId: activeModelId || 'relic_core',
     toolProfile,
-    enabledToolsCount: 0,
+    enabledToolsCount: enabledTools.length,
   });
   return {
     model: activeModelId || 'relic_core',
@@ -239,6 +248,7 @@ export function buildPrefixWarmupRequest({
     stream: false,
     temperature: 0,
     max_tokens: 1,
+    ...(enabledTools.length > 0 ? { tools: enabledTools, tool_choice: 'auto' } : {}),
   };
 }
 export function buildToolsSystemPrompt(enabledTools) {
