@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     name           TEXT NOT NULL DEFAULT '',
     password_hash  TEXT NOT NULL,
     role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'user')),
-    plan           TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('none', 'free', 'pro', 'enterprise')),
+    cloud_access             BOOLEAN NOT NULL DEFAULT FALSE,
+    token_limit              BIGINT NULL CHECK (token_limit IS NULL OR token_limit >= 0),
     active_account           BOOLEAN NOT NULL DEFAULT FALSE,
     must_change_password     BOOLEAN NOT NULL DEFAULT FALSE,
     token_version            INT NOT NULL DEFAULT 1,
@@ -69,17 +70,9 @@ CREATE INDEX IF NOT EXISTS idx_usage_model
 CREATE TABLE IF NOT EXISTS subscriptions (
     id                 TEXT PRIMARY KEY,
     user_id            TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-    plan_id            TEXT NOT NULL DEFAULT 'none',
-    status             TEXT NOT NULL DEFAULT 'inactive',
     period_start       TIMESTAMPTZ NOT NULL,
     period_end         TIMESTAMPTZ NOT NULL,
-    tokens_used        BIGINT NOT NULL DEFAULT 0,
-    custom_quota_limit BIGINT NULL
-);
-
-CREATE TABLE IF NOT EXISTS webhook_events (
-    event_id     TEXT PRIMARY KEY,
-    processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    tokens_used        BIGINT NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS token_ledger (
@@ -219,7 +212,8 @@ SELECT
     u.id AS user_id,
     u.email,
     u.role,
-    u.plan,
+    u.cloud_access,
+    u.token_limit,
     COUNT(ue.id)::BIGINT AS total_requests,
     COALESCE(SUM(ue.prompt_tokens), 0)::BIGINT AS prompt_tokens,
     COALESCE(SUM(ue.completion_tokens), 0)::BIGINT AS completion_tokens,
@@ -228,4 +222,4 @@ SELECT
     COALESCE(AVG(ue.tok_per_sec), 0)::DOUBLE PRECISION AS avg_tok_per_sec
 FROM users u
 LEFT JOIN usage_events ue ON ue.user_id = u.id
-GROUP BY u.id, u.email, u.role, u.plan;
+GROUP BY u.id, u.email, u.role, u.cloud_access, u.token_limit;
