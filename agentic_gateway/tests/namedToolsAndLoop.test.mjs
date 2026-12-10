@@ -125,6 +125,9 @@ test('ChatOrchestratorService - bucle multi-paso con stop </tool_call>, SSE tipa
   const capturedBodies = [];
   let turn = 0;
   const mockFetch = async (_url, opts) => {
+    if (String(_url).endsWith('/api/user/quota/check')) {
+      return { ok: true, async json() { return { allowed: true }; } };
+    }
     capturedBodies.push(JSON.parse(opts.body));
     turn++;
     if (turn === 1) {

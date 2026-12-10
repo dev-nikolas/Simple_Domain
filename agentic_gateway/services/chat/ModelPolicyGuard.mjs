@@ -326,14 +326,11 @@ export class ModelPolicyGuard {
   }
 
   /**
-   * Verifica cuota de tokens en Control Plane cuando ENABLE_CLOUD_BILLING está activo.
+   * Verifica el límite opcional de tokens por usuario en Control Plane.
+   * Sin límite asignado el Control Plane responde permitido (ilimitado).
    */
   async checkCloudQuota({ authHeader, maxTokens, modelId = 'default' } = {}) {
-    const cloudBillingEnabled = process.env.ENABLE_CLOUD_BILLING !== undefined
-      ? String(process.env.ENABLE_CLOUD_BILLING).toLowerCase() === 'true'
-      : Boolean(config.ENABLE_CLOUD_BILLING);
-
-    if (!cloudBillingEnabled || !authHeader || typeof authHeader !== 'string') {
+    if (!authHeader || typeof authHeader !== 'string') {
       return { allowed: true };
     }
 
@@ -368,7 +365,7 @@ export class ModelPolicyGuard {
         return {
           allowed: false,
           status: 402,
-          error: 'Cuota de tokens agotada o plan inactivo.',
+          error: 'Límite de tokens agotado o cuenta inactiva.',
         };
       }
 

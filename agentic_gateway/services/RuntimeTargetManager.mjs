@@ -464,11 +464,10 @@ export class RuntimeTargetManager {
     const meData = await meRes.json().catch(() => ({}));
     const user = meData?.user || meData;
     const role = String(user?.role || '').toLowerCase();
-    const plan = String(user?.plan || 'none').toLowerCase();
+    const cloudAccess = Boolean(user?.cloudAccess);
 
     // Consultar política cloud en Control Plane (si está disponible)
     let policy = {
-      allowedPlans: ['pro', 'enterprise'],
       allowDockerCompose: true,
       allowedRemoteHosts: [],
     };
@@ -481,7 +480,6 @@ export class RuntimeTargetManager {
         const polData = await polRes.json().catch(() => null);
         if (polData && typeof polData === 'object') {
           policy = {
-            allowedPlans: Array.isArray(polData.allowedPlans) ? polData.allowedPlans.map((p) => String(p).toLowerCase()) : policy.allowedPlans,
             allowDockerCompose: polData.allowDockerCompose !== undefined ? Boolean(polData.allowDockerCompose) : true,
             allowedRemoteHosts: Array.isArray(polData.allowedRemoteHosts) ? polData.allowedRemoteHosts.map((h) => String(h).toLowerCase()) : [],
           };
@@ -492,10 +490,10 @@ export class RuntimeTargetManager {
     }
 
     const isAdmin = role === 'admin';
-    if (!isAdmin && !policy.allowedPlans.includes(plan)) {
-      const err = new Error(`Tu plan (${plan}) no tiene permiso para activar el modo nube. Planes permitidos: ${policy.allowedPlans.join(', ')}.`);
+    if (!isAdmin && !cloudAccess) {
+      const err = new Error('Tu cuenta no tiene permiso para activar el modo nube. Solicita acceso al administrador.');
       err.httpStatus = 403;
-      err.code = 'ERR_CLOUD_PLAN_FORBIDDEN';
+      err.code = 'ERR_CLOUD_ACCESS_FORBIDDEN';
       throw err;
     }
 

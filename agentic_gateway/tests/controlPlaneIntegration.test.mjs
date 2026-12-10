@@ -546,13 +546,7 @@ test('ModelsService & Router - browseModels y GET /v1/models/browse?root=/etc re
   assert.equal(resBrowseAllowed.statusCode, 200);
 });
 
-test('ChatOrchestratorService.dispatch() devuelve 402 cuando ENABLE_CLOUD_BILLING=true y /api/user/quota/check responde 402 (y 429 en rate limit)', async (t) => {
-  const prevCloudBilling = process.env.ENABLE_CLOUD_BILLING;
-  process.env.ENABLE_CLOUD_BILLING = 'true';
-  t.after(() => {
-    if (prevCloudBilling === undefined) delete process.env.ENABLE_CLOUD_BILLING;
-    else process.env.ENABLE_CLOUD_BILLING = prevCloudBilling;
-  });
+test('ChatOrchestratorService.dispatch() devuelve 402 cuando /api/user/quota/check responde 402 (y 429 en rate limit)', async () => {
 
   let quotaStatus = 402;
   const quotaCalls = [];
@@ -609,7 +603,7 @@ test('ChatOrchestratorService.dispatch() devuelve 402 cuando ENABLE_CLOUD_BILLIN
     fetchClient: mockFetch,
   });
 
-  // Caso 402: cuota agotada / plan inactivo
+  // Caso 402: límite de tokens agotado
   const res402 = createMockResponse();
   await orchestrator.dispatch({
     req: { headers: { authorization: 'Bearer tok-user-quota' } },
@@ -617,7 +611,7 @@ test('ChatOrchestratorService.dispatch() devuelve 402 cuando ENABLE_CLOUD_BILLIN
     payload: { prompt: 'Explica brevemente qué es QUIC', model: 'model-alpha' },
   });
   assert.equal(res402.statusCode, 402);
-  assert.deepEqual(JSON.parse(res402.body), { error: 'Cuota de tokens agotada o plan inactivo.' });
+  assert.deepEqual(JSON.parse(res402.body), { error: 'Límite de tokens agotado o cuenta inactiva.' });
   assert.equal(quotaCalls.length, 1);
   assert.equal(quotaCalls[0].method, 'POST');
   assert.equal(quotaCalls[0].headers.Authorization, 'Bearer tok-user-quota');
