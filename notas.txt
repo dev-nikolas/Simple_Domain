@@ -91,3 +91,12 @@ cerrar capaz de ataque
 14 dividir los recomendados globales como locales 
 15 uso de almacenamiento mas detallado 
 16 que archivos se van a subir y como las va a analizar el llm
+
+
+
+1. Cuerpos celestes: los agujeros negros son "discos duros" físicosEn astrofísica no es solo una idea futura; hoy es el centro de la física teórica moderna:Límite de Bekenstein: Existe un techo físico estricto sobre cuántos bits de información caben en una región del espacio según su energía y su tamaño.
+ Si intentas meter más información de la que permite ese límite, el sistema colapsa gravitacionalmente y forma un agujero negro.Entropía de Bekenstein-Hawking:
+  Un agujero negro no es solo masa aplastada; es el objeto con la mayor densidad de información permitida por el universo. Su fórmula de entropía une en una sola ecuación la relatividad ($c$), la gravedad ($G$), la cuántica ($\hbar$) y la termodinámica ($k_B$):$$S = \frac{k_B c^3 A}{4 G \hbar}
+  $$Lo más desconcertante es que la información no escala con el volumen del agujero negro, sino con el área ($A$) de su superficie (de ahí nació el famoso principio holográfico).Estrellas y órbitas: A nivel práctico, una estrella funciona literalmente como una máquina térmica que exporta entropía al espacio frío para sostener su estructura
+  , y los algoritmos que descubren exoplanetas o simulan galaxias usan exactamente las mismas herramientas: 
+  conservación de energía (mecánica hamiltoniana) + inferencia probabilística para extraer señal de datos con muchísimo ruido.
