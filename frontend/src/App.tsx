@@ -3,7 +3,8 @@ import { AdminModule } from './admin/AdminModule';
 import { UserModule } from './user/UserModule';
 import { PublicHomeRouter, PublicViewMode } from './home/PublicHomeRouter';
 import { ForcePasswordChangeModal } from './home/ForcePasswordChangeModal';
-import { useRouter } from './hooks/useRouter';
+import { consumePendingConversationId, useRouter } from './hooks/useRouter';
+import { resolveConversationRouteForRole } from './utils/routerPaths';
 import { useIsMobile } from './hooks/useIsMobile';
 import { MobileShell } from './components/layout/MobileShell';
 import { getDefaultRouteForRole, isRouteAllowedForRole, normalizeRole } from './config/routeConfig';
@@ -173,7 +174,13 @@ export const App: React.FC = () => {
             try { localStorage.removeItem(LOCAL_MODE_KEY); } catch {}
             setIsLocalMode(false);
             setCurrentUser(user);
-            navigate(getDefaultRouteForRole(user.role));
+            const pendingConversationId = consumePendingConversationId();
+            const role = normalizeRole(user.role);
+            if (pendingConversationId) {
+              navigate(resolveConversationRouteForRole(pendingConversationId, role === 'admin' ? 'admin' : 'user'));
+              return;
+            }
+            navigate(getDefaultRouteForRole(role));
           }}
         />
       </div>

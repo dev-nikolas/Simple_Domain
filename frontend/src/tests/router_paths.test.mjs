@@ -1,18 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeAppPath } from '../utils/routerPaths.ts';
+import { normalizeAppPath, resolveConversationRouteForRole } from '../utils/routerPaths.ts';
 
 test('normalizeAppPath: ?c= respeta namespace /user (no debe forzar admin)', () => {
-  assert.equal(normalizeAppPath('/user/chat', '?c=abc123'), '/user/c/abc123');
-  assert.equal(normalizeAppPath('/user/models', '?c=xyz'), '/user/c/xyz');
+  assert.equal(normalizeAppPath('/user/chat', '?c=abc123', 'user'), '/user/c/abc123');
+  assert.equal(normalizeAppPath('/user/models', '?c=xyz', 'user'), '/user/c/xyz');
 });
 
 test('normalizeAppPath: ?c= mantiene namespace /admin', () => {
-  assert.equal(normalizeAppPath('/admin/chat', '?c=abc123'), '/admin/c/abc123');
+  assert.equal(normalizeAppPath('/admin/chat', '?c=abc123', 'admin'), '/admin/c/abc123');
 });
 
 test('normalizeAppPath: ruta desconocida cae a /home (fallback neutro), no a /admin', () => {
   assert.equal(normalizeAppPath('/ruta/inexistente', ''), '/home');
   assert.equal(normalizeAppPath('/admin/does-not-exist', ''), '/home');
+});
+
+test('normalizeAppPath: /?c=abc se resuelve según rol de sesión', () => {
+  assert.equal(normalizeAppPath('/', '?c=abc', 'user'), '/user/c/abc');
+  assert.equal(normalizeAppPath('/', '?c=abc', 'admin'), '/admin/c/abc');
+  assert.equal(normalizeAppPath('/', '?c=abc', null), '/home');
+});
+
+test('resolveConversationRouteForRole: conserva conversación tras login según rol', () => {
+  assert.equal(resolveConversationRouteForRole('abc', 'user'), '/user/c/abc');
+  assert.equal(resolveConversationRouteForRole('abc', 'admin'), '/admin/c/abc');
 });

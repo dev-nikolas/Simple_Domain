@@ -2,15 +2,28 @@
  * Pure routing helpers (testable, no React/window side effects).
  */
 
-function conversationRouteForPath(pathname: string, conversationId: string): string {
-  return pathname.startsWith('/user') ? `/user/c/${conversationId}` : `/admin/c/${conversationId}`;
+export type SessionRole = 'admin' | 'user' | null | undefined;
+
+export function resolveConversationRouteForRole(conversationId: string, role: 'admin' | 'user'): string {
+  return role === 'admin' ? `/admin/c/${conversationId}` : `/user/c/${conversationId}`;
 }
 
-export function normalizeAppPath(pathname: string, search: string = ''): string {
-  const p = pathname;
+export function extractConversationIdFromSearch(search: string): string | null {
   const params = new URLSearchParams(search);
   const c = params.get('c');
-  if (c) return conversationRouteForPath(p, c);
+  const trimmed = c?.trim();
+  return trimmed ? trimmed : null;
+}
+
+export function normalizeAppPath(pathname: string, search: string = '', role?: SessionRole): string {
+  const p = pathname;
+  const pendingC = extractConversationIdFromSearch(search);
+  if (pendingC) {
+    if (role === 'user') return resolveConversationRouteForRole(pendingC, 'user');
+    if (role === 'admin') return resolveConversationRouteForRole(pendingC, 'admin');
+    // Sin sesión/rol: no enrutar a admin; el caller debe conservar el id y enviar a login/home.
+    return '/home';
+  }
 
   if (p === '/login') return '/login';
   if (p === '/register') return '/register';

@@ -3,12 +3,58 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { extractConversationIdFromRoute, normalizeAppPath } from '../utils/routerPaths';
+import { extractConversationIdFromRoute, extractConversationIdFromSearch, normalizeAppPath } from '../utils/routerPaths';
 
 export type AppRoute = string;
 
+const PENDING_CONVERSATION_KEY = 'relic_pending_conversation_id';
+
+function getStoredRole(): 'admin' | 'user' | null {
+  try {
+    const raw = localStorage.getItem('simple_domain_user');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const role = String(parsed?.role || '').trim().toLowerCase();
+    if (role === 'admin') return 'admin';
+    if (role === 'user' || role === 'analyst') return 'user';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function stashPendingConversationFromLocation(): string | null {
+  try {
+    const id = extractConversationIdFromSearch(window.location.search);
+    if (id) {
+      sessionStorage.setItem(PENDING_CONVERSATION_KEY, id);
+      return id;
+    }
+    return sessionStorage.getItem(PENDING_CONVERSATION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function consumePendingConversationId(): string | null {
+  try {
+    const id = sessionStorage.getItem(PENDING_CONVERSATION_KEY);
+    if (id) sessionStorage.removeItem(PENDING_CONVERSATION_KEY);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 export function useRouter() {
-  const getNormalizedPath = (): string => normalizeAppPath(window.location.pathname, window.location.search);
+  const getNormalizedPath = (): string => {
+    const role = getStoredRole();
+    const pending = extractConversationIdFromSearch(window.location.search);
+    if (pending && !role) {
+      try { sessionStorage.setItem(PENDING_CONVERSATION_KEY, pending); } catch {}
+    }
+    return normalizeAppPath(window.location.pathname, window.location.search, role);
+  };
 
   const extractConversationId = (route: string): string | null => extractConversationIdFromRoute(route);
 
