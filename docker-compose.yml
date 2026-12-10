@@ -16,7 +16,8 @@ services:
       - MODEL_PATH=${MODEL_PATH:-}
       - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
       - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
-      - RELIC_THREADS=${RELIC_THREADS:-0}
+      # i7-6600U (2C/4T): threads=2 medido +12.7% tok/s vs 4 (SMT contention)
+      - RELIC_THREADS=${RELIC_THREADS:-2}
       - RELIC_SPIN_US=${RELIC_SPIN_US:-200}
       - RELIC_PREFIX_CACHE=${RELIC_PREFIX_CACHE:-1}
       - RELIC_RADIX_MMAP=${RELIC_RADIX_MMAP:-0}
@@ -65,7 +66,7 @@ services:
           if [ -z "$$M" ]; then M="$$(resolve_model "$$REG" || true)"; fi;
           if [ -z "$$M" ]; then M="$$(resolve_model "qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic" || true)"; fi;
         done;
-        TH="$${RELIC_THREADS:-0}";
+        TH="$${RELIC_THREADS:-2}";
         echo "[RELIC] Modelo seleccionado: $$M";
         exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT} --threads "$${TH}"
       '
