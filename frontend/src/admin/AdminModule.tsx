@@ -99,7 +99,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
   const activeConversation = mapSessionDetailToConversation(chat.activeSession);
 
   return (
-    <div className="h-screen w-full bg-[#050508] text-gray-200 flex overflow-hidden font-mono relative">
+    <div className="h-screen w-full bg-[#0d0e11] text-gray-200 flex overflow-hidden font-sans relative">
       <Sidebar
         isOpen={isSidebarOpen}
         onOpen={() => setIsSidebarOpen(true)}

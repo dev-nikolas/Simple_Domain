@@ -53,7 +53,7 @@ export interface ServerHealthGridProps {
 
 export const ServerHealthGrid: React.FC<ServerHealthGridProps> = ({ services }) => (
   <section className="space-y-3">
-    <h2 className="font-tech font-bold text-xs text-gray-400 uppercase tracking-widest">
+    <h2 className="font-medium text-xs text-gray-400 uppercase tracking-wider">
       Servicios Centrales
     </h2>
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -62,22 +62,26 @@ export const ServerHealthGrid: React.FC<ServerHealthGridProps> = ({ services }) 
         const status = normalizeServiceHealthStatus(svc?.status);
         const checkedAt = formatTimestampTime(svc?.lastCheckedAt);
         return (
-          <div key={key} className="rounded-lg bg-[#0B0D14] border border-[#232736] p-4 space-y-2">
+          <div key={key} className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 hover:bg-[#171a22] p-4 space-y-2 transition-all duration-200">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-white truncate">
-                <Icon className="w-4 h-4 text-cyber-red shrink-0" />
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
+                <Icon className="w-4 h-4 text-[#e05264] shrink-0" />
                 <span className="truncate">{svc?.name || label}</span>
               </span>
-              <span className={`text-[10px] px-2 py-0.5 rounded border uppercase font-bold shrink-0 ${formatServerStatusBadge(status)}`}>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-medium shrink-0 ${formatServerStatusBadge(status)}`}>
                 {status}
               </span>
             </div>
-            <div className="text-[11px] text-gray-400 truncate">
+            <div className="text-xs text-gray-400 truncate">
               {typeof svc?.latencyMs === 'number'
-                ? `Latencia: ${Math.round(svc.latencyMs)} ms`
+                ? (
+                  <>
+                    Latencia: <span className="font-mono text-gray-200">{Math.round(svc.latencyMs)} ms</span>
+                  </>
+                )
                 : svc?.details || 'Sin telemetría'}
             </div>
-            <div className="text-[10px] text-gray-500 font-mono truncate" title={svc?.lastCheckedAt || undefined}>
+            <div className="text-[11px] text-gray-500 font-mono truncate" title={svc?.lastCheckedAt || undefined}>
               Verificado: {checkedAt}
             </div>
           </div>

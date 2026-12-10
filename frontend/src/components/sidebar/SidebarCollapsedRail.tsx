@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Collapsed Angular HUD Rail (w-14)
+ * Simple Domain — Collapsed Navigation Rail (Material 3 Dark)
  */
 
 import React from 'react';
@@ -29,6 +29,9 @@ interface SidebarCollapsedRailProps {
   onOpenServers?: () => void;
 }
 
+const railBtnCls =
+  'w-10 h-10 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer';
+
 export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
   isAdmin,
   isAnalyst,
@@ -42,46 +45,46 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
   onOpenAdmin,
   onOpenServers,
 }) => (
-  <div className="flex-1 flex flex-col items-center py-2.5 gap-1.5">
+  <div className="flex-1 flex flex-col items-center py-3 gap-1.5">
     <button
       type="button"
       onClick={() => onOpen?.()}
-      className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-[#232736] hover:border-cyber-red flex items-center justify-center transition-colors cursor-pointer cut-corner-xs group"
-      title="Desplegar panel táctico RELIC"
+      className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-gray-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+      title="Expandir menú lateral"
       aria-label="Abrir panel lateral"
     >
-      <PanelLeftOpen className="w-4 h-4 text-cyber-red group-hover:scale-105 transition-transform" />
+      <PanelLeftOpen className="w-4 h-4" />
     </button>
 
-    <div className="w-6 border-t border-[#232736] my-0.5" />
+    <div className="w-6 border-t border-white/10 my-1" />
 
     <button
       type="button"
       onClick={() => onNewConversation?.()}
-      className="w-9 h-9 bg-[#0b0d14] hover:bg-cyber-red/15 border border-cyber-red/60 hover:border-cyber-red text-gray-100 flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-      title="Nueva operación / conversación"
+      className="w-10 h-10 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white flex items-center justify-center transition-colors cursor-pointer shadow-sm"
+      title="Nueva conversación"
       aria-label="Nueva conversación"
     >
-      <Plus className="h-4 w-4 text-cyber-red" />
+      <Plus className="h-4 w-4" />
     </button>
 
     {onOpenModels && (
       <button
         type="button"
         onClick={() => onOpenModels()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-        title="Modelos (.relic)"
+        className={railBtnCls}
+        title="Modelos de IA"
         aria-label="Modelos"
       >
         <Cpu className="h-4 w-4" />
       </button>
     )}
 
-    {onOpenConnectors && (
+    {isAdmin && onOpenConnectors && (
       <button
         type="button"
         onClick={() => onOpenConnectors()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
+        className={railBtnCls}
         title="Conectores"
         aria-label="Conectores"
       >
@@ -93,7 +96,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenSkills()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
+        className={railBtnCls}
         title="Skills"
         aria-label="Skills"
       >
@@ -105,7 +108,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenPlans()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
+        className={railBtnCls}
         title="Planes & Desktop"
         aria-label="Planes y Suscripción"
       >
@@ -117,7 +120,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenVersions()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-transparent hover:border-[#232736] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
+        className={railBtnCls}
         title="Versiones de Plataforma"
         aria-label="Versiones"
       >
@@ -129,8 +132,8 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenAdmin()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-cyber-red/15 border border-cyber-red/30 hover:border-cyber-red text-cyber-red flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-        title="Admin: Usuarios y Políticas"
+        className="w-10 h-10 rounded-xl bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/25 text-[#f29aa6] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+        title="Panel de Administración"
         aria-label="Usuarios y Políticas"
       >
         <Users className="h-4 w-4" />
@@ -141,8 +144,8 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenServers()}
-        className="w-9 h-9 bg-[#0b0d14] hover:bg-cyber-red/15 border border-cyber-red/30 hover:border-cyber-red text-cyber-red flex items-center justify-center transition-colors cursor-pointer cut-corner-xs"
-        title="Servidores & Salud"
+        className="w-10 h-10 rounded-xl bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/25 text-[#f29aa6] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+        title="Servidores y Salud"
         aria-label="Servidores y Salud"
       >
         <Server className="h-4 w-4" />

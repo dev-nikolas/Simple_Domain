@@ -1,9 +1,19 @@
 /**
- * Simple Domain — Secciones Modulares de SettingsPopover
+ * Simple Domain — Secciones Modulares de SettingsPopover (Material 3 Dark)
  */
 
 import React from 'react';
-import { Activity, BookOpen, Code2, CreditCard, LogOut, Moon, Package, Plug, ShieldCheck, UserCheck, UserX } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  CreditCard,
+  LogOut,
+  Package,
+  Plug,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
 
 interface SettingsPopoverContentProps {
   userName?: string;
@@ -23,102 +33,139 @@ interface SettingsPopoverContentProps {
   onLogout?: () => void;
 }
 
-const itemBtnCls = 'w-full flex items-center gap-2 px-2.5 py-1.5 bg-[#050508] hover:bg-[#121622] border border-[#232736] hover:border-cyber-red/60 text-gray-200 transition-colors cursor-pointer cut-corner-xs';
+const itemBtnCls =
+  'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] text-gray-200 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer text-left';
 
 export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
-  userName, userEmail, roleLabel, isAdmin, effectiveActive, devMode,
-  onToggleDevMode, onTokenUsageClick, onClose, onOpenAdmin, onOpenConnectors,
-  onOpenSkills, onOpenPlans, onOpenVersions, onLogout,
+  userName,
+  userEmail,
+  roleLabel,
+  isAdmin,
+  effectiveActive,
+  onTokenUsageClick,
+  onClose,
+  onOpenAdmin,
+  onOpenConnectors,
+  onOpenSkills,
+  onOpenPlans,
+  onOpenVersions,
+  onLogout,
 }) => (
-  <>
-    <div className="px-2.5 py-2 mb-2 bg-[#050508] border border-[#232736] cut-corner-xs">
+  <div className="font-sans">
+    <div className="px-3 py-2.5 mb-2 rounded-xl bg-white/[0.04] border border-white/10">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-white truncate">{userName}</span>
-        <span className={`px-1.5 py-0.5 text-[10px] font-tech uppercase tracking-wider border shrink-0 ${isAdmin ? 'bg-cyber-red/20 text-cyber-red border-cyber-red' : 'bg-[#0b0d14] text-gray-300 border-[#232736]'}`}>
+        <span className="text-[13px] font-semibold text-white truncate">{userName}</span>
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
+            isAdmin
+              ? 'bg-[#9e2a3b]/25 text-[#f29aa6] border border-[#b83244]/40'
+              : 'bg-white/[0.06] text-gray-300 border border-white/10'
+          }`}
+        >
           {roleLabel}
         </span>
       </div>
-      {userEmail && <div className="text-[11px] text-gray-400 truncate mt-0.5 font-mono">{userEmail}</div>}
+      {userEmail && <div className="text-[11px] text-gray-400 truncate mt-0.5">{userEmail}</div>}
     </div>
 
-    <div className="px-1 py-1">
-      <div className="text-[10px] font-tech uppercase tracking-widest text-cyber-red mb-1.5 px-1">/// CUENTA & TELEMETRÍA</div>
-      <div className="flex flex-col gap-1.5">
-        <div className="w-full flex items-center justify-between px-2.5 py-1.5 bg-[#050508] border border-[#232736] text-gray-300 cut-corner-xs">
-          <span className="flex items-center gap-2">
-            {effectiveActive ? <UserCheck className="w-3.5 h-3.5 text-emerald-400" /> : <UserX className="w-3.5 h-3.5 text-amber-400" />}
+    <div className="py-1">
+      <div className="text-[11px] font-medium text-gray-400 px-3 mb-1">Cuenta</div>
+      <div className="flex flex-col gap-0.5">
+        <div className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] text-gray-300">
+          <span className="flex items-center gap-2.5">
+            {effectiveActive ? (
+              <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : (
+              <UserX className="w-4 h-4 text-amber-400 shrink-0" />
+            )}
             <span>Estado</span>
           </span>
-          <span className={`px-1.5 py-0.5 text-[10px] font-tech uppercase tracking-wider border ${effectiveActive ? 'bg-emerald-950/60 text-emerald-400 border-emerald-500/40' : 'bg-amber-950/60 text-amber-400 border-amber-500/40'}`}>
-            {effectiveActive ? 'CUENTA ACTIVA' : 'CUENTA INACTIVA'}
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+              effectiveActive
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : 'bg-amber-500/15 text-amber-300'
+            }`}
+          >
+            {effectiveActive ? 'Activa' : 'Inactiva'}
           </span>
         </div>
 
-        <button type="button" onClick={onTokenUsageClick} className={`${itemBtnCls} justify-between`}>
-          <span className="flex items-center gap-2"><Activity className="w-3.5 h-3.5 text-cyber-red" /><span>Consumo de tokens</span></span>
-          <span className="text-[10px] font-tech text-cyber-red uppercase">[VER]</span>
+        <button type="button" onClick={onTokenUsageClick} className={itemBtnCls}>
+          <Activity className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <span>Consumo de tokens</span>
         </button>
 
         {isAdmin && onOpenAdmin && (
           <button
             type="button"
             onClick={() => { onOpenAdmin(); onClose(); }}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 bg-[#050508] hover:bg-cyber-red/15 border border-cyber-red/50 hover:border-cyber-red text-gray-100 transition-colors cursor-pointer cut-corner-xs"
+            className={itemBtnCls}
           >
-            <span className="flex items-center gap-2"><ShieldCheck className="w-3.5 h-3.5 text-cyber-red" /><span>Panel de Administración</span></span>
-            <span className="text-[9px] font-tech text-cyber-red uppercase">[ADMIN]</span>
+            <ShieldCheck className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <span>Panel de Administración</span>
           </button>
         )}
       </div>
     </div>
 
-    <div className="my-1.5 border-t border-[#232736]" />
+    <div className="my-1.5 border-t border-white/10" />
 
-    <div className="px-1 py-1">
-      <div className="text-[10px] font-tech uppercase tracking-widest text-cyber-red mb-1.5 px-1">/// PREFERENCIAS</div>
-      <div className="flex flex-col gap-1.5">
-        <div className="w-full flex items-center justify-between px-2.5 py-1.5 bg-[#050508] border border-[#232736] text-gray-300 cut-corner-xs">
-          <span className="flex items-center gap-2"><Moon className="w-3.5 h-3.5 text-cyber-red" /><span>Tema HUD</span></span>
-          <span className="text-[10px] font-tech uppercase text-gray-300 bg-[#0b0d14] border border-[#232736] px-1.5 py-0.5">CYBER-DARK</span>
-        </div>
-
-        {onOpenConnectors && (
-          <button type="button" onClick={() => { onOpenConnectors(); onClose(); }} className={itemBtnCls}>
-            <Plug className="w-3.5 h-3.5 text-cyber-red" /><span>Conectores</span>
+    <div className="py-1">
+      <div className="text-[11px] font-medium text-gray-400 px-3 mb-1">Herramientas</div>
+      <div className="flex flex-col gap-0.5">
+        {isAdmin && onOpenConnectors && (
+          <button
+            type="button"
+            onClick={() => { onOpenConnectors(); onClose(); }}
+            className={itemBtnCls}
+          >
+            <Plug className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <span>Conectores</span>
           </button>
         )}
-      </div>
-    </div>
-
-    <div className="my-1.5 border-t border-[#232736]" />
-
-    <div className="px-1 py-1">
-      <div className="text-[10px] font-tech uppercase tracking-widest text-cyber-red mb-1.5 px-1">/// SESIÓN & SISTEMA</div>
-      <div className="flex flex-col gap-1.5">
         {onOpenSkills && (
-          <button type="button" onClick={() => { onOpenSkills(); onClose(); }} className={itemBtnCls}>
-            <BookOpen className="w-3.5 h-3.5 text-cyber-red" /><span>Skills</span>
+          <button
+            type="button"
+            onClick={() => { onOpenSkills(); onClose(); }}
+            className={itemBtnCls}
+          >
+            <BookOpen className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <span>Skills</span>
           </button>
         )}
         {!isAdmin && onOpenPlans && (
-          <button type="button" onClick={() => { onOpenPlans(); onClose(); }} className={itemBtnCls}>
-            <CreditCard className="w-3.5 h-3.5 text-cyber-red" /><span>Planes y Suscripción</span>
+          <button
+            type="button"
+            onClick={() => { onOpenPlans(); onClose(); }}
+            className={itemBtnCls}
+          >
+            <CreditCard className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <span>Planes y Suscripción</span>
           </button>
         )}
         {isAdmin && onOpenVersions && (
-          <button type="button" onClick={() => { onOpenVersions(); onClose(); }} className={itemBtnCls}>
-            <Package className="w-3.5 h-3.5 text-cyber-red" /><span>Versiones</span>
+          <button
+            type="button"
+            onClick={() => { onOpenVersions(); onClose(); }}
+            className={itemBtnCls}
+          >
+            <Package className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <span>Versiones</span>
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => { onLogout?.(); onClose(); }}
-          className="w-full flex items-center justify-between px-2.5 py-2 mt-0.5 bg-cyber-red/15 hover:bg-cyber-red/30 border border-cyber-red text-white transition-colors cursor-pointer cut-corner-xs font-tech uppercase tracking-wider text-xs font-bold"
-        >
-          <span className="flex items-center gap-2"><LogOut className="w-3.5 h-3.5 text-cyber-red" /><span>[-&gt; CERRAR SESIÓN]</span></span>
-          <span className="text-[10px] text-cyber-red">EXIT</span>
-        </button>
       </div>
     </div>
-  </>
+
+    <div className="mt-1.5 pt-1.5 border-t border-white/10">
+      <button
+        type="button"
+        onClick={() => { onLogout?.(); onClose(); }}
+        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-red-300 hover:text-white hover:bg-[#9e2a3b]/25 transition-colors cursor-pointer"
+      >
+        <LogOut className="w-4 h-4 text-[#cf475a] shrink-0" />
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </div>
 );

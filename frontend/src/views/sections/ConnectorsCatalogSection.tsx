@@ -79,7 +79,7 @@ const ConnectorRow: React.FC<{
   };
 
   return (
-    <div className="px-4 py-3 space-y-2.5">
+    <div className="px-5 py-3.5 space-y-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Icon className={`w-4 h-4 shrink-0 ${tool.enabled ? 'text-emerald-400' : 'text-gray-500'}`} />
@@ -95,43 +95,74 @@ const ConnectorRow: React.FC<{
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           {canTest && (
-            <button type="button" onClick={() => setTesting((v) => !v)} className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#121521] hover:bg-[#1a1e2e] border border-[#232736] text-gray-300 hover:text-white cursor-pointer flex items-center gap-1">
-              <Play className="w-2.5 h-2.5 text-cyber-red" />
+            <button
+              type="button"
+              onClick={() => setTesting((v) => !v)}
+              className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer flex items-center gap-1"
+            >
+              <Play className="w-2.5 h-2.5 text-[#d65a6b]" />
               <span>{testing ? 'Cerrar' : 'Probar'}</span>
             </button>
           )}
           {readOnly ? (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/50 text-emerald-300 border border-emerald-500/40">Activo</span>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Activo
+            </span>
           ) : (
             <button
-              type="button" role="switch" aria-checked={Boolean(tool.enabled)} disabled={toggling} onClick={handleToggle}
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${tool.enabled ? 'bg-emerald-500' : 'bg-white/15'}`}
+              type="button"
+              role="switch"
+              aria-checked={Boolean(tool.enabled)}
+              disabled={toggling}
+              onClick={handleToggle}
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                tool.enabled ? 'bg-emerald-500' : 'bg-white/15'
+              }`}
               title={tool.enabled ? 'Desactivar' : 'Activar'}
             >
-              <span className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${tool.enabled ? 'translate-x-4.5' : 'translate-x-1'}`} />
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                  tool.enabled ? 'translate-x-4.5' : 'translate-x-1'
+                }`}
+              />
             </button>
           )}
         </div>
       </div>
 
       {testing && canTest && (
-        <form onSubmit={handleExecute} className="ml-7 p-3 rounded-lg bg-[#06070c] border border-[#1d2130] space-y-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <form onSubmit={handleExecute} className="ml-7 p-3.5 rounded-xl bg-[#0d0e11] border border-white/10 space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {paramKeys.map((key) => (
               <label key={key} className="block space-y-1">
                 <span className="text-[11px] font-mono text-gray-400">{key}</span>
-                <input type="text" value={formArgs[key] ?? ''} onChange={(e) => setFormArgs((prev) => ({ ...prev, [key]: e.target.value }))} className="w-full px-2.5 py-1.5 rounded bg-[#0c0e16] border border-[#232736] focus:border-cyber-red text-xs font-mono text-gray-200 outline-none" />
+                <input
+                  type="text"
+                  value={formArgs[key] ?? ''}
+                  onChange={(e) => setFormArgs((prev) => ({ ...prev, [key]: e.target.value }))}
+                  className="w-full px-3 py-1.5 rounded-xl bg-[#14161c] border border-white/10 focus:border-[#9e2a3b] text-xs font-mono text-gray-200 outline-none transition-colors"
+                />
               </label>
             ))}
           </div>
           <div className="flex justify-end">
-            <button type="submit" disabled={running} className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold cursor-pointer disabled:opacity-50">
+            <button
+              type="submit"
+              disabled={running}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+            >
               {running ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
               <span>{running ? 'Ejecutando…' : 'Ejecutar'}</span>
             </button>
           </div>
           {testResult && (
-            <pre className={`p-2.5 rounded border text-[11px] font-mono overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto ${testResult.isError ? 'bg-red-950/30 border-red-500/40 text-red-200' : 'bg-black/60 border-[#232736] text-gray-300'}`}>
+            <pre
+              className={`p-3 rounded-xl border text-[11px] font-mono overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto ${
+                testResult.isError
+                  ? 'bg-red-950/30 border-red-500/30 text-red-200'
+                  : 'bg-[#14161c] border-white/10 text-gray-300'
+              }`}
+            >
               {testResult.output}
             </pre>
           )}
@@ -162,10 +193,16 @@ export const ConnectorToolsCatalogSection: React.FC<{
   const [openPacks, setOpenPacks] = useState<Record<string, boolean>>({ console: true, documents: true });
   const [busyPack, setBusyPack] = useState<string | null>(null);
 
-  if (isLoading) return <div className="p-8 border border-[#1f2334] rounded-xl text-center text-xs text-gray-400 bg-[#0a0c14]">Sincronizando conectores…</div>;
+  if (isLoading) {
+    return (
+      <div className="p-8 rounded-2xl bg-[#14161c] border border-white/10 text-center text-xs text-gray-400">
+        Sincronizando conectores…
+      </div>
+    );
+  }
   if (tools.length === 0) {
     return (
-      <div className="p-8 border border-dashed border-[#232736] rounded-xl text-center space-y-1.5 bg-[#0a0c14]">
+      <div className="p-8 rounded-2xl bg-[#14161c] border border-dashed border-white/15 text-center space-y-1.5">
         <p className="text-sm font-medium text-gray-300">No se encontraron conectores</p>
         <p className="text-xs text-gray-500">{search ? 'Prueba con otra palabra.' : 'Verifica que el gateway esté activo.'}</p>
       </div>
@@ -180,7 +217,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
   ];
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3.5 font-sans">
       {allPacks.map((pack) => {
         const packTools = tools.filter((t) => (t.category || 'console') === pack.id);
         if (packTools.length === 0) return null;
@@ -189,14 +226,24 @@ export const ConnectorToolsCatalogSection: React.FC<{
         const enabledCount = packTools.filter((t) => t.enabled).length;
         const allEnabled = enabledCount === packTools.length;
         return (
-          <div key={pack.id} className="rounded-xl border border-[#1f2334] bg-[#0a0c14] overflow-hidden">
-            <div onClick={() => setOpenPacks((p) => ({ ...p, [pack.id]: !open }))} className="px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors">
+          <div
+            key={pack.id}
+            className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 overflow-hidden"
+          >
+            <div
+              onClick={() => setOpenPacks((p) => ({ ...p, [pack.id]: !open }))}
+              className="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors"
+            >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-lg bg-[#121521] border border-[#232736] shrink-0"><Icon className="w-4 h-4 text-cyber-red" /></div>
+                <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
+                  <Icon className="w-4 h-4 text-[#d65a6b]" />
+                </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm font-semibold text-white">{pack.title}</h2>
-                    <span className="text-xs font-mono text-gray-500">{enabledCount}/{packTools.length}</span>
+                    <span className="text-xs font-mono text-gray-400">
+                      {enabledCount}/{packTools.length}
+                    </span>
                   </div>
                   <p className="text-xs text-gray-400 truncate">{pack.subtitle}</p>
                 </div>
@@ -204,13 +251,18 @@ export const ConnectorToolsCatalogSection: React.FC<{
               <div className="flex items-center gap-3 shrink-0">
                 {!readOnly && (
                   <button
-                    type="button" disabled={busyPack === pack.id}
+                    type="button"
+                    disabled={busyPack === pack.id}
                     onClick={async (e) => {
                       e.stopPropagation();
                       setBusyPack(pack.id);
                       try { await onTogglePack(packTools.map((t) => t.name), !allEnabled); } finally { setBusyPack(null); }
                     }}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors disabled:opacity-50 ${allEnabled ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 hover:bg-emerald-950/80' : 'bg-[#121521] border-[#262b3f] text-gray-300 hover:text-white'}`}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-all duration-200 disabled:opacity-50 ${
+                      allEnabled
+                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-[#1a1d24] hover:bg-[#222630] border-white/10 text-gray-300 hover:text-white'
+                    }`}
                   >
                     {allEnabled ? 'Desactivar paquete' : 'Activar todo'}
                   </button>
@@ -219,7 +271,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
               </div>
             </div>
             {open && (
-              <div className="border-t border-[#1b1f2e] divide-y divide-white/[0.05]">
+              <div className="border-t border-white/10 divide-y divide-white/[0.06]">
                 {packTools.map((tool) => (
                   <ConnectorRow key={tool.name} tool={tool} readOnly={readOnly} onToggle={onToggle} onRunTest={onRunTest} />
                 ))}

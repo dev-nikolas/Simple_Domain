@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Download, Loader2, Play, Search, Sparkles } from 'lucide-react';
 import { ModelJobSnapshot, RecommendedModelItem } from '../../../types/models';
+import { ModelFamilyLogo } from '../../../components/models/ModelFamilyLogo';
 import { buildApiUrl } from '../../../config/endpoints';
 import { getStoredToken } from '../../../services/controlPlaneAuth';
 
@@ -103,10 +104,10 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
 
   return (
     <section aria-labelledby="recommended-heading" className="space-y-4">
-      <div className="p-4 rounded-xl bg-[#0b0d14] border border-[#232736] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 rounded-2xl bg-[#14161c] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-200">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-bold text-white">
-            <Cpu className="w-4 h-4 text-cyber-red" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <Cpu className="w-4 h-4 text-[#e05264]" />
             <span>{hwHeadline || 'Analiza tu computador para recomendar los mejores modelos'}</span>
           </div>
           <p className="text-xs text-gray-400">
@@ -117,7 +118,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
           type="button"
           disabled={loading}
           onClick={() => runDiscovery(selectedTask, query)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer shrink-0 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
           <span>Analizar mi computador</span>
@@ -134,10 +135,10 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                 setSelectedTask(t.id);
                 void runDiscovery(t.id, query);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 ${
                 selectedTask === t.id
-                  ? 'bg-cyber-red text-white font-bold'
-                  : 'bg-[#0b0d14] border border-[#232736] text-gray-300 hover:border-cyber-red/50'
+                  ? 'bg-[#9e2a3b] text-white'
+                  : 'bg-[#1a1d24] border border-white/10 text-gray-300 hover:bg-[#222630] hover:text-white'
               }`}
             >
               {t.label}
@@ -157,7 +158,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar en Hugging Face…"
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0b0d14] border border-[#232736] focus:border-cyber-red text-xs text-gray-200 outline-none"
+            className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#b83244] text-xs text-gray-200 outline-none transition-colors"
           />
         </form>
       </div>
@@ -172,19 +173,22 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
           return (
             <article
               key={`${rec.source}-${rec.repoId}`}
-              className="bg-[#0b0d14] border border-[#232736] hover:border-cyber-red/50 rounded-xl p-4 flex flex-col justify-between gap-3 transition-colors"
+              className="bg-[#14161c] border border-white/10 hover:border-[#b83244]/45 hover:bg-[#171a22] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all duration-200"
             >
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-cyber-red font-bold">
-                      {rec.taskLabel}
-                    </span>
-                    <h3 className="text-sm sm:text-base font-bold text-white truncate">{rec.displayName}</h3>
-                    <p className="text-[11px] font-mono text-gray-500 truncate">{rec.repoId}</p>
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <ModelFamilyLogo modelIdOrName={`${rec.repoId} ${rec.displayName}`} size={42} />
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-medium uppercase tracking-wider text-[#e07080]">
+                        {rec.taskLabel}
+                      </span>
+                      <h3 className="text-sm sm:text-base font-semibold text-white truncate">{rec.displayName}</h3>
+                      <p className="text-[11px] font-mono text-gray-400 truncate">{rec.repoId}</p>
+                    </div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
                       rec.fitStatus === 'optimal'
                         ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
                         : rec.fitStatus === 'tight'
@@ -198,7 +202,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                 <p className="text-xs text-gray-300 leading-relaxed font-sans">{rec.description}</p>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1b1f30]">
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
                 <span className="text-[11px] font-mono text-gray-400">
                   Tamaño aprox.: ~{(rec.estimatedRelicSizeMB / 1024).toFixed(1)} GB
                 </span>
@@ -206,7 +210,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                   <button
                     type="button"
                     onClick={() => existing && onActivateModel?.(`models/${existing.slug}/${existing.slug}.relic`)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 text-xs font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Instalado</span>
@@ -216,7 +220,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onQuickConvert(existing, true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
                   >
                     <Play className="w-3.5 h-3.5" />
                     <span>Convertir y activar</span>
@@ -226,7 +230,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onDownload(rec.repoId)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red text-gray-100 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Descargar</span>

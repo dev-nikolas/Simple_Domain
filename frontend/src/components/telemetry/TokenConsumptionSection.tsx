@@ -95,36 +95,49 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
   }
 
   return (
-    <section aria-labelledby="consumption-heading" className="space-y-3 font-mono">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section aria-labelledby="consumption-heading" className="space-y-4 font-sans">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="consumption-heading" className="font-tech text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Activity className="w-4 h-4 text-cyber-red" />
+          <h2 id="consumption-heading" className="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[#d65a6b]" />
             <span>Consumo y Telemetría del Motor</span>
           </h2>
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-400 mt-0.5">
             Métricas de inferencia, volumen de tokens procesados y estado de pre-calentamiento (Warmup).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {engineOnline && onWarmup && (
             <button
               type="button"
               onClick={onWarmup}
               disabled={isWarmingUp}
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-95 ${
-                engineWarmedUp ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50' : 'bg-cyber-red/20 border-cyber-red text-white hover:bg-cyber-red'
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 disabled:opacity-50 ${
+                engineWarmedUp
+                  ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-[#9e2a3b] hover:bg-[#b83244] text-white'
               }`}
             >
               <Zap className={`w-3.5 h-3.5 ${isWarmingUp ? 'animate-spin' : ''}`} />
               <span>{isWarmingUp ? 'Calentando...' : engineWarmedUp ? 'Caliente (Re-calentar)' : 'Calentar KV'}</span>
             </button>
           )}
-          <button type="button" onClick={fetchTelemetry} disabled={isLoading} className="p-1.5 sm:p-2 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#2b3044] text-gray-300 hover:text-white cursor-pointer active:scale-95" title="Actualizar métricas">
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-cyber-red' : ''}`} />
+          <button
+            type="button"
+            onClick={fetchTelemetry}
+            disabled={isLoading}
+            className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
+            title="Actualizar métricas"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#d65a6b]' : ''}`} />
           </button>
-          <button type="button" onClick={handleReset} className="p-1.5 sm:p-2 rounded-lg bg-[#121521] hover:bg-red-950/40 border border-[#2b3044] hover:border-red-500/50 text-gray-300 hover:text-red-300 cursor-pointer active:scale-95" title="Reiniciar contadores">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-gray-300 hover:text-red-300 transition-all duration-200 cursor-pointer"
+            title="Reiniciar contadores"
+          >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -132,47 +145,58 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
 
       {services && <ServicesStatusCards services={services} isWarmingUp={isWarmingUp} onWarmup={onWarmup} />}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
-          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold truncate">Prompt</div>
-          <div className="text-base sm:text-xl font-bold text-white truncate">{telemetry ? telemetry.promptTokens.toLocaleString() : '0'}</div>
-          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tokens de entrada</div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
+          <div className="text-xs text-gray-400 font-medium truncate">Prompt</div>
+          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
+            {telemetry ? telemetry.promptTokens.toLocaleString() : '0'}
+          </div>
+          <div className="text-[11px] text-gray-500 truncate">Tokens de entrada</div>
         </div>
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
-          <div className="text-[9px] sm:text-[10px] uppercase text-cyber-red font-bold truncate">Generados</div>
-          <div className="text-base sm:text-xl font-bold text-white truncate">{telemetry ? telemetry.completionTokens.toLocaleString() : '0'}</div>
-          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tokens de salida</div>
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
+          <div className="text-xs text-[#d65a6b] font-medium truncate">Generados</div>
+          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
+            {telemetry ? telemetry.completionTokens.toLocaleString() : '0'}
+          </div>
+          <div className="text-[11px] text-gray-500 truncate">Tokens de salida</div>
         </div>
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
-          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold truncate">Total</div>
-          <div className="text-base sm:text-xl font-bold text-gray-100 truncate">{telemetry ? telemetry.totalTokens.toLocaleString() : '0'}</div>
-          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">{telemetry?.totalRequests || 0} peticiones</div>
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
+          <div className="text-xs text-gray-400 font-medium truncate">Total</div>
+          <div className="text-lg sm:text-xl font-mono font-semibold text-gray-100 truncate">
+            {telemetry ? telemetry.totalTokens.toLocaleString() : '0'}
+          </div>
+          <div className="text-[11px] text-gray-500 truncate">
+            <span className="font-mono">{telemetry?.totalRequests || 0}</span> peticiones
+          </div>
         </div>
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1 min-w-0">
-          <div className="text-[9px] sm:text-[10px] uppercase text-gray-400 font-bold flex items-center gap-1 truncate">
-            <Gauge className="w-3 h-3 text-cyber-red shrink-0" />
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
+          <div className="text-xs text-gray-400 font-medium flex items-center gap-1.5 truncate">
+            <Gauge className="w-3.5 h-3.5 text-[#d65a6b] shrink-0" />
             <span className="truncate">Velocidad</span>
           </div>
-          <div className="text-base sm:text-xl font-bold text-white truncate">
+          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
             {telemetry?.lastInference?.tokensPerSecond || telemetry?.averageTokensPerSec || 0}{' '}
-            <span className="text-[10px] sm:text-xs text-gray-400 font-normal">tok/s</span>
+            <span className="text-xs font-sans text-gray-400 font-normal">tok/s</span>
           </div>
-          <div className="text-[9px] sm:text-[10px] text-gray-500 truncate">Tasa medida</div>
+          <div className="text-[11px] text-gray-500 truncate">Tasa medida</div>
         </div>
       </div>
 
       {telemetry?.usageByModel && Object.keys(telemetry.usageByModel).length > 0 && (
-        <div className="bg-[#0b0d14] border border-[#232738] rounded-xl p-3 sm:p-4 space-y-2">
-          <div className="text-[11px] uppercase text-gray-400 font-bold">Desglose por Modelo</div>
-          <div className="space-y-1.5">
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-4 sm:p-5 space-y-3">
+          <div className="text-xs font-semibold text-gray-300">Desglose por Modelo</div>
+          <div className="space-y-2">
             {Object.entries(telemetry.usageByModel).map(([modelId, u]) => (
-              <div key={modelId} className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-[#10131f] border border-[#1d2236] rounded-lg px-3 py-2">
-                <span className="text-gray-200 font-bold truncate max-w-[280px]">{modelId}</span>
+              <div
+                key={modelId}
+                className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#0d0e11] border border-white/10 rounded-xl px-4 py-2.5"
+              >
+                <span className="font-mono text-gray-200 font-medium truncate max-w-[280px]">{modelId}</span>
                 <div className="flex flex-wrap items-center gap-3 text-gray-400">
-                  <span>In: <strong className="text-white">{u.promptTokens.toLocaleString()}</strong></span>
-                  <span>Out: <strong className="text-cyber-red">{u.completionTokens.toLocaleString()}</strong></span>
-                  <span>Req: <strong className="text-white">{u.requests}</strong></span>
-                  <span>Avg: <strong className="text-white">{u.avgTokPerSec} tok/s</strong></span>
+                  <span>In: <strong className="font-mono text-white">{u.promptTokens.toLocaleString()}</strong></span>
+                  <span>Out: <strong className="font-mono text-[#d65a6b]">{u.completionTokens.toLocaleString()}</strong></span>
+                  <span>Req: <strong className="font-mono text-white">{u.requests}</strong></span>
+                  <span>Avg: <strong className="font-mono text-white">{u.avgTokPerSec} tok/s</strong></span>
                 </div>
               </div>
             ))}

@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { Cpu, FolderGit2, RotateCcw, Trash2, X } from 'lucide-react';
 import { ModelJobSnapshot, StagingModelItem } from '../../../types/models';
+import { ModelFamilyLogo } from '../../../components/models/ModelFamilyLogo';
 
 interface StagingModelsSectionProps {
   staging: StagingModelItem[];
@@ -38,14 +39,14 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
   if (staging.length === 0) return null;
 
   return (
-    <section aria-labelledby="staging-step2-heading" className="bg-[#0b0d14] border border-cyber-red/40 rounded-xl p-4 sm:p-5 space-y-3.5">
+    <section aria-labelledby="staging-step2-heading" className="bg-[#14161c] border border-white/10 rounded-2xl p-5 space-y-4 font-sans transition-all duration-200">
       <div>
-        <h2 id="staging-step2-heading" className="font-tech text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
-          <FolderGit2 className="w-4 h-4 text-cyber-red" />
-          <span>Paso 2 · Bandeja de Conversión a .relic ({staging.length})</span>
+        <h2 id="staging-step2-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
+          <FolderGit2 className="w-4 h-4 text-[#e05264]" />
+          <span>Paso 2 · Bandeja de Conversión a .relic <span className="font-mono text-gray-400">({staging.length})</span></span>
         </h2>
-        <p className="text-xs text-gray-400">
-          Fuentes de modelos descargadas en <code>models/&lt;id&gt;/source/</code>. Configura la cuantización e inicia la conversión hacia <code>models/&lt;id&gt;/</code>.
+        <p className="text-xs text-gray-400 mt-0.5">
+          Fuentes de modelos descargadas en <code className="font-mono text-gray-300">models/&lt;id&gt;/source/</code>. Configura la cuantización e inicia la conversión hacia <code className="font-mono text-gray-300">models/&lt;id&gt;/</code>.
         </p>
       </div>
 
@@ -58,21 +59,24 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
           const isThisJob = activeJob?.status === 'running' && activeJob.meta?.stagingId?.toLowerCase() === item.stagingId.toLowerCase();
 
           return (
-            <div key={item.stagingId} className="bg-[#111420] border border-[#252a3f] rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-white truncate">{item.displayName}</span>
-                  <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono uppercase text-gray-300">{item.format}</span>
-                  <span className="text-[11px] font-mono text-gray-400">
-                    {item.sizeMB} MB{item.expectedSizeMB > item.sizeMB ? ` / ${item.expectedSizeMB} MB` : ''}
-                  </span>
+            <div key={item.stagingId} className="bg-[#14161c] border border-white/10 hover:border-white/20 hover:bg-[#171a22] rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition-all duration-200">
+              <div className="flex items-start gap-3 min-w-0">
+                <ModelFamilyLogo modelIdOrName={`${item.stagingId} ${item.displayName}`} size={40} />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-white truncate">{item.displayName}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono uppercase text-gray-300">{item.format}</span>
+                    <span className="text-[11px] font-mono text-gray-400">
+                      {item.sizeMB} MB{item.expectedSizeMB > item.sizeMB ? ` / ${item.expectedSizeMB} MB` : ''}
+                    </span>
+                  </div>
+                  <p className={`text-xs ${isReady ? 'text-gray-200' : 'text-[#f28b99]'}`}>{item.statusReason}</p>
+                  {item.archInfo && (
+                    <p className="text-[11px] font-mono text-gray-400">
+                      arch={item.archInfo.modelType} · d_model={item.archInfo.hiddenSize} · capas={item.archInfo.numLayers} · vocab={item.archInfo.vocabSize}
+                    </p>
+                  )}
                 </div>
-                <p className={`text-xs ${isReady ? 'text-gray-200' : 'text-cyber-red'}`}>{item.statusReason}</p>
-                {item.archInfo && (
-                  <p className="text-[11px] font-mono text-gray-400">
-                    arch={item.archInfo.modelType} · d_model={item.archInfo.hiddenSize} · capas={item.archInfo.numLayers} · vocab={item.archInfo.vocabSize}
-                  </p>
-                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -83,36 +87,36 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                       id={`quant-${item.stagingId}`}
                       value={selectedQuant}
                       onChange={(e) => setQuantBySlug((prev) => ({ ...prev, [item.stagingId]: e.target.value as 'q4_0_4x4' | 'int8_row' }))}
-                      className="bg-[#0b0d14] border border-[#2d334a] rounded-lg px-2.5 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-cyber-red"
+                      className="bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-[#b83244]"
                     >
                       <option value="q4_0_4x4">Q4_0_4X4 + FWHT (Compacto SIMD)</option>
                       <option value="int8_row">INT8_ROW (Máxima Precisión)</option>
                     </select>
 
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer px-1">
-                      <input type="checkbox" checked={removeAfter} onChange={(e) => setCleanBySlug((prev) => ({ ...prev, [item.stagingId]: e.target.checked }))} className="accent-red-600" />
+                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer px-1">
+                      <input type="checkbox" checked={removeAfter} onChange={(e) => setCleanBySlug((prev) => ({ ...prev, [item.stagingId]: e.target.checked }))} className="accent-[#b83244]" />
                       <span>Borrar crudos al terminar</span>
                     </label>
 
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer px-1">
-                      <input type="checkbox" checked={autoWarmup} onChange={(e) => setWarmupBySlug((prev) => ({ ...prev, [item.stagingId]: e.target.checked }))} className="accent-red-600" />
+                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer px-1">
+                      <input type="checkbox" checked={autoWarmup} onChange={(e) => setWarmupBySlug((prev) => ({ ...prev, [item.stagingId]: e.target.checked }))} className="accent-[#b83244]" />
                       <span>Warmup automático</span>
                     </label>
                   </>
                 )}
 
                 {isThisJob && activeJob ? (
-                  <div className="w-56 space-y-1">
+                  <div className="w-56 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-mono text-gray-200">
                       <span className="truncate">{activeJob.type === 'download' ? 'Descargando' : 'Convirtiendo'} · {activeJob.pct}%</span>
                       {onCancelJob && (
-                        <button type="button" onClick={onCancelJob} className="ml-2 p-1 rounded bg-red-950/60 hover:bg-cyber-red text-red-200 hover:text-white cursor-pointer" title="Cancelar">
+                        <button type="button" onClick={onCancelJob} className="ml-2 p-1 rounded-full bg-[#9e2a3b]/20 hover:bg-[#9e2a3b] text-[#f28b99] hover:text-white cursor-pointer" title="Cancelar">
                           <X className="w-3 h-3" />
                         </button>
                       )}
                     </div>
-                    <div className="w-full h-1.5 bg-[#1b1f30] rounded-full overflow-hidden">
-                      <div className="h-full bg-cyber-red transition-all duration-300" style={{ width: `${Math.max(4, Math.min(100, activeJob.pct))}%` }} />
+                    <div className="w-full h-1.5 bg-[#0d0e11] rounded-full overflow-hidden border border-white/10">
+                      <div className="h-full bg-[#b83244] transition-all duration-300" style={{ width: `${Math.max(4, Math.min(100, activeJob.pct))}%` }} />
                     </div>
                   </div>
                 ) : isReady ? (
@@ -120,7 +124,7 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onConvert({ stagingId: item.stagingId, quant: selectedQuant, fwht: selectedQuant === 'q4_0_4x4', removeStagingAfter: removeAfter, autoWarmup })}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <Cpu className="w-3.5 h-3.5" />
                     <span>{autoWarmup ? 'Convertir (+ Warmup)' : 'Convertir'}</span>
@@ -131,7 +135,7 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onResumeDownload(item.sourceRepo)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyber-red/20 hover:bg-cyber-red border border-cyber-red disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reanudar Paso 1</span>
@@ -145,7 +149,7 @@ export const StagingModelsSection: React.FC<StagingModelsSectionProps> = ({
                   onClick={() => onDeleteStaging(item.stagingId)}
                   aria-label={`Eliminar descarga temporal ${item.displayName}`}
                   title="Eliminar carpeta de staging"
-                  className="p-2 rounded-lg bg-white/5 hover:bg-red-950/60 border border-[#2b3044] hover:border-cyber-red text-gray-400 hover:text-red-300 transition-colors cursor-pointer"
+                  className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/25 border border-white/10 hover:border-[#b83244]/50 text-gray-400 hover:text-[#f28b99] transition-all duration-200 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

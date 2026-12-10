@@ -76,65 +76,65 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   activeModelName,
   onNavigate,
 }) => (
-  <div className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-6 font-mono">
+  <div className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-6 font-sans">
     <div className="max-w-6xl mx-auto space-y-6">
-      <div className="bg-[#0b0d14] border border-[#232736] border-t-2 border-t-cyber-red p-5 cut-corner-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="rounded-2xl bg-[#14161c] border border-white/10 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 transition-all duration-200">
         <div>
-          <div className="flex items-center gap-2 text-cyber-red text-xs font-tech uppercase tracking-widest mb-1">
+          <div className="flex items-center gap-2 text-[#e05264] text-xs font-medium uppercase tracking-wider mb-1.5">
             <ShieldCheck className="w-4 h-4" />
-            <span>/// PANEL DE CONTROL ADMINISTRATIVO</span>
+            <span>Panel de Control Administrativo</span>
           </div>
-          <h1 className="text-xl font-bold text-white tracking-tight">
+          <h1 className="text-xl font-semibold text-white tracking-tight">
             Centro de Operaciones — {currentUser.name || 'Administrador'}
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-sm text-gray-400 mt-1">
             Supervisión del sistema, usuarios, modelos e infraestructura RELIC.
           </p>
         </div>
         <span
-          className={`px-2.5 py-1 text-[11px] font-tech uppercase tracking-wider border ${
+          className={`px-3 py-1 rounded-full text-xs font-medium border ${
             !isGatewayOffline
-              ? 'bg-emerald-950/50 text-emerald-400 border-emerald-700/60'
-              : 'bg-red-950/60 text-cyber-red border-cyber-red/60'
+              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+              : 'bg-[#9e2a3b]/20 text-[#f28b99] border-[#b83244]/40'
           }`}
         >
-          {isGatewayOffline ? 'GATEWAY OFFLINE' : 'GATEWAY ONLINE'}
+          {isGatewayOffline ? 'Gateway Offline' : 'Gateway Online'}
         </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#0b0d14] border border-[#232736] p-4 cut-corner-xs">
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-[#171a22]">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-            <span className="uppercase tracking-wider">Motor de Inferencia</span>
-            <Activity className="w-4 h-4 text-cyber-red" />
+            <span className="font-medium">Motor de Inferencia</span>
+            <Activity className="w-4 h-4 text-[#e05264]" />
           </div>
-          <div className="text-lg font-bold text-white">{engineOnline ? 'ACTIVO' : 'INACTIVO'}</div>
-          <div className="text-[11px] text-gray-500 mt-1 truncate">
-            Modelo: {activeModelName || 'Ninguno seleccionado'}
+          <div className="text-lg font-semibold font-mono text-white">{engineOnline ? 'ACTIVO' : 'INACTIVO'}</div>
+          <div className="text-xs text-gray-400 mt-1 truncate">
+            Modelo: <span className="font-mono text-gray-300">{activeModelName || 'Ninguno seleccionado'}</span>
           </div>
         </div>
 
-        <div className="bg-[#0b0d14] border border-[#232736] p-4 cut-corner-xs">
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-[#171a22]">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-            <span className="uppercase tracking-wider">Modelos Instalados</span>
-            <Cpu className="w-4 h-4 text-cyber-red" />
+            <span className="font-medium">Modelos Instalados</span>
+            <Cpu className="w-4 h-4 text-[#e05264]" />
           </div>
-          <div className="text-lg font-bold text-white">{installedModelsCount}</div>
-          <div className="text-[11px] text-gray-500 mt-1">Disponibles en almacenamiento local</div>
+          <div className="text-lg font-semibold font-mono text-white">{installedModelsCount}</div>
+          <div className="text-xs text-gray-400 mt-1">Disponibles en almacenamiento local</div>
         </div>
 
-        <div className="bg-[#0b0d14] border border-[#232736] p-4 cut-corner-xs">
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-[#171a22]">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
-            <span className="uppercase tracking-wider">Sesión Administrativa</span>
-            <ShieldCheck className="w-4 h-4 text-cyber-red" />
+            <span className="font-medium">Sesión Administrativa</span>
+            <ShieldCheck className="w-4 h-4 text-[#e05264]" />
           </div>
-          <div className="text-lg font-bold text-white uppercase">{currentUser.role}</div>
-          <div className="text-[11px] text-gray-500 mt-1 truncate">{currentUser.email}</div>
+          <div className="text-lg font-semibold text-white uppercase">{currentUser.role}</div>
+          <div className="text-xs text-gray-400 mt-1 truncate font-mono">{currentUser.email}</div>
         </div>
       </div>
 
       <div>
-        <h2 className="text-xs font-tech uppercase tracking-widest text-gray-400 mb-3">
+        <h2 className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-3">
           Módulos del Sistema
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -145,21 +145,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 key={mod.route}
                 type="button"
                 onClick={() => onNavigate(mod.route)}
-                className="text-left bg-[#0b0d14] hover:bg-[#111521] border border-[#232736] hover:border-cyber-red/70 p-4 cut-corner-sm transition-colors cursor-pointer group flex flex-col justify-between gap-3"
+                className="text-left rounded-2xl bg-[#14161c] hover:bg-[#171a22] border border-white/10 hover:border-white/20 p-5 transition-all duration-200 cursor-pointer group flex flex-col justify-between gap-3"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <Icon className="w-5 h-5 text-cyber-red group-hover:scale-105 transition-transform" />
-                    <span className="text-[10px] font-tech uppercase tracking-wider px-1.5 py-0.5 bg-[#050508] border border-[#232736] text-gray-400">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#9e2a3b]/15 border border-[#b83244]/30 flex items-center justify-center">
+                      <Icon className="w-4 h-4 text-[#e05264] group-hover:scale-105 transition-transform" />
+                    </div>
+                    <span className="text-[10px] font-medium uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400">
                       {mod.badge}
                     </span>
                   </div>
-                  <h3 className="text-sm font-bold text-white group-hover:text-cyber-red transition-colors">
+                  <h3 className="text-sm font-semibold text-white group-hover:text-[#f28b99] transition-colors">
                     {mod.title}
                   </h3>
-                  <p className="text-xs text-gray-400 mt-1 leading-relaxed">{mod.description}</p>
+                  <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{mod.description}</p>
                 </div>
-                <div className="text-[11px] text-cyber-red font-tech uppercase tracking-wider">
+                <div className="text-xs text-[#e05264] font-medium">
                   Abrir módulo →
                 </div>
               </button>

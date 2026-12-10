@@ -1,6 +1,6 @@
 /**
- * Simple Domain — Burbuja de Mensaje Modular (RELIC Cyberpunk HUD)
- * Principio de Responsabilidad Única y Composición.
+ * Simple Domain — Burbuja de Mensaje Modular (Material 3 Dark)
+ * Burbuja limpia para el usuario y prosa directa sobre el lienzo para el asistente.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -12,7 +12,6 @@ import { SandboxFeedbackCard } from './SandboxFeedbackCard';
 import { ToolExecutionCard } from './ToolExecutionCard';
 import { MessageHeader } from './MessageHeader';
 import { sanitizeStreamingMarkdown } from '../../utils/markdownSanitizer';
-import { RelicLogo } from '../layout/RelicLogo';
 import { ChatErrorAlert, parseChatError } from './ChatErrorAlert';
 import { ChatMarkdownRenderer } from './ChatMarkdownRenderer';
 import { useUiMode } from '../../context/UiModeContext';
@@ -30,9 +29,13 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
     const { isSimple } = useUiMode();
     const rawParts: MessagePart[] = Array.isArray(message.parts) ? message.parts : [];
     const rawToolEvents = ((message as unknown as { toolEvents?: ToolEvent[] }).toolEvents) || [];
-    const [approvedOverrides, setApprovedOverrides] = useState<Record<string, { status: 'running' | 'done' | 'error'; output?: string; ms?: number }>>({});
+    const [approvedOverrides, setApprovedOverrides] = useState<
+      Record<string, { status: 'running' | 'done' | 'error'; output?: string; ms?: number }>
+    >({});
     const [showRaw, setShowRaw] = useState(false);
-    const hasContent = Boolean((message.content && message.content.trim() !== '') || rawToolEvents.length > 0 || rawParts.length > 0);
+    const hasContent = Boolean(
+      (message.content && message.content.trim() !== '') || rawToolEvents.length > 0 || rawParts.length > 0
+    );
     const effectiveShowRaw = !isSimple && showRaw;
 
     const sandboxVerification = useMemo(() => {
@@ -45,14 +48,22 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
         return n.includes('verify') || n.includes('sandbox');
       };
 
-      const normalizeStatus = (status: string | undefined): 'running' | 'done' | 'error' | 'approval_required' | undefined => {
+      const normalizeStatus = (
+        status: string | undefined
+      ): 'running' | 'done' | 'error' | 'approval_required' | undefined => {
         if (!status) return undefined;
         if (status === 'completed') return 'done';
-        if (status === 'done' || status === 'error' || status === 'running' || status === 'approval_required') return status;
+        if (status === 'done' || status === 'error' || status === 'running' || status === 'approval_required') {
+          return status;
+        }
         return undefined;
       };
 
-      const readOutcome = (name: string, status: string | undefined, output: unknown): 'passed' | 'failed' | 'pending' | null => {
+      const readOutcome = (
+        name: string,
+        status: string | undefined,
+        output: unknown
+      ): 'passed' | 'failed' | 'pending' | null => {
         if (!isSandboxToolName(name)) return null;
         const st = normalizeStatus(status);
         if (st === 'running' || st === 'approval_required') return 'pending';
@@ -81,7 +92,6 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
       };
 
       const candidates: Array<{ name: string; status?: string; output?: unknown; ms?: number }> = [];
-
       for (const p of rawParts) {
         if (p.type !== 'tool') continue;
         candidates.push({ name: p.name, status: p.status, output: p.output, ms: p.ms });
@@ -108,27 +118,24 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
         saw = true;
         if (outcome === 'pending') anyPending = true;
         if (outcome === 'failed') anyFailed = true;
-        if (outcome === 'passed') {
-          // passed marker seen
-        }
         if (!detail) {
-          const outStr = typeof c.output === 'string' ? c.output : c.output == null ? '' : JSON.stringify(c.output, null, 2);
-          detail = outStr;
+          detail = typeof c.output === 'string' ? c.output : c.output == null ? '' : JSON.stringify(c.output, null, 2);
           durationMs = c.ms;
         }
       }
 
       if (!saw && !hasVerifiedMarker) return null;
-      // El marcador explícito en contenido cuenta como verificación aprobada.
 
       const status: 'passed' | 'failed' | 'pending' = anyFailed ? 'failed' : anyPending ? 'pending' : 'passed';
       return {
         status,
-        detail: detail.trim() || (status === 'passed'
-          ? 'Verificación de código confirmada en sandbox.'
-          : status === 'failed'
-          ? 'La verificación en sandbox reportó un fallo.'
-          : 'La verificación en sandbox está en curso.'),
+        detail:
+          detail.trim() ||
+          (status === 'passed'
+            ? 'Verificación de código confirmada en sandbox.'
+            : status === 'failed'
+            ? 'La verificación en sandbox reportó un fallo.'
+            : 'La verificación en sandbox está en curso.'),
         durationMs,
       };
     }, [isUser, message.content, rawParts, rawToolEvents, approvedOverrides]);
@@ -147,14 +154,19 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
           ...prev,
           [approvalId]: {
             status: resolvedStatus,
-            output: data.stdout || data.output || data.stderr || (data.status === 'rejected' ? 'Operación rechazada por el usuario.' : '(sin salida)'),
+            output:
+              data.stdout ||
+              data.output ||
+              data.stderr ||
+              (data.status === 'rejected' ? 'Operación rechazada por el usuario.' : '(sin salida)'),
             ms: data.durationMs || 0,
           },
         }));
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Error al aprobar comando';
         setApprovedOverrides((prev) => ({
           ...prev,
-          [approvalId]: { status: 'error', output: err?.message || 'Error al aprobar comando' },
+          [approvalId]: { status: 'error', output: msg },
         }));
       }
     };
@@ -189,51 +201,46 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
     return (
       <article
         aria-live={isGenerating ? 'polite' : 'off'}
-        className={`flex items-start space-x-2.5 sm:space-x-3 font-mono text-xs transition-opacity duration-200 ${
+        className={`flex items-start gap-3 font-sans text-sm transition-opacity duration-200 ${
           isUser ? 'justify-end' : 'justify-start'
         }`}
       >
         {!isUser && (
           <div
-            className={`w-8 h-8 rounded-none cut-corner-xs bg-[#0b0d14] border flex items-center justify-center shrink-0 transition-all ${
-              isGenerating ? 'border-cyber-red shadow-cyber-red-sm' : 'border-cyber-red/60'
+            className={`w-8 h-8 rounded-full bg-[#16181f] border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+              isGenerating ? 'border-[#b83244]/70' : 'border-white/10'
             }`}
           >
-            <RelicLogo size={18} color="#ff1f3d" />
+            <img src="/relic_mark.svg" alt="RELIC" className="w-4 h-4 object-contain" />
           </div>
         )}
 
         <div
-          className={`max-w-3xl w-full rounded-none transition-all relative overflow-hidden border-l-2 border-l-cyber-red ${
+          className={
             isUser
-              ? 'bg-[#121420] border border-[#232736] border-l-2 border-l-cyber-red text-white shadow-lg shadow-red-950/20 ml-6 sm:ml-8 p-3 sm:p-4'
-              : 'bg-[#0b0d14]/95 border border-[#232736] border-l-2 border-l-cyber-red text-gray-200 backdrop-blur-xl shadow-xl shadow-black/70 mr-6 sm:mr-8 p-3 sm:p-4'
-          }`}
+              ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl bg-[#181a21] border border-white/10 text-[#e8eaed] px-4 py-3 shadow-sm'
+              : 'max-w-3xl w-full bg-transparent text-[#e8eaed] py-0.5 min-w-0'
+          }
         >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-0 w-2 h-2 border-t border-r border-cyber-red/70"
-          />
-
           <MessageHeader
             isUser={isUser}
             content={responseContent || message.content || ''}
             isLastAssistantMessage={isLastAssistantMessage}
             isGenerating={isGenerating}
             onRegenerate={onRegenerate}
-            assistantName="Asistente"
+            assistantName="RELIC"
             showRaw={effectiveShowRaw}
             onToggleRaw={() => setShowRaw((v) => !v)}
             canToggleRaw={Boolean((message.content || '').length > 0)}
           />
 
-          <div className="leading-relaxed font-sans text-[13px] text-gray-200 select-text cursor-text break-words [overflow-wrap:anywhere]">
+          <div className="leading-relaxed font-sans text-[14px] text-[#e8eaed] select-text cursor-text break-words [overflow-wrap:anywhere]">
             {effectiveShowRaw ? (
-              <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[12px] leading-relaxed font-mono text-gray-200 bg-black/30 border border-[#232736] p-3 rounded-none overflow-x-auto">
+              <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed font-mono text-gray-200 bg-[#111318] border border-white/10 p-3.5 rounded-xl overflow-x-auto">
                 {message.content || ''}
               </pre>
             ) : !isUser && rawParts.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {(() => {
                   const nodes: React.ReactNode[] = [];
                   let i = 0;
@@ -270,18 +277,16 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                         });
                         const anyRunning = run.some((t) => t.status === 'running');
                         nodes.push(
-                          <details
-                            key={`group-${run[0].id}`}
-                            open={anyActiveOrError}
-                            className="my-1.5"
-                          >
+                          <details key={`group-${run[0].id}`} open={anyActiveOrError} className="my-1.5">
                             <summary className="list-none inline-flex items-center gap-1.5 cursor-pointer text-xs text-gray-400 hover:text-gray-200 select-none py-1">
                               <span>
                                 {anyRunning ? `Ejecutando ${run.length} comandos…` : `Ejecutó ${run.length} comandos`}
                               </span>
                               <span className="text-[10px]">⌄</span>
                             </summary>
-                            <div className="mt-1 space-y-1.5 pl-2 border-l border-[#232736]">{run.map(renderTool)}</div>
+                            <div className="mt-1.5 space-y-1.5 pl-3 border-l border-white/10">
+                              {run.map(renderTool)}
+                            </div>
                           </details>
                         );
                       }
@@ -291,7 +296,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                       if (trimmed) {
                         if (nextIsTool && trimmed.length <= 140) {
                           nodes.push(
-                            <p key={`txt-${i}`} className="text-[11px] text-gray-400 font-mono">
+                            <p key={`txt-${i}`} className="text-xs text-gray-400">
                               {trimmed}
                             </p>
                           );
@@ -313,7 +318,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
             ) : (
               <>
                 {!isUser && rawToolEvents.length > 0 && (
-                  <div className="mb-2 space-y-1.5">
+                  <div className="mb-2.5 space-y-1.5">
                     {rawToolEvents.map((ev, idx) => {
                       const ov = ev.approvalId ? approvedOverrides[ev.approvalId] : undefined;
                       const merged = ov
@@ -334,30 +339,29 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                     })}
                   </div>
                 )}
+
                 {thinkingContent && !showRaw && (
                   <details
-                    className="mb-3 border border-red-950/60 border-l-2 border-l-cyber-red bg-[#08090f] rounded-none text-xs font-mono group"
+                    className="mb-3 rounded-2xl border border-white/10 bg-[#14161c] text-xs font-sans group overflow-hidden"
                     open={isOnlyThinking}
                   >
-                    <summary className="px-3 py-1.5 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
-                      <span className="flex items-center space-x-1.5 text-cyber-red font-semibold text-[11px] tracking-wide">
-                        <Brain className="w-3.5 h-3.5 text-cyber-red" />
-                        <span>
-                          {isOnlyThinking && isGenerating ? 'Procesando razonamiento...' : 'Razonamiento'}
-                        </span>
+                    <summary className="px-3.5 py-2 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
+                      <span className="flex items-center gap-2 text-gray-300 font-medium">
+                        <Brain className="w-3.5 h-3.5 text-[#cf475a]" />
+                        <span>{isOnlyThinking && isGenerating ? 'Razonando…' : 'Razonamiento'}</span>
                       </span>
                       <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">▼</span>
                     </summary>
-                    <div className="p-3 border-t border-[#232736]/60 text-gray-400 text-[12px] leading-relaxed italic bg-black/40 select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                    <div className="px-3.5 py-3 border-t border-white/10 text-gray-400 text-xs leading-relaxed bg-[#111318] select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {thinkingContent}
                     </div>
                   </details>
                 )}
 
                 {isThinking ? (
-                  <div className="flex items-center space-x-2 py-2 text-gray-400 text-xs font-mono">
-                    <div className="w-2 h-2 rounded-none bg-cyber-red animate-pulse" />
-                    <span className="text-cyber-red font-semibold">Generando respuesta...</span>
+                  <div className="flex items-center gap-2 py-2 text-gray-400 text-xs font-sans">
+                    <span className="w-2 h-2 rounded-full bg-[#cf475a] animate-pulse" />
+                    <span>Generando respuesta…</span>
                   </div>
                 ) : parsedError ? (
                   <ChatErrorAlert parsedError={parsedError} />

@@ -121,41 +121,48 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
   const snapshotTimeLabel = formatTimestampTime(lastValidSnapshotAt);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-[#050508] text-gray-200 font-mono p-6 space-y-6">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-[#0d0e11] text-gray-200 font-sans p-6 space-y-6">
       <div className="max-w-6xl w-full mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onBackToChat}
-              className="p-2 rounded border border-[#232736] text-gray-400 hover:text-white hover:border-gray-500 transition-colors cursor-pointer"
+              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
               title="Volver al chat"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <h1 className="font-tech font-bold text-lg text-white uppercase tracking-wider flex items-center gap-2">
-                <Server className="w-5 h-5 text-cyber-red" />
+              <h1 className="font-semibold text-lg text-white tracking-tight flex items-center gap-2">
+                <Server className="w-5 h-5 text-[#e05264]" />
                 <span>Servidores &amp; Salud de Infraestructura</span>
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400 mt-0.5">
-                <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${wsBadge.className}`}>
+                <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${wsBadge.className}`}>
                   {isStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
                   <span>{wsBadge.label}</span>
                 </span>
                 {isStale ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 bg-amber-950/60 text-amber-300 uppercase font-bold">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 uppercase font-medium">
                       stale
                     </span>
                     <span title={lastValidSnapshotAt || undefined}>
-                      Último snapshot válido: {snapshotTimeLabel}
+                      Último snapshot válido: <span className="font-mono">{snapshotTimeLabel}</span>
                     </span>
                   </span>
                 ) : (
                   <span title={lastValidSnapshotAt || undefined}>
                     {wsState === 'connected' ? 'Stream WebSocket en tiempo real' : 'Conectando stream WebSocket...'}
-                    {lastValidSnapshotAt ? ` · Última lectura: ${snapshotTimeLabel}` : ''}
+                    {lastValidSnapshotAt ? (
+                      <>
+                        {' · Última lectura: '}
+                        <span className="font-mono">{snapshotTimeLabel}</span>
+                      </>
+                    ) : (
+                      ''
+                    )}
                   </span>
                 )}
               </div>
@@ -167,7 +174,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
               type="button"
               onClick={handleManualRefresh}
               disabled={isLoading}
-              className="px-3 py-1.5 rounded border border-[#232736] hover:border-gray-500 text-xs text-gray-300 flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Actualizar</span>
@@ -175,7 +182,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
             <button
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="px-3.5 py-1.5 rounded bg-cyber-red hover:bg-red-600 text-white text-xs font-tech uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Conectar nuevo servidor</span>
@@ -186,7 +193,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
         {isStale && (
           <div
             role="alert"
-            className="p-3.5 rounded-lg bg-amber-950/60 border border-amber-500/60 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3"
+            className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-2.5">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
@@ -197,7 +204,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
             <button
               type="button"
               onClick={reconnectNow}
-              className="px-3 py-1 rounded border border-amber-400/50 bg-amber-900/40 hover:bg-amber-900/70 text-amber-100 text-[11px] font-bold uppercase tracking-wider cursor-pointer shrink-0"
+              className="px-3.5 py-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-xs font-medium transition-all duration-200 cursor-pointer shrink-0"
             >
               Reconectar ahora
             </button>
@@ -205,7 +212,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
         )}
 
         {error && (
-          <div className="p-3 rounded bg-red-950/40 border border-red-500/40 text-xs text-red-300">{error}</div>
+          <div className="p-3.5 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-xs text-[#f28b99]">{error}</div>
         )}
 
         <ServerHealthGrid services={overview?.services} />

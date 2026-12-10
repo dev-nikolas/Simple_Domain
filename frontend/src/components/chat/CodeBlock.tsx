@@ -1,12 +1,16 @@
 /**
  * Simple Domain — Componente Modular CodeBlock
- * Resaltado Prism, copia al portapapeles, badge de lenguaje y estética Cyberpunk HUD.
+ * Bloques >= 6 líneas se muestran como tarjeta de Artefacto (abre Split-View estilo Claude).
+ * Bloques cortos (< 6 líneas) se renderizan inline con Copiar y Descargar.
  */
 
-import React, { useState } from 'react';
-import { Copy, Check, Terminal } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Copy, Check, Download, Terminal } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { useArtifacts } from '../artifacts/ArtifactContext';
+import { ArtifactCard } from '../artifacts/ArtifactCard';
+import { computeArtifactId, getExtensionForLanguage, inferArtifactMeta } from '../artifacts/artifactTypes';
 
 interface CodeBlockProps {
   language: string;
@@ -14,56 +18,100 @@ interface CodeBlockProps {
   props?: any;
 }
 
-export const CodeBlock: React.FC<CodeBlockProps> = ({
-  language,
-  codeString,
-  props,
-}) => {
+const ARTIFACT_LINE_THRESHOLD = 6;
+
+export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, props }) => {
   const [copied, setCopied] = useState<boolean>(false);
+  const artifactsCtx = useArtifacts();
+
+  const cleanLang = (language || 'text').toLowerCase();
+  const lineCount = codeString.split('\n').length;
+  const isArtifact = Boolean(artifactsCtx) && lineCount >= ARTIFACT_LINE_THRESHOLD;
+
+  const artifact = useMemo(() => {
+    const meta = inferArtifactMeta(cleanLang, codeString);
+    return {
+      id: computeArtifactId(cleanLang, codeString),
+      title: meta.title,
+      filename: meta.filename,
+      language: cleanLang,
+      code: codeString,
+      lineCount,
+    };
+  }, [cleanLang, codeString, lineCount]);
+
+  useEffect(() => {
+    if (isArtifact && artifactsCtx) {
+      artifactsCtx.registerArtifact(artifact);
+    }
+  }, [isArtifact, artifactsCtx, artifact]);
+
+  if (isArtifact && artifactsCtx) {
+    return (
+      <ArtifactCard
+        artifact={artifact}
+        isActive={artifactsCtx.isOpen && artifactsCtx.activeArtifactId === artifact.id}
+        onOpen={artifactsCtx.openArtifact}
+      />
+    );
+  }
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(codeString);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback
+      // Fallback silencioso
     }
   };
 
-  const cleanLang = (language || 'c').toLowerCase();
-  const lineCount = codeString.split('\n').length;
+  const handleDownload = () => {
+    const ext = getExtensionForLanguage(cleanLang);
+    const blob = new Blob([codeString], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `codigo.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <div className="my-3 rounded-lg overflow-hidden border border-[#232736] bg-[#090a0f] shadow-lg shadow-black/60 group relative font-mono max-w-full min-w-0">
-      <div className="flex items-center justify-between gap-2 bg-[#0e1017] px-3.5 py-1.5 text-[11px] border-b border-[#232736]/60 select-none min-w-0">
+    <div className="my-3 rounded-2xl overflow-hidden border border-white/10 bg-[#0d0e11] shadow-cyber-panel group relative font-mono max-w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 bg-[#14161c] px-3.5 py-2 text-[11px] border-b border-white/10 select-none min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
-          <Terminal className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-          <span className="font-bold uppercase tracking-wider text-cyber-red px-1.5 py-0.2 bg-cyber-red/10 rounded border border-cyber-red/30 text-[10px] shrink-0">
+          <Terminal className="w-3.5 h-3.5 text-[#e07080] shrink-0" />
+          <span className="font-semibold uppercase tracking-wider text-gray-200 px-2 py-0.5 bg-white/5 rounded-full text-[10px] shrink-0">
             {cleanLang}
           </span>
           <span className="text-gray-500 text-[10px] hidden sm:inline truncate">
-            // {lineCount} {lineCount === 1 ? 'línea' : 'líneas'}
+            {lineCount} {lineCount === 1 ? 'línea' : 'líneas'}
           </span>
         </div>
 
-        <button
-          onClick={handleCopy}
-          aria-label={`Copiar código ${cleanLang}`}
-          className="flex items-center space-x-1.5 px-2.5 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:py-1 rounded bg-white/5 hover:bg-cyber-red/15 text-gray-400 hover:text-white border border-transparent hover:border-cyber-red/40 transition-all cursor-pointer font-sans text-xs shrink-0 justify-center"
-        >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-cyber-red" />
-              <span className="text-cyber-red font-semibold text-[11px]">COPIADO</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-3.5 h-3.5" />
-              <span className="text-[11px] uppercase tracking-wide">Copiar</span>
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownload}
+            aria-label={`Descargar código ${cleanLang}`}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer font-sans text-xs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="text-[11px]">Descargar</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopy}
+            aria-label={`Copiar código ${cleanLang}`}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer font-sans text-xs"
+          >
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="text-[11px]">{copied ? 'Copiado' : 'Copiar'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto max-w-full min-w-0 text-[12px] leading-relaxed select-text cursor-text">
@@ -73,7 +121,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
           PreTag="div"
           showLineNumbers={lineCount > 3}
           lineNumberStyle={{
-            color: '#4b5563',
+            color: '#525866',
             fontSize: '10px',
             minWidth: '2.5em',
             paddingRight: '1em',
@@ -83,7 +131,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             margin: 0,
             padding: '12px 14px',
             background: 'transparent',
-            fontSize: '11.5px',
+            fontSize: '12px',
             lineHeight: '1.6',
           }}
           {...props}
@@ -94,5 +142,3 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
     </div>
   );
 };
-
-export default CodeBlock;

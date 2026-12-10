@@ -46,57 +46,70 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-between text-[10px] text-gray-400 border-b border-[#232736]/60 pb-2 mb-2 select-none gap-2">
+    <div className="flex items-center justify-between text-xs text-gray-400 border-b border-white/10 pb-2 mb-2.5 select-none gap-2 font-sans min-w-0">
       <div className="flex items-center gap-2 min-w-0">
         {isUser ? (
           <>
-            <User className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-            <span className="font-semibold text-gray-300 tracking-wide truncate">Tú</span>
+            <span className="w-5 h-5 rounded-full bg-[#9e2a3b]/20 border border-[#b83244]/35 flex items-center justify-center shrink-0">
+              <User className="w-3 h-3 text-[#f08c98]" />
+            </span>
+            <span className="font-medium text-gray-200 truncate">Tú</span>
           </>
         ) : (
-          <span className="font-semibold text-gray-200 tracking-wide truncate">{assistantName}</span>
+          <span className="font-medium text-gray-100 truncate">{assistantName}</span>
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 text-gray-400 shrink-0">
+      <div className="flex items-center gap-1 text-gray-400 shrink-0">
         {showRawToggle && onToggleRaw && (
           <button
+            type="button"
             onClick={onToggleRaw}
-            className={`flex items-center gap-1 p-1 transition-colors cursor-pointer rounded ${showRaw ? 'text-cyber-red' : 'hover:text-cyber-red'}`}
+            className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
+              showRaw
+                ? 'bg-[#9e2a3b]/20 text-[#f08c98]'
+                : 'hover:bg-white/5 hover:text-gray-100'
+            }`}
             title={showRaw ? 'Ver renderizado' : 'Ver texto crudo'}
             aria-pressed={showRaw}
           >
-            <FileText className="w-3 h-3" />
-            <span className="text-[10px] hidden sm:inline">{showRaw ? 'Render' : 'Raw'}</span>
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] font-medium hidden sm:inline">{showRaw ? 'Render' : 'Raw'}</span>
           </button>
         )}
 
         <button
+          type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1 p-1 hover:text-cyber-red transition-colors cursor-pointer rounded"
+          className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
+            copied
+              ? 'bg-[#9e2a3b]/20 text-[#f08c98]'
+              : 'hover:bg-white/5 hover:text-gray-100'
+          }`}
           title="Copiar texto completo"
         >
           {copied ? (
             <>
-              <Check className="w-3 h-3 text-cyber-red" />
-              <span className="text-[10px] text-cyber-red font-semibold">Copiado</span>
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11px] font-medium">Copiado</span>
             </>
           ) : (
             <>
-              <Copy className="w-3 h-3" />
-              <span className="text-[10px] hidden sm:inline">Copiar</span>
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-[11px] font-medium hidden sm:inline">Copiar</span>
             </>
           )}
         </button>
 
         {isLastAssistantMessage && !isGenerating && onRegenerate && (
           <button
+            type="button"
             onClick={onRegenerate}
-            className="flex items-center gap-1 p-1 hover:text-cyber-red transition-colors cursor-pointer rounded"
+            className="flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full hover:bg-white/5 hover:text-gray-100 transition-colors cursor-pointer"
             title="Regenerar respuesta"
           >
-            <RotateCcw className="w-3 h-3" />
-            <span className="text-[10px] hidden sm:inline">Reintentar</span>
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+            <span className="text-[11px] font-medium hidden sm:inline">Reintentar</span>
           </button>
         )}
       </div>

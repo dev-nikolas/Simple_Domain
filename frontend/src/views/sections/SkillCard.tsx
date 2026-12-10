@@ -33,19 +33,19 @@ export const SkillCard: React.FC<SkillCardProps> = ({
   };
 
   return (
-    <div className="p-4 rounded-xl border border-[#1f2334] bg-[#0a0c14] space-y-3">
+    <div className="p-5 rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 space-y-3.5 font-sans">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-semibold text-white">{skill.name}</h3>
             <span className="text-[11px] font-mono text-gray-500">{skill.slug}</span>
             {skill.isDefault ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-950/50 text-sky-300 border border-sky-500/40">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">
                 <Shield className="w-2.5 h-2.5" />
                 Por defecto
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-950/50 text-purple-300 border border-purple-500/40">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30">
                 Personalizada
               </span>
             )}
@@ -61,7 +61,7 @@ export const SkillCard: React.FC<SkillCardProps> = ({
               type="button"
               onClick={() => onEdit(skill)}
               title="Editar skill"
-              className="p-1.5 rounded-lg bg-[#121521] hover:bg-[#1a1e2e] border border-[#232736] text-gray-300 hover:text-white cursor-pointer"
+              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
             </button>
@@ -72,7 +72,7 @@ export const SkillCard: React.FC<SkillCardProps> = ({
               onClick={() => onDelete(skill)}
               disabled={busy}
               title="Eliminar skill"
-              className="p-1.5 rounded-lg bg-[#121521] hover:bg-red-950/60 border border-[#232736] hover:border-red-500/50 text-gray-400 hover:text-red-300 cursor-pointer disabled:opacity-50"
+              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-gray-400 hover:text-red-300 transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -97,34 +97,34 @@ export const SkillCard: React.FC<SkillCardProps> = ({
         </div>
       </div>
 
-      <div className="pt-2 border-t border-[#181b28] flex flex-col gap-2">
+      <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
-            <Cpu className="w-3.5 h-3.5 text-cyber-red" />
+          <div className="flex items-center gap-1.5 text-xs text-gray-400">
+            <Cpu className="w-3.5 h-3.5 text-[#d65a6b]" />
             <span>Modelos:</span>
-            <span className="font-mono text-gray-200">
+            <span className="font-mono text-[11px] text-gray-200">
               {isWildcard ? 'Todos los disponibles (*)' : skill.allowedModels.join(', ')}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setEditingModels((v) => !v)}
-            className="text-[11px] text-cyber-red hover:underline cursor-pointer"
+            className="text-xs font-medium text-[#d65a6b] hover:text-white transition-colors cursor-pointer"
           >
             {editingModels ? 'Listo' : 'Elegir modelos'}
           </button>
         </div>
 
         {editingModels && (
-          <div className="flex flex-wrap gap-1.5 p-2.5 rounded-lg bg-[#06070c] border border-[#1d2130]">
+          <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-[#0d0e11] border border-white/10">
             <button
               type="button"
               disabled={busy}
               onClick={() => onUpdateModels(skill, ['*'])}
-              className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11px] font-mono border transition-all duration-200 cursor-pointer ${
                 isWildcard
-                  ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-300'
-                  : 'bg-[#0b0d14] border-[#232736] text-gray-400 hover:text-white'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-[#14161c] border-white/10 text-gray-400 hover:text-white'
               }`}
             >
               * (Todos)
@@ -137,10 +137,10 @@ export const SkillCard: React.FC<SkillCardProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => toggleModel(modelId)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-mono border transition-all duration-200 cursor-pointer ${
                     active
-                      ? 'bg-cyber-red/20 border-cyber-red text-white'
-                      : 'bg-[#0b0d14] border-[#232736] text-gray-400 hover:text-white'
+                      ? 'bg-[#9e2a3b]/25 border-[#9e2a3b] text-white'
+                      : 'bg-[#14161c] border-white/10 text-gray-400 hover:text-white'
                   }`}
                 >
                   {modelId}

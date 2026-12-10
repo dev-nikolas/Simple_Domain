@@ -29,6 +29,9 @@ interface AuthViewProps {
   onAuthSuccess: (user: ControlPlaneUser) => void;
 }
 
+const INPUT_CLASS =
+  'w-full bg-[#0d0e11] border border-white/10 focus:border-[#b83244] focus:ring-2 focus:ring-[#b83244]/20 rounded-xl pl-10 pr-4 py-3 text-sm text-[#e8eaed] placeholder:text-[#9aa0a6]/60 outline-none transition-all duration-200';
+
 export const AuthView: React.FC<AuthViewProps> = ({
   initialMode = 'login',
   onBackToLanding,
@@ -94,11 +97,8 @@ export const AuthView: React.FC<AuthViewProps> = ({
     try {
       const res = await controlPlaneService.verifyEmail(token);
       setEmailVerified(true);
-      if (res.user) {
-        setRegisteredUser(res.user);
-      } else if (registeredUser) {
-        setRegisteredUser({ ...registeredUser, emailVerified: true });
-      }
+      if (res.user) setRegisteredUser(res.user);
+      else if (registeredUser) setRegisteredUser({ ...registeredUser, emailVerified: true });
     } catch (err) {
       setVerifyError(err instanceof Error ? err.message : 'No se pudo verificar el correo');
     } finally {
@@ -106,168 +106,188 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
   };
 
+  const heading = registeredUser
+    ? 'Cuenta creada'
+    : mode === 'login'
+      ? 'Iniciar sesión'
+      : 'Crear cuenta';
+
+  const subtitle = registeredUser
+    ? registeredUser.email
+    : mode === 'login'
+      ? 'Usa tu cuenta del Control Plane de RELIC-OS para continuar.'
+      : 'Las cuentas nuevas se crean como usuario pendiente de activación.';
+
   return (
-    <div className="min-h-screen w-full bg-[#050508] text-gray-200 font-mono flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none opacity-25">
-        <div className="w-full h-full cyber-grid-bg opacity-30" />
+    <div className="min-h-screen w-full bg-[#0d0e11] text-[#e8eaed] font-sans flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[480px] bg-[radial-gradient(ellipse_at_center,rgba(158,42,59,0.18),rgba(13,14,17,0)_72%)]" />
       </div>
 
-      <div className="relative z-10 w-full max-w-md bg-[#0B0D14] border border-[#232736] rounded-lg p-6 shadow-2xl">
-        <button
-          type="button"
-          onClick={onBackToLanding}
-          className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white mb-6 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Volver al inicio</span>
-        </button>
-
-        {registeredUser ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              <div>
-                <h1 className="font-tech font-bold text-lg text-white uppercase tracking-wider">Cuenta Creada</h1>
-                <p className="text-[11px] text-gray-400">{registeredUser.email}</p>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-lg bg-[#050508] border border-emerald-500/35 space-y-2.5">
-              <div className="text-[11px] uppercase tracking-wider text-emerald-400 font-bold">
-                Descarga Desktop Gratis ({release.tag})
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <a
-                  href={release.windowsUrl}
-                  download
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-tech font-bold uppercase transition-colors"
-                >
-                  <Monitor className="w-3.5 h-3.5" />
-                  <span>Windows .exe</span>
-                  <Download className="w-3 h-3" />
-                </a>
-                <a
-                  href={release.linuxUrl}
-                  download
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-[#141824] hover:bg-[#1C2233] text-gray-100 border border-[#232736] text-[11px] font-tech font-bold uppercase transition-colors"
-                >
-                  <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Linux .AppImage</span>
-                  <Download className="w-3 h-3" />
-                </a>
-              </div>
-            </div>
-
-            <div className="p-3.5 rounded-lg bg-[#050508] border border-[#232736] space-y-2.5">
-              <div className="text-[11px] uppercase tracking-wider text-gray-300 font-bold">Verificación de correo</div>
-              {emailVerified ? (
-                <div className="flex items-center gap-2 text-xs text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Correo verificado correctamente.</span>
-                </div>
-              ) : (
-                <>
-                  {verifyError && <div className="text-[11px] text-red-300">{verifyError}</div>}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={verificationToken}
-                      onChange={(e) => setVerificationToken(e.target.value)}
-                      placeholder="Token de verificación"
-                      className="flex-1 min-w-0 bg-[#0B0D14] border border-[#232736] focus:border-cyber-red rounded px-2.5 py-1.5 text-xs text-white outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={isVerifyingEmail || !verificationToken.trim()}
-                      onClick={() => void handleVerifyEmail()}
-                      className="px-3 py-1.5 rounded bg-[#141824] hover:bg-[#1C2233] border border-emerald-500/40 text-emerald-300 text-xs font-bold disabled:opacity-50 shrink-0"
-                    >
-                      {isVerifyingEmail ? 'Verificando...' : 'Verificar correo'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
+      <div className="relative z-10 w-full max-w-4xl rounded-3xl bg-[#14161c] border border-white/10 p-7 sm:p-10 shadow-[0_12px_48px_rgba(0,0,0,0.5)] animate-m3-enter">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-start">
+          <div className="md:col-span-5 space-y-5">
             <button
               type="button"
-              onClick={() => onAuthSuccess(registeredUser)}
-              className="w-full py-2.5 bg-cyber-red hover:bg-red-600 text-white text-xs font-tech uppercase tracking-widest rounded transition-colors flex items-center justify-center gap-2"
+              onClick={onBackToLanding}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9aa0a6] hover:text-[#e8eaed] transition-all duration-200"
             >
-              <span>Continuar a la consola</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Volver al inicio</span>
             </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-2.5 mb-2">
-              <Terminal className="w-5 h-5 text-cyber-red" />
-              <h1 className="font-tech font-bold text-xl text-white uppercase tracking-wider">
-                {mode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'}
-              </h1>
-            </div>
-            <p className="text-xs text-gray-400 mb-6">
-              {mode === 'login'
-                ? 'Ingresa tus credenciales del Control Plane.'
-                : 'Las cuentas nuevas se crean como usuario pendiente de activación.'}
-            </p>
 
-            {error && (
-              <div className="mb-4 p-3 rounded bg-red-950/40 border border-red-500/40 text-xs text-red-300 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-cyber-red shrink-0 mt-0.5" />
-                <span>{error}</span>
+            <div className="space-y-4">
+              <img src="/relic_mark.svg" alt="RELIC-OS" className="w-11 h-11 object-contain" />
+              <div className="space-y-2">
+                <h1 className="text-2xl sm:text-3xl font-semibold text-[#e8eaed] tracking-tight">
+                  {heading}
+                </h1>
+                <p className="text-sm text-[#9aa0a6] leading-relaxed">{subtitle}</p>
               </div>
-            )}
+            </div>
+          </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'register' && (
-                <div>
-                  <label className="block text-[11px] text-gray-400 uppercase mb-1.5">Nombre completo</label>
-                  <div className="relative">
-                    <UserIcon className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="w-full bg-[#050508] border border-[#232736] focus:border-cyber-red rounded pl-9 pr-3 py-2 text-xs text-white outline-none" />
+          <div className="md:col-span-7">
+            {registeredUser ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2.5 text-sm text-emerald-400 font-medium">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  <span>Registro completado correctamente</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0d0e11] border border-white/10 space-y-3">
+                  <div className="text-xs font-medium text-emerald-400">
+                    Descarga Desktop Gratis ({release.tag})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a
+                      href={release.windowsUrl}
+                      download
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200"
+                    >
+                      <Monitor className="w-3.5 h-3.5" />
+                      <span>Windows .exe</span>
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
+                    <a
+                      href={release.linuxUrl}
+                      download
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#14161c] hover:bg-[#1a1d24] text-[#e8eaed] border border-white/10 text-xs font-medium transition-all duration-200"
+                    >
+                      <Terminal className="w-3.5 h-3.5 text-[#cf475a]" />
+                      <span>Linux .AppImage</span>
+                      <Download className="w-3.5 h-3.5" />
+                    </a>
                   </div>
                 </div>
-              )}
 
-              <div>
-                <label className="block text-[11px] text-gray-400 uppercase mb-1.5">
-                  {mode === 'login' ? 'Usuario o correo electrónico' : 'Correo electrónico'}
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input type={mode === 'login' ? 'text' : 'email'} required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={mode === 'login' ? 'admin, usuario o correo@relic.local' : 'usuario@relic.local'} className="w-full bg-[#050508] border border-[#232736] focus:border-cyber-red rounded pl-9 pr-3 py-2 text-xs text-white outline-none" />
+                <div className="p-4 rounded-2xl bg-[#0d0e11] border border-white/10 space-y-3">
+                  <div className="text-xs font-medium text-[#e8eaed]">Verificación de correo</div>
+                  {emailVerified ? (
+                    <div className="flex items-center gap-2 text-sm text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Correo verificado correctamente.</span>
+                    </div>
+                  ) : (
+                    <>
+                      {verifyError && <div className="text-xs text-red-300">{verifyError}</div>}
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={verificationToken}
+                          onChange={(e) => setVerificationToken(e.target.value)}
+                          placeholder="Token de verificación"
+                          className="flex-1 min-w-0 bg-[#14161c] border border-white/10 focus:border-[#b83244] rounded-xl px-3.5 py-2.5 text-sm text-[#e8eaed] placeholder:text-[#9aa0a6]/60 outline-none transition-all duration-200"
+                        />
+                        <button
+                          type="button"
+                          disabled={isVerifyingEmail || !verificationToken.trim()}
+                          onClick={() => void handleVerifyEmail()}
+                          className="px-4 py-2.5 rounded-full bg-[#14161c] hover:bg-[#1a1d24] border border-white/10 text-[#e8eaed] text-xs font-medium disabled:opacity-50 shrink-0 transition-all duration-200"
+                        >
+                          {isVerifyingEmail ? 'Verificando...' : 'Verificar correo'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => onAuthSuccess(registeredUser)}
+                  className="w-full py-3 bg-[#9e2a3b] hover:bg-[#b83244] text-white text-sm font-medium rounded-full transition-all duration-200 inline-flex items-center justify-center gap-2 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
+                >
+                  <span>Continuar a la consola</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
+            ) : (
+              <div className="space-y-5">
+                {error && (
+                  <div className="p-3.5 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-sm text-red-200 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-[#cf475a] shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
-              <div>
-                <label className="block text-[11px] text-gray-400 uppercase mb-1.5">Contraseña</label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input type="password" required minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-[#050508] border border-[#232736] focus:border-cyber-red rounded pl-9 pr-3 py-2 text-xs text-white outline-none" />
-                </div>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {mode === 'register' && (
+                    <div>
+                      <label className="block text-xs font-medium text-[#9aa0a6] mb-1.5">Nombre completo</label>
+                      <div className="relative">
+                        <UserIcon className="w-4 h-4 text-[#9aa0a6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className={INPUT_CLASS} />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#9aa0a6] mb-1.5">
+                      {mode === 'login' ? 'Usuario o correo electrónico' : 'Correo electrónico'}
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-[#9aa0a6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={mode === 'login' ? 'text' : 'email'}
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={mode === 'login' ? 'admin, usuario o correo@relic.local' : 'usuario@relic.local'}
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#9aa0a6] mb-1.5">Contraseña</label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#9aa0a6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input type="password" required minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className={INPUT_CLASS} />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}
+                      className="text-sm font-medium text-[#cf475a] hover:text-[#e8eaed] transition-all duration-200 text-left"
+                    >
+                      {mode === 'login' ? 'Crear una cuenta' : 'Ya tengo una cuenta'}
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-7 py-2.5 bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-sm font-medium rounded-full transition-all duration-200 shadow-[0_4px_16px_rgba(158,42,59,0.28)]"
+                    >
+                      {isSubmitting ? 'Procesando...' : mode === 'login' ? 'Entrar' : 'Registrarse'}
+                    </button>
+                  </div>
+                </form>
               </div>
-
-              <button type="submit" disabled={isSubmitting} className="w-full py-2.5 bg-cyber-red hover:bg-red-600 disabled:opacity-50 text-white text-xs font-tech uppercase tracking-widest rounded transition-colors">
-                {isSubmitting ? 'Procesando...' : mode === 'login' ? 'Entrar' : 'Registrarse'}
-              </button>
-            </form>
-
-            <div className="mt-5 pt-4 border-t border-[#232736] text-center text-xs text-gray-400">
-              {mode === 'login' ? (
-                <>
-                  ¿No tienes cuenta?{' '}
-                  <button type="button" onClick={() => { setMode('register'); setError(null); }} className="text-cyber-red hover:underline font-bold">Regístrate aquí</button>
-                </>
-              ) : (
-                <>
-                  ¿Ya tienes cuenta?{' '}
-                  <button type="button" onClick={() => { setMode('login'); setError(null); }} className="text-cyber-red hover:underline font-bold">Inicia sesión</button>
-                </>
-              )}
-            </div>
-          </>
-        )}
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

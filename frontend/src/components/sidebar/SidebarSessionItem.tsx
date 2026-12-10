@@ -1,6 +1,5 @@
 /**
- * Simple Domain — Elemento de Sesión en la Barra Lateral
- * Principio de Responsabilidad Única (SRP): Renderizado y renombrado en línea de una sesión.
+ * Simple Domain — Elemento de Conversación en la Barra Lateral (Material 3 Dark)
  */
 
 import React, { useState } from 'react';
@@ -51,41 +50,41 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
       onKeyDown={(e) => {
         if (!isEditing && (e.key === 'Enter' || e.key === ' ')) onSelect(c);
       }}
-      className={`w-full text-left p-2 transition-all rounded border cursor-pointer group relative ${
+      className={`w-full text-left px-3 py-2 transition-colors rounded-xl border cursor-pointer group relative font-sans ${
         isActive
-          ? 'bg-red-950/40 border-cyber-red/80 text-white font-bold'
-          : 'bg-[#101117]/60 border-[#232736]/70 text-gray-400 hover:text-white hover:border-[#35394f] hover:bg-[#141620]'
+          ? 'bg-[#9e2a3b]/15 border-[#b83244]/40 text-white font-medium'
+          : 'bg-transparent border-transparent text-gray-300 hover:text-white hover:bg-white/[0.05]'
       }`}
     >
       {isEditing ? (
-        <form onSubmit={saveEditing} className="flex items-center space-x-1" onClick={(e) => e.stopPropagation()}>
+        <form onSubmit={saveEditing} className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <input
             type="text"
             value={editingTitle}
             onChange={(e) => setEditingTitle(e.target.value)}
             autoFocus
             onKeyDown={(e) => e.key === 'Escape' && setIsEditing(false)}
-            className="flex-1 bg-[#050508] border border-cyber-red px-1.5 py-0.5 text-xs text-white focus:outline-none rounded"
+            className="flex-1 bg-[#0d0e11] border border-[#b83244]/60 px-2 py-1 text-xs text-white focus:outline-none rounded-lg"
           />
-          <button type="submit" className="p-1 text-cyber-red hover:text-white" title="Guardar título">
+          <button type="submit" className="p-1 text-[#cf475a] hover:text-white cursor-pointer" title="Guardar título">
             <Check className="w-3.5 h-3.5" />
           </button>
-          <button type="button" onClick={cancelEditing} className="p-1 text-gray-400 hover:text-white" title="Cancelar">
+          <button type="button" onClick={cancelEditing} className="p-1 text-gray-400 hover:text-white cursor-pointer" title="Cancelar">
             <X className="w-3.5 h-3.5" />
           </button>
         </form>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-1">
-            <div className="text-[11px] truncate flex-1" onDoubleClick={startEditing} title="Doble clic para renombrar">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="text-[13px] truncate flex-1" onDoubleClick={startEditing} title="Doble clic para renombrar">
               {c.title}
             </div>
             <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
               {onRename && (
                 <button
                   onClick={startEditing}
-                  className="p-1 text-gray-400 hover:text-cyber-red rounded transition-all shrink-0 cursor-pointer"
-                  title="Renombrar sesión"
+                  className="p-1 text-gray-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+                  title="Renombrar conversación"
                   aria-label={`Renombrar sesión ${c.title}`}
                 >
                   <Edit2 className="w-3 h-3" />
@@ -97,8 +96,8 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
                     e.stopPropagation();
                     onDelete(c.id, c.title);
                   }}
-                  className="p-1 text-gray-400 hover:text-cyber-red rounded transition-all shrink-0 cursor-pointer"
-                  title="Eliminar sesión"
+                  className="p-1 text-gray-400 hover:text-[#cf475a] rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+                  title="Eliminar conversación"
                   aria-label={`Eliminar sesión ${c.title}`}
                 >
                   <Trash2 className="w-3 h-3" />
@@ -107,9 +106,9 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between mt-1 text-[9px] text-gray-500 font-mono">
-            <span className="flex items-center space-x-1">
-              <Clock className="w-2.5 h-2.5" />
+          <div className="flex items-center justify-between mt-1 text-[11px] text-gray-500">
+            <span className="flex items-center gap-1">
+              <Clock className="w-3 h-3" />
               <span>{new Date(c.updated_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
             </span>
             {c.message_count !== undefined && (

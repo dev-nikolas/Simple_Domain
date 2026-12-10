@@ -43,41 +43,41 @@ export const AnalystDashboardView: React.FC<AnalystDashboardViewProps> = ({
   }, [loadSummary]);
 
   return (
-    <div className="min-h-screen w-full bg-[#050508] text-gray-200 font-mono flex flex-col">
-      <header className="border-b border-[#232736] bg-[#0B0D14] px-6 py-4 flex items-center justify-between">
+    <div className="min-h-screen w-full bg-[#0d0e11] text-gray-200 font-sans flex flex-col">
+      <header className="border-b border-white/10 bg-[#14161c] px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           {onBackToChat && (
             <button
               onClick={onBackToChat}
-              className="p-1.5 rounded border border-[#232736] text-gray-400 hover:text-white hover:border-gray-500 transition-colors"
+              className="p-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
               title="Volver al chat"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
           <div>
-            <h1 className="font-tech font-bold text-base text-white uppercase tracking-wider flex items-center gap-2">
-              <Activity className="w-4 h-4 text-emerald-400" />
+            <h1 className="font-semibold text-base text-white tracking-tight flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#e05264]" />
               <span>Panel de Analítica</span>
             </h1>
-            <p className="text-[11px] text-gray-400">
-              {currentUser.name} ({currentUser.email}) · Rol: {currentUser.role}
+            <p className="text-xs text-gray-400">
+              {currentUser.name} (<span className="font-mono">{currentUser.email}</span>) · Rol: {currentUser.role}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={() => void loadSummary()}
             disabled={isLoading}
-            className="px-3 py-1.5 rounded border border-[#232736] hover:border-gray-500 text-xs text-gray-300 flex items-center gap-1.5 transition-colors"
+            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
           </button>
           <button
             onClick={onLogout}
-            className="px-3 py-1.5 rounded bg-red-950/50 border border-red-500/40 hover:bg-red-900/60 text-xs text-red-200 flex items-center gap-1.5 transition-colors"
+            className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-xs text-white font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Salir</span>
@@ -87,7 +87,7 @@ export const AnalystDashboardView: React.FC<AnalystDashboardViewProps> = ({
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
         {error && (
-          <div className="p-3 rounded bg-red-950/40 border border-red-500/40 text-xs text-red-300">
+          <div className="p-3.5 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-xs text-[#f28b99]">
             {error}
           </div>
         )}

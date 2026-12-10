@@ -73,20 +73,20 @@ export const GlobalModelsSettingsCard: React.FC<GlobalModelsSettingsCardProps> =
   return (
     <div
       ref={cardRef}
-      className={`rounded-xl border transition-all bg-[#0a0c14] ${
+      className={`rounded-2xl border transition-all duration-200 bg-[#14161c] ${
         highlight
-          ? 'border-cyber-red ring-2 ring-cyber-red/30 shadow-lg shadow-cyber-red/10'
-          : 'border-[#232736]'
+          ? 'border-[#b83244] ring-2 ring-[#b83244]/30'
+          : 'border-white/10 hover:border-white/20'
       }`}
     >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/[0.02] rounded-xl transition-colors"
+        className="w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#171a22] rounded-2xl transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 rounded-lg bg-[#121521] border border-[#2a3046] shrink-0">
-            <SlidersHorizontal className="w-4 h-4 text-cyber-red" />
+          <div className="p-2.5 rounded-xl bg-[#9e2a3b]/15 border border-[#b83244]/30 shrink-0">
+            <SlidersHorizontal className="w-4 h-4 text-[#e05264]" />
           </div>
           <div className="min-w-0 font-sans">
             <div className="text-sm font-semibold text-white">Configuración general (todos los modelos)</div>
@@ -98,13 +98,13 @@ export const GlobalModelsSettingsCard: React.FC<GlobalModelsSettingsCardProps> =
 
         <div className="flex items-center gap-2 shrink-0">
           {pathsCount > 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 text-[11px] font-sans font-medium">
-              <FolderOpen className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-sans font-medium">
+              <FolderOpen className="w-3.5 h-3.5" />
               {pathsCount} {pathsCount === 1 ? 'carpeta configurada' : 'carpetas configuradas'}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[11px] font-sans font-medium">
-              <FolderOpen className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-sans font-medium">
+              <FolderOpen className="w-3.5 h-3.5" />
               Sin carpeta configurada
             </span>
           )}

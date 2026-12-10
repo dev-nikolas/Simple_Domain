@@ -55,14 +55,14 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   }, [messages, isGenerating, isAtBottom]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 relative">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-[#0d0e11] font-sans">
       <ActiveProcessBar streamState={streamState} />
       <div
         ref={chatScrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-3 sm:px-6 py-2 space-y-4"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-3 sm:py-4 space-y-4"
       >
-        <div className="max-w-4xl w-full mx-auto space-y-4">
+        <div className="max-w-4xl w-full min-w-0 mx-auto space-y-4">
           {messages.map((msg, idx) => (
             <ChatMessageBubble
               key={msg.id}
@@ -78,12 +78,13 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
       {!isAtBottom && messages.length > 0 && (
         <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
           <button
+            type="button"
             onClick={() => scrollToBottom(true)}
-            className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#0e101a]/95 border border-cyber-red text-red-200 hover:bg-cyber-red hover:text-white rounded-lg text-xs shadow-xl shadow-cyber-red/30 backdrop-blur-md transition-all font-bold cursor-pointer font-mono"
+            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-[#14161c]/95 hover:bg-[#9e2a3b] border border-white/15 hover:border-[#b83244] text-gray-100 hover:text-white rounded-full text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
             title="Ir al final del chat"
           >
-            <ArrowDown className="w-3.5 h-3.5" />
-            <span>IR AL FINAL</span>
+            <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+            <span>Ir al final</span>
           </button>
         </div>
       )}

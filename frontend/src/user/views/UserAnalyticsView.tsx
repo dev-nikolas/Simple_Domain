@@ -1,6 +1,6 @@
 /**
  * Simple Domain — Analítica y Consumo de Tokens para Usuario (/user/analytics)
- * Muestra únicamente consumo de tokens por modelo (local desde gateway o nube desde /api/user/analytics/me), nunca lista de usuarios.
+ * Muestra únicamente consumo de tokens por modelo y el límite asignado por el administrador.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -38,92 +38,99 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
   }, [isLocalMode]);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-4 sm:p-8 font-mono">
+    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232736] pb-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={onBackToChat}
-              className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-cyber-red" />
-              <span>VOLVER AL CHAT</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <span>Volver al chat</span>
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Activity className="w-4 h-4 text-emerald-400" />
+              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
+                <Activity className="w-5 h-5 text-emerald-400" />
                 <span>Consumo de Tokens por Modelo</span>
               </h1>
-              <p className="text-xs text-gray-400 font-sans">
+              <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
                 {isLocalMode
                   ? 'Métricas locales de este dispositivo (sin cuota ni servidor).'
-                  : 'Tu consumo de tokens agrupado por modelo.'}
+                  : 'Tu consumo de tokens agrupado por modelo y límite asignado.'}
               </p>
             </div>
           </div>
 
-          <span className={`px-2.5 py-1 text-[11px] border flex items-center gap-1.5 ${
-            isLocalMode
-              ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-              : 'bg-sky-950/40 border-sky-500/40 text-sky-300'
-          }`}>
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 ${
+              isLocalMode
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+            }`}
+          >
             {isLocalMode ? <Cpu className="w-3.5 h-3.5" /> : <Cloud className="w-3.5 h-3.5" />}
-            <span>{isLocalMode ? 'MODO LOCAL' : 'MODO NUBE'}</span>
+            <span>{isLocalMode ? 'Modo Local' : 'Modo Nube'}</span>
           </span>
         </div>
 
         {!isLocalMode && cloudQuota && !cloudQuota.exempt && (
-          <div className="p-4 border border-[#232736] bg-[#0b0d14] space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-gray-300">Límite de tokens asignado por el administrador</span>
-              <span className="text-white font-bold">
+          <div className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <span className="text-gray-300 font-medium">Límite de tokens asignado por el administrador</span>
+              <span className="text-white font-mono font-semibold">
                 {cloudQuota.used.toLocaleString()} / {cloudQuota.limit.toLocaleString()} tokens ({cloudQuota.pctUsed}%)
               </span>
             </div>
-            <div className="h-2 bg-[#171b29] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
               <div
-                className={`h-full transition-all ${
-                  cloudQuota.pctUsed >= 100 ? 'bg-red-500' : cloudQuota.pctUsed >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                className={`h-full rounded-full transition-all duration-300 ${
+                  cloudQuota.pctUsed >= 100
+                    ? 'bg-[#b83244]'
+                    : cloudQuota.pctUsed >= 80
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
                 }`}
                 style={{ width: `${Math.min(100, cloudQuota.pctUsed)}%` }}
               />
             </div>
-            <div className="text-[11px] text-gray-400">
-              Reinicio: {new Date(cloudQuota.resetAt).toLocaleDateString()}
+            <div className="text-xs text-gray-400">
+              Reinicio:{' '}
+              <span className="font-mono text-gray-300">{new Date(cloudQuota.resetAt).toLocaleDateString()}</span>
             </div>
           </div>
         )}
 
         {!isLocalMode && cloudData && (
-          <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
-            <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
-              Consumo por Modelo
-            </h2>
+          <section className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-white">Consumo por Modelo</h2>
             {loadingCloud ? (
-              <p className="text-xs text-gray-400">Cargando consumo…</p>
+              <p className="text-xs sm:text-sm text-gray-400">Cargando consumo…</p>
             ) : cloudData.byModel.length === 0 ? (
-              <p className="text-xs text-gray-500">Aún no registras consumo de tokens.</p>
+              <p className="text-xs sm:text-sm text-gray-400">Aún no registras consumo de tokens.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left font-sans text-xs tabular-nums">
+                <table className="w-full text-left text-xs sm:text-sm tabular-nums">
                   <thead>
-                    <tr className="border-b border-white/15 text-white">
-                      <th className="py-2 pr-4 font-semibold">Modelo</th>
-                      <th className="py-2 pr-4 font-semibold">Peticiones</th>
-                      <th className="py-2 pr-4 font-semibold">Prompt</th>
-                      <th className="py-2 pr-4 font-semibold">Respuesta</th>
-                      <th className="py-2 font-semibold">Total</th>
+                    <tr className="border-b border-white/10 text-gray-400">
+                      <th className="py-2.5 pr-4 font-medium">Modelo</th>
+                      <th className="py-2.5 pr-4 font-medium">Peticiones</th>
+                      <th className="py-2.5 pr-4 font-medium">Prompt</th>
+                      <th className="py-2.5 pr-4 font-medium">Respuesta</th>
+                      <th className="py-2.5 font-medium">Total</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-white/[0.06]">
                     {cloudData.byModel.map((m) => (
-                      <tr key={m.modelId} className="border-b border-white/10 text-gray-300">
-                        <td className="py-2 pr-4 font-mono text-[11px] text-white">{m.modelId}</td>
-                        <td className="py-2 pr-4">{m.requests}</td>
-                        <td className="py-2 pr-4">{m.promptTokens.toLocaleString()}</td>
-                        <td className="py-2 pr-4">{m.completionTokens.toLocaleString()}</td>
-                        <td className="py-2 font-semibold text-emerald-300">{m.totalTokens.toLocaleString()}</td>
+                      <tr key={m.modelId} className="text-gray-300 hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3 pr-4 font-mono text-xs text-white">{m.modelId}</td>
+                        <td className="py-3 pr-4 font-mono text-xs">{m.requests}</td>
+                        <td className="py-3 pr-4 font-mono text-xs">{m.promptTokens.toLocaleString()}</td>
+                        <td className="py-3 pr-4 font-mono text-xs">{m.completionTokens.toLocaleString()}</td>
+                        <td className="py-3 font-mono text-xs font-semibold text-emerald-300">
+                          {m.totalTokens.toLocaleString()}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

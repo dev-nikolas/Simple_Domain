@@ -45,32 +45,32 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
   return (
     <form
       onSubmit={(e) => void handleCreateSubmit(e)}
-      className="p-4 border-b border-[#232736] bg-[#080a10] grid grid-cols-1 md:grid-cols-6 gap-3 items-end"
+      className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-6 gap-3 items-end"
     >
       <div>
-        <label className="block text-[10px] uppercase text-gray-400 mb-1">Nombre</label>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Nombre</label>
         <input
           type="text"
           required
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="Nombre completo"
-          className="w-full bg-[#050508] border border-[#232736] rounded px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500/50"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
         />
       </div>
       <div>
-        <label className="block text-[10px] uppercase text-gray-400 mb-1">Correo</label>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Correo</label>
         <input
           type="email"
           required
           value={newEmail}
           onChange={(e) => setNewEmail(e.target.value)}
           placeholder="usuario@dominio.com"
-          className="w-full bg-[#050508] border border-[#232736] rounded px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500/50"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
         />
       </div>
       <div>
-        <label className="block text-[10px] uppercase text-gray-400 mb-1">Contraseña (mín. 6)</label>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Contraseña (mín. 6)</label>
         <input
           type="password"
           required
@@ -78,15 +78,15 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
           placeholder="••••••"
-          className="w-full bg-[#050508] border border-[#232736] rounded px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-500/50"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#b83244] transition-colors"
         />
       </div>
       <div>
-        <label className="block text-[10px] uppercase text-gray-400 mb-1">Rol</label>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Rol</label>
         <select
           value={newRole}
           onChange={(e) => setNewRole(e.target.value as UserRole)}
-          className="w-full bg-[#050508] border border-[#232736] rounded px-2.5 py-1.5 text-xs text-gray-200 outline-none"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] transition-colors"
         >
           <option value="user">user</option>
           <option value="analyst">analyst</option>
@@ -94,11 +94,11 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
         </select>
       </div>
       <div>
-        <label className="block text-[10px] uppercase text-gray-400 mb-1">Plan</label>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Plan</label>
         <select
           value={newPlan}
           onChange={(e) => setNewPlan(e.target.value)}
-          className="w-full bg-[#050508] border border-[#232736] rounded px-2.5 py-1.5 text-xs text-gray-200 outline-none"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] transition-colors"
         >
           <option value="free">free</option>
           <option value="pro">pro</option>
@@ -109,7 +109,7 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
       <button
         type="submit"
         disabled={isCreating}
-        className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+        className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all duration-200 cursor-pointer"
       >
         <Plus className="w-3.5 h-3.5" />
         <span>{isCreating ? 'Creando...' : 'Crear'}</span>

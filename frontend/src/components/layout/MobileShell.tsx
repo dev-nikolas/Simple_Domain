@@ -62,7 +62,8 @@ export const MobileShell: React.FC<MobileShellProps> = ({ children, isMobile = t
       >
         {isMobile && (
           <style>{`
-            [data-shell="mobile"] aside[class*="w-14"] { display: none !important; }
+            [data-shell="mobile"] aside[class*="w-14"],
+            [data-shell="mobile"] aside[class*="w-16"] { display: none !important; }
           `}</style>
         )}
         {children}

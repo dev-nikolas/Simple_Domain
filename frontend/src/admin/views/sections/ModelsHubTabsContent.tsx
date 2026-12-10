@@ -139,9 +139,9 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
 
     {activeTab === 'explorer' && userRole !== 'user' && (
       <div className="space-y-6">
-        <div className="p-3 bg-[#0a0c14] border border-[#1f2333] rounded-xl text-xs text-gray-400">
+        <div className="p-4 bg-[#14161c] border border-white/10 rounded-2xl text-xs text-gray-400">
           <p>
-            Descarga modelos mediante repositorio HuggingFace / Git o analiza archivos Safetensors / GGUF locales para convertirlos a <code className="text-cyber-red">.relic</code>.
+            Descarga modelos mediante repositorio HuggingFace / Git o analiza archivos Safetensors / GGUF locales para convertirlos a <code className="text-[#e05264] font-mono">.relic</code>.
           </p>
         </div>
         <StagingModelsSection

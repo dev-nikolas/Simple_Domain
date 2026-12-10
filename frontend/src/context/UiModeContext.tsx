@@ -11,13 +11,7 @@ function isUiMode(value: unknown): value is UiMode {
 }
 
 export function readStoredUiMode(): UiMode {
-  if (typeof window === 'undefined') return DEFAULT_UI_MODE;
-  try {
-    const raw = window.localStorage.getItem(UI_MODE_STORAGE_KEY);
-    return isUiMode(raw) ? raw : DEFAULT_UI_MODE;
-  } catch {
-    return DEFAULT_UI_MODE;
-  }
+  return DEFAULT_UI_MODE;
 }
 
 function writeStoredUiMode(mode: UiMode): void {

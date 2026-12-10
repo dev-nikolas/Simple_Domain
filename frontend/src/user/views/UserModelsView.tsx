@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Cpu, Info, RefreshCw, Star } from 'lucide-react';
 import { AvailableModelsResponse, controlPlaneService } from '../../services/controlPlaneService';
+import { ModelFamilyLogo } from '../../components/models/ModelFamilyLogo';
 
 interface UserModelsViewProps {
   onBackToChat: () => void;
@@ -41,24 +42,24 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
   const recommendedSet = new Set(recommended);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-4 sm:p-8 font-mono">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232736] pb-4">
-          <div className="flex items-center gap-3">
+    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={onBackToChat}
-              className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-cyber-red" />
-              <span>VOLVER AL CHAT</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <span>Volver al chat</span>
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-cyber-red" />
+              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
+                <Cpu className="w-5 h-5 text-[#d65a6b]" />
                 <span>Modelos Disponibles</span>
               </h1>
-              <p className="text-xs text-gray-400 font-sans">
+              <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
                 Catálogo de solo lectura habilitado para tu cuenta.
               </p>
             </div>
@@ -68,40 +69,50 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
             type="button"
             onClick={loadModels}
             disabled={isLoading}
-            className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-cyber-red' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#d65a6b]' : ''}`} />
             <span>Actualizar</span>
           </button>
         </div>
 
-        <div className="border border-sky-500/30 bg-sky-950/20 p-3.5 flex items-start gap-2.5 text-xs text-sky-200 font-sans">
-          <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
-          <span>
+        <div className="rounded-2xl bg-[#14161c] border border-white/10 p-4 flex items-start gap-3 text-xs sm:text-sm text-gray-300">
+          <div className="p-2 rounded-xl bg-sky-500/10 border border-sky-500/20 shrink-0">
+            <Info className="w-4 h-4 text-sky-400" />
+          </div>
+          <span className="leading-relaxed">
             La gestión, descarga y configuración de modelos es administrada exclusivamente por el administrador de la plataforma.
           </span>
         </div>
 
         {error && (
-          <div className="border border-red-500/40 bg-red-950/30 p-3.5 text-xs text-red-200">
+          <div className="rounded-2xl border border-red-500/30 bg-red-950/30 p-4 text-xs sm:text-sm text-red-200">
             {error}
           </div>
         )}
 
         {recommended.length > 0 && (
-          <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
-            <h2 className="text-xs uppercase tracking-wider text-amber-300 font-bold flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5" />
+          <section className="rounded-2xl bg-[#14161c] border border-white/10 p-5 sm:p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-amber-300 flex items-center gap-2">
+              <Star className="w-4 h-4" />
               <span>Modelos Recomendados</span>
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {recommended.map((modelId) => (
                 <div
                   key={`rec-${modelId}`}
-                  className="border border-amber-500/30 bg-[#10131f] px-3.5 py-2.5 flex items-center justify-between gap-2"
+                  className="rounded-2xl bg-[#1a1d24]/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
                 >
-                  <span className="text-xs text-white font-semibold truncate">{modelId}</span>
-                  <span className="px-2 py-0.5 text-[10px] bg-amber-500/20 border border-amber-500/40 text-amber-200 uppercase shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <ModelFamilyLogo modelIdOrName={modelId} size={42} />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-mono font-medium text-white truncate" title={modelId}>
+                        {modelId}
+                      </div>
+                      <div className="text-[11px] text-gray-400">Listo para conversar</div>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/15 border border-amber-500/30 text-amber-200 shrink-0">
                     Recomendado
                   </span>
                 </div>
@@ -110,34 +121,43 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
           </section>
         )}
 
-        <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
+        <section className="rounded-2xl bg-[#14161c] border border-white/10 p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs uppercase tracking-wider text-gray-300 font-bold">
-              Modelos Habilitados ({enabledModels.length})
+            <h2 className="text-sm font-semibold text-white">
+              Modelos Habilitados{' '}
+              <span className="font-mono text-xs text-gray-400 font-normal">({enabledModels.length})</span>
             </h2>
           </div>
 
           {isLoading && !data ? (
-            <p className="text-xs text-gray-400">Cargando modelos disponibles…</p>
+            <p className="text-xs sm:text-sm text-gray-400 py-4">Cargando modelos disponibles…</p>
           ) : enabledModels.length === 0 ? (
-            <p className="text-xs text-gray-500 font-sans">
+            <p className="text-xs sm:text-sm text-gray-400 py-4">
               No hay modelos habilitados actualmente. Contacta al administrador.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {enabledModels.map((modelId) => (
                 <div
                   key={modelId}
-                  className="border border-[#1e2232] bg-[#10131f] px-3.5 py-2.5 flex items-center justify-between gap-2"
+                  className="rounded-2xl bg-[#1a1d24]/70 border border-white/10 hover:border-white/20 transition-all duration-200 p-4 flex items-center justify-between gap-3"
                 >
-                  <span className="text-xs text-gray-100 truncate">{modelId}</span>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <ModelFamilyLogo modelIdOrName={modelId} size={42} />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-mono font-medium text-gray-100 truncate" title={modelId}>
+                        {modelId}
+                      </div>
+                      <div className="text-[11px] text-gray-400">Modelo habilitado</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {recommendedSet.has(modelId) && (
-                      <span className="px-2 py-0.5 text-[10px] bg-amber-500/20 border border-amber-500/40 text-amber-200 uppercase">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/15 border border-amber-500/30 text-amber-200">
                         Recomendado
                       </span>
                     )}
-                    <span className="px-2 py-0.5 text-[10px] bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 uppercase">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
                       Habilitado
                     </span>
                   </div>

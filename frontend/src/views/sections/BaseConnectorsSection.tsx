@@ -46,29 +46,34 @@ export const SYSTEM_CONNECTORS: BaseConnectorItem[] = [
 ];
 
 export const BaseConnectorsSection: React.FC<{ items: BaseConnectorItem[] }> = ({ items }) => (
-  <section className="space-y-3 pt-2">
+  <section className="space-y-3 pt-2 font-sans">
     <div className="flex items-center gap-2 text-xs font-semibold text-gray-300">
-      <SlidersHorizontal className="w-4 h-4 text-cyber-red" />
-      <span>Conectores base ({items.length})</span>
+      <SlidersHorizontal className="w-4 h-4 text-[#d65a6b]" />
+      <span>
+        Conectores base <span className="font-mono text-gray-400">({items.length})</span>
+      </span>
     </div>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
       {items.map((item) => {
         const Icon = item.icon;
         return (
-          <div key={item.id} className="p-3.5 rounded-xl border border-[#1f2334] bg-[#0a0c14] flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-[#121521] border border-[#232736] shrink-0">
+          <div
+            key={item.id}
+            className="p-4 rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 flex items-start gap-3.5"
+          >
+            <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
               <Icon className="w-4 h-4 text-gray-300" />
             </div>
             <div className="flex-1 min-w-0 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-white truncate">{item.name}</h3>
                 {item.status === 'connected' ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-950/50 text-emerald-300 border border-emerald-500/40 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
                     <CheckCircle2 className="w-3 h-3" />
                     {item.statusLabel}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-950/50 text-amber-300 border border-amber-500/40 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
                     <Clock className="w-3 h-3" />
                     {item.statusLabel}
                   </span>

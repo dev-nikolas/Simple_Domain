@@ -54,9 +54,9 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
 
   return (
   <>
-  <div className="mt-2 p-3.5 rounded-xl bg-[#0e111b] border border-[#2b3148] space-y-3 text-xs font-mono">
-    <div className="space-y-1">
-      <label className="block text-[11px] text-gray-400">
+  <div className="mt-2.5 p-4 rounded-2xl bg-[#171a22] border border-white/10 space-y-3.5 text-xs font-sans">
+    <div className="space-y-1.5">
+      <label className="block text-xs font-medium text-gray-300">
         Rol / System Prompt (vacío = asistente técnico neutral)
       </label>
       <textarea
@@ -64,11 +64,11 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         value={draftSettings.systemPrompt}
         onChange={(e) => setDraftSettings({ ...draftSettings, systemPrompt: e.target.value })}
         placeholder="Ej: Eres un asistente técnico claro y directo..."
-        className="w-full bg-[#070910] border border-[#262c42] rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-cyber-red"
+        className="w-full bg-[#0d0e11] border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 focus:outline-none focus:border-[#b83244] transition-colors"
       />
     </div>
     <div className="flex flex-wrap items-center gap-4">
-      <label className="inline-flex items-center gap-1.5 text-gray-300">
+      <label className="inline-flex items-center gap-2 text-gray-300">
         <span>Temp:</span>
         <input
           type="number"
@@ -79,10 +79,10 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, temperature: Number(e.target.value) })
           }
-          className="w-16 bg-[#070910] border border-[#262c42] rounded px-1.5 py-1 text-gray-200"
+          className="w-16 bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
         />
       </label>
-      <label className="inline-flex items-center gap-1.5 text-gray-300">
+      <label className="inline-flex items-center gap-2 text-gray-300">
         <span>Max Tokens:</span>
         <input
           type="number"
@@ -93,7 +93,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, maxTokens: Number(e.target.value) })
           }
-          className="w-20 bg-[#070910] border border-[#262c42] rounded px-1.5 py-1 text-gray-200"
+          className="w-20 bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
         />
       </label>
       <label className="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer">
@@ -103,7 +103,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           onChange={(e) =>
             setDraftSettings({ ...draftSettings, enableRelicAgent: e.target.checked })
           }
-          className="accent-red-600"
+          className="accent-[#b83244]"
         />
         <span>Activar identidad de agente RELIC</span>
       </label>
@@ -111,18 +111,18 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         type="button"
         disabled={savingSettings}
         onClick={onSave}
-        className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white font-bold cursor-pointer"
+        className="ml-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium transition-all duration-200 cursor-pointer"
       >
         <Save className="w-3.5 h-3.5" />
         <span>{savingSettings ? 'Guardando...' : 'Guardar'}</span>
       </button>
     </div>
-    <div className="pt-2 border-t border-[#1e2336] space-y-2">
+    <div className="pt-3 border-t border-white/10 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="block text-[11px] text-gray-300 font-bold">
+        <span className="block text-xs text-gray-200 font-semibold">
           Carpetas donde actúa el modelo
         </span>
-        <span className="text-[10px] text-emerald-400">
+        <span className="text-[11px] text-emerald-400">
           {pathsSavedBadge ? 'Guardado automáticamente ✓' : 'Se guarda al instante · puedes agregar varias'}
         </span>
       </div>
@@ -130,9 +130,9 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
         <button
           type="button"
           onClick={() => setIsExplorerOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyber-red/20 hover:bg-cyber-red/30 border border-cyber-red/60 text-white text-xs font-bold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer"
         >
-          <FolderOpen className="w-3.5 h-3.5 text-cyber-red" />
+          <FolderOpen className="w-3.5 h-3.5" />
           <span>Seleccionar carpeta…</span>
         </button>
         <input
@@ -146,29 +146,29 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
             }
           }}
           placeholder="O escribe una ruta de ejemplo: C:\Proyectos\mi-carpeta"
-          className="flex-1 min-w-[200px] bg-[#070910] border border-[#262c42] rounded-lg px-2.5 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-cyber-red"
+          className="flex-1 min-w-[200px] bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-[#b83244] transition-colors"
         />
         <button
           type="button"
           onClick={() => handleAddFolder()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#161a2b] hover:bg-[#1e243a] border border-[#2b3148] text-gray-200 text-xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer"
         >
-          <FolderPlus className="w-3.5 h-3.5 text-cyber-red" />
+          <FolderPlus className="w-3.5 h-3.5 text-[#e05264]" />
           <span>Agregar</span>
         </button>
       </div>
       {allowedPaths.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {allowedPaths.map((folder) => (
             <li
               key={folder}
-              className="flex items-center justify-between gap-2 px-2.5 py-1 rounded bg-[#070910] border border-[#1d2233] text-gray-300"
+              className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#0d0e11] border border-white/10 font-mono text-gray-300"
             >
               <span className="truncate">{folder}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveFolder(folder)}
-                className="text-gray-500 hover:text-red-400 cursor-pointer shrink-0"
+                className="text-gray-500 hover:text-[#f28b99] cursor-pointer shrink-0 transition-colors"
                 title="Quitar carpeta"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -179,8 +179,8 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
       )}
     </div>
     {availableCartridges.length > 0 && (
-      <div className="pt-2 border-t border-[#1e2336] space-y-1.5">
-        <span className="block text-[11px] text-gray-400">
+      <div className="pt-3 border-t border-white/10 space-y-2">
+        <span className="block text-xs text-gray-400">
           Cartuchos de Tema montados (presupuesto global Top-K):
         </span>
         <div className="flex flex-wrap gap-3">
@@ -201,10 +201,10 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
                       : prev.filter((id) => id !== c.id);
                     setDraftSettings({ ...draftSettings, cartridges: next });
                   }}
-                  className="accent-red-600"
+                  className="accent-[#b83244]"
                 />
                 <span>
-                  {c.name} ({c.chunkCount} fragmentos)
+                  {c.name} (<span className="font-mono">{c.chunkCount}</span> fragmentos)
                 </span>
               </label>
             );

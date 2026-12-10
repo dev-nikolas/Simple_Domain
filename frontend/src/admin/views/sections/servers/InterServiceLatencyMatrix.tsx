@@ -66,14 +66,14 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-tech font-bold text-xs text-gray-400 uppercase tracking-widest flex items-center gap-2">
-          <Network className="w-3.5 h-3.5 text-cyber-red" />
+        <h2 className="font-medium text-xs text-gray-400 uppercase tracking-wider flex items-center gap-2">
+          <Network className="w-3.5 h-3.5 text-[#e05264]" />
           <span>Matriz de Latencia Inter-Servicio</span>
         </h2>
-        <div className="flex items-center gap-3 text-[10px] font-mono text-gray-400">
+        <div className="flex items-center gap-3 text-[11px] font-mono text-gray-400">
           <span className="text-emerald-300">● &lt;15 ms</span>
           <span className="text-amber-300">● 15–60 ms</span>
-          <span className="text-red-300">● &gt;60 ms</span>
+          <span className="text-[#f28b99]">● &gt;60 ms</span>
         </div>
       </div>
 
@@ -83,22 +83,22 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
           return (
             <div
               key={`${row.from}-${row.to}`}
-              className="rounded-lg bg-[#0B0D14] border border-[#232736] px-4 py-3 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 hover:bg-[#171a22] px-4 py-3.5 flex items-center justify-between gap-3 transition-all duration-200"
             >
               <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-white truncate">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
                   <span>{row.from}</span>
-                  <ArrowLeftRight className="w-3 h-3 text-cyber-red shrink-0" />
+                  <ArrowLeftRight className="w-3 h-3 text-[#e05264] shrink-0" />
                   <span>{row.to}</span>
                 </div>
-                <div className="text-[10px] font-mono text-gray-500">RTT de enlace interno</div>
+                <div className="text-[11px] text-gray-500">RTT de enlace interno</div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <span className={`text-sm font-mono font-bold ${style.text}`}>
+                <span className={`text-sm font-mono font-semibold ${style.text}`}>
                   {typeof row.latencyMs === 'number' ? `${Math.round(row.latencyMs)} ms` : '—'}
                 </span>
-                <span className={`text-[9px] px-1.5 py-0.5 rounded border uppercase font-bold ${style.badge}`}>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-medium ${style.badge}`}>
                   {style.label}
                 </span>
               </div>

@@ -26,15 +26,15 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
   inputCls,
 }) => (
   <>
-    <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-white">Sesiones Activas</h2>
+    <section className="rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-white">Sesiones Activas</h2>
         {hasCloud && (
           <button
             type="button"
             onClick={onLogoutAll}
             disabled={busy}
-            className="px-3 py-1.5 bg-[#16080c] hover:bg-cyber-red/20 border border-cyber-red/60 text-red-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-red-200 text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Cerrar en otros dispositivos</span>
@@ -42,41 +42,54 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
         )}
       </div>
       {sessions.length > 0 ? (
-        <ul className="space-y-1 text-xs text-gray-300">
+        <ul className="space-y-2 text-xs text-gray-300">
           {sessions.map((s) => (
-            <li key={s.id} className="flex justify-between border border-[#1e2232] bg-[#07090f] px-3 py-1.5">
-              <span>{s.device || 'Dispositivo'} {s.current ? '(actual)' : ''}</span>
-              <span className="text-gray-500">
+            <li
+              key={s.id}
+              className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/10 bg-[#0d0e11] px-4 py-2.5"
+            >
+              <span className="font-medium text-gray-200">
+                {s.device || 'Dispositivo'}{' '}
+                {s.current && (
+                  <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    Actual
+                  </span>
+                )}
+              </span>
+              <span className="font-mono text-[11px] text-gray-400">
                 {s.ip || ''} {s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : ''}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-gray-400 font-sans">Sesión actual activa en este navegador.</p>
+        <p className="text-xs sm:text-sm text-gray-400">Sesión actual activa en este navegador.</p>
       )}
     </section>
 
-    <section className="border border-cyber-red/40 bg-[#0b0d14] p-4 space-y-3">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
-        <Shield className="w-3.5 h-3.5 text-cyber-red" />
+    <section className="rounded-2xl bg-[#14161c] border border-[#9e2a3b]/30 hover:border-[#9e2a3b]/50 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
+      <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+        <Shield className="w-4 h-4 text-[#d65a6b]" />
         <span>Derechos Habeas Data — Ley 1581 de 2012</span>
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-gray-400 font-sans">
+        <p className="text-xs sm:text-sm text-gray-400">
           Descarga una copia portable de tus datos personales en formato JSON.
         </p>
         <button
           type="button"
           onClick={onExportData}
           disabled={busy}
-          className="px-3 py-1.5 bg-[#121521] hover:border-cyber-red border border-[#232736] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
-          <Download className="w-3.5 h-3.5 text-cyber-red" />
+          <Download className="w-3.5 h-3.5 text-[#d65a6b]" />
           <span>Exportar mis datos (JSON)</span>
         </button>
       </div>
-      <form onSubmit={onDeleteAccount} className="pt-3 border-t border-[#1e2232] flex flex-wrap items-center justify-between gap-3">
+      <form
+        onSubmit={onDeleteAccount}
+        className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3"
+      >
         <div className="flex-1 min-w-[200px]">
           {hasCloud ? (
             <input
@@ -87,7 +100,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
               className={inputCls}
             />
           ) : (
-            <span className="text-xs text-gray-400 font-sans">
+            <span className="text-xs sm:text-sm text-gray-400">
               Elimina los datos locales del perfil almacenados en este navegador.
             </span>
           )}
@@ -95,7 +108,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
         <button
           type="submit"
           disabled={busy}
-          className="px-3 py-1.5 bg-red-950/60 hover:bg-cyber-red border border-cyber-red text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
           <Trash2 className="w-3.5 h-3.5" />
           <span>Eliminar mi cuenta</span>

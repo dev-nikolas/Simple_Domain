@@ -5,12 +5,13 @@
  */
 
 import React from 'react';
-import { Terminal } from 'lucide-react';
 import { CommandInput } from '../components/chat/CommandInput';
 import { Conversation, ChatMessage } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
 import { InstalledRelicModel } from '../types/models';
 import { ChatFeed } from './ChatFeed';
+import { ArtifactProvider } from '../components/artifacts/ArtifactContext';
+import { ArtifactSplitPanel } from '../components/artifacts/ArtifactSplitPanel';
 import { HomeEmptyHeroSection } from './sections/HomeEmptyHeroSection';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 
@@ -80,75 +81,80 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const hasMessages = displayMessages.length > 0;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden bg-[#050508] cyber-grid-bg relative font-sans">
-      {errorMessage && onDismissError && (
-        <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />
-      )}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-        <div
-          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[360px] blur-3xl opacity-25"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(255,31,61,0.18) 0%, rgba(138,15,34,0.06) 50%, transparent 75%)',
-          }}
-        />
-      </div>
-
-      {hasMessages ? (
-        <>
-          <div className="flex-1 flex flex-col min-h-0 relative z-10">
-            <ChatFeed
-              messages={displayMessages}
-              isGenerating={isGenerating}
-              streamState={streamState}
-              onRegenerate={onRegenerate}
+    <ArtifactProvider key={activeConversation?.id || 'new'}>
+      <div className="flex-1 flex flex-row min-w-0 h-full min-h-0 overflow-hidden bg-[#0d0e11] cyber-grid-bg relative font-sans">
+        <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden relative">
+          {errorMessage && onDismissError && (
+            <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />
+          )}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
+            <div
+              className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[340px] blur-3xl opacity-20"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(158,42,59,0.28) 0%, rgba(94,23,34,0.08) 55%, transparent 78%)',
+              }}
             />
           </div>
 
-          <section className="w-full relative z-20 shrink-0 min-w-0">
-            <CommandInput
-              onSubmitCommand={onSendMessage}
+          {hasMessages ? (
+            <>
+              <div className="flex-1 flex flex-col min-h-0 relative z-10">
+                <ChatFeed
+                  messages={displayMessages}
+                  isGenerating={isGenerating}
+                  streamState={streamState}
+                  onRegenerate={onRegenerate}
+                />
+              </div>
+
+              <section className="w-full relative z-20 shrink-0 min-w-0">
+                <CommandInput
+                  onSubmitCommand={onSendMessage}
+                  onStopGeneration={onStopGeneration}
+                  isProcessing={isGenerating}
+                  isGatewayOffline={isGatewayOffline}
+                  engineOnline={engineOnline}
+                  engineWarmedUp={engineWarmedUp}
+                  isWarmingUp={isWarmingUp}
+                  onWarmupModel={onWarmupModel}
+                  isAdminMode={isAdminMode}
+                  models={models}
+                  activeModel={activeModel}
+                  activeDraftModelId={activeDraftModelId}
+                  isSwitchingModel={isSwitchingModel}
+                  onSelectModel={onSelectModel}
+                  onOpenModelsHub={onOpenModelsHub}
+                  chatDisabledReason={chatDisabledReason}
+                />
+              </section>
+            </>
+          ) : (
+            <HomeEmptyHeroSection
+              isGenerating={isGenerating}
+              onSendMessage={onSendMessage}
               onStopGeneration={onStopGeneration}
-              isProcessing={isGenerating}
               isGatewayOffline={isGatewayOffline}
+              models={models}
+              activeModel={activeModel}
+              activeDraftModelId={activeDraftModelId}
               engineOnline={engineOnline}
               engineWarmedUp={engineWarmedUp}
               isWarmingUp={isWarmingUp}
               onWarmupModel={onWarmupModel}
               isAdminMode={isAdminMode}
-              models={models}
-              activeModel={activeModel}
-              activeDraftModelId={activeDraftModelId}
               isSwitchingModel={isSwitchingModel}
               onSelectModel={onSelectModel}
               onOpenModelsHub={onOpenModelsHub}
+              onQuickDownloadRecommended={onQuickDownloadRecommended}
+              onRetryEngine={onRetryEngine}
               chatDisabledReason={chatDisabledReason}
             />
-          </section>
-        </>
-      ) : (
-        <HomeEmptyHeroSection
-          isGenerating={isGenerating}
-          onSendMessage={onSendMessage}
-          onStopGeneration={onStopGeneration}
-          isGatewayOffline={isGatewayOffline}
-          models={models}
-          activeModel={activeModel}
-          activeDraftModelId={activeDraftModelId}
-          engineOnline={engineOnline}
-          engineWarmedUp={engineWarmedUp}
-          isWarmingUp={isWarmingUp}
-          onWarmupModel={onWarmupModel}
-          isAdminMode={isAdminMode}
-          isSwitchingModel={isSwitchingModel}
-          onSelectModel={onSelectModel}
-          onOpenModelsHub={onOpenModelsHub}
-          onQuickDownloadRecommended={onQuickDownloadRecommended}
-          onRetryEngine={onRetryEngine}
-          chatDisabledReason={chatDisabledReason}
-        />
-      )}
-    </div>
+          )}
+        </div>
+        <ArtifactSplitPanel />
+      </div>
+    </ArtifactProvider>
   );
 };
 

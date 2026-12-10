@@ -242,7 +242,7 @@ export const MobileOffcanvasDrawer: React.FC<MobileOffcanvasDrawerProps> = ({
         aria-modal="true"
         aria-label={ariaLabel}
         tabIndex={-1}
-        className="absolute top-0 bottom-0 left-0 z-50 w-[84vw] max-w-[320px] h-[100dvh] bg-[#050508] border-r border-[#232736] shadow-2xl shadow-black/80 font-mono flex flex-col outline-none overflow-x-hidden"
+        className="absolute top-0 bottom-0 left-0 z-50 w-[84vw] max-w-[320px] h-[100dvh] bg-[#111318] border-r border-white/10 shadow-cyber-panel font-sans flex flex-col outline-none overflow-x-hidden"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >

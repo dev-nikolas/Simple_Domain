@@ -1,10 +1,10 @@
 /**
- * Simple Domain — Barra Superior RELIC (TopBar - Angular Cyberpunk HUD)
- * Sin botón duplicado de menú ni logo duplicado en desktop; muestra telemetría del motor, sesión activa y estado LOCAL // ONLINE.
+ * Simple Domain — Barra Superior RELIC (TopBar - Material 3 Dark)
+ * Muestra estado del modelo activo, sesión actual y estado de conexión del gateway.
  */
 
 import React from 'react';
-import { AlertCircle, ArrowLeft, Menu, RefreshCw, Loader2, Cpu, Terminal } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Menu, RefreshCw, Loader2, Cpu, MessageSquare } from 'lucide-react';
 import { ModelJobSnapshot } from '../../types/models';
 
 interface TopBarProps {
@@ -41,45 +41,50 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const isJobRunning = activeJob?.status === 'running';
   const jobLabel = activeJob?.type === 'download'
-    ? `DL // ${activeJob.meta?.stagingId || 'MODEL'} · ${activeJob.pct ?? 0}%`
-    : `CONV // ${activeJob?.meta?.stagingId || 'MODEL'} · ${activeJob?.pct ?? 0}%`;
+    ? `Descargando ${activeJob.meta?.stagingId || 'modelo'} · ${activeJob.pct ?? 0}%`
+    : `Convirtiendo ${activeJob?.meta?.stagingId || 'modelo'} · ${activeJob?.pct ?? 0}%`;
 
   return (
-    <header className="w-full h-12 bg-[#050508] border-b border-[#232736] px-3 sm:px-5 flex items-center justify-between relative z-20 select-none font-mono">
+    <header className="w-full h-14 bg-[#0d0e11]/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 flex items-center justify-between relative z-20 select-none font-sans">
       <div className="flex items-center gap-2.5 min-w-0">
         {onToggleSidebar && (
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 bg-[#0b0d14] hover:bg-[#141824] border border-[#232736] hover:border-cyber-red text-gray-300 hover:text-white transition-colors cursor-pointer cut-corner-xs shrink-0"
+            className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer shrink-0"
             aria-label="Abrir menú"
             title="Abrir menú"
           >
-            <Menu className="w-4 h-4 text-cyber-red" />
+            <Menu className="w-4 h-4" />
           </button>
         )}
+
         <button
           type="button"
           onClick={onOpenModels}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red text-[11px] font-mono text-gray-200 transition-colors cursor-pointer cut-corner-xs shrink-0"
-          title="Cartucho de modelo activo (clic para abrir Hub de Modelos)"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#16181f] hover:bg-[#1c1f29] border border-white/10 hover:border-white/20 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
+          title="Modelo activo (clic para abrir Hub de Modelos)"
         >
-          <Cpu className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-          <span className="text-[10px] font-tech uppercase tracking-wider text-cyber-red">ENGINE:</span>
-          <span className="truncate max-w-[180px] sm:max-w-[240px] font-semibold text-gray-100">
-            {activeModelName || 'SIN MODELO ACTIVO'}
+          <Cpu className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
+          <span className="truncate max-w-[160px] sm:max-w-[240px] font-medium text-[#e8eaed]">
+            {activeModelName || 'Sin modelo activo'}
           </span>
           {showWarmupStatus && activeModelName && (
             <span
-              className={`ml-1 text-[9px] px-1.5 py-0.5 rounded ${
+              className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full ${
                 isWarmingUp
-                  ? 'bg-amber-950/60 text-amber-300 animate-pulse'
+                  ? 'bg-amber-500/15 text-amber-300 animate-pulse'
                   : engineWarmedUp
-                  ? 'bg-emerald-950/60 text-emerald-300'
-                  : 'bg-amber-950/60 text-amber-300'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : 'bg-amber-500/15 text-amber-300'
               }`}
             >
-              {isWarmingUp ? 'CALENTANDO' : engineWarmedUp ? 'LISTO' : 'EN ESPERA'}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isWarmingUp ? 'bg-amber-400' : engineWarmedUp ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+              {isWarmingUp ? 'Calentando' : engineWarmedUp ? 'Listo' : 'En espera'}
             </span>
           )}
         </button>
@@ -88,21 +93,21 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onBackToActiveChat}
-            className="hidden md:flex items-center gap-1.5 text-xs font-mono text-gray-300 hover:text-white truncate max-w-[300px] pl-2.5 border-l border-[#232736] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red rounded-xs"
+            className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 hover:text-white truncate max-w-[280px] pl-3 border-l border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] rounded-lg py-1 transition-colors"
             title="Volver a esta conversación"
           >
-            {showBackToChat && <ArrowLeft className="w-3.5 h-3.5 text-cyber-red shrink-0" />}
-            <Terminal className="w-3.5 h-3.5 text-cyber-red/80 shrink-0" />
-            <span className="truncate">{activeSessionTitle}</span>
+            {showBackToChat && <ArrowLeft className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />}
+            <MessageSquare className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+            <span className="truncate font-medium">{activeSessionTitle}</span>
           </button>
         ) : showBackToChat && onBackToActiveChat ? (
           <button
             type="button"
             onClick={onBackToActiveChat}
-            className="inline-flex items-center gap-1 px-2 py-1 bg-[#0b0d14] hover:bg-[#121521] border border-[#232736] hover:border-cyber-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-red text-[11px] text-gray-200 transition-colors cursor-pointer cut-corner-xs shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16181f] hover:bg-[#1c1f29] border border-white/10 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
             title="Volver al chat"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+            <ArrowLeft className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
             <span>Chat</span>
           </button>
         ) : null}
@@ -113,10 +118,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenModels}
-            className="flex items-center gap-1.5 px-2.5 py-1 bg-cyber-red/15 hover:bg-cyber-red/25 border border-cyber-red text-white cut-corner-xs text-[11px] font-mono font-bold transition-colors cursor-pointer max-w-[240px]"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9e2a3b]/20 hover:bg-[#9e2a3b]/30 border border-[#b83244]/40 text-xs font-medium text-white transition-colors cursor-pointer max-w-[240px]"
             title="Ver progreso en Hub de Modelos"
           >
-            <Loader2 className="w-3 h-3 text-cyber-red animate-spin shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 text-[#cf475a] animate-spin shrink-0" />
             <span className="truncate">{jobLabel}</span>
           </button>
         )}
@@ -125,19 +130,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onRetryConnection}
-            className="flex items-center gap-1.5 px-2.5 py-1 bg-red-950/80 hover:bg-red-900/90 border border-cyber-red text-red-200 cut-corner-xs text-[11px] font-mono font-bold transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-950/60 hover:bg-red-900/70 border border-[#b83244]/50 text-red-200 text-xs font-medium transition-colors cursor-pointer"
             title="Gateway desconectado. Clic para reintentar"
           >
-            <AlertCircle className="w-3.5 h-3.5 text-cyber-red shrink-0" />
-            <span>LOCAL // OFFLINE</span>
+            <AlertCircle className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
+            <span>Sin conexión</span>
             <RefreshCw className="w-3 h-3 text-red-300 shrink-0" />
           </button>
         ) : (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-950/30 border border-emerald-500/35 cut-corner-xs text-[11px] font-mono text-emerald-300">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="font-tech tracking-wider text-[10px]">
-              LOCAL <span className="text-emerald-500/80">//</span> ONLINE
-            </span>
+            <span>En línea</span>
           </div>
         )}
       </div>

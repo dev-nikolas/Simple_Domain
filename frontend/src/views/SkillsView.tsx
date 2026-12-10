@@ -96,14 +96,14 @@ export const SkillsView: React.FC = () => {
   const activeCount = skills.filter((s) => s.enabled).length;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 px-4 sm:px-8 py-7 font-sans">
+    <div className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 px-4 sm:px-8 py-7 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1b1e2c] pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/10 pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Skills</h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 text-xs font-medium">
-                {activeCount} activas
+              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">Skills</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+                <span className="font-mono">{activeCount}</span> activas
               </span>
             </div>
             <p className="text-sm text-gray-400">
@@ -112,11 +112,20 @@ export const SkillsView: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" onClick={loadAll} disabled={isLoading} className="px-3 py-2 bg-[#0e1018] hover:bg-[#161926] border border-[#232736] text-gray-300 hover:text-white text-xs font-medium rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={loadAll}
+              disabled={isLoading}
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 hover:text-white text-xs font-medium transition-all duration-200 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Actualizar</span>
             </button>
-            <button type="button" onClick={() => setModalSkill(null)} className="px-3.5 py-2 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setModalSkill(null)}
+              className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer flex items-center gap-1.5"
+            >
               <Plus className="w-3.5 h-3.5" />
               <span>Nueva Skill</span>
             </button>
@@ -124,37 +133,39 @@ export const SkillsView: React.FC = () => {
         </div>
 
         <div className="relative sm:max-w-xs">
-          <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar skill..."
-            className="w-full pl-9 pr-3 py-2 bg-[#0b0d14] border border-[#232736] focus:border-cyber-red rounded-lg text-xs text-gray-200 placeholder-gray-500 outline-none"
+            className="w-full pl-9 pr-4 py-2 rounded-full bg-[#14161c] border border-white/10 focus:border-[#9e2a3b] text-xs text-gray-200 placeholder-gray-500 outline-none transition-colors"
           />
         </div>
 
         {error && (
-          <div className="px-4 py-3 rounded-xl bg-red-950/40 border border-red-500/40 text-xs text-red-200">{error}</div>
+          <div className="px-4 py-3 rounded-2xl bg-red-950/40 border border-red-500/30 text-xs text-red-200">{error}</div>
         )}
 
         {isLoading ? (
-          <div className="p-8 border border-[#1f2334] rounded-xl text-center text-xs text-gray-400 bg-[#0a0c14]">
+          <div className="p-8 rounded-2xl bg-[#14161c] border border-white/10 text-center text-xs text-gray-400">
             Cargando skills…
           </div>
         ) : (
           <div className="space-y-6">
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-300">
-                <BookOpen className="w-4 h-4 text-cyber-red" />
-                <span>Mis Skills ({customSkills.length})</span>
+                <BookOpen className="w-4 h-4 text-[#d65a6b]" />
+                <span>
+                  Mis Skills <span className="font-mono text-gray-400">({customSkills.length})</span>
+                </span>
               </div>
               {customSkills.length === 0 ? (
-                <div className="p-6 border border-dashed border-[#232736] rounded-xl text-center text-xs text-gray-500 bg-[#0a0c14]">
+                <div className="p-6 rounded-2xl bg-[#14161c] border border-dashed border-white/15 text-center text-xs text-gray-400">
                   Aún no has creado skills personalizadas. Usa «Nueva Skill» para crear una.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {customSkills.map((s) => (
                     <SkillCard
                       key={s.id}
@@ -173,15 +184,17 @@ export const SkillsView: React.FC = () => {
 
             <section className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-gray-300">
-                <Shield className="w-4 h-4 text-cyber-red" />
-                <span>Skills por Defecto ({defaultSkills.length})</span>
+                <Shield className="w-4 h-4 text-[#d65a6b]" />
+                <span>
+                  Skills por Defecto <span className="font-mono text-gray-400">({defaultSkills.length})</span>
+                </span>
               </div>
               {defaultSkills.length === 0 ? (
-                <div className="p-6 border border-dashed border-[#232736] rounded-xl text-center text-xs text-gray-500 bg-[#0a0c14]">
+                <div className="p-6 rounded-2xl bg-[#14161c] border border-dashed border-white/15 text-center text-xs text-gray-400">
                   No hay skills por defecto disponibles.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {defaultSkills.map((s) => (
                     <SkillCard
                       key={s.id}

@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Menú Desplegable de Adjuntar Archivos (+)
+ * Simple Domain — Menú Desplegable de Adjuntar Archivos (+) (Material 3 Dark)
  * Acceso directo a ingesta de archivos CSV/JSON para la conversación activa.
  */
 
@@ -53,7 +53,7 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
   };
 
   return (
-    <div className="relative font-mono text-xs select-none" ref={menuRef}>
+    <div className="relative font-sans text-xs select-none" ref={menuRef}>
       <input
         id="chat-file-upload-input"
         ref={fileInputRef}
@@ -71,46 +71,46 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
           setIsOpen((prev) => !prev);
         }}
         disabled={isProcessing}
-        className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 bg-[#101117] border border-[#232736] hover:border-cyber-red hover:bg-cyber-red/15 text-cyber-red rounded-lg transition-all focus:outline-none"
+        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] cursor-pointer disabled:opacity-50"
         title="Adjuntar archivo CSV o JSON al chat"
         aria-label="Adjuntar archivo CSV o JSON al chat"
       >
         {isProcessing ? (
-          <Loader2 className="w-4 h-4 animate-spin text-cyber-red" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#cf475a]" />
         ) : (
-          <Plus className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-45 text-white' : 'text-cyber-red'}`} />
+          <Plus className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-45 text-white' : ''}`} />
         )}
       </button>
 
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-0 mb-2 w-72 bg-[#0a0a0f] border border-cyber-red/60 rounded-xl p-2.5 space-y-2 z-50 backdrop-blur-md shadow-2xl shadow-red-950/40"
+          className="absolute bottom-full left-0 mb-2 w-72 bg-[#16181f] border border-white/10 rounded-2xl p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
         >
-          <div className="flex items-center justify-between border-b border-[#232736] pb-1.5 text-[10px] text-gray-400">
-            <span className="font-bold text-cyber-red tracking-wider uppercase">ADJUNTAR ARCHIVO</span>
-            <span>CSV / JSON</span>
+          <div className="flex items-center justify-between border-b border-white/10 pb-2 text-xs text-gray-400">
+            <span className="font-medium text-white">Adjuntar archivo</span>
+            <span className="text-[11px] text-gray-400">CSV / JSON</span>
           </div>
 
           {errorMsg && (
-            <div className="flex items-center space-x-1.5 p-2 bg-red-950/60 border border-cyber-red/50 text-red-300 text-[10px] rounded">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 bg-red-950/60 border border-[#b83244]/40 text-red-200 text-xs rounded-xl">
+              <AlertCircle className="w-4 h-4 text-[#cf475a] shrink-0" />
               <span className="truncate">{errorMsg}</span>
             </div>
           )}
 
           <label
             htmlFor="chat-file-upload-input"
-            className="w-full flex items-center space-x-2.5 p-2.5 bg-[#101117] hover:bg-cyber-red/10 border border-[#232736] hover:border-cyber-red text-left transition-colors group cursor-pointer rounded-lg"
+            className="w-full flex items-center gap-3 p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors group cursor-pointer rounded-xl"
           >
-            <div className="p-1.5 bg-[#0a0a0f] border border-[#232736] group-hover:border-cyber-red text-cyber-red rounded shrink-0">
+            <div className="p-2 bg-[#9e2a3b]/20 text-[#cf475a] rounded-xl shrink-0">
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold text-white group-hover:text-cyber-red truncate">
-                {isProcessing ? 'PROCESANDO ARCHIVO...' : 'SELECCIONAR ARCHIVO'}
+              <div className="text-[13px] font-medium text-white truncate">
+                {isProcessing ? 'Procesando archivo…' : 'Seleccionar archivo'}
               </div>
-              <div className="text-[9px] text-gray-500 truncate">
+              <div className="text-[11px] text-gray-400 truncate">
                 Datos estructurados (máx. 4 MB)
               </div>
             </div>

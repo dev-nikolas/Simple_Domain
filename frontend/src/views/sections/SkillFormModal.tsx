@@ -81,84 +81,88 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-[#0b0d14] border border-[#232736] border-t-2 border-t-cyber-red rounded-xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#1b1f2e] flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 font-sans">
+      <div className="w-full max-w-xl bg-[#14161c] border border-white/10 border-t-2 border-t-[#9e2a3b] rounded-2xl shadow-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-white">
             {initial ? `Editar Skill: ${initial.name}` : 'Nueva Skill Personalizada'}
           </h2>
-          <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-white cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
           {err && (
-            <div className="px-3 py-2 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200">{err}</div>
+            <div className="px-3.5 py-2.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-200">{err}</div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-gray-400">Nombre</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-gray-400 font-medium">Nombre</span>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 placeholder="Ej. Analista Financiero"
-                className="w-full px-3 py-2 rounded-lg bg-[#050508] border border-[#232736] focus:border-cyber-red text-white outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-white outline-none transition-colors"
                 required
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-gray-400">Slug</span>
+            <label className="block space-y-1.5">
+              <span className="text-gray-400 font-medium">Slug</span>
               <input
                 type="text"
                 value={slug}
                 onChange={(e) => { setSlugTouched(true); setSlug(e.target.value); }}
                 placeholder="analista-financiero"
-                className="w-full px-3 py-2 rounded-lg bg-[#050508] border border-[#232736] focus:border-cyber-red text-gray-200 font-mono outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 font-mono outline-none transition-colors"
                 required
               />
             </label>
           </div>
 
-          <label className="block space-y-1">
-            <span className="text-gray-400">Descripción breve</span>
+          <label className="block space-y-1.5">
+            <span className="text-gray-400 font-medium">Descripción breve</span>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Cuándo y para qué debe activarse esta skill"
-              className="w-full px-3 py-2 rounded-lg bg-[#050508] border border-[#232736] focus:border-cyber-red text-gray-200 outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 outline-none transition-colors"
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-gray-400">Instrucciones (Markdown)</span>
+          <label className="block space-y-1.5">
+            <span className="text-gray-400 font-medium">Instrucciones (Markdown)</span>
             <textarea
               rows={5}
               value={instructionsMd}
               onChange={(e) => setInstructionsMd(e.target.value)}
               placeholder="# Instrucciones&#10;Define el rol, reglas y formato de respuesta..."
-              className="w-full px-3 py-2 rounded-lg bg-[#050508] border border-[#232736] focus:border-cyber-red text-gray-200 font-mono outline-none resize-y"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] text-gray-200 font-mono outline-none resize-y transition-colors"
             />
           </label>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-gray-400">Modelos permitidos</span>
+              <span className="text-gray-400 font-medium">Modelos permitidos</span>
               <label className="inline-flex items-center gap-2 cursor-pointer text-gray-300">
                 <input
                   type="checkbox"
                   checked={allModels}
                   onChange={(e) => setAllModels(e.target.checked)}
-                  className="accent-cyber-red"
+                  className="accent-[#9e2a3b]"
                 />
                 <span>Todos los modelos disponibles (*)</span>
               </label>
             </div>
             {!allModels && (
-              <div className="flex flex-wrap gap-1.5 p-2.5 rounded-lg bg-[#050508] border border-[#1d2130]">
+              <div className="flex flex-wrap gap-1.5 p-3 rounded-xl bg-[#0d0e11] border border-white/10">
                 {availableModels.length === 0 ? (
                   <span className="text-gray-500">No hay modelos habilitados disponibles.</span>
                 ) : (
@@ -169,10 +173,10 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
                         key={modelId}
                         type="button"
                         onClick={() => toggleModel(modelId)}
-                        className={`px-2.5 py-1 rounded-md border font-mono text-[11px] cursor-pointer transition-colors ${
+                        className={`px-3 py-1 rounded-full border font-mono text-[11px] cursor-pointer transition-all duration-200 ${
                           active
-                            ? 'bg-cyber-red/20 border-cyber-red text-white'
-                            : 'bg-[#0b0d14] border-[#232736] text-gray-400 hover:text-white'
+                            ? 'bg-[#9e2a3b]/25 border-[#9e2a3b] text-white'
+                            : 'bg-[#14161c] border-white/10 text-gray-400 hover:text-white'
                         }`}
                       >
                         {modelId}
@@ -184,14 +188,18 @@ export const SkillFormModal: React.FC<SkillFormModalProps> = ({
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#1b1f2e]">
-            <button type="button" onClick={onClose} className="px-3.5 py-2 rounded-lg bg-[#121521] border border-[#232736] text-gray-300 hover:text-white cursor-pointer">
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-300 hover:text-white font-medium transition-all duration-200 cursor-pointer"
+            >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{initial ? 'Guardar cambios' : 'Crear Skill'}</span>

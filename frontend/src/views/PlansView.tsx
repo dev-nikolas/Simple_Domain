@@ -98,16 +98,16 @@ export const PlansView: React.FC<PlansViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#07080D] text-gray-100 px-6 py-8">
+    <div className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-100 px-6 py-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#232736] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/10 pb-6">
           <div>
-            <div className="flex items-center gap-2 text-xs font-tech uppercase tracking-widest text-cyber-red mb-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#d65a6b] mb-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>
                 {currentUser?.role === 'admin'
-                  ? 'RELIC-OS // Control de Versiones y Releases'
-                  : 'RELIC-OS // Suscripción Cloud y Desktop Local'}
+                  ? 'RELIC-OS · Control de Versiones y Releases'
+                  : 'RELIC-OS · Suscripción Cloud y Desktop Local'}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
@@ -126,21 +126,21 @@ export const PlansView: React.FC<PlansViewProps> = ({
             <button
               type="button"
               onClick={onBack}
-              className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0B0D14] hover:bg-[#141824] border border-[#232736] text-xs font-tech uppercase tracking-wider text-gray-300 hover:text-white transition-colors cursor-pointer"
+              className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white transition-all duration-200 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
               <span>Volver</span>
             </button>
           )}
         </div>
 
         {error && (
-          <div className="px-4 py-3 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200">
+          <div className="px-4 py-3 rounded-2xl bg-red-950/50 border border-red-500/30 text-xs text-red-200">
             {error}
           </div>
         )}
         {successMsg && (
-          <div className="px-4 py-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-200">
+          <div className="px-4 py-3 rounded-2xl bg-emerald-950/50 border border-emerald-500/30 text-xs text-emerald-200">
             {successMsg}
           </div>
         )}

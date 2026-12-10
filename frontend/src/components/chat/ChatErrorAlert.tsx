@@ -1,5 +1,5 @@
 /**
- * Simple Domain — Parser y Tarjeta HUD de Errores de Chat
+ * Simple Domain — Parser y Tarjeta de Errores de Chat
  */
 
 import React from 'react';
@@ -105,31 +105,31 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
   <div
     role="alert"
     data-error-kind={parsedError.kind}
-    className={`rounded-none cut-corner-sm border border-l-4 p-3.5 text-xs font-mono relative ${
+    className={`rounded-2xl border p-4 text-xs font-sans min-w-0 max-w-full overflow-hidden ${
       parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT'
-        ? 'bg-amber-950/25 border-amber-500/40 border-l-amber-400 text-amber-100'
+        ? 'bg-[#181510] border-amber-500/35 text-amber-100'
         : parsedError.kind === '401' || parsedError.kind === 'TIMEOUT'
-        ? 'bg-orange-950/25 border-orange-500/40 border-l-orange-400 text-orange-100'
+        ? 'bg-[#19130f] border-orange-500/35 text-orange-100'
         : parsedError.kind === '503'
-        ? 'bg-red-950/30 border-cyber-red/50 border-l-cyber-red text-red-100'
-        : 'bg-[#160910] border-rose-500/40 border-l-rose-500 text-rose-100'
+        ? 'bg-[#1a1114] border-[#b83244]/50 text-red-100'
+        : 'bg-[#1a1114] border-rose-500/40 text-rose-100'
     }`}
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+      <div className="flex items-center gap-2 min-w-0">
         {(parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT') && (
           <Lock className="w-4 h-4 text-amber-400 shrink-0" />
         )}
         {(parsedError.kind === '401' || parsedError.kind === 'TIMEOUT') && (
           <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />
         )}
-        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-cyber-red shrink-0" />}
+        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-[#e06c7a] shrink-0" />}
         {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
-        <span className="text-[10px] font-mono font-semibold tracking-wide text-cyber-red">
+        <span className="text-xs font-semibold text-[#f08c98] truncate">
           {parsedError.hudCode}
         </span>
       </div>
-      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-semibold tracking-wide bg-black/50 border border-white/15">
+      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 border border-white/10 text-gray-200 shrink-0">
         {parsedError.badge}
       </span>
     </div>
@@ -137,10 +137,10 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
     <div className="font-semibold text-sm mb-1 text-white">
       {parsedError.title}
     </div>
-    <p className="text-[12px] font-sans leading-relaxed text-gray-200 mb-2 break-words [overflow-wrap:anywhere]">
+    <p className="text-xs leading-relaxed text-gray-200 mb-2.5 break-words [overflow-wrap:anywhere]">
       {parsedError.detail}
     </p>
-    <div className="text-[10px] font-mono text-gray-400 border-t border-white/10 pt-1.5">
+    <div className="text-[11px] text-gray-400 border-t border-white/10 pt-2 leading-relaxed">
       {parsedError.actionHint}
     </div>
   </div>

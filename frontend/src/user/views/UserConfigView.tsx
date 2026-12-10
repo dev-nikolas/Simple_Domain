@@ -1,6 +1,6 @@
 /**
  * Simple Domain — Configuración del Usuario (/user/config)
- * Muestra modo (Local vs Nube), estado de token/sesión, plan/cuota con avisos al 80%/100% y carpetas de trabajo.
+ * Muestra modo (Local vs Nube), estado de token/sesión, cuota con avisos al 80%/100% y carpetas de trabajo.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -15,6 +15,9 @@ interface UserConfigViewProps {
   onOpenCloudLogin?: () => void;
   onLogout: () => void;
 }
+
+const CARD_CLS = 'rounded-2xl bg-[#14161c] border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
+const INPUT_CLS = 'w-full rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
 
 export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isLocalMode, onBackToChat, onOpenCloudLogin, onLogout }) => {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
@@ -41,9 +44,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
         setSystemPrompt(cfg.systemPrompt ?? '');
         setMaxTokens(typeof cfg.maxTokens === 'number' ? cfg.maxTokens : 2048);
       })
-      .catch((err) => {
-        setConfigError(err instanceof Error ? err.message : 'No se pudo cargar tu configuración.');
-      })
+      .catch((err) => setConfigError(err instanceof Error ? err.message : 'No se pudo cargar tu configuración.'))
       .finally(() => setIsLoadingConfig(false));
   }, [isLocalMode, hasToken]);
 
@@ -56,11 +57,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
     setConfigError(null);
     setConfigSaved(false);
     try {
-      const updated = await controlPlaneService.updateUserConfig({
-        enableRelicAgent,
-        systemPrompt,
-        maxTokens: clampedMaxTokens,
-      });
+      const updated = await controlPlaneService.updateUserConfig({ enableRelicAgent, systemPrompt, maxTokens: clampedMaxTokens });
       setEnableRelicAgent(Boolean(updated.enableRelicAgent));
       setSystemPrompt(updated.systemPrompt ?? systemPrompt);
       setMaxTokens(typeof updated.maxTokens === 'number' ? updated.maxTokens : clampedMaxTokens);
@@ -73,34 +70,38 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
   };
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#050508] text-gray-200 p-4 sm:p-8 font-mono">
+    <main className="flex-1 overflow-y-auto bg-[#0d0e11] text-gray-200 p-4 sm:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b border-[#232736] pb-4">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={onBackToChat} className="px-3 py-1.5 bg-[#0b0d14] hover:bg-[#141826] border border-[#232736] hover:border-cyber-red text-xs text-gray-200 flex items-center gap-1.5 cursor-pointer">
-              <ArrowLeft className="w-3.5 h-3.5 text-cyber-red" />
-              <span>VOLVER AL CHAT</span>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={onBackToChat}
+              className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#d65a6b]" />
+              <span>Volver al chat</span>
             </button>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-white">Configuración de Usuario</h1>
-              <p className="text-xs text-gray-400 font-sans">Modo de ejecución, estado de sesión en la nube, cuota de tokens y carpetas locales.</p>
+              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">Configuración de Usuario</h1>
+              <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
+                Modo de ejecución, estado de sesión en la nube, cuota de tokens y carpetas locales.
+              </p>
             </div>
           </div>
         </div>
 
-        <section className="border border-[#232736] bg-[#0b0d14] p-4 space-y-3">
+        <section className={`${CARD_CLS} space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              {isLocalMode ? (
-                <Cpu className="w-5 h-5 text-emerald-400" />
-              ) : (
-                <Cloud className="w-5 h-5 text-sky-400" />
-              )}
-              <div className="font-sans">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10">
+                {isLocalMode ? <Cpu className="w-5 h-5 text-emerald-400" /> : <Cloud className="w-5 h-5 text-sky-400" />}
+              </div>
+              <div>
                 <div className="text-sm font-semibold text-white">
                   {isLocalMode ? 'Modo Local (sin servidor)' : 'Modo Nube / Servidor'}
                 </div>
-                <div className="text-xs text-gray-400">
+                <div className="text-xs text-gray-400 mt-0.5">
                   {isLocalMode
                     ? 'Tus chats y modelos corren 100% en este dispositivo, gratis y sin cuota.'
                     : `Sesión verificada: ${currentUser.name} (${currentUser.email})`}
@@ -108,23 +109,25 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className={`px-2.5 py-1 text-[11px] border flex items-center gap-1.5 ${
-                hasToken && !isLocalMode
-                  ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                  : 'bg-white/5 border-white/10 text-gray-300'
-              }`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 ${
+                  hasToken && !isLocalMode
+                    ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                    : 'bg-white/5 border-white/10 text-gray-300'
+                }`}
+              >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{hasToken && !isLocalMode ? 'TOKEN VERIFICADO' : 'SIN SESIÓN EN NUBE'}</span>
+                <span>{hasToken && !isLocalMode ? 'Token verificado' : 'Sin sesión en nube'}</span>
               </span>
 
               {isLocalMode && onOpenCloudLogin ? (
-                <button type="button" onClick={onOpenCloudLogin} className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                <button type="button" onClick={onOpenCloudLogin} className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer">
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Iniciar sesión en nube</span>
                 </button>
               ) : (
-                <button type="button" onClick={onLogout} className="px-3 py-1.5 bg-[#16080c] hover:bg-cyber-red/20 border border-cyber-red/60 text-red-200 text-xs font-bold cursor-pointer">
+                <button type="button" onClick={onLogout} className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#9e2a3b]/20 border border-white/10 hover:border-[#9e2a3b]/50 text-red-200 text-xs font-medium transition-all duration-200 cursor-pointer">
                   Cerrar sesión
                 </button>
               )}
@@ -132,32 +135,27 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
           </div>
 
           {!isLocalMode && sub && !sub.exempt && (
-            <div className="pt-3 border-t border-[#1e2232] space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-300">
-                  Plan actual: <strong className="text-white uppercase">{sub.plan === 'none' ? 'Sin plan activo' : sub.plan}</strong>
-                </span>
-                <span className="text-gray-300">
+            <div className="pt-4 border-t border-white/10 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-gray-300">Límite mensual de tokens</span>
+                <span className="text-white font-mono font-semibold">
                   {sub.used.toLocaleString()} / {sub.limit.toLocaleString()} tokens ({sub.pctUsed}%)
                 </span>
               </div>
-              <div className="h-2 bg-[#171b29] overflow-hidden">
+              <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
                 <div
-                  className={`h-full ${
-                    sub.pctUsed >= 100 ? 'bg-red-500' : sub.pctUsed >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    sub.pctUsed >= 100 ? 'bg-[#b83244]' : sub.pctUsed >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
                   }`}
                   style={{ width: `${Math.min(100, sub.pctUsed)}%` }}
                 />
               </div>
-              <div className="text-[11px] text-gray-400">
-                Reinicio mensual: {new Date(sub.resetAt).toLocaleDateString()} · Restantes: {sub.remaining.toLocaleString()} tokens
+              <div className="text-xs text-gray-400">
+                Reinicio mensual: <span className="font-mono text-gray-300">{new Date(sub.resetAt).toLocaleDateString()}</span> · Restantes:{' '}
+                <span className="font-mono text-gray-300">{sub.remaining.toLocaleString()}</span> tokens
               </div>
               {sub.pctUsed >= 80 && (
-                <div className={`p-2.5 border text-xs flex items-center gap-2 ${
-                  sub.pctUsed >= 100
-                    ? 'bg-red-950/40 border-red-500/40 text-red-200'
-                    : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
-                }`}>
+                <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${sub.pctUsed >= 100 ? 'bg-red-950/40 border-red-500/30 text-red-200' : 'bg-amber-950/40 border-amber-500/30 text-amber-200'}`}>
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>
                     {sub.pctUsed >= 100
@@ -170,51 +168,51 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
           )}
         </section>
 
-        <section className="border border-[#232736] bg-[#0b0d14] p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 border-b border-[#1e2232] pb-3">
+        <section className={`${CARD_CLS} space-y-4`}>
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3.5">
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-cyber-red" />
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-                Preferencias de Inferencia
-              </h2>
+              <Sliders className="w-4 h-4 text-[#d65a6b]" />
+              <h2 className="text-sm font-semibold text-white">Preferencias de Inferencia</h2>
             </div>
-            {isLoadingConfig && <span className="text-[11px] text-gray-400">Cargando…</span>}
+            {isLoadingConfig && <span className="text-xs text-gray-400">Cargando…</span>}
           </div>
 
           {isLocalMode || !hasToken ? (
-            <p className="text-xs text-gray-400 font-sans">
+            <p className="text-xs sm:text-sm text-gray-400">
               Inicia sesión en la nube para sincronizar y guardar tu configuración personal de inferencia.
             </p>
           ) : (
             <form onSubmit={handleSaveConfig} className="space-y-4">
-              <div className="flex items-center justify-between gap-3 border border-[#1e2232] bg-[#10131f] p-3">
-                <div className="font-sans">
-                  <label htmlFor="user-config-relic-agent" className="text-xs font-semibold text-white block">Usar RelicAgent</label>
-                  <span className="text-[11px] text-gray-400">Habilita capacidades agénticas en tus conversaciones.</span>
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0d0e11] p-3.5">
+                <div>
+                  <label htmlFor="user-config-relic-agent" className="text-xs sm:text-sm font-medium text-white block">Usar RelicAgent</label>
+                  <span className="text-xs text-gray-400">Habilita capacidades agénticas en tus conversaciones.</span>
                 </div>
                 <input
                   id="user-config-relic-agent"
                   type="checkbox"
                   checked={enableRelicAgent}
                   onChange={(e) => { setEnableRelicAgent(e.target.checked); setConfigSaved(false); }}
-                  className="h-4 w-4 accent-cyber-red cursor-pointer"
+                  className="h-4 w-4 accent-[#9e2a3b] cursor-pointer"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="user-config-system-prompt" className="block text-xs font-bold text-gray-300">System Prompt</label>
+                <label htmlFor="user-config-system-prompt" className="block text-xs font-medium text-gray-300">System Prompt</label>
                 <textarea
                   id="user-config-system-prompt"
                   rows={4}
                   value={systemPrompt}
                   onChange={(e) => { setSystemPrompt(e.target.value); setConfigSaved(false); }}
                   placeholder="Instrucciones base personalizadas para el asistente..."
-                  className="w-full bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none p-2.5 text-xs text-gray-100 font-sans"
+                  className={`${INPUT_CLS} p-3`}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="user-config-max-tokens" className="block text-xs font-bold text-gray-300">Máximo de tokens (64 - 32768)</label>
+                <label htmlFor="user-config-max-tokens" className="block text-xs font-medium text-gray-300">
+                  Máximo de tokens <span className="font-mono text-gray-400">(64 - 32768)</span>
+                </label>
                 <input
                   id="user-config-max-tokens"
                   type="number"
@@ -223,26 +221,20 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
                   step={64}
                   value={maxTokens}
                   onChange={(e) => { setMaxTokens(Number(e.target.value)); setConfigSaved(false); }}
-                  className="w-44 bg-[#07090f] border border-[#232736] focus:border-cyber-red outline-none px-3 py-2 text-xs text-gray-100"
+                  className="w-44 rounded-xl bg-[#0d0e11] border border-white/10 focus:border-[#9e2a3b] outline-none px-3.5 py-2 text-sm font-mono text-gray-100 transition-colors"
                 />
               </div>
 
-              {configError && (
-                <div className="border border-red-500/40 bg-red-950/30 p-2.5 text-xs text-red-200">{configError}</div>
-              )}
+              {configError && <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-200">{configError}</div>}
               {configSaved && (
-                <div className="border border-emerald-500/40 bg-emerald-950/30 p-2.5 text-xs text-emerald-200 flex items-center gap-2">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-3 text-xs text-emerald-200 flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>Configuración guardada correctamente.</span>
                 </div>
               )}
               <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isSavingConfig || isLoadingConfig}
-                  className="px-4 py-2 bg-cyber-red hover:bg-cyber-red-bright disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
+                <button type="submit" disabled={isSavingConfig || isLoadingConfig} className="px-5 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
+                  <Save className="w-4 h-4" />
                   <span>{isSavingConfig ? 'Guardando...' : 'Guardar configuración'}</span>
                 </button>
               </div>
@@ -250,34 +242,27 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
           )}
         </section>
 
-        <section className="border border-[#232736] bg-[#0b0d14] p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <FolderOpen className="w-4 h-4 text-cyber-red shrink-0" />
+        <section className={CARD_CLS}>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-xl bg-[#1a1d24] border border-white/10 shrink-0">
+                <FolderOpen className="w-4 h-4 text-[#d65a6b]" />
+              </div>
               <div className="min-w-0">
-                <h2 className="text-sm font-bold text-white uppercase tracking-wider">Sandbox de Trabajo</h2>
-                <p className="text-xs text-gray-400 truncate">
-                  Ruta aislada: <code className="text-gray-200">{sandboxPath}</code>
+                <h2 className="text-sm font-semibold text-white">Sandbox de Trabajo</h2>
+                <p className="text-xs text-gray-400 truncate mt-0.5">
+                  Ruta aislada: <code className="font-mono text-gray-200">{sandboxPath}</code>
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsSandboxOpen(true)}
-              className="px-3 py-1.5 bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
+            <button type="button" onClick={() => setIsSandboxOpen(true)} className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer shrink-0">
               <FolderOpen className="w-3.5 h-3.5" />
               <span>Explorar mi Sandbox</span>
             </button>
           </div>
         </section>
       </div>
-      <RelicFileExplorerModal
-        isOpen={isSandboxOpen}
-        onClose={() => setIsSandboxOpen(false)}
-        initialPath={sandboxPath}
-        title="Explorar mi Sandbox"
-      />
+      <RelicFileExplorerModal isOpen={isSandboxOpen} onClose={() => setIsSandboxOpen(false)} initialPath={sandboxPath} title="Explorar mi Sandbox" />
     </main>
   );
 };

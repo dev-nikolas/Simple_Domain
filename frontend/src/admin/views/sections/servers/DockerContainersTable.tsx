@@ -55,32 +55,32 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
   });
 
   return (
-    <section className="rounded-lg bg-[#0B0D14] border border-[#232736] overflow-hidden font-mono">
-      <div className="px-5 py-3.5 border-b border-[#232736] flex items-center justify-between">
-        <h2 className="font-tech font-bold text-sm text-white uppercase tracking-wider flex items-center gap-2">
-          <Box className="w-4 h-4 text-cyber-red" />
-          <span>Contenedores Docker ({containers.length})</span>
+    <section className="rounded-2xl bg-[#14161c] border border-white/10 overflow-hidden font-sans transition-all duration-200">
+      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
+          <Box className="w-4 h-4 text-[#e05264]" />
+          <span>Contenedores Docker <span className="font-mono text-gray-400">({containers.length})</span></span>
         </h2>
-        <span className="text-[11px] text-gray-400">Docker Engine · Recursos por servicio</span>
+        <span className="text-xs text-gray-400">Docker Engine · Recursos por servicio</span>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-[#050508] text-gray-400 uppercase text-[10px] border-b border-[#232736]">
+          <thead className="bg-[#0d0e11] text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
             <tr>
-              <th className="px-4 py-3">Contenedor</th>
-              <th className="px-4 py-3">Estado</th>
-              <th className="px-4 py-3 text-right">CPU %</th>
-              <th className="px-4 py-3 text-right">RAM / Límite</th>
-              <th className="px-4 py-3 text-right">Net I/O (RX / TX)</th>
-              <th className="px-4 py-3 text-right">Block I/O (R / W)</th>
-              <th className="px-4 py-3 text-right">PIDs</th>
+              <th className="px-5 py-3 font-medium">Contenedor</th>
+              <th className="px-5 py-3 font-medium">Estado</th>
+              <th className="px-5 py-3 font-medium text-right">CPU %</th>
+              <th className="px-5 py-3 font-medium text-right">RAM / Límite</th>
+              <th className="px-5 py-3 font-medium text-right">Net I/O (RX / TX)</th>
+              <th className="px-5 py-3 font-medium text-right">Block I/O (R / W)</th>
+              <th className="px-5 py-3 font-medium text-right">PIDs</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#232736]">
+          <tbody className="divide-y divide-white/5">
             {sortedContainers.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={7} className="px-5 py-8 text-center text-gray-500">
                   No hay contenedores Docker reportados o telemetría de socket no disponible.
                 </td>
               </tr>
@@ -88,31 +88,31 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
               sortedContainers.map((c) => {
                 const displayName = normalizeContainerName(c.name) || c.id;
                 return (
-                  <tr key={c.id || displayName} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-white">{displayName}</div>
+                  <tr key={c.id || displayName} className="hover:bg-[#171a22] transition-colors">
+                    <td className="px-5 py-3.5">
+                      <div className="font-semibold font-mono text-white">{displayName}</div>
                       {c.id && (
-                        <div className="text-[10px] text-gray-500">{c.id.slice(0, 12)}</div>
+                        <div className="text-[10px] font-mono text-gray-500">{c.id.slice(0, 12)}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${getContainerBadgeClass(c.status)}`}
+                        className={`text-[10px] px-2.5 py-0.5 rounded-full border uppercase font-medium ${getContainerBadgeClass(c.status)}`}
                       >
                         {c.status || 'unknown'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right text-gray-200">{fmtDec(c.cpuPercent, '%')}</td>
-                    <td className="px-4 py-3 text-right text-gray-300">
+                    <td className="px-5 py-3.5 text-right font-mono text-gray-200">{fmtDec(c.cpuPercent, '%')}</td>
+                    <td className="px-5 py-3.5 text-right font-mono text-gray-300">
                       {formatPairMb(c.memoryUsedMb, c.memoryLimitMb)}
                     </td>
-                    <td className="px-4 py-3 text-right text-cyan-300">
+                    <td className="px-5 py-3.5 text-right font-mono text-cyan-300">
                       {formatPairMb(c.netRxMb, c.netTxMb)}
                     </td>
-                    <td className="px-4 py-3 text-right text-purple-300">
+                    <td className="px-5 py-3.5 text-right font-mono text-purple-300">
                       {formatPairMb(c.blockReadMb, c.blockWriteMb)}
                     </td>
-                    <td className="px-4 py-3 text-right text-amber-300">{fmtInt(c.pids)}</td>
+                    <td className="px-5 py-3.5 text-right font-mono text-amber-300">{fmtInt(c.pids)}</td>
                   </tr>
                 );
               })

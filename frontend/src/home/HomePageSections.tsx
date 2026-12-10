@@ -23,49 +23,58 @@ interface HomePageSectionsProps {
 
 const BENTO_CARDS = [
   {
-    id: '01 // NATIVE INFERENCE ENGINE',
+    id: '01 · Native Inference Engine',
     title: 'C99/C11 Engine + Hybrid BPE Tokenizer',
     description:
       'Zero-dependency C99/C11 tensor runtime with hand-tuned AVX2/FMA SIMD kernels and a deterministic Hybrid BPE tokenizer. Executes 4–8 GB .relic cartridges locally without Python overhead.',
     tags: ['C99 / AVX2 SIMD', 'Hybrid BPE', '<4ms Tokenize', '.relic Format'],
-    accent: 'text-cyber-red',
-    borderHover: 'hover:border-red-500/40',
+    accent: 'text-[#cf475a]',
     span: 'lg:col-span-7',
     Icon: Cpu,
   },
   {
-    id: '02 // COGNITIVE LAYER',
+    id: '02 · Cognitive Layer',
     title: 'Rust relic_mcp Cognitive Tools',
     description:
       'Memory-safe Rust Model Context Protocol server exposing sandboxed filesystem, shell, AST inspection, and Mikoshi episodic memory cartridges.',
     tags: ['Rust Safe', 'MCP Stdio/SSE', 'Mikoshi Memory'],
-    accent: 'text-amber-400',
-    borderHover: 'hover:border-amber-500/40',
+    accent: 'text-amber-300',
     span: 'lg:col-span-5',
     Icon: Wrench,
   },
   {
-    id: '03 // CONTROL PLANE',
+    id: '03 · Control Plane',
     title: '.NET + PostgreSQL + Redis',
     description:
       'High-throughput orchestration plane for multi-tenant RBAC, deterministic token metering, desktop release distribution, and live cluster telemetry.',
     tags: ['.NET 8 API', 'PostgreSQL', 'Redis Cache'],
-    accent: 'text-cyan-400',
-    borderHover: 'hover:border-cyan-500/40',
+    accent: 'text-[#8ab4f8]',
     span: 'lg:col-span-5',
     Icon: Database,
   },
   {
-    id: '04 // ENTERPRISE SECURITY',
+    id: '04 · Enterprise Security',
     title: 'BCrypt + AES-256-GCM + Anti-DDoS',
     description:
       'End-to-end cryptographic isolation with BCrypt credential hashing, AES-256-GCM payload & cartridge encryption, adaptive Anti-DDoS edge protection, and air-gapped deployment.',
     tags: ['BCrypt', 'AES-256-GCM', 'Anti-DDoS', 'Air-Gapped'],
     accent: 'text-emerald-400',
-    borderHover: 'hover:border-emerald-500/40',
     span: 'lg:col-span-7',
     Icon: Shield,
   },
+];
+
+const DESKTOP_HIGHLIGHTS = [
+  '100% Gratis · Sin suscripción',
+  'Hardware real (4–8 GB RAM, AVX2)',
+  'Zero cloud lock-in · 100% Offline',
+  'Motor C99 + Rust relic_mcp local',
+];
+
+const DESKTOP_REQUIREMENTS = [
+  { label: 'Memoria RAM', value: '4 GB RAM mínimo · 8 GB recomendado' },
+  { label: 'Procesador', value: 'CPU x86_64 AVX2 / 4 núcleos' },
+  { label: 'Almacenamiento', value: '3 GB espacio libre' },
 ];
 
 export const HomePageSections: React.FC<HomePageSectionsProps> = ({
@@ -76,11 +85,11 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
   return (
     <>
       <section id="architecture" className="mt-20 sm:mt-24 space-y-7">
-        <div id="capabilities">
-          <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-cyber-red">
-            CORE ARCHITECTURE // INFRASTRUCTURE STACK
+        <div id="capabilities" className="space-y-2">
+          <span className="text-xs font-medium tracking-wide text-[#cf475a]">
+            Core Architecture · Infrastructure Stack
           </span>
-          <h2 className="text-2xl sm:text-3xl font-tech font-bold text-white mt-1.5">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#e8eaed] tracking-tight">
             Built from the metal up for sovereign inference
           </h2>
         </div>
@@ -91,28 +100,24 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             return (
               <div
                 key={card.id}
-                className={`${card.span} p-7 rounded-2xl bg-[#0B0D14]/95 border border-[#232736] ${card.borderHover} transition-colors flex flex-col justify-between gap-5`}
+                className={`${card.span} p-7 rounded-3xl bg-[#14161c] hover:bg-[#1a1d24] border border-white/10 transition-all duration-200 flex flex-col justify-between gap-6`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className={`text-[11px] font-mono tracking-[0.14em] ${card.accent}`}>
-                      {card.id}
-                    </span>
+                    <span className={`text-xs font-medium ${card.accent}`}>{card.id}</span>
                     <Icon className={`w-4 h-4 ${card.accent}`} />
                   </div>
-                  <h3 className="font-tech font-bold text-xl sm:text-2xl text-white">
+                  <h3 className="font-semibold text-xl sm:text-2xl text-[#e8eaed] tracking-tight">
                     {card.title}
                   </h3>
-                  <p className="font-sans text-xs sm:text-sm text-gray-400 leading-relaxed">
-                    {card.description}
-                  </p>
+                  <p className="text-sm text-[#9aa0a6] leading-relaxed">{card.description}</p>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2">
                   {card.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2.5 py-1 rounded-md bg-[#141824] border border-[#232736] text-[11px] text-gray-300"
+                      className="px-3 py-1 rounded-full bg-[#0d0e11] border border-white/10 text-xs text-[#9aa0a6]"
                     >
                       {tag}
                     </span>
@@ -124,22 +129,26 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
         </div>
       </section>
 
-      <section id="desktop" className="mt-16 sm:mt-20 space-y-6">
-        <div id="plans" className="rounded-2xl p-7 sm:p-9 bg-gradient-to-br from-[#0D1418] via-[#0B0D14] to-[#0B0D14] border border-emerald-500/45 shadow-[0_0_32px_rgba(16,185,129,0.12)] space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <section id="desktop" className="mt-16 sm:mt-20">
+        <div
+          id="plans"
+          className="relative overflow-hidden rounded-3xl p-7 sm:p-9 bg-[#14161c] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)] space-y-6"
+        >
+          <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 bg-[radial-gradient(circle,rgba(158,42,59,0.16),transparent_70%)]" />
+
+          <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <HardDrive className="w-4 h-4 text-emerald-400" />
-                <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-emerald-400">
-                  DESKTOP EDITION SHOWCASE · {release.tag}
-                </span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0d0e11] border border-white/10 text-xs font-medium text-emerald-400">
+                <HardDrive className="w-3.5 h-3.5" />
+                <span>Desktop Edition · {release.tag}</span>
               </div>
-              <h2 className="font-tech font-bold text-2xl sm:text-3xl text-white">
+              <h2 className="font-semibold text-2xl sm:text-3xl text-[#e8eaed] tracking-tight">
                 Local Sovereign — 100% Gratis · Sin Suscripción
               </h2>
-              <p className="font-sans text-xs sm:text-sm text-gray-300 leading-relaxed">
-                Descarga gratis el runtime nativo C99/AVX2 y ejecútalo directamente en tu propio hardware
-                (laptops de 4–8 GB RAM o estaciones de trabajo) con cero telemetría y zero cloud lock-in.
+              <p className="text-sm text-[#9aa0a6] leading-relaxed">
+                Descarga gratis el runtime nativo C99/AVX2 y ejecútalo directamente en tu propio
+                hardware (laptops de 4–8 GB RAM o estaciones de trabajo) con cero telemetría y zero
+                cloud lock-in.
               </p>
             </div>
 
@@ -147,7 +156,7 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
               <a
                 href={release.windowsUrl}
                 download
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-tech font-bold uppercase tracking-wider transition-colors shadow-[0_0_20px_rgba(16,185,129,0.25)]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-sm font-medium transition-all duration-200 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
               >
                 <Monitor className="w-4 h-4" />
                 <span>Windows (.exe)</span>
@@ -156,64 +165,51 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
               <a
                 href={release.linuxUrl}
                 download
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#141824] hover:bg-[#1C2233] text-gray-100 border border-[#232736] text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#0d0e11] hover:bg-[#1a1d24] text-[#e8eaed] border border-white/10 text-sm font-medium transition-all duration-200"
               >
-                <Terminal className="w-4 h-4 text-emerald-400" />
+                <Terminal className="w-4 h-4 text-[#cf475a]" />
                 <span>Linux (.AppImage)</span>
                 <Download className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#232736]/80">
-            {[
-              '100% Gratis · Sin suscripción',
-              'Hardware real (4–8 GB RAM, AVX2)',
-              'Zero cloud lock-in · 100% Offline',
-              'Motor C99 + Rust relic_mcp local',
-            ].map((item) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-5 border-t border-white/10">
+            {DESKTOP_HIGHLIGHTS.map((item) => (
               <div
                 key={item}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#050508]/70 border border-[#232736] font-sans text-xs text-gray-200"
+                className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#0d0e11] border border-white/10 text-xs text-[#e8eaed]"
               >
-                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span>{item}</span>
               </div>
             ))}
           </div>
 
-          <div className="pt-4 border-t border-[#232736]/80 space-y-3">
+          <div className="pt-5 border-t border-white/10 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-400">
-                REQUISITOS MÍNIMOS VERIFICADOS
+              <span className="text-xs font-medium text-[#e8eaed]">
+                Requisitos mínimos verificados
               </span>
-              <span className="text-[11px] font-mono text-gray-400">
-                Calibrado en runtime C99/AVX2
-              </span>
+              <span className="text-xs text-[#9aa0a6]">Calibrado en runtime C99/AVX2</span>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {[
-                { label: 'Memoria RAM', value: '4 GB RAM mínimo · 8 GB recomendado' },
-                { label: 'Procesador', value: 'CPU x86_64 AVX2 / 4 núcleos' },
-                { label: 'Almacenamiento', value: '3 GB espacio libre' },
-              ].map((req) => (
+              {DESKTOP_REQUIREMENTS.map((req) => (
                 <div
                   key={req.label}
-                  className="px-3.5 py-2.5 rounded-lg bg-[#050508]/80 border border-[#232736] flex flex-col gap-0.5"
+                  className="px-4 py-3 rounded-2xl bg-[#0d0e11] border border-white/10 flex flex-col gap-1"
                 >
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">
-                    {req.label}
-                  </span>
-                  <span className="font-sans text-xs font-medium text-gray-100">
-                    {req.value}
-                  </span>
+                  <span className="text-xs text-[#9aa0a6]">{req.label}</span>
+                  <span className="text-sm font-medium text-[#e8eaed]">{req.value}</span>
                 </div>
               ))}
             </div>
-            <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-lg bg-amber-950/20 border border-amber-500/30 font-sans text-xs text-amber-200/90 leading-relaxed">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+
+            <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-400/20 text-xs text-amber-200/90 leading-relaxed">
+              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
               <span>
-                <strong className="font-semibold text-amber-300">Nota honesta (4 GB RAM):</strong>{' '}
+                <strong className="font-semibold text-amber-200">Nota honesta (4 GB RAM):</strong>{' '}
                 en equipos con 4 GB de RAM, la ejecución multiagente secuencial y el análisis de
                 documentos extensos quedan limitados para preservar la estabilidad del sistema.
               </span>
@@ -223,21 +219,23 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
       </section>
 
       <section className="mt-16 sm:mt-20">
-        <div className="rounded-2xl p-8 sm:p-10 bg-[#141824] border border-cyber-red/45 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="space-y-1.5">
-            <h2 className="font-tech font-bold text-2xl sm:text-3xl text-white">
+        <div className="relative overflow-hidden rounded-3xl p-8 sm:p-10 bg-[#14161c] border border-white/10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 bg-[radial-gradient(circle,rgba(158,42,59,0.16),transparent_70%)]" />
+
+          <div className="relative space-y-1.5">
+            <h2 className="font-semibold text-2xl sm:text-3xl text-[#e8eaed] tracking-tight">
               Ready to own your AI stack?
             </h2>
-            <p className="font-sans text-xs sm:text-sm text-gray-400">
+            <p className="text-sm text-[#9aa0a6]">
               Deploy RELIC-OS on-prem, air-gapped, or via the Simple Domain Control Plane.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="relative flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={onLoginClick}
-              className="px-5 py-3 rounded-lg bg-cyber-red hover:bg-red-600 text-white text-xs font-tech font-bold uppercase tracking-wider transition-colors flex items-center gap-2"
+              className="px-6 py-3 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-sm font-medium transition-all duration-200 inline-flex items-center gap-2 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
             >
               <span>Enter Console</span>
               <ArrowRight className="w-4 h-4" />
@@ -245,7 +243,7 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             <button
               type="button"
               onClick={onRegisterClick}
-              className="px-5 py-3 rounded-lg bg-[#0B0D14] hover:bg-[#101420] text-gray-200 border border-[#232736] text-xs font-tech font-bold uppercase tracking-wider transition-colors"
+              className="px-6 py-3 rounded-full bg-[#0d0e11] hover:bg-[#1a1d24] text-[#e8eaed] border border-white/10 text-sm font-medium transition-all duration-200"
             >
               Create Account
             </button>

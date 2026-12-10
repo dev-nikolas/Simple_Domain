@@ -56,18 +56,18 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   return (
     <section
       aria-labelledby="custom-download-heading"
-      className="bg-[#0b0d14] border border-[#232738] rounded-xl p-4 sm:p-5 space-y-3"
+      className="bg-[#14161c] border border-white/10 rounded-2xl p-5 space-y-4 font-sans transition-all duration-200"
     >
       <div>
         <h2
           id="custom-download-heading"
-          className="font-tech text-base font-bold text-white uppercase tracking-wider flex items-center gap-2"
+          className="text-base font-semibold text-white tracking-tight flex items-center gap-2"
         >
-          <GitBranch className="w-4 h-4 text-cyber-red" />
+          <GitBranch className="w-4 h-4 text-[#e05264]" />
           <span>Importar Modelo Propio (Hugging Face / Git Clone)</span>
         </h2>
-        <p className="text-xs text-gray-400 mt-0.5">
-          Consulta primero los detalles del modelo en Hugging Face antes de confirmar la descarga a <code>models/&lt;id&gt;/source/</code>.
+        <p className="text-xs text-gray-400 mt-1">
+          Consulta primero los detalles del modelo en Hugging Face antes de confirmar la descarga a <code className="font-mono text-gray-300">models/&lt;id&gt;/source/</code>.
         </p>
       </div>
 
@@ -85,12 +85,12 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
             if (inspectError) setInspectError(null);
           }}
           placeholder="Ej: Qwen/Qwen2.5-1.5B-Instruct o https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct"
-          className="flex-1 bg-[#111420] border border-[#2a2f45] focus:border-cyber-red rounded-lg px-3.5 py-2.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-cyber-red select-text"
+          className="flex-1 bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none transition-colors select-text"
         />
         <button
           type="submit"
           disabled={!source.trim() || isBusy || isInspecting}
-          className="px-4 py-2.5 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-white text-xs font-mono font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shrink-0"
+          className="px-5 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-2 shrink-0"
         >
           {isInspecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           <span>{isInspecting ? 'Consultando...' : 'Consultar'}</span>
@@ -100,7 +100,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <label
           htmlFor="custom-model-hf-token"
-          className="text-[11px] font-mono text-gray-400 flex items-center gap-1.5 shrink-0"
+          className="text-xs text-gray-400 flex items-center gap-1.5 shrink-0"
         >
           <KeyRound className="w-3.5 h-3.5 text-amber-400" />
           <span>Token HF (opcional):</span>
@@ -115,12 +115,12 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
               if (inspectError) setInspectError(null);
             }}
             placeholder="hf_... (necesario si el repositorio es privado o gated)"
-            className="w-full bg-[#111420] border border-[#2a2f45] focus:border-amber-400/70 rounded-lg pl-3 pr-9 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none select-text"
+            className="w-full bg-[#0d0e11] border border-white/10 focus:border-[#b83244] rounded-xl pl-3.5 pr-9 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none transition-colors select-text"
           />
           <button
             type="button"
             onClick={() => setShowToken((v) => !v)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
             title={showToken ? 'Ocultar token' : 'Mostrar token'}
           >
             {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -133,42 +133,42 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
       )}
 
       {inspectError && (
-        <div className="p-2.5 rounded-lg bg-red-950/40 border border-cyber-red/50 text-xs font-mono text-red-200">
+        <div className="p-3 rounded-2xl bg-[#9e2a3b]/15 border border-[#b83244]/40 text-xs text-[#f28b99]">
           {inspectError}
         </div>
       )}
 
       {preview && preview.isHuggingFace && (
-        <div className="p-3.5 rounded-xl bg-[#111420] border border-cyber-red/50 space-y-2.5 font-mono text-xs">
+        <div className="p-4 rounded-2xl bg-[#171a22] border border-[#b83244]/40 space-y-3 text-xs">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-sm font-bold text-white flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-cyber-red" />
+              <div className="text-sm font-semibold font-mono text-white flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-[#e05264]" />
                 <span>{preview.repoId}</span>
               </div>
-              <div className="text-[11px] text-gray-400">
-                Autor: {preview.author} · Licencia: {preview.license} · Descargas: {(preview.downloads || 0).toLocaleString()}
+              <div className="text-xs text-gray-400 mt-0.5">
+                Autor: {preview.author} · Licencia: {preview.license} · Descargas: <span className="font-mono">{(preview.downloads || 0).toLocaleString()}</span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="p-1 text-gray-400 hover:text-white cursor-pointer"
+              className="p-1.5 rounded-full text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer"
               title="Cancelar"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="flex flex-wrap gap-3 text-[11px] text-gray-300 bg-[#0b0d14] border border-[#1f2436] rounded-lg p-2.5">
+          <div className="flex flex-wrap gap-3 text-xs font-mono text-gray-300 bg-[#0d0e11] border border-white/10 rounded-xl p-3">
             <span>Tamaño pesos: <strong className="text-white">{preview.totalGB} GB</strong></span>
             <span>Archivos: <strong className="text-white">{preview.weightFilesCount}</strong></span>
-            <span>Familia: <strong className="text-cyber-red">{preview.compatibility?.family}</strong></span>
+            <span>Familia: <strong className="text-[#e05264]">{preview.compatibility?.family}</strong></span>
           </div>
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 cursor-pointer"
+              className="px-4 py-1.5 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 font-medium cursor-pointer transition-all duration-200"
             >
               Cancelar
             </button>
@@ -176,7 +176,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
               type="button"
               disabled={isBusy}
               onClick={handleConfirmDownload}
-              className="px-3.5 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Confirmar y Descargar</span>
@@ -186,13 +186,13 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
       )}
 
       {preview && !preview.isHuggingFace && (
-        <div className="p-3 rounded-xl bg-[#111420] border border-[#2b3148] flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-gray-300">
+        <div className="p-3.5 rounded-2xl bg-[#171a22] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
           <span>{preview.message}</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-300 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 font-medium cursor-pointer"
             >
               Cancelar
             </button>
@@ -200,7 +200,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
               type="button"
               disabled={isBusy}
               onClick={handleConfirmDownload}
-              className="px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white font-bold cursor-pointer"
+              className="px-4 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white font-medium cursor-pointer"
             >
               Descargar de todos modos
             </button>
@@ -208,14 +208,14 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
         </div>
       )}
 
-      <div className="flex items-start gap-2 text-[11px] text-gray-400 bg-[#10131e] border border-[#1d2233] rounded-lg p-2.5">
-        <Info className="w-4 h-4 text-cyber-red shrink-0 mt-0.5" />
-        <p className="leading-relaxed font-sans">
+      <div className="flex items-start gap-2.5 text-xs text-gray-400 bg-[#0d0e11] border border-white/10 rounded-xl p-3">
+        <Info className="w-4 h-4 text-[#e05264] shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
           <strong className="text-gray-200">Compatibilidad verificada:</strong> Pesos{' '}
-          <code className="text-gray-200">Safetensors</code>, PyTorch{' '}
-          <code className="text-gray-200">pytorch_model.bin</code>, contenedores{' '}
-          <code className="text-gray-200">.gguf</code> y archivos{' '}
-          <code className="text-gray-200">.relic</code> para arquitecturas Qwen2, Llama y Mistral.
+          <code className="font-mono text-gray-200">Safetensors</code>, PyTorch{' '}
+          <code className="font-mono text-gray-200">pytorch_model.bin</code>, contenedores{' '}
+          <code className="font-mono text-gray-200">.gguf</code> y archivos{' '}
+          <code className="font-mono text-gray-200">.relic</code> para arquitecturas Qwen2, Llama y Mistral.
         </p>
       </div>
     </section>

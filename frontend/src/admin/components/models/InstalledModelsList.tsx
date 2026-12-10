@@ -128,18 +128,18 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
 
       <div className="flex items-center justify-between pt-1">
         <div>
-          <h2 id="installed-models-heading" className="font-tech text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-cyber-red" />
-            <span>Modelos de IA Instalados ({models.length})</span>
+          <h2 id="installed-models-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-[#e05264]" />
+            <span>Modelos de IA Instalados <span className="font-mono text-gray-400">({models.length})</span></span>
           </h2>
-          <p className="text-xs text-gray-400 font-sans">
+          <p className="text-xs text-gray-400 font-sans mt-0.5">
             Heredan la configuración general; usa el menú de cada modelo si deseas personalizarlo por separado.
           </p>
         </div>
       </div>
 
       {models.length === 0 ? (
-        <div className="border border-dashed border-[#262b3f] rounded-xl p-8 text-center text-xs text-gray-400 font-sans">
+        <div className="border border-dashed border-white/15 rounded-2xl p-8 text-center text-xs text-gray-400 font-sans bg-[#14161c]/50">
           No hay modelos instalados todavía. Descarga uno desde la pestaña Recomendados.
         </div>
       ) : (
@@ -183,14 +183,14 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
       )}
 
       {modelToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#10131d] border border-red-500/50 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl font-sans">
-            <div className="flex items-center gap-3 text-red-400">
-              <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-500/40">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#14161c] border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl font-sans">
+            <div className="flex items-center gap-3 text-[#e05264]">
+              <div className="p-2.5 rounded-xl bg-[#9e2a3b]/15 border border-[#b83244]/30">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Eliminar modelo</h3>
+                <h3 className="text-base font-semibold text-white">Eliminar modelo</h3>
                 <p className="text-xs text-gray-400">Esta acción no se puede deshacer.</p>
               </div>
             </div>
@@ -198,14 +198,14 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
             <p className="text-xs text-gray-300 leading-relaxed">
               ¿Deseas eliminar permanentemente{' '}
               <code className="text-white font-mono bg-white/10 px-1.5 py-0.5 rounded">{modelToDelete.relativePath}</code>{' '}
-              ({(modelToDelete.sizeMB / 1024).toFixed(2)} GB)?
+              (<span className="font-mono">{(modelToDelete.sizeMB / 1024).toFixed(2)} GB</span>)?
             </p>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setModelToDelete(null)}
-                className="px-4 py-2 rounded-lg bg-[#1a1e2e] hover:bg-[#252b40] text-gray-300 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[#1a1d24] hover:bg-[#222630] border border-white/10 text-gray-200 hover:text-white text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 Cancelar
               </button>
@@ -215,7 +215,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
                   if (onDeleteModel && modelToDelete) onDeleteModel(modelToDelete.id);
                   setModelToDelete(null);
                 }}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200 cursor-pointer flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Confirmar eliminación</span>

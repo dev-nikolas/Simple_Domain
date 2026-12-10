@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { InstalledRelicModel, ModelSettings } from '../../../types/models';
+import { ModelFamilyLogo } from '../../../components/models/ModelFamilyLogo';
 import { ModelSettingsEditor } from './ModelSettingsEditor';
 
 const PolicySwitch: React.FC<{
@@ -33,8 +34,8 @@ const PolicySwitch: React.FC<{
     disabled={disabled}
     onClick={onClick}
     title={title}
-    className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-sans transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-      checked ? activeClass : 'bg-[#121521] border-[#2d334a] text-gray-300 hover:text-white hover:border-gray-500'
+    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-sans transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+      checked ? activeClass : 'bg-[#1a1d24] border-white/10 text-gray-300 hover:text-white hover:bg-[#222630]'
     }`}
   >
     {icon}
@@ -112,22 +113,24 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
 }) => (
   <div>
     <div
-      className={`rounded-xl p-3.5 sm:p-4 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      className={`rounded-2xl p-4 sm:p-5 border transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
         isActive
-          ? 'bg-emerald-950/15 border-emerald-500/40'
-          : 'bg-[#0b0d14] border-[#232736] hover:border-[#343a54]'
+          ? 'bg-[#171922] border-[#b83244]/50'
+          : 'bg-[#14161c] border-white/10 hover:border-white/20 hover:bg-[#171a22]'
       }`}
     >
-      <div className="space-y-1 min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-sans font-semibold text-white">{m.displayName}</span>
-          <span className="text-[11px] font-mono text-gray-400">{(m.sizeMB / 1024).toFixed(2)} GB</span>
-          {isActive ? (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/45 text-emerald-300 text-[10px] font-mono font-bold flex items-center gap-1">
-              <Circle className="w-2 h-2 fill-emerald-400 text-emerald-400" />
-              ACTIVO
-            </span>
-          ) : (
+      <div className="flex items-start gap-3.5 min-w-0">
+        <ModelFamilyLogo modelIdOrName={`${m.id} ${m.displayName}`} size={44} />
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm sm:text-base font-sans font-semibold text-white">{m.displayName}</span>
+            <span className="text-[11px] font-mono text-gray-400">{(m.sizeMB / 1024).toFixed(2)} GB</span>
+            {isActive ? (
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/45 text-emerald-300 text-[10px] font-medium flex items-center gap-1">
+                <Circle className="w-2 h-2 fill-emerald-400 text-emerald-400" />
+                Activo
+              </span>
+            ) : (
             <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400 text-[10px] font-mono">
               INACTIVO
             </span>
@@ -147,7 +150,8 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
             </span>
           )}
         </div>
-        <div className="text-[11px] font-mono text-gray-500 truncate select-text">{m.relativePath}</div>
+          <div className="text-[11px] font-mono text-gray-500 truncate select-text">{m.relativePath}</div>
+        </div>
       </div>
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
@@ -189,10 +193,10 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
             onClick={onToggleMenu}
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-sans transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-xs font-sans transition-all duration-200 cursor-pointer ${
               isMenuOpen || isEditorOpen
-                ? 'bg-[#1a1e2e] border-cyber-red text-white'
-                : 'bg-[#121521] hover:bg-[#1a1e2e] border-[#2d334a] text-gray-300 hover:text-white'
+                ? 'bg-[#222630] border-[#b83244]/60 text-white'
+                : 'bg-[#1a1d24] hover:bg-[#222630] border-white/10 text-gray-300 hover:text-white'
             }`}
             title="Opciones de este modelo"
           >
@@ -201,9 +205,9 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
           </button>
 
           {isMenuOpen && (
-            <div role="menu" className="absolute right-0 mt-1.5 w-60 rounded-xl bg-[#0e1018] border border-[#2a3046] shadow-2xl shadow-black/80 py-1.5 z-40 font-sans text-xs">
-              <button type="button" role="menuitem" onClick={onOpenCustomEditor} className="w-full px-3 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2 cursor-pointer">
-                <Sliders className="w-3.5 h-3.5 text-cyber-red shrink-0" />
+            <div role="menu" className="absolute right-0 mt-1.5 w-60 rounded-2xl bg-[#14161c] border border-white/10 shadow-2xl shadow-black/80 py-1.5 z-40 font-sans text-xs">
+              <button type="button" role="menuitem" onClick={onOpenCustomEditor} className="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2 cursor-pointer">
+                <Sliders className="w-3.5 h-3.5 text-[#e05264] shrink-0" />
                 <span>{isEditorOpen ? 'Cerrar personalización' : 'Personalizar este modelo'}</span>
               </button>
               <button type="button" role="menuitem" onClick={onResetToGlobal} className="w-full px-3 py-2 text-left text-gray-300 hover:bg-white/5 flex items-center gap-2 cursor-pointer">
@@ -241,7 +245,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
                 </button>
               )}
               {!isActive && hasDelete && (
-                <div className="my-1 border-t border-[#1f2436]">
+                <div className="my-1 border-t border-white/10">
                   <button
                     type="button"
                     role="menuitem"
@@ -250,7 +254,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
                       onCloseMenu();
                       onRequestDelete();
                     }}
-                    className="w-full px-3 py-2 text-left text-red-400 hover:bg-red-950/40 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full px-3.5 py-2 text-left text-[#f28b99] hover:bg-[#9e2a3b]/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Eliminar modelo</span>
@@ -262,16 +266,16 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
         </div>
 
         {isActive ? (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/50 border border-emerald-500/45 text-emerald-300 text-xs font-mono font-bold">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>ACTIVO · EN MEMORIA</span>
+            <span>Activo · En memoria</span>
           </span>
         ) : (
           <button
             type="button"
             disabled={isSwitching}
             onClick={onActivate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#161926] hover:bg-cyber-red border border-[#2d334a] hover:border-cyber-red disabled:opacity-50 text-gray-100 hover:text-white text-xs font-mono font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             <span>Activar</span>

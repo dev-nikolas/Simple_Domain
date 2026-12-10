@@ -88,13 +88,16 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   // 5) Guardrail de modelo pequeño (dinamico por modelo).
   const modelIdLower = String(activeModelId || payload?.model || '').toLowerCase();
   const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
+  const codeWorkflowGuard = enabledTools.length > 0
+    ? '\n\nCODE & FILE WORKFLOW: When asked for a program, script, or file: (1) if file/execution tools are available, write the complete file in the workspace and run quick verification tests before answering; (2) never truncate code or leave incomplete stubs; (3) deliver the complete verified code in a fenced block with language tag so the user can download it, plus a concise summary of what was tested. Always reply in Spanish.'
+    : '';
   const smallModelGuard = (isSmallLocalModel && enabledTools.length > 0)
     ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
     : '';
 
   const defaultSys = [prefixParts.filter(Boolean).join('\n\n').trim(), stableDynamic.trim(), toolsBlock.trim(), userParts.filter(Boolean).join('\n\n').trim()]
     .filter(Boolean)
-    .join('\n\n') + smallModelGuard;
+    .join('\n\n') + codeWorkflowGuard + smallModelGuard;
 
   const firstSystemIdx = hasSystem
     ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
@@ -113,7 +116,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
       : (modelSettings.temperature !== undefined ? Number(modelSettings.temperature) : 0.3),
     max_tokens: payload.max_tokens !== undefined
       ? payload.max_tokens
-      : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 512),
+      : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 2048),
     ...(enabledTools.length > 0 ? { stop: ['</tool_call>', '<|im_end|>', '<|endoftext|>'] } : {}),
     ...(enabledTools.length > 0 ? { tools: enabledTools, tool_choice: 'auto' } : {}),
   };
