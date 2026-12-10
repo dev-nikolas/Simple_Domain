@@ -181,11 +181,23 @@ test('ChatOrchestratorService - inyecta tools cuando hasSystem=true y emite even
   });
 
   const sentSys = capturedBodies[0].messages[0].content;
-  assert.ok(sentSys.includes('<tool_call>'));
-  assert.ok(sentSys.includes('write_file'));
-  assert.ok(out.includes('event: session_title'));
-  assert.ok(out.includes('Script de pares Python'));
-  assert.equal(sessionStore.get(session.id).title, 'Script de pares Python');
+  // Herramientas se envían por schema nativo (no lista textual duplicada en system).
+  assert.ok(Array.isArray(capturedBodies[0].tools));
+  assert.ok(capturedBodies[0].tools.some(t => (t.function?.name || t.name) === 'write_file'));
+  assert.ok(out.includes('data: [DONE]'));
+
+  // Título se asigna async post-done (no bloquea cierre SSE). Puede ser LLM o fallback.
+  const waitForTitle = async () => {
+    for (let i = 0; i < 80; i++) {
+      const t = sessionStore.get(session.id)?.title;
+      if (t && t !== 'Nueva Conversación') return t;
+      await new Promise(r => setTimeout(r, 25));
+    }
+    return sessionStore.get(session.id)?.title;
+  };
+  const title = await waitForTitle();
+  assert.ok(title && title !== 'Nueva Conversación', 'title should be assigned async');
+  assert.ok(String(title).length >= 3, 'title should be non-empty');
 
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});

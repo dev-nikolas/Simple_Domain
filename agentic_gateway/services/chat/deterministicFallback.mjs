@@ -108,9 +108,16 @@ export async function handleDeterministicFallback({
   if (!clientAbortedRef.value) {
     const needsLlmTitle = intentRouter.sessionNeedsLlmTitle(sessionId);
     intentRouter.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
-    await intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader }, sse);
     sse.state('done');
     sse.done();
+    void Promise.resolve(
+      intentRouter.maybeAssignLlmTitle(
+        res, sessionId, prompt, fullText || toolOutput, targetUrl, engineHeaders, requestPayload.model,
+        needsLlmTitle, { userId, authHeader }, sse
+      )
+    ).catch((err) => {
+      console.warn('[DeterministicFallback] async title assignment failed:', err?.message || err);
+    });
   }
   return true;
 }

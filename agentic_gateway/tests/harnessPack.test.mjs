@@ -76,8 +76,14 @@ test('buildRequestContext mantiene prefijo inmutable byte-a-byte al variar perso
   assert.ok(sysB.startsWith(prefix));
   // prefijo byte-a-byte idéntico
   assert.equal(sysA.slice(0, prefix.length), sysB.slice(0, prefix.length));
-  // pero los mensajes finales difieren por personalización
-  assert.notEqual(sysA, sysB);
-  assert.match(sysA, /override A/);
-  assert.match(sysB, /override B totalmente distinto/);
+  // system message 1 es 100% estable (no muta por personalización/memoria)
+  assert.equal(sysA, sysB);
+  // la personalización dinámica va en un mensaje separado (no contamina prefijo estable)
+  const dynA = a.finalMessages.find((m, i) => i > 0 && m.role === 'user' && String(m.content || '').includes('[Contexto dinámico de sesión]'));
+  const dynB = b.finalMessages.find((m, i) => i > 0 && m.role === 'user' && String(m.content || '').includes('[Contexto dinámico de sesión]'));
+  assert.ok(dynA, 'debe existir mensaje dinámico A');
+  assert.ok(dynB, 'debe existir mensaje dinámico B');
+  assert.match(String(dynA.content), /override A/);
+  assert.match(String(dynB.content), /override B totalmente distinto/);
+  assert.notEqual(String(dynA.content), String(dynB.content));
 });

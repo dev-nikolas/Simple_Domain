@@ -17,14 +17,14 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
   const harnessMemoryPolicy = harnessPack?.memoryPolicy || modelSettings?.harnessPackMemoryPolicy || null;
 
-  // 1) PREFIJO INMUTABLE (pack): system_prompt + tool_guidance + default skills deterministas.
-  //    Debe ir primero para preservar prefix-caching (Radix KV).
+  // 1) PREFIJO INMUTABLE (stable): base prompt + tool guidance + skills deterministas del pack.
+  //    Debe ser byte-estable entre turnos para preservar Radix KV (binding_hash depende de system prompt).
   const prefixParts = [];
   if (harnessImmutable?.systemPrompt) {
     prefixParts.push(String(harnessImmutable.systemPrompt).trim());
   } else {
-    const baseDefault = (modelSettings.systemPrompt && String(modelSettings.systemPrompt).trim())
-      || (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
+    // Mantener base por defecto estable (sin inyectar override de usuario aquí).
+    const baseDefault = (modelSettings.enableRelicAgent ? RELIC_AGENT_SYSTEM_PROMPT : DEFAULT_NEUTRAL_SYSTEM_PROMPT);
     prefixParts.push(baseDefault);
   }
   if (harnessImmutable?.toolGuidance) {
@@ -34,20 +34,8 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     prefixParts.push(String(harnessImmutable.skillsBlock).trim());
   }
 
-  // 2) Contexto dinamico estable por modelo/config (no usuario): cartridges.
-  let stableDynamic = '';
-  if (Array.isArray(modelSettings.cartridges) && modelSettings.cartridges.length > 0) {
-    try {
-      const cartSvc = new CartridgeService();
-      const { combinedRolePrompt, contextBlock } = await cartSvc.buildGlobalContext(modelSettings.cartridges, prompt);
-      if (combinedRolePrompt) stableDynamic += `\n\n${combinedRolePrompt}`;
-      if (contextBlock) stableDynamic += `\n\nCartridge context:\n${contextBlock}`;
-    } catch {
-      // No bloquear inferencia si falla lectura de cartuchos
-    }
-  }
-
-  // 3) Herramientas (depende de rol/conectores/policy; se filtra por interseccion antes de llegar aqui).
+  // 2) Herramientas (depende de rol/policy; estable por sesión/config).
+  //    Se envían UNA sola vez como schema OpenAI nativo (`tools`); no se duplica lista textual.
   const allowedPaths = Array.isArray(modelSettings.allowedPaths)
     ? modelSettings.allowedPaths.map(String).filter(Boolean)
     : [];
@@ -61,31 +49,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     }
   }
   const allowlist = new Set(enabledTools.map((t) => (t.function || t).name));
-  const toolsSysPrompt = buildToolsSystemPrompt(enabledTools);
-  const toolsBlock = toolsSysPrompt
-    ? `\n\n${toolsSysPrompt}${allowedPaths.length > 0 ? `\nAllowed workspace folders: ${allowedPaths.join(', ')}` : ''}`
-    : '';
 
-  // 4) Personalizaciones de usuario (DESPUES del prefijo inmutable): system prompt usuario, skills CP/user overrides, memoria.
-  const userParts = [];
-  // Cuando hay pack activo, user_configs.system_prompt es personalizacion (va despues del prefijo).
-  const userOverride = typeof modelSettings.userSystemPromptOverride === 'string'
-    ? modelSettings.userSystemPromptOverride.trim()
-    : (harnessImmutable && typeof modelSettings.systemPrompt === 'string' ? modelSettings.systemPrompt.trim() : '');
-  if (userOverride) userParts.push(`## User instructions\n${userOverride}`);
-
-  const memCtx = memoryStore?.getSystemPromptMemoryContext?.() || '';
-  if (memCtx) {
-    const memHeader = harnessMemoryPolicy?.inject_header ? String(harnessMemoryPolicy.inject_header) : '';
-    userParts.push(`${memHeader ? `${memHeader}\n` : ''}${memCtx}`.trim());
-  }
-
-  const userSkillsBlock = (modelSettings.userSkillsPrompt || modelSettings.skillsPrompt)
-    ? String(modelSettings.userSkillsPrompt || modelSettings.skillsPrompt).trim()
-    : '';
-  if (userSkillsBlock) userParts.push(userSkillsBlock);
-
-  // 5) Guardrail de modelo pequeño (dinamico por modelo).
   const modelIdLower = String(activeModelId || payload?.model || '').toLowerCase();
   const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
   const codeWorkflowGuard = enabledTools.length > 0
@@ -94,17 +58,71 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const smallModelGuard = (isSmallLocalModel && enabledTools.length > 0)
     ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
     : '';
+  const minimalToolHint = enabledTools.length > 0
+    ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
+    : '';
 
-  const defaultSys = [prefixParts.filter(Boolean).join('\n\n').trim(), stableDynamic.trim(), toolsBlock.trim(), userParts.filter(Boolean).join('\n\n').trim()]
+  // System message 1 (INMUTABLE): prefijo estable para Radix KV.
+  const stableSystem = [prefixParts.filter(Boolean).join('\n\n').trim(), minimalToolHint.trim()]
     .filter(Boolean)
     .join('\n\n') + codeWorkflowGuard + smallModelGuard;
+
+  // 3) SUFIJO DINÁMICO (no muta prefijo): cartuchos BM25 por query, memoria, skills de usuario, overrides.
+  //    Va en un segundo system message para no invalidar binding_hash/prefix del primero.
+  const dynamicParts = [];
+  if (Array.isArray(modelSettings.cartridges) && modelSettings.cartridges.length > 0) {
+    try {
+      const cartSvc = new CartridgeService();
+      const { combinedRolePrompt, contextBlock } = await cartSvc.buildGlobalContext(modelSettings.cartridges, prompt);
+      if (combinedRolePrompt) dynamicParts.push(String(combinedRolePrompt).trim());
+      if (contextBlock) dynamicParts.push(`Cartridge context:\n${contextBlock}`);
+    } catch {
+      // No bloquear inferencia si falla lectura de cartuchos
+    }
+  }
+
+  const userOverride = typeof modelSettings.userSystemPromptOverride === 'string'
+    ? modelSettings.userSystemPromptOverride.trim()
+    : (harnessImmutable && typeof modelSettings.systemPrompt === 'string' ? modelSettings.systemPrompt.trim() : (!harnessImmutable && typeof modelSettings.systemPrompt === 'string' ? modelSettings.systemPrompt.trim() : ''));
+  if (userOverride) dynamicParts.push(`## User instructions\n${userOverride}`);
+
+  const memCtx = memoryStore?.getSystemPromptMemoryContext?.() || '';
+  if (memCtx) {
+    const memHeader = harnessMemoryPolicy?.inject_header ? String(harnessMemoryPolicy.inject_header) : '';
+    dynamicParts.push(`${memHeader ? `${memHeader}\n` : ''}${memCtx}`.trim());
+  }
+
+  const userSkillsBlock = (modelSettings.userSkillsPrompt || modelSettings.skillsPrompt)
+    ? String(modelSettings.userSkillsPrompt || modelSettings.skillsPrompt).trim()
+    : '';
+  if (userSkillsBlock) dynamicParts.push(userSkillsBlock);
+
+  const dynamicSystem = dynamicParts.filter(Boolean).join('\n\n').trim();
 
   const firstSystemIdx = hasSystem
     ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
     : -1;
-  const finalMessages = hasSystem
-    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: [defaultSys, String(m.content || '').trim()].filter(Boolean).join('\n\n') } : m))
-    : [{ role: 'system', content: defaultSys }, ...rawMessages];
+  const baseMessages = hasSystem
+    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: [stableSystem, String(m.content || '').trim()].filter(Boolean).join('\n\n') } : m))
+    : [{ role: 'system', content: stableSystem }, ...rawMessages];
+
+  // Dynamic context goes as a separate user message (not system) so the C parser keeps
+  // the stable system_prompt/binding_hash unchanged. Placed right before the last user turn.
+  let finalMessages = baseMessages;
+  if (dynamicSystem) {
+    const lastUserIdx = (() => {
+      for (let i = baseMessages.length - 1; i >= 0; i--) {
+        if (baseMessages[i]?.role === 'user') return i;
+      }
+      return -1;
+    })();
+    const dynMsg = { role: 'user', content: `[Contexto dinámico de sesión]\n${dynamicSystem}` };
+    if (lastUserIdx >= 0) {
+      finalMessages = [...baseMessages.slice(0, lastUserIdx), dynMsg, ...baseMessages.slice(lastUserIdx)];
+    } else {
+      finalMessages = [...baseMessages, dynMsg];
+    }
+  }
 
   const requestPayload = {
     model: payload.model || activeModelId || 'relic_core',
@@ -126,23 +144,15 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
 
 export function buildToolsSystemPrompt(enabledTools) {
   if (!Array.isArray(enabledTools) || enabledTools.length === 0) return '';
-  const list = enabledTools
-    .map((t) => {
-      const fn = t.function || t;
-      const params = Object.keys(fn.parameters?.properties || {}).join(', ');
-      return `- ${fn.name}(${params}): ${fn.description}`;
-    })
-    .join('\n');
+  // Compact hint only (no full tool list / no allowed paths) to keep prompt stable and small.
+  // Native OpenAI tool schemas are sent via `tools`.
   return [
     'Tools are optional. Use a tool only when the user request requires a real action (files, terminal, web, verification).',
     'For conceptual/theoretical questions, answer directly in text. Do NOT call tools.',
     'Never repeat a tool call with identical arguments.',
-    'Use `fs` only for actual filesystem operations the user requested.',
-    'If you use a tool, use this exact format:',
+    'If you call a tool, use this exact format:',
     '<tool_call>{"name":"tool_name","arguments":{...}}</tool_call>',
-    'Never invent tool results. Available tools:',
-    list,
-    'Always reply to the user in Spanish.',
+    'Never invent tool results. Reply in Spanish.',
   ].join('\n');
 }
 

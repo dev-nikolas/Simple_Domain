@@ -510,9 +510,17 @@ export class ToolLoopRunner {
       if (!clientAbortedRef.value) {
         const needsLlmTitle = this.intentRouter.sessionNeedsLlmTitle(sessionId);
         this.intentRouter.saveHistory(sessionId, prompt, fullText, parts);
-        await this.intentRouter.maybeAssignLlmTitle(res, sessionId, prompt, fullText, targetUrl, engineHeaders, requestPayload.model, needsLlmTitle, { userId, authHeader }, sse);
         sse.state('done');
         sse.done();
+        // Título LLM asíncrono post-done (no bloquea cierre SSE). Persiste en store; SSE puede estar cerrado.
+        void Promise.resolve(
+          this.intentRouter.maybeAssignLlmTitle(
+            res, sessionId, prompt, fullText, targetUrl, engineHeaders, requestPayload.model,
+            needsLlmTitle, { userId, authHeader }, sse
+          )
+        ).catch((err) => {
+          console.warn('[ToolLoop] async title assignment failed:', err?.message || err);
+        });
       } else {
         sse.endSilently();
       }

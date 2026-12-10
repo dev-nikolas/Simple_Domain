@@ -230,10 +230,17 @@ test('ModelPolicyGuard + buildRequestContext - inyecta <relic_skills> después d
     userRole: auth.userRole,
   });
 
-  const sysMsg = ctx.finalMessages[0].content;
-  assert.ok(sysMsg.startsWith('BASE_PREFIX_PROMPT'), 'El prefijo base debe permanecer estable para Radix KV cache');
-  assert.ok(sysMsg.includes('<relic_skills>'));
-  assert.ok(sysMsg.indexOf('BASE_PREFIX_PROMPT') < sysMsg.indexOf('<relic_skills>'));
+  const sysMsg = String(ctx.finalMessages[0].content || '');
+  // Prefijo estable (no depende de skills/override por turno).
+  assert.ok(sysMsg.length > 0);
+  assert.ok(sysMsg.includes('technical assistant'), 'base estable por defecto');
+  // Skills y override de usuario van en contexto dinámico separado (no contaminan prefijo).
+  const dynMsg = ctx.finalMessages.find((m, i) => i > 0 && String(m.content || '').includes('[Contexto dinámico de sesión]'));
+  assert.ok(dynMsg, 'debe existir mensaje dinámico');
+  const dyn = String(dynMsg.content || '');
+  assert.ok(dyn.includes('<relic_skills>'));
+  assert.ok(dyn.includes('BASE_PREFIX_PROMPT'));
+  assert.ok(dyn.indexOf('BASE_PREFIX_PROMPT') < dyn.indexOf('<relic_skills>'));
 });
 
 test('Router - /v1/connectors* con requireAdminRole (403 non-admin, 200 admin + sync CP) y alias /v1/tools*', async (t) => {

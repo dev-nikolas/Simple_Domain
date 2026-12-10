@@ -313,8 +313,9 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
     payload: { prompt: '¿Qué sabor o postre me gusta?', sessionId: session.id },
   });
 
-  const lastCallSys = capturedPayloads[capturedPayloads.length - 1].messages[0].content;
-  assert.ok(lastCallSys.includes('Al usuario le gusta el helado'));
+  const lastCallMessages = capturedPayloads[capturedPayloads.length - 1].messages || [];
+  const allContent = lastCallMessages.map(m => String(m?.content || '')).join('\n');
+  assert.ok(allContent.includes('Al usuario le gusta el helado'));
 
   setToolEnabled('relic_memorize', false);
   sessionStore.close();
@@ -537,8 +538,9 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
     payload: { prompt: '¿Qué sabor o postre me gusta?', sessionId: session.id },
   });
 
-  const lastCallSys = capturedPayloads[capturedPayloads.length - 1].messages[0].content;
-  assert.ok(lastCallSys.includes('Al usuario le gusta el helado'));
+  const lastCallMessages = capturedPayloads[capturedPayloads.length - 1].messages || [];
+  const allContent = lastCallMessages.map(m => String(m?.content || '')).join('\n');
+  assert.ok(allContent.includes('Al usuario le gusta el helado'));
 
   setToolEnabled('relic_memorize', false);
   sessionStore.close();

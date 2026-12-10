@@ -68,6 +68,7 @@ export class ModelPolicyGuard {
     this._userConfigCache = new Map();
     this._publishedModelsCache = new Map();
     this._quotaPreflightCache = new Map(); // key -> { result, expiresAt }
+    this._skillsCache = new Map(); // key -> { data, expiresAt }
   }
 
   extractAuthContext(req, payload = {}) {
@@ -125,6 +126,25 @@ export class ModelPolicyGuard {
     } catch {
       return null;
     }
+  }
+
+  async fetchActiveSkillsForChatCached({ authHeader, modelId }) {
+    if (!authHeader || typeof authHeader !== 'string') return '';
+    const authHash = crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
+    const cacheKey = `${authHash}:${String(modelId || 'default').toLowerCase()}`;
+    const now = Date.now();
+    const cached = this._skillsCache.get(cacheKey);
+    if (cached && now < cached.expiresAt) return cached.data;
+
+    const skillsBlock = await fetchActiveSkillsForChat({
+      authHeader,
+      modelId,
+      fetchClient: this.fetchClient,
+    });
+    // Cache short TTL (15s) to reduce CP RTT on critical path; fail-open returns ''.
+    if (this._skillsCache.size > 500) this._skillsCache.clear();
+    this._skillsCache.set(cacheKey, { data: skillsBlock || '', expiresAt: now + 15_000 });
+    return skillsBlock || '';
   }
 
   async resolveActiveModelState() {
@@ -192,7 +212,19 @@ export class ModelPolicyGuard {
     const { authHeader, userId } = this.extractAuthContext(req, payload);
     const { activeModelId, modelSettings, hasActiveModel } = await this.resolveActiveModelState();
     const effectiveSettings = { ...modelSettings };
-    const userCfg = authHeader ? await this.fetchUserConfig(authHeader) : null;
+
+    // Preflights CP independientes en paralelo (fail-open en cada fetch/cacheado).
+    const targetModelId = payload.model || activeModelId;
+    const [userCfgResult, skillsResult, pubResult] = await Promise.allSettled([
+      authHeader ? this.fetchUserConfig(authHeader) : Promise.resolve(null),
+      authHeader
+        ? this.fetchActiveSkillsForChatCached({ authHeader, modelId: targetModelId })
+        : Promise.resolve(''),
+      authHeader ? this.fetchPublishedModels(authHeader) : Promise.resolve(null),
+    ]);
+    const userCfg = userCfgResult.status === 'fulfilled' ? userCfgResult.value : null;
+    const skillsBlock = skillsResult.status === 'fulfilled' ? (skillsResult.value || '') : '';
+    const pubData = pubResult.status === 'fulfilled' ? pubResult.value : null;
     let userRole = null;
 
     let userSystemPromptOverride = '';
@@ -245,7 +277,6 @@ export class ModelPolicyGuard {
         };
       }
       if (authHeader && userRole !== 'admin') {
-        const pubData = await this.fetchPublishedModels(authHeader);
         const enabledModels = Array.isArray(pubData?.enabledModels) ? pubData.enabledModels : [];
         const modelAllowed =
           enabledModels.length > 0 &&
@@ -293,15 +324,8 @@ export class ModelPolicyGuard {
       };
     }
 
-    const skillsBlock = authHeader
-      ? await fetchActiveSkillsForChat({
-          authHeader,
-          modelId: payload.model || activeModelId,
-          fetchClient: this.fetchClient,
-        })
-      : '';
-    // skillsBlock de CP ya incluye user_skill_overrides aplicados por CP; se mantiene como
-    // personalizacion de usuario (va DESPUES del prefijo inmutable del pack en buildRequestContext).
+    // skillsBlock ya se obtuvo en paralelo (cacheado). CP incluye user_skill_overrides;
+    // se mantiene como personalizacion de usuario (DESPUES del prefijo inmutable del pack).
     if (skillsBlock) {
       effectiveSettings.userSkillsPrompt = skillsBlock;
       effectiveSettings.skillsPrompt = skillsBlock; // compat
