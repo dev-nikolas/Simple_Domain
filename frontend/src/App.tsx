@@ -40,27 +40,33 @@ export const App: React.FC = () => {
     }
   });
   const [serverUnavailable, setServerUnavailable] = useState<boolean>(false);
+  const [isRetryingSession, setIsRetryingSession] = useState<boolean>(false);
   const { currentRoute, conversationId, navigate } = useRouter();
   const verifySessionPromiseRef = React.useRef<Promise<void> | null>(null);
+  const mountedRef = React.useRef(true);
   const isMobile = useIsMobile();
 
-  const verifySession = useCallback(async () => {
+  const verifySession = useCallback(async (opts?: { manual?: boolean }) => {
     if (verifySessionPromiseRef.current) return verifySessionPromiseRef.current;
 
     const run = async () => {
       const token = getStoredToken();
       if (!token) {
-        setIsCheckingAuth(false);
+        if (mountedRef.current) setIsCheckingAuth(false);
         return;
       }
 
       const hasLocalSession = Boolean(getStoredUser());
-      if (!hasLocalSession) setIsCheckingAuth(true);
-      setServerUnavailable(false);
+      if (!hasLocalSession && mountedRef.current) setIsCheckingAuth(true);
+      if (mountedRef.current) {
+        setServerUnavailable(false);
+        if (opts?.manual) setIsRetryingSession(true);
+      }
 
       try {
         const user = await controlPlaneService.getMe();
         const role = normalizeRole(user.role);
+        if (!mountedRef.current) return;
         setCurrentUser({
           ...user,
           role,
@@ -69,6 +75,7 @@ export const App: React.FC = () => {
         });
         setIsLocalMode(false);
       } catch (err: unknown) {
+        if (!mountedRef.current) return;
         const status = (err as { status?: number })?.status;
         if (status === 401) {
           clearSession();
@@ -78,7 +85,10 @@ export const App: React.FC = () => {
           setServerUnavailable(true);
         }
       } finally {
-        setIsCheckingAuth(false);
+        if (mountedRef.current) {
+          setIsCheckingAuth(false);
+          setIsRetryingSession(false);
+        }
       }
     };
 
@@ -90,7 +100,11 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void verifySession();
+    return () => {
+      mountedRef.current = false;
+    };
   }, [verifySession]);
 
   const handleLogout = () => {
@@ -170,10 +184,11 @@ export const App: React.FC = () => {
         <span>Servidor no disponible — tu sesión se mantiene activa localmente.</span>
         <button
           type="button"
-          onClick={() => void verifySession()}
-          className="px-2.5 py-0.5 border border-amber-400/50 hover:bg-amber-900/50 text-amber-100 cursor-pointer"
+          onClick={() => void verifySession({ manual: true })}
+          disabled={isRetryingSession}
+          className="px-2.5 py-0.5 border border-amber-400/50 hover:bg-amber-900/50 text-amber-100 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          Reintentar
+          {isRetryingSession ? 'Reintentando…' : 'Reintentar'}
         </button>
       </div>
     ) : null;
