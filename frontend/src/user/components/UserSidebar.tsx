@@ -26,7 +26,6 @@ import { RelicLogo } from '../../components/layout/RelicLogo';
 import { UserSettingsPopover } from './UserSettingsPopover';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { MobileOffcanvasDrawer } from '../../components/sidebar/MobileOffcanvasDrawer';
-import { UiModeToggle } from '../../components/chat/UiModeToggle';
 
 interface UserSidebarProps {
   isOpen: boolean;
@@ -274,10 +273,6 @@ export const UserSidebar: React.FC<UserSidebarProps> = ({
                 {installedModelsCount}
               </span>
             </button>
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#0b0d14] border border-[#232736] cut-corner-xs">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Modo de vista</span>
-              <UiModeToggle compact />
-            </div>
           </div>
 
           {/* Navegación principal */}

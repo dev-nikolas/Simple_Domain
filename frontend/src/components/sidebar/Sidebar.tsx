@@ -8,7 +8,6 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, ChevronUp, Cpu, CreditCard, Package, PanelLeftClose, Plug, Plus, Users } from 'lucide-react';
 import { getStoredUser } from '../../services/controlPlaneService';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { UiModeToggle } from '../chat/UiModeToggle';
 import { RelicLogo } from '../layout/RelicLogo';
 import { SettingsPopover } from '../settings/SettingsPopover';
 import { MobileOffcanvasDrawer } from './MobileOffcanvasDrawer';
@@ -136,10 +135,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="px-1.5 py-0.5 bg-[#050508] border border-[#232736] text-cyber-red text-[10px] font-mono font-bold">{installedModelsCount}</span>
               </button>
             )}
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#0b0d14] border border-[#232736] cut-corner-xs">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">Modo de vista</span>
-              <UiModeToggle compact />
-            </div>
           </div>
 
           {/* M6: navegación principal (sin telemetría densa/paneles multi-columna) */}

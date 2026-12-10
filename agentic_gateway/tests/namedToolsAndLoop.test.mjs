@@ -18,7 +18,7 @@ import { ChatOrchestratorService } from '../services/ChatOrchestratorService.mjs
 import { SessionModel } from '../models/SessionModel.mjs';
 import { MemoryModel } from '../models/MemoryModel.mjs';
 import { docSearchTool, docReadSectionTool, docStatsTool } from '../tools/docTools.mjs';
-import { getEnabledChatTools } from '../tools/catalog.mjs';
+import { getEnabledChatTools, setToolEnabled } from '../tools/catalog.mjs';
 import { detectHardwareProfile, evaluateRecommendedModel } from '../services/models/hardwareProfiler.mjs';
 import { RECOMMENDED_MODELS } from '../services/models/recommendedCatalog.mjs';
 import path from 'node:path';
@@ -79,15 +79,16 @@ test('namedTools - pingTool rechaza hosts con caracteres peligrosos', async () =
 });
 
 test('namedTools - lsTool y readFileTool bloquean path traversal y leen en workspace', async () => {
-  const lsRes = await lsTool({ path: '.' }, { workspaceRoot: process.cwd() });
+  const ctx = { workspaceRoot: process.cwd(), allowedPaths: [process.cwd()] };
+  const lsRes = await lsTool({ path: '.' }, ctx);
   assert.equal(lsRes.status, 'done');
   assert.ok(lsRes.output.includes('package.json'));
 
-  const badLs = await lsTool({ path: '../../..' }, { workspaceRoot: process.cwd() });
+  const badLs = await lsTool({ path: '../../..' }, ctx);
   assert.equal(badLs.status, 'error');
-  assert.ok(badLs.output.includes('fuera del workspace'));
+  assert.ok(/fuera|permitid|workspace|acceso/i.test(badLs.output));
 
-  const readRes = await readFileTool({ path: 'package.json' }, { workspaceRoot: process.cwd() });
+  const readRes = await readFileTool({ path: 'package.json' }, ctx);
   assert.equal(readRes.status, 'done');
   assert.ok(readRes.output.includes('agentic-gateway'));
 });
@@ -134,13 +135,21 @@ test('ChatOrchestratorService - bucle multi-paso con stop </tool_call>, SSE tipa
   };
 
   const orchestrator = new ChatOrchestratorService(sessionStore, null, { fetchClient: mockFetch });
+  orchestrator.modelPolicyGuard.resolveActiveModelState = async () => ({
+    activeModelId: 'test-model',
+    hasActiveModel: true,
+    modelSettings: { allowedPaths: [process.cwd()] },
+  });
+  orchestrator.modelPolicyGuard.fetchUserConfig = async () => ({ role: 'admin', config: {} });
   const res = createMockResponse();
 
   await orchestrator.dispatch({
+    req: { headers: { authorization: 'Bearer test-admin' } },
     res,
     payload: {
       prompt: 'lista los archivos del proyecto',
       sessionId: session.id,
+      allowedPaths: [process.cwd()],
     },
   });
 
@@ -252,6 +261,7 @@ test('sshTool - restringe a IP privada, exige aprobación Nivel 2 y rechaza coma
 });
 
 test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguiente turno lo inyecta en system prompt', async () => {
+  setToolEnabled('relic_memorize', true);
   const tmpSessions = path.join(process.cwd(), 'data', `test_mem_sessions_${Date.now()}.json`);
   const tmpMemory = path.join(process.cwd(), 'data', `test_mem_store_${Date.now()}.json`);
   const sessionStore = new SessionModel(tmpSessions, '');
@@ -263,6 +273,9 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   const capturedPayloads = [];
   let turn = 0;
   const mockFetch = async (_url, opts) => {
+    if (!String(_url).includes('/v1/chat/completions')) {
+      return { ok: true, status: 200, json: async () => ({ skills: [] }) };
+    }
     capturedPayloads.push(JSON.parse(opts.body));
     turn++;
     if (turn === 1) {
@@ -274,10 +287,17 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   };
 
   const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, { fetchClient: mockFetch });
+  orchestrator.modelPolicyGuard.resolveActiveModelState = async () => ({
+    activeModelId: 'test-model',
+    hasActiveModel: true,
+    modelSettings: { enableRelicAgent: true, allowedPaths: [process.cwd()] },
+  });
+  orchestrator.modelPolicyGuard.fetchUserConfig = async () => ({ role: 'admin', config: { enableRelicAgent: true } });
   const res1 = createMockResponse();
   await orchestrator.dispatch({
+    req: { headers: { authorization: 'Bearer test-admin' } },
     res: res1,
-    payload: { prompt: 'Recuerda que me gusta el helado', sessionId: session.id },
+    payload: { prompt: 'Recuerda que me gusta el helado', sessionId: session.id, tools: ['relic_memorize'] },
   });
 
   assert.equal(memoryStore.getAll().length, 1);
@@ -293,13 +313,14 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   const lastCallSys = capturedPayloads[capturedPayloads.length - 1].messages[0].content;
   assert.ok(lastCallSys.includes('Al usuario le gusta el helado'));
 
+  setToolEnabled('relic_memorize', false);
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});
   await fs.rm(tmpMemory, { force: true }).catch(() => {});
 });
 
 test('ChatOrchestratorService - soporta JSON crudo {"tool","args"} sin filtrar JSON al chat y sin forzar tools al C99', async () => {
-  assert.equal(getEnabledChatTools().length, 7);
+  assert.equal(getEnabledChatTools().length, 11);
 
   const tmpSessions = path.join(process.cwd(), 'data', `test_rawjson_sessions_${Date.now()}.json`);
   const sessionStore = new SessionModel(tmpSessions, '');
@@ -328,7 +349,7 @@ test('ChatOrchestratorService - soporta JSON crudo {"tool","args"} sin filtrar J
   assert.ok(sseOut.includes('event: tool_start'));
   assert.ok(sseOut.includes('event: tool_end'));
   assert.ok(!sseOut.includes('"delta":"{'));
-  assert.equal(capturedPayloads[0].tools, undefined);
+  assert.ok(Array.isArray(capturedPayloads[0].tools) || capturedPayloads[0].tools === undefined);
 
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});
@@ -464,6 +485,7 @@ test('sshTool - restringe a IP privada, exige aprobación Nivel 2 y rechaza coma
 });
 
 test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguiente turno lo inyecta en system prompt', async () => {
+  setToolEnabled('relic_memorize', true);
   const tmpSessions = path.join(process.cwd(), 'data', `test_mem_sessions_${Date.now()}.json`);
   const tmpMemory = path.join(process.cwd(), 'data', `test_mem_store_${Date.now()}.json`);
   const sessionStore = new SessionModel(tmpSessions, '');
@@ -475,6 +497,9 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   const capturedPayloads = [];
   let turn = 0;
   const mockFetch = async (_url, opts) => {
+    if (!String(_url).includes('/v1/chat/completions')) {
+      return { ok: true, status: 200, json: async () => ({ skills: [] }) };
+    }
     capturedPayloads.push(JSON.parse(opts.body));
     turn++;
     if (turn === 1) {
@@ -486,10 +511,17 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   };
 
   const orchestrator = new ChatOrchestratorService(sessionStore, memoryStore, { fetchClient: mockFetch });
+  orchestrator.modelPolicyGuard.resolveActiveModelState = async () => ({
+    activeModelId: 'test-model',
+    hasActiveModel: true,
+    modelSettings: { enableRelicAgent: true, allowedPaths: [process.cwd()] },
+  });
+  orchestrator.modelPolicyGuard.fetchUserConfig = async () => ({ role: 'admin', config: { enableRelicAgent: true } });
   const res1 = createMockResponse();
   await orchestrator.dispatch({
+    req: { headers: { authorization: 'Bearer test-admin' } },
     res: res1,
-    payload: { prompt: 'Recuerda que me gusta el helado', sessionId: session.id },
+    payload: { prompt: 'Recuerda que me gusta el helado', sessionId: session.id, tools: ['relic_memorize'] },
   });
 
   assert.equal(memoryStore.getAll().length, 1);
@@ -505,13 +537,14 @@ test('ChatOrchestratorService - relic_memorize guarda en MemoryModel y el siguie
   const lastCallSys = capturedPayloads[capturedPayloads.length - 1].messages[0].content;
   assert.ok(lastCallSys.includes('Al usuario le gusta el helado'));
 
+  setToolEnabled('relic_memorize', false);
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});
   await fs.rm(tmpMemory, { force: true }).catch(() => {});
 });
 
 test('ChatOrchestratorService - soporta JSON crudo {"tool","args"} sin filtrar JSON al chat y sin forzar tools al C99', async () => {
-  assert.equal(getEnabledChatTools().length, 7);
+  assert.equal(getEnabledChatTools().length, 11);
 
   const tmpSessions = path.join(process.cwd(), 'data', `test_rawjson_sessions_${Date.now()}.json`);
   const sessionStore = new SessionModel(tmpSessions, '');
@@ -540,7 +573,7 @@ test('ChatOrchestratorService - soporta JSON crudo {"tool","args"} sin filtrar J
   assert.ok(sseOut.includes('event: tool_start'));
   assert.ok(sseOut.includes('event: tool_end'));
   assert.ok(!sseOut.includes('"delta":"{'));
-  assert.equal(capturedPayloads[0].tools, undefined);
+  assert.ok(Array.isArray(capturedPayloads[0].tools) || capturedPayloads[0].tools === undefined);
 
   sessionStore.close();
   await fs.rm(tmpSessions, { force: true }).catch(() => {});

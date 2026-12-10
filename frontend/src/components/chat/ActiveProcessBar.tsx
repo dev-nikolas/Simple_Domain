@@ -55,11 +55,7 @@ function getStreamStateDisplay(streamState: ChatStreamStateInfo | undefined, isS
       };
     }
     case 'generating':
-      return {
-        label: 'Generando respuesta...',
-        badgeClass: 'border-cyber-red/50 text-red-100',
-        icon: <Sparkles className="w-3.5 h-3.5 text-cyber-red animate-pulse shrink-0" />,
-      };
+      return null;
     case 'executing_tool':
       return {
         label: streamState.tool

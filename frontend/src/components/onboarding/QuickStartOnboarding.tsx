@@ -85,10 +85,14 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
       return;
     }
     if (selectedIsActive) {
-      if (!engineWarmedUp && onWarmupModel) onWarmupModel();
+      if (!engineWarmedUp) {
+        if (onWarmupModel) onWarmupModel();
+        else onOpenModelsHub?.();
+      }
       return;
     }
-    onSelectModel?.(selectedModel.id, activeDraftModelId);
+    if (onSelectModel) onSelectModel(selectedModel.id, activeDraftModelId);
+    else onOpenModelsHub?.();
   };
 
   const step2Label = (() => {
@@ -106,8 +110,8 @@ export const QuickStartOnboarding: React.FC<QuickStartOnboardingProps> = ({
     if (!selectedModel) return true;
     if (selectedIsActive && engineWarmedUp) return true;
     if (isWarmingUp || isSwitchingModel) return true;
-    if (selectedIsActive && !engineWarmedUp) return !onWarmupModel;
-    return !onSelectModel;
+    if (selectedIsActive && !engineWarmedUp) return !onWarmupModel && !onOpenModelsHub;
+    return !onSelectModel && !onOpenModelsHub;
   })();
 
   return (
