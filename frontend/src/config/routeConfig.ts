@@ -23,8 +23,6 @@ export const ADMIN_ROUTE_CONFIG: RouteConfigEntry[] = [
   { path: '/admin/connectors', label: 'Conectores' },
   { path: '/admin/skills', label: 'Skills' },
   { path: '/admin/analytics', label: 'Analítica y Telemetría' },
-  { path: '/admin/versions', label: 'Versiones' },
-  { path: '/plans', label: 'Planes' },
 ];
 
 export const USER_ROUTE_CONFIG: RouteConfigEntry[] = [

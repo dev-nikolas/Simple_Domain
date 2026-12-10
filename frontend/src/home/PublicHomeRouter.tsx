@@ -2,9 +2,8 @@ import React from 'react';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { HomePage } from './HomePage';
 import { AuthView } from './AuthView';
-import { PlansView } from '../views/PlansView';
 
-export type PublicViewMode = 'landing' | 'login' | 'register' | 'plans';
+export type PublicViewMode = 'landing' | 'login' | 'register';
 
 interface PublicHomeRouterProps {
   mode: PublicViewMode;
@@ -27,21 +26,9 @@ export const PublicHomeRouter: React.FC<PublicHomeRouterProps> = ({
     );
   }
 
-  if (mode === 'plans') {
-    return (
-      <PlansView
-        currentUser={null}
-        onBack={() => onModeChange('landing')}
-        onRequireAuth={() => onModeChange('login')}
-      />
-    );
-  }
-
   return (
     <HomePage
       onLoginClick={() => onModeChange('login')}
-      onRegisterClick={() => onModeChange('register')}
-      onPlansClick={() => onModeChange('plans')}
     />
   );
 };

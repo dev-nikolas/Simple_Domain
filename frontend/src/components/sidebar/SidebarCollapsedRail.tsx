@@ -6,8 +6,6 @@ import React from 'react';
 import {
   BookOpen,
   Cpu,
-  CreditCard,
-  Package,
   PanelLeftOpen,
   Plug,
   Plus,
@@ -23,8 +21,6 @@ interface SidebarCollapsedRailProps {
   onOpenModels?: () => void;
   onOpenConnectors?: () => void;
   onOpenSkills?: () => void;
-  onOpenPlans?: () => void;
-  onOpenVersions?: () => void;
   onOpenAdmin?: () => void;
   onOpenServers?: () => void;
 }
@@ -40,8 +36,6 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
   onOpenModels,
   onOpenConnectors,
   onOpenSkills,
-  onOpenPlans,
-  onOpenVersions,
   onOpenAdmin,
   onOpenServers,
 }) => (
@@ -104,29 +98,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       </button>
     )}
 
-    {!isAdmin && !isAnalyst && onOpenPlans && (
-      <button
-        type="button"
-        onClick={() => onOpenPlans()}
-        className={railBtnCls}
-        title="Planes & Desktop"
-        aria-label="Planes y Suscripción"
-      >
-        <CreditCard className="h-4 w-4" />
-      </button>
-    )}
 
-    {isAdmin && onOpenVersions && (
-      <button
-        type="button"
-        onClick={() => onOpenVersions()}
-        className={railBtnCls}
-        title="Versiones de Plataforma"
-        aria-label="Versiones"
-      >
-        <Package className="h-4 w-4" />
-      </button>
-    )}
 
     {isAdmin && onOpenAdmin && (
       <button

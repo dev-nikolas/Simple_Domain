@@ -1,27 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Download,
   Lock,
   Mail,
-  Monitor,
-  Terminal,
   User as UserIcon,
 } from 'lucide-react';
-import {
-  controlPlaneService,
-  ControlPlaneUser,
-  DesktopReleaseInfo,
-} from '../services/controlPlaneService';
-
-const DEFAULT_RELEASE: DesktopReleaseInfo = {
-  tag: 'v1.0.0-desktop',
-  windowsUrl: '/downloads/RELIC-Desktop-v1.0.0-win64.exe',
-  linuxUrl: '/downloads/RELIC-Desktop-v1.0.0-x86_64.AppImage',
-};
+import { controlPlaneService, ControlPlaneUser } from '../services/controlPlaneService';
 
 interface AuthViewProps {
   initialMode?: 'login' | 'register';
@@ -48,21 +35,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [release, setRelease] = useState<DesktopReleaseInfo>(DEFAULT_RELEASE);
-
-  useEffect(() => {
-    if (!registeredUser) return;
-    let active = true;
-    controlPlaneService
-      .getLatestRelease()
-      .then((rel) => {
-        if (active && rel?.tag) setRelease(rel);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [registeredUser]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,31 +127,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   <span>Registro completado correctamente</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0d0e11] border border-white/10 space-y-3">
-                  <div className="text-xs font-medium text-emerald-400">
-                    Descarga Desktop Gratis ({release.tag})
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <a
-                      href={release.windowsUrl}
-                      download
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-xs font-medium transition-all duration-200"
-                    >
-                      <Monitor className="w-3.5 h-3.5" />
-                      <span>Windows .exe</span>
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
-                    <a
-                      href={release.linuxUrl}
-                      download
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#14161c] hover:bg-[#1a1d24] text-[#e8eaed] border border-white/10 text-xs font-medium transition-all duration-200"
-                    >
-                      <Terminal className="w-3.5 h-3.5 text-[#cf475a]" />
-                      <span>Linux .AppImage</span>
-                      <Download className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
 
                 <div className="p-4 rounded-2xl bg-[#0d0e11] border border-white/10 space-y-3">
                   <div className="text-xs font-medium text-[#e8eaed]">Verificación de correo</div>

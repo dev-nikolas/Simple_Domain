@@ -20,8 +20,6 @@ export interface SettingsPopoverProps {
   onOpenAdmin?: () => void;
   onOpenConnectors?: () => void;
   onOpenSkills?: () => void;
-  onOpenPlans?: () => void;
-  onOpenVersions?: () => void;
   onLogout?: () => void;
 }
 
@@ -40,8 +38,6 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   onOpenAdmin,
   onOpenConnectors,
   onOpenSkills,
-  onOpenPlans,
-  onOpenVersions,
   onLogout,
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -120,8 +116,6 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         onOpenAdmin={onOpenAdmin}
         onOpenConnectors={onOpenConnectors}
         onOpenSkills={onOpenSkills}
-        onOpenPlans={onOpenPlans}
-        onOpenVersions={onOpenVersions}
         onLogout={onLogout}
       />
     </div>

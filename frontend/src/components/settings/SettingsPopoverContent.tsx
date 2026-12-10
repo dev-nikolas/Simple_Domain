@@ -6,9 +6,7 @@ import React from 'react';
 import {
   Activity,
   BookOpen,
-  CreditCard,
   LogOut,
-  Package,
   Plug,
   ShieldCheck,
   UserCheck,
@@ -28,8 +26,6 @@ interface SettingsPopoverContentProps {
   onOpenAdmin?: () => void;
   onOpenConnectors?: () => void;
   onOpenSkills?: () => void;
-  onOpenPlans?: () => void;
-  onOpenVersions?: () => void;
   onLogout?: () => void;
 }
 
@@ -47,8 +43,6 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
   onOpenAdmin,
   onOpenConnectors,
   onOpenSkills,
-  onOpenPlans,
-  onOpenVersions,
   onLogout,
 }) => (
   <div className="font-sans">
@@ -132,26 +126,6 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
           >
             <BookOpen className="w-4 h-4 text-[#cf475a] shrink-0" />
             <span>Skills</span>
-          </button>
-        )}
-        {!isAdmin && onOpenPlans && (
-          <button
-            type="button"
-            onClick={() => { onOpenPlans(); onClose(); }}
-            className={itemBtnCls}
-          >
-            <CreditCard className="w-4 h-4 text-[#cf475a] shrink-0" />
-            <span>Planes y Suscripción</span>
-          </button>
-        )}
-        {isAdmin && onOpenVersions && (
-          <button
-            type="button"
-            onClick={() => { onOpenVersions(); onClose(); }}
-            className={itemBtnCls}
-          >
-            <Package className="w-4 h-4 text-[#cf475a] shrink-0" />
-            <span>Versiones</span>
           </button>
         )}
       </div>

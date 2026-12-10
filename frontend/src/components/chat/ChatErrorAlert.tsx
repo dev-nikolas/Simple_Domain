@@ -27,7 +27,7 @@ export function parseChatError(content: string): ParsedChatError | null {
         badge: '403 · Cuenta inactiva',
         title: 'Acceso restringido',
         detail,
-        actionHint: 'Activa un plan Cloud Pro/Enterprise en /plans o usa un modelo local .relic.',
+        actionHint: 'Solicita acceso a proveedores cloud a un administrador o usa un modelo local .relic.',
         tone: 'amber',
         kind,
       };

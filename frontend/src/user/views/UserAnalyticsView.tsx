@@ -80,19 +80,19 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <span className="text-gray-300 font-medium">Límite de tokens asignado por el administrador</span>
               <span className="text-white font-mono font-semibold">
-                {cloudQuota.used.toLocaleString()} / {cloudQuota.limit.toLocaleString()} tokens ({cloudQuota.pctUsed}%)
+                {cloudQuota.used.toLocaleString()} / {cloudQuota.limit != null ? cloudQuota.limit.toLocaleString() : '∞'} tokens ({cloudQuota.pctUsed ?? 0}%)
               </span>
             </div>
             <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  cloudQuota.pctUsed >= 100
+                  (cloudQuota.pctUsed ?? 0) >= 100
                     ? 'bg-[#b83244]'
-                    : cloudQuota.pctUsed >= 80
+                    : (cloudQuota.pctUsed ?? 0) >= 80
                       ? 'bg-amber-400'
                       : 'bg-emerald-400'
                 }`}
-                style={{ width: `${Math.min(100, cloudQuota.pctUsed)}%` }}
+                style={{ width: `${Math.min(100, cloudQuota.pctUsed ?? 0)}%` }}
               />
             </div>
             <div className="text-xs text-gray-400">

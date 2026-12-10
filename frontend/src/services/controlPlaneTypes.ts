@@ -1,12 +1,4 @@
 export type UserRole = 'admin' | 'analyst' | 'user';
-export type PlanId = 'none' | 'pro' | 'enterprise';
-
-export interface DesktopReleaseInfo {
-  tag: string;
-  windowsUrl: string;
-  linuxUrl: string;
-}
-
 export interface ControlPlaneUser {
   id: string;
   email: string;
@@ -14,7 +6,8 @@ export interface ControlPlaneUser {
   role: UserRole;
   activeAccount: boolean;
   mustChangePassword?: boolean;
-  plan?: PlanId;
+  cloudAccess?: boolean;
+  tokenLimit?: number | null;
   language?: 'es' | 'en' | string;
   avatarUrl?: string | null;
   emailVerified?: boolean;
@@ -41,17 +34,6 @@ export interface UserProfileUpdate {
   avatarUrl?: string | null;
 }
 
-export interface PlanInfo {
-  id: PlanId;
-  name: string;
-  price: string;
-  period?: string;
-  description?: string;
-  features: string[];
-  highlighted?: boolean;
-  badge?: string;
-}
-
 export interface AuthResponse {
   token: string;
   user: ControlPlaneUser;
@@ -69,7 +51,8 @@ export interface EmailVerificationResponse {
 
 export interface AdjustUserQuotaPayload {
   deltaTokens?: number;
-  customQuotaLimit?: number | null;
+  tokenLimit?: number | null;
+  clearTokenLimit?: boolean;
   resetUsed?: boolean;
   reason?: string;
   idempotencyKey?: string;

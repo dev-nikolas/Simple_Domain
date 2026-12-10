@@ -112,8 +112,6 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         installedModelsCount={modelsManager.installed.length}
         onOpenConnectors={() => navigate('/admin/connectors')}
         onOpenSkills={() => navigate('/admin/skills')}
-        onOpenPlans={() => navigate('/plans')}
-        onOpenVersions={() => navigate('/admin/versions')}
         onOpenAdmin={() => navigate('/admin')}
         onOpenServers={() => navigate('/admin/servers')}
         onOpenAnalytics={() => navigate(isAdmin ? '/admin/analytics' : '/analytics')}

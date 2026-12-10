@@ -59,13 +59,6 @@ const ADMIN_MODULES = [
     icon: Server,
     badge: 'INFRAESTRUCTURA',
   },
-  {
-    route: '/admin/versions',
-    title: 'Control de Versiones',
-    description: 'Revisar ediciones de RELIC, capacidades de plataforma y despliegues.',
-    icon: Package,
-    badge: 'VERSIONES',
-  },
 ];
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({

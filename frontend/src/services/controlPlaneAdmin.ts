@@ -21,7 +21,8 @@ export const controlPlaneAdminMethods = {
     password: string;
     name?: string;
     role?: UserRole;
-    plan?: string;
+    cloudAccess?: boolean;
+    tokenLimit?: number | null;
   }): Promise<ControlPlaneUser> {
     const data = await cpFetch<ControlPlaneUser | { user: ControlPlaneUser }>(
       '/api/admin/users',
@@ -32,7 +33,7 @@ export const controlPlaneAdminMethods = {
 
   async updateAdminUser(
     id: string,
-    patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role' | 'name' | 'email' | 'plan'>> & {
+    patch: Partial<Pick<ControlPlaneUser, 'activeAccount' | 'role' | 'name' | 'email' | 'cloudAccess' | 'tokenLimit'>> & {
       password?: string;
     }
   ): Promise<ControlPlaneUser> {

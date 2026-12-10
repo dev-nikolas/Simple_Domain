@@ -54,7 +54,7 @@ export function normalizeAppPath(pathname: string, search: string = '', role?: S
   }
   if (p.startsWith('/admin/analytics') || p.startsWith('/analytics')) return '/admin/analytics';
   if (p.startsWith('/admin/versions') || p.startsWith('/versions') || p.startsWith('/plans')) {
-    return '/admin/versions';
+    return '/home';
   }
   if (p === '/admin' || p === '/admin/') return '/admin';
   return '/home';

@@ -3,10 +3,7 @@ import {
   AuthResponse,
   AvailableModelsResponse,
   ControlPlaneUser,
-  DesktopReleaseInfo,
   EmailVerificationResponse,
-  PlanId,
-  PlanInfo,
   UserConfig,
   UserProfileData,
   UserProfileUpdate,
@@ -127,14 +124,14 @@ export const controlPlaneService = {
   },
 
   async getMySubscription(): Promise<{
-    plan: string;
     status: string;
     used: number;
-    limit: number;
-    remaining: number;
-    pctUsed: number;
+    limit: number | null;
+    remaining: number | null;
+    pctUsed: number | null;
     resetAt: string;
     exempt: boolean;
+    unlimited: boolean;
   }> {
     return cpFetch('/api/user/subscription/me');
   },
@@ -166,27 +163,6 @@ export const controlPlaneService = {
       method: 'PUT',
       body: JSON.stringify(patch),
     });
-  },
-
-  async getPlans(): Promise<PlanInfo[]> {
-    const res = await cpFetch<PlanInfo[] | { plans?: Array<{ id: PlanId; name: string; priceMonthly?: number; price?: string; features?: string[] }> }>('/api/plans');
-    if (Array.isArray(res)) return res;
-    if (res && Array.isArray(res.plans)) {
-      return res.plans.map((p) => ({
-        id: p.id,
-        name: p.name,
-        price: p.price ?? (typeof p.priceMonthly === 'number' ? `$${p.priceMonthly}` : '$0'),
-        period: '/ mes',
-        features: p.features ?? [],
-        highlighted: p.id === 'pro',
-        badge: p.id === 'pro' ? 'Recomendado' : undefined,
-      }));
-    }
-    return [];
-  },
-
-  async getLatestRelease(): Promise<DesktopReleaseInfo> {
-    return cpFetch<DesktopReleaseInfo>('/api/releases/latest');
   },
 
   async getUserProfile(): Promise<UserProfileData> {
@@ -228,27 +204,5 @@ export const controlPlaneService = {
     clearSession();
   },
 
-  async upgradePlan(planId: PlanId): Promise<{ user: ControlPlaneUser; plan?: PlanId }> {
-    const data = await cpFetch<{ user?: ControlPlaneUser; plan?: PlanId }>('/api/billing/upgrade', {
-      method: 'POST',
-      body: JSON.stringify({ plan: planId, planId }),
-    });
-    const storedUser = getStoredUser();
-    const updatedUser: ControlPlaneUser | null = data.user
-      ? data.user
-      : storedUser
-        ? { ...storedUser, plan: data.plan ?? planId, activeAccount: true }
-        : null;
-    const token = getStoredToken();
-    if (updatedUser && token) {
-      saveSession(token, updatedUser);
-    } else if (updatedUser) {
-      try {
-        localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
-      } catch {
-        // ignore storage errors
-      }
-    }
-    return { user: updatedUser as ControlPlaneUser, plan: updatedUser?.plan ?? planId };
-  },
+
 };

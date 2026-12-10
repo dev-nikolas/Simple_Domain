@@ -3,7 +3,6 @@ import { Shield, ArrowLeft, RefreshCw } from 'lucide-react';
 import {
   AdjustUserQuotaPayload,
   ControlPlaneUser,
-  PlanId,
   UserRole,
   controlPlaneService,
 } from '../../services/controlPlaneService';
@@ -65,7 +64,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     email: string;
     password: string;
     role: UserRole;
-    plan: string;
+    cloudAccess: boolean;
+    tokenLimit: number | null;
   }): Promise<boolean> => {
     setError(null);
     setStatusMsg(null);
@@ -82,16 +82,18 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
   const handleUpdateUser = async (
     user: ControlPlaneUser,
-    patch: { name?: string; email?: string; plan?: string; password?: string }
+    patch: {
+      name?: string;
+      email?: string;
+      cloudAccess?: boolean;
+      tokenLimit?: number | null;
+      password?: string;
+    }
   ): Promise<boolean> => {
     setError(null);
     setStatusMsg(null);
     try {
-      const { plan, ...rest } = patch;
-      const updated = await controlPlaneService.updateAdminUser(
-        user.id,
-        plan !== undefined ? { ...rest, plan: plan as PlanId } : rest
-      );
+      const updated = await controlPlaneService.updateAdminUser(user.id, patch);
       setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
       setStatusMsg(
         patch.password
@@ -125,9 +127,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     setStatusMsg(null);
     try {
       await controlPlaneService.adjustUserQuota(user.id, payload);
-      const delta = payload.deltaTokens;
-      const suffix = typeof delta === 'number' && delta !== 0 ? ` (${delta > 0 ? `+${delta}` : delta} tokens)` : '';
-      setStatusMsg(`Cuota ajustada para ${user.email}${suffix}.`);
+      const detail = payload.clearTokenLimit
+        ? 'sin límite'
+        : typeof payload.tokenLimit === 'number'
+          ? `${payload.tokenLimit.toLocaleString()} tokens`
+          : 'actualizado';
+      setStatusMsg(`Límite de tokens actualizado para ${user.email} (${detail}).`);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo ajustar la cuota de tokens');

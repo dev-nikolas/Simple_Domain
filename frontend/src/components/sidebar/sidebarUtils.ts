@@ -17,8 +17,6 @@ export interface SidebarProps {
   installedModelsCount?: number;
   onOpenConnectors?: () => void;
   onOpenSkills?: () => void;
-  onOpenPlans?: () => void;
-  onOpenVersions?: () => void;
   onOpenAdmin?: () => void;
   onOpenServers?: () => void;
   onOpenAnalytics?: () => void;

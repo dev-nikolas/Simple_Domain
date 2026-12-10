@@ -139,26 +139,26 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-gray-300">Límite mensual de tokens</span>
                 <span className="text-white font-mono font-semibold">
-                  {sub.used.toLocaleString()} / {sub.limit.toLocaleString()} tokens ({sub.pctUsed}%)
+                  {sub.used.toLocaleString()} / {sub.limit != null ? sub.limit.toLocaleString() : '∞'} tokens ({sub.pctUsed ?? 0}%)
                 </span>
               </div>
               <div className="h-2.5 rounded-full bg-[#1a1d24] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    sub.pctUsed >= 100 ? 'bg-[#b83244]' : sub.pctUsed >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
+                    (sub.pctUsed ?? 0) >= 100 ? 'bg-[#b83244]' : (sub.pctUsed ?? 0) >= 80 ? 'bg-amber-400' : 'bg-emerald-400'
                   }`}
-                  style={{ width: `${Math.min(100, sub.pctUsed)}%` }}
+                  style={{ width: `${Math.min(100, sub.pctUsed ?? 0)}%` }}
                 />
               </div>
               <div className="text-xs text-gray-400">
                 Reinicio mensual: <span className="font-mono text-gray-300">{new Date(sub.resetAt).toLocaleDateString()}</span> · Restantes:{' '}
                 <span className="font-mono text-gray-300">{sub.remaining.toLocaleString()}</span> tokens
               </div>
-              {sub.pctUsed >= 80 && (
-                <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${sub.pctUsed >= 100 ? 'bg-red-950/40 border-red-500/30 text-red-200' : 'bg-amber-950/40 border-amber-500/30 text-amber-200'}`}>
+              {(sub.pctUsed ?? 0) >= 80 && (
+                <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${(sub.pctUsed ?? 0) >= 100 ? 'bg-red-950/40 border-red-500/30 text-red-200' : 'bg-amber-950/40 border-amber-500/30 text-amber-200'}`}>
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>
-                    {sub.pctUsed >= 100
+                    {(sub.pctUsed ?? 0) >= 100
                       ? 'Has agotado el 100% de tu cuota mensual en la nube. Puedes esperar el reinicio o usar Modo Local sin cuota.'
                       : 'Has superado el 80% de tu cuota mensual de tokens en la nube.'}
                   </span>

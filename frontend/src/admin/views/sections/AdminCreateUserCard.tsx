@@ -8,7 +8,8 @@ export interface AdminCreateUserCardProps {
     email: string;
     password: string;
     role: UserRole;
-    plan: string;
+    cloudAccess: boolean;
+    tokenLimit: number | null;
   }) => Promise<boolean>;
   onCreated: () => void;
 }
@@ -18,18 +19,22 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('user');
-  const [newPlan, setNewPlan] = useState('free');
+  const [newCloudAccess, setNewCloudAccess] = useState(false);
+  const [newTokenLimit, setNewTokenLimit] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedLimit = newTokenLimit.trim() === '' ? null : Number(newTokenLimit);
+    if (parsedLimit !== null && (!Number.isFinite(parsedLimit) || parsedLimit < 0)) return;
     setIsCreating(true);
     const ok = await onCreateUser({
       name: newName.trim(),
       email: newEmail.trim(),
       password: newPassword,
       role: newRole,
-      plan: newPlan,
+      cloudAccess: newCloudAccess,
+      tokenLimit: parsedLimit,
     });
     setIsCreating(false);
     if (ok) {
@@ -37,7 +42,8 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
       setNewEmail('');
       setNewPassword('');
       setNewRole('user');
-      setNewPlan('free');
+      setNewCloudAccess(false);
+      setNewTokenLimit('');
       onCreated();
     }
   };
@@ -45,7 +51,7 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
   return (
     <form
       onSubmit={(e) => void handleCreateSubmit(e)}
-      className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-6 gap-3 items-end"
+      className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-7 gap-3 items-end"
     >
       <div>
         <label className="block text-[11px] font-medium text-gray-300 mb-1">Nombre</label>
@@ -94,17 +100,27 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
         </select>
       </div>
       <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Plan</label>
-        <select
-          value={newPlan}
-          onChange={(e) => setNewPlan(e.target.value)}
-          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] transition-colors"
-        >
-          <option value="free">free</option>
-          <option value="pro">pro</option>
-          <option value="enterprise">enterprise</option>
-          <option value="none">none</option>
-        </select>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Acceso Cloud</label>
+        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0d0e11] border border-white/10 text-xs text-gray-200 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={newCloudAccess}
+            onChange={(e) => setNewCloudAccess(e.target.checked)}
+            className="accent-[#b83244]"
+          />
+          <span>Permitir</span>
+        </label>
+      </div>
+      <div>
+        <label className="block text-[11px] font-medium text-gray-300 mb-1">Límite tokens</label>
+        <input
+          type="number"
+          min={0}
+          value={newTokenLimit}
+          onChange={(e) => setNewTokenLimit(e.target.value)}
+          placeholder="Ilimitado"
+          className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-[#b83244] transition-colors"
+        />
       </div>
       <button
         type="submit"

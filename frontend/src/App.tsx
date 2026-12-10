@@ -16,7 +16,8 @@ const LOCAL_USER: ControlPlaneUser = {
   email: 'local@dispositivo',
   name: 'Usuario Local',
   role: 'user',
-  plan: 'none',
+  cloudAccess: false,
+  tokenLimit: null,
   activeAccount: true,
 };
 
@@ -126,7 +127,7 @@ export const App: React.FC = () => {
       return;
     }
     if (!currentUser) {
-      if (currentRoute !== '/home' && currentRoute !== '/login' && currentRoute !== '/register' && currentRoute !== '/plans') {
+      if (currentRoute !== '/home' && currentRoute !== '/login' && currentRoute !== '/register') {
         navigate('/home', true);
       }
       return;
@@ -163,7 +164,7 @@ export const App: React.FC = () => {
     );
   } else if (!currentUser) {
     const publicMode: PublicViewMode =
-      currentRoute === '/login' ? 'login' : currentRoute === '/register' ? 'register' : currentRoute === '/plans' ? 'plans' : 'landing';
+      currentRoute === '/login' || currentRoute === '/register' ? 'login' : 'landing';
 
     content = (
       <div className="relative">

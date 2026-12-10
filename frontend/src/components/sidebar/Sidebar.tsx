@@ -17,7 +17,7 @@ import { SidebarProps, formatRoleLabel, getInitials } from './sidebarUtils';
 export const Sidebar: React.FC<SidebarProps> = ({
   isOpen, onOpen, onClose, conversations = [], activeConversationId = null,
   onSelectConversation, onNewConversation, onOpenModels, installedModelsCount = 0,
-  onOpenConnectors, onOpenSkills, onOpenPlans, onOpenVersions, onOpenAdmin, onOpenServers,
+  onOpenConnectors, onOpenSkills, onOpenAdmin, onOpenServers,
   onOpenAnalytics, onLogout, onDeleteConversation, onRenameConversation,
   currentUser, userName, userEmail, userRole, isAccountActive,
 }) => {
@@ -85,8 +85,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         onOpenAdmin={wrapClose(onOpenAdmin)}
         onOpenConnectors={isAdmin ? wrapClose(onOpenConnectors) : undefined}
         onOpenSkills={wrapClose(onOpenSkills)}
-        onOpenPlans={!isAdmin && !isAnalyst ? wrapClose(onOpenPlans) : undefined}
-        onOpenVersions={isAdmin ? wrapClose(onOpenVersions) : undefined}
         onLogout={wrapClose(onLogout)}
       />
 
@@ -165,8 +163,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           installedModelsCount={installedModelsCount}
           onOpenConnectors={isAdmin ? onOpenConnectors : undefined}
           onOpenSkills={onOpenSkills}
-          onOpenPlans={onOpenPlans}
-          onOpenVersions={onOpenVersions}
           onOpenAdmin={onOpenAdmin}
           onOpenServers={undefined}
           onOpenAnalytics={undefined}
@@ -202,8 +198,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onOpenModels={onOpenModels}
             onOpenConnectors={isAdmin ? onOpenConnectors : undefined}
             onOpenSkills={onOpenSkills}
-            onOpenPlans={onOpenPlans}
-            onOpenVersions={onOpenVersions}
             onOpenAdmin={onOpenAdmin}
             onOpenServers={onOpenServers}
           />
@@ -220,8 +214,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             installedModelsCount={installedModelsCount}
             onOpenConnectors={isAdmin ? onOpenConnectors : undefined}
             onOpenSkills={onOpenSkills}
-            onOpenPlans={onOpenPlans}
-            onOpenVersions={onOpenVersions}
             onOpenAdmin={onOpenAdmin}
             onOpenServers={onOpenServers}
             onOpenAnalytics={onOpenAnalytics}

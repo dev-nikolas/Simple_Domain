@@ -1,19 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { ArrowRight, Cpu, Lock, ShieldCheck, Terminal, Wrench } from 'lucide-react';
-import { controlPlaneService, DesktopReleaseInfo } from '../services/controlPlaneService';
 import { HomePageSections } from './HomePageSections';
 
 export interface HomePageProps {
   onLoginClick: () => void;
-  onRegisterClick: () => void;
-  onPlansClick?: () => void;
 }
-
-const DEFAULT_RELEASE: DesktopReleaseInfo = {
-  tag: 'v1.0.0-desktop',
-  windowsUrl: '/downloads/RELIC-Desktop-v1.0.0-win64.exe',
-  linuxUrl: '/downloads/RELIC-Desktop-v1.0.0-x86_64.AppImage',
-};
 
 const HERO_SPECS = [
   '4–8 GB RAM',
@@ -38,25 +29,7 @@ const PREVIEW_METRICS = [
 
 export const HomePage: React.FC<HomePageProps> = ({
   onLoginClick,
-  onRegisterClick,
-  onPlansClick,
 }) => {
-  const [release, setRelease] = useState<DesktopReleaseInfo>(DEFAULT_RELEASE);
-
-  useEffect(() => {
-    let active = true;
-    controlPlaneService
-      .getLatestRelease()
-      .then((rel) => {
-        if (active && rel?.tag) {
-          setRelease(rel);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const scrollToSection = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -102,20 +75,6 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               Capabilities
             </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('desktop')}
-              className="hover:text-[#e8eaed] transition-all duration-200"
-            >
-              Local Desktop
-            </button>
-            <button
-              type="button"
-              onClick={() => (onPlansClick ? onPlansClick() : scrollToSection('plans'))}
-              className="hover:text-[#e8eaed] transition-all duration-200"
-            >
-              Plans
-            </button>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -128,7 +87,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
             <button
               type="button"
-              onClick={onRegisterClick}
+              onClick={onLoginClick}
               className="px-5 py-2 text-sm font-medium bg-[#9e2a3b] hover:bg-[#b83244] text-white rounded-full transition-all duration-200 inline-flex items-center gap-1.5 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
             >
               <span>Enter Console</span>
@@ -172,13 +131,6 @@ export const HomePage: React.FC<HomePageProps> = ({
               >
                 <span>Enter Console</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onPlansClick ?? onRegisterClick}
-                className="px-6 py-3 bg-[#14161c] hover:bg-[#1a1d24] text-[#e8eaed] border border-white/10 text-sm font-medium rounded-full transition-all duration-200"
-              >
-                Explore Plans
               </button>
             </div>
 
@@ -248,12 +200,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </section>
 
-        <HomePageSections
-          release={release}
-          onLoginClick={onLoginClick}
-          onRegisterClick={onRegisterClick}
-          onPlansClick={onPlansClick}
-        />
+        <HomePageSections onLoginClick={onLoginClick} />
       </main>
 
       <footer className="relative z-10 border-t border-white/10 bg-[#0d0e11]/90 py-6 px-6">

@@ -7,8 +7,6 @@ import {
   BarChart3,
   BookOpen,
   Cpu,
-  CreditCard,
-  Package,
   PanelLeftClose,
   Plug,
   Plus,
@@ -30,8 +28,6 @@ interface SidebarDrawerProps {
   installedModelsCount: number;
   onOpenConnectors?: () => void;
   onOpenSkills?: () => void;
-  onOpenPlans?: () => void;
-  onOpenVersions?: () => void;
   onOpenAdmin?: () => void;
   onOpenServers?: () => void;
   onOpenAnalytics?: () => void;
@@ -54,8 +50,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   installedModelsCount,
   onOpenConnectors,
   onOpenSkills,
-  onOpenPlans,
-  onOpenVersions,
   onOpenAdmin,
   onOpenServers,
   onOpenAnalytics,
@@ -136,28 +130,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
         >
           <BookOpen className="h-4 w-4 text-[#cf475a]" />
           <span>Skills</span>
-        </button>
-      )}
-      {!isAdmin && !isAnalyst && onOpenPlans && (
-        <button
-          type="button"
-          onClick={() => { onOpenPlans(); onClose(); }}
-          className={navBtnCls}
-          title="Planes Cloud & RELIC Local Desktop"
-        >
-          <CreditCard className="h-4 w-4 text-[#cf475a]" />
-          <span>Planes &amp; Desktop</span>
-        </button>
-      )}
-      {isAdmin && onOpenVersions && (
-        <button
-          type="button"
-          onClick={() => { onOpenVersions(); onClose(); }}
-          className={navBtnCls}
-          title="Versiones de Plataforma"
-        >
-          <Package className="h-4 w-4 text-[#cf475a]" />
-          <span>Versiones</span>
         </button>
       )}
       {isAdmin && onOpenAdmin && (

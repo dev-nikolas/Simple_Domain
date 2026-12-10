@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { HomeView } from '../views/HomeView';
 import { ConnectorsView } from '../views/ConnectorsView';
 import { SkillsView } from '../views/SkillsView';
-import { PlansView } from '../views/PlansView';
 import { ModelsHubView } from './views/ModelsHubView';
 import { AnalystDashboardView } from './views/AnalystDashboardView';
 import { AdminUsersView } from './views/AdminUsersView';
@@ -138,15 +137,6 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
       />
     );
   }
-  if (currentRoute === '/admin/versions') {
-    return (
-      <PlansView
-        currentUser={currentUser}
-        onPlanUpgraded={onUpdateUser}
-        onBack={() => navigate('/admin')}
-      />
-    );
-  }
   if (currentRoute === '/admin/models') {
     return (
       <ModelsHubView
@@ -205,15 +195,6 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   }
   if (currentRoute === '/admin/skills') {
     return <SkillsView />;
-  }
-  if (currentRoute === '/plans') {
-    return (
-      <PlansView
-        currentUser={currentUser}
-        onPlanUpgraded={onUpdateUser}
-        onBack={() => navigate('/chat')}
-      />
-    );
   }
   return (
     <HomeView

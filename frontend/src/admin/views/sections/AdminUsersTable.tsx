@@ -12,11 +12,18 @@ export const AdminUsersTableSection: React.FC<{
     email: string;
     password: string;
     role: UserRole;
-    plan: string;
+    cloudAccess: boolean;
+    tokenLimit: number | null;
   }) => Promise<boolean>;
   onUpdateUser: (
     user: ControlPlaneUser,
-    patch: { name?: string; email?: string; plan?: string; password?: string }
+    patch: {
+      name?: string;
+      email?: string;
+      cloudAccess?: boolean;
+      tokenLimit?: number | null;
+      password?: string;
+    }
   ) => Promise<boolean>;
   onAdjustQuota: (user: ControlPlaneUser, payload: AdjustUserQuotaPayload) => Promise<boolean>;
   onRoleChange: (user: ControlPlaneUser, role: UserRole) => void;
@@ -27,7 +34,8 @@ export const AdminUsersTableSection: React.FC<{
   const [editingUser, setEditingUser] = useState<ControlPlaneUser | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editPlan, setEditPlan] = useState('free');
+  const [editCloudAccess, setEditCloudAccess] = useState(false);
+  const [editTokenLimit, setEditTokenLimit] = useState('');
   const [editPassword, setEditPassword] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [quotaUser, setQuotaUser] = useState<ControlPlaneUser | null>(null);
@@ -37,7 +45,8 @@ export const AdminUsersTableSection: React.FC<{
     setEditingUser(user);
     setEditName(user.name);
     setEditEmail(user.email);
-    setEditPlan(user.plan || 'free');
+    setEditCloudAccess(Boolean(user.cloudAccess));
+    setEditTokenLimit(user.tokenLimit != null ? String(user.tokenLimit) : '');
     setEditPassword('');
   };
 
@@ -50,10 +59,22 @@ export const AdminUsersTableSection: React.FC<{
     e.preventDefault();
     if (!editingUser) return;
     setIsSavingEdit(true);
-    const patch: { name?: string; email?: string; plan?: string; password?: string } = {
+    const parsedLimit = editTokenLimit.trim() === '' ? null : Number(editTokenLimit);
+    if (parsedLimit !== null && (!Number.isFinite(parsedLimit) || parsedLimit < 0)) {
+      setEditPassword('');
+      return;
+    }
+    const patch: {
+      name?: string;
+      email?: string;
+      cloudAccess?: boolean;
+      tokenLimit?: number | null;
+      password?: string;
+    } = {
       name: editName.trim(),
       email: editEmail.trim(),
-      plan: editPlan,
+      cloudAccess: editCloudAccess,
+      tokenLimit: parsedLimit,
     };
     if (editPassword.trim().length > 0) {
       patch.password = editPassword;
@@ -91,7 +112,7 @@ export const AdminUsersTableSection: React.FC<{
       )}
 
       {editingUser && (
-        <form onSubmit={(e) => void handleEditSubmit(e)} className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+        <form onSubmit={(e) => void handleEditSubmit(e)} className="p-4 border-b border-white/10 bg-[#171a22] grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
           <div>
             <label className="block text-[11px] font-medium text-gray-300 mb-1">Editar Nombre</label>
             <input
@@ -113,17 +134,27 @@ export const AdminUsersTableSection: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-gray-300 mb-1">Plan</label>
-            <select
-              value={editPlan}
-              onChange={(e) => setEditPlan(e.target.value)}
-              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-[#b83244] transition-colors"
-            >
-              <option value="free">free</option>
-              <option value="pro">pro</option>
-              <option value="enterprise">enterprise</option>
-              <option value="none">none</option>
-            </select>
+            <label className="block text-[11px] font-medium text-gray-300 mb-1">Acceso Cloud</label>
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0d0e11] border border-white/10 text-xs text-gray-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editCloudAccess}
+                onChange={(e) => setEditCloudAccess(e.target.checked)}
+                className="accent-[#b83244]"
+              />
+              <span>Permitir proveedores cloud</span>
+            </label>
+          </div>
+          <div>
+            <label className="block text-[11px] font-medium text-gray-300 mb-1">Límite de tokens (vacío = ilimitado)</label>
+            <input
+              type="number"
+              min={0}
+              value={editTokenLimit}
+              onChange={(e) => setEditTokenLimit(e.target.value)}
+              placeholder="Ilimitado"
+              className="w-full bg-[#0d0e11] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-[#b83244] transition-colors"
+            />
           </div>
           <div>
             <label className="block text-[11px] font-medium text-gray-300 mb-1">Nueva Contraseña (opcional)</label>
@@ -171,7 +202,8 @@ export const AdminUsersTableSection: React.FC<{
               <th className="px-5 py-3 font-medium">Nombre</th>
               <th className="px-5 py-3 font-medium">Correo</th>
               <th className="px-5 py-3 font-medium">Rol</th>
-              <th className="px-5 py-3 font-medium">Plan</th>
+              <th className="px-5 py-3 font-medium">Acceso Cloud</th>
+              <th className="px-5 py-3 font-medium">Límite tokens</th>
               <th className="px-5 py-3 font-medium">Estado</th>
               <th className="px-5 py-3 font-medium text-right">Acciones</th>
             </tr>
@@ -193,7 +225,20 @@ export const AdminUsersTableSection: React.FC<{
                     <option value="admin">admin</option>
                   </select>
                 </td>
-                <td className="px-5 py-3.5 text-gray-300 uppercase text-[11px] font-mono">{u.plan || 'free'}</td>
+                <td className="px-5 py-3.5">
+                  {u.cloudAccess || u.role === 'admin' ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#8ab4f8]/10 border border-[#8ab4f8]/30 text-[#8ab4f8] font-medium">
+                      {u.role === 'admin' ? 'Admin' : 'Permitido'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400 font-medium">
+                      Sin acceso
+                    </span>
+                  )}
+                </td>
+                <td className="px-5 py-3.5 text-gray-300 font-mono text-[11px]">
+                  {u.tokenLimit != null ? u.tokenLimit.toLocaleString() : 'Ilimitado'}
+                </td>
                 <td className="px-5 py-3.5">
                   {u.activeAccount ? (
                     <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-medium">
