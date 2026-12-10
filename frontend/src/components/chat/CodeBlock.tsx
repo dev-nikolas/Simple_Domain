@@ -21,7 +21,7 @@ interface CodeBlockProps {
 
 const ARTIFACT_LINE_THRESHOLD = 6;
 
-export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, blockId, props }) => {
+export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeString, blockId, props }) => {
   const [copied, setCopied] = useState<boolean>(false);
   const artifactsCtx = useArtifacts();
 
@@ -42,9 +42,12 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, bloc
   }, [blockId, cleanLang, codeString, lineCount]);
 
   useEffect(() => {
-    if (isArtifact && artifactsCtx) {
+    if (!isArtifact || !artifactsCtx) return;
+    // Debounce: evita registrar en cada delta de streaming; registra al estabilizar el bloque.
+    const timer = window.setTimeout(() => {
       artifactsCtx.registerArtifact(artifact);
-    }
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [isArtifact, artifactsCtx, artifact]);
 
   if (isArtifact && artifactsCtx) {
@@ -142,4 +145,6 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, bloc
       </div>
     </div>
   );
-};
+});
+
+CodeBlock.displayName = 'CodeBlock';

@@ -46,8 +46,8 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
   };
 
   return (
-    <div className="flex items-center justify-between text-xs text-gray-400 border-b border-white/10 pb-2 mb-2.5 select-none gap-2 font-sans min-w-0">
-      <div className="flex items-center gap-2 min-w-0">
+    <div className="relative flex items-center justify-between text-xs text-gray-400 border-b border-white/10 pb-2 mb-2.5 select-none gap-2 font-sans min-w-0 overflow-hidden">
+      <div className="flex items-center gap-2 min-w-0 overflow-hidden">
         {isUser ? (
           <>
             <span className="w-5 h-5 rounded-full bg-accent-muted/20 border border-accent/35 flex items-center justify-center shrink-0">
@@ -60,7 +60,7 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1 text-gray-400 shrink-0">
+      <div className="relative z-10 flex items-center gap-1 text-gray-400 shrink-0 pl-1 bg-surface rounded-md">
         {showRawToggle && onToggleRaw && (
           <button
             type="button"

@@ -15,6 +15,14 @@ interface ArtifactContextValue {
 
 const ArtifactContext = createContext<ArtifactContextValue | null>(null);
 
+const ArtifactSourceContext = createContext<string>('');
+
+export const ArtifactSourceProvider = ArtifactSourceContext.Provider;
+
+export function useArtifactSource(): string {
+  return useContext(ArtifactSourceContext);
+}
+
 export const ArtifactProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [artifacts, setArtifacts] = useState<ChatArtifact[]>([]);
   const [activeArtifactId, setActiveArtifactId] = useState<string | null>(null);
@@ -53,7 +61,7 @@ export const ArtifactProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   const activeArtifact = useMemo(
-    () => artifacts.find((a) => a.id === activeArtifactId) || artifacts[artifacts.length - 1] || null,
+    () => (activeArtifactId ? artifacts.find((a) => a.id === activeArtifactId) ?? null : null),
     [artifacts, activeArtifactId],
   );
 

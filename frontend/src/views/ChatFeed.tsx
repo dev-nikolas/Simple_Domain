@@ -9,6 +9,7 @@ import { ChatMessage } from '../types/conversations';
 import { ChatStreamStateInfo } from '../types/relic';
 import { ChatMessageBubble } from '../components/chat/ChatMessageBubble';
 import { ActiveProcessBar } from '../components/chat/ActiveProcessBar';
+import { ArtifactSourceProvider } from '../components/artifacts/ArtifactContext';
 
 interface ChatFeedProps {
   messages: ChatMessage[];
@@ -63,15 +64,19 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-3 sm:py-4 space-y-4"
       >
         <div className="max-w-4xl w-full min-w-0 mx-auto space-y-4">
-          {messages.map((msg, idx) => (
-            <ChatMessageBubble
-              key={msg.id}
-              message={msg}
-              isGenerating={isGenerating && idx === messages.length - 1}
-              isLastAssistantMessage={idx === lastAssistantIndex}
-              onRegenerate={onRegenerate}
-            />
-          ))}
+          {messages.map((msg, idx) => {
+            const sourceKey = msg.id || `msg-${idx}`;
+            return (
+              <ArtifactSourceProvider key={sourceKey} value={sourceKey}>
+                <ChatMessageBubble
+                  message={msg}
+                  isGenerating={isGenerating && idx === messages.length - 1}
+                  isLastAssistantMessage={idx === lastAssistantIndex}
+                  onRegenerate={onRegenerate}
+                />
+              </ArtifactSourceProvider>
+            );
+          })}
         </div>
       </div>
 
