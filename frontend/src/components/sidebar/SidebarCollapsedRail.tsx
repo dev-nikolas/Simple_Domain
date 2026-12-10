@@ -1,125 +1,48 @@
-/**
- * Simple Domain — Collapsed Navigation Rail (Material 3 Dark)
- */
-
 import React from 'react';
-import {
-  BookOpen,
-  Cpu,
-  PanelLeftOpen,
-  Plug,
-  Plus,
-  Server,
-  Users,
-} from 'lucide-react';
+import { BarChart3, BookOpen, Cpu, PanelLeftOpen, Plug, Plus, Server, Shield, UserCircle2, Users } from 'lucide-react';
+import { SidebarNavItem } from './sidebarUtils';
 
 interface SidebarCollapsedRailProps {
-  isAdmin: boolean;
   onOpen?: () => void;
   onNewConversation?: () => void;
-  onOpenModels?: () => void;
-  onOpenConnectors?: () => void;
-  onOpenSkills?: () => void;
-  onOpenAdmin?: () => void;
-  onOpenServers?: () => void;
+  navItems: SidebarNavItem[];
+  newConversationLabel?: string;
 }
 
-const railBtnCls =
-  'w-10 h-10 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer';
+const iconById: Record<string, React.ComponentType<{ className?: string }>> = {
+  models: Cpu, connectors: Plug, skills: BookOpen, admin: Users, servers: Server, analytics: BarChart3, config: Shield, profile: UserCircle2,
+};
 
 export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
-  isAdmin,
-  onOpen,
-  onNewConversation,
-  onOpenModels,
-  onOpenConnectors,
-  onOpenSkills,
-  onOpenAdmin,
-  onOpenServers,
+  onOpen, onNewConversation, navItems, newConversationLabel = 'Nueva conversación',
 }) => (
-  <div className="flex-1 flex flex-col items-center py-3 gap-1.5">
-    <button
-      type="button"
-      onClick={() => onOpen?.()}
-      className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-gray-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-      title="Expandir menú lateral"
-      aria-label="Abrir panel lateral"
-    >
-      <PanelLeftOpen className="w-4 h-4" />
-    </button>
-
-    <div className="w-6 border-t border-white/10 my-1" />
-
-    <button
-      type="button"
-      onClick={() => onNewConversation?.()}
-      className="w-10 h-10 rounded-full bg-accent-muted hover:bg-accent text-white flex items-center justify-center transition-colors cursor-pointer shadow-sm"
-      title="Nueva conversación"
-      aria-label="Nueva conversación"
-    >
-      <Plus className="h-4 w-4" />
-    </button>
-
-    {onOpenModels && (
-      <button
-        type="button"
-        onClick={() => onOpenModels()}
-        className={railBtnCls}
-        title="Modelos de IA"
-        aria-label="Modelos"
-      >
-        <Cpu className="h-4 w-4" />
+  <aside className="flex w-14 shrink-0 flex-col overflow-hidden border-r border-white/10 bg-surface-alt h-full" aria-label="Barra lateral colapsada">
+    <div className="pt-3 flex items-center justify-center shrink-0">
+      <button type="button" onClick={onOpen} className="w-9 h-9 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer" title="Expandir menú" aria-label="Expandir menú">
+        <PanelLeftOpen className="h-[18px] w-[18px]" />
       </button>
-    )}
+    </div>
 
-    {isAdmin && onOpenConnectors && (
-      <button
-        type="button"
-        onClick={() => onOpenConnectors()}
-        className={railBtnCls}
-        title="Conectores"
-        aria-label="Conectores"
-      >
-        <Plug className="h-4 w-4" />
+    <div className="pt-3 flex items-center justify-center shrink-0">
+      <button type="button" onClick={onNewConversation} className="w-9 h-9 rounded-xl bg-accent-muted/80 hover:bg-accent text-white flex items-center justify-center transition-colors cursor-pointer" title={newConversationLabel} aria-label={newConversationLabel}>
+        <Plus className="h-4 w-4" />
       </button>
-    )}
+    </div>
 
-    {onOpenSkills && (
-      <button
-        type="button"
-        onClick={() => onOpenSkills()}
-        className={railBtnCls}
-        title="Skills"
-        aria-label="Skills"
-      >
-        <BookOpen className="h-4 w-4" />
-      </button>
-    )}
-
-
-
-    {isAdmin && onOpenAdmin && (
-      <button
-        type="button"
-        onClick={() => onOpenAdmin()}
-        className="w-10 h-10 rounded-xl bg-accent-muted/15 hover:bg-accent-muted/25 text-danger-soft hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-        title="Panel de Administración"
-        aria-label="Usuarios y Políticas"
-      >
-        <Users className="h-4 w-4" />
-      </button>
-    )}
-
-    {isAdmin && onOpenServers && (
-      <button
-        type="button"
-        onClick={() => onOpenServers()}
-        className="w-10 h-10 rounded-xl bg-accent-muted/15 hover:bg-accent-muted/25 text-danger-soft hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-        title="Servidores y Salud"
-        aria-label="Servidores y Salud"
-      >
-        <Server className="h-4 w-4" />
-      </button>
-    )}
-  </div>
+    <nav className="mt-4 flex flex-col items-center gap-1 shrink-0" aria-label="Navegación principal">
+      {navItems.filter((i) => i.visible !== false && i.onClick).map((item) => {
+        const Icon = iconById[item.id] || Cpu;
+        return (
+          <button key={item.id} type="button" onClick={item.onClick} className="relative w-9 h-9 rounded-xl bg-transparent hover:bg-white/[0.07] text-gray-400 hover:text-accent-hover flex items-center justify-center transition-colors cursor-pointer" title={item.label} aria-label={item.label}>
+            <Icon className="h-4 w-4" />
+            {item.badge !== undefined && item.badge !== 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-accent-muted text-[9px] leading-4 text-white text-center">
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  </aside>
 );

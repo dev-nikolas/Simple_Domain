@@ -1,7 +1,3 @@
-/**
- * Simple Domain — Utilidades y Tipos Compartidos de Sidebar
- */
-
 import { Conversation } from '../../types/conversations';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
 
@@ -11,7 +7,7 @@ export interface SidebarProps {
   onClose: () => void;
   conversations?: Conversation[];
   activeConversationId?: string | null;
-  onSelectConversation?: (c: Conversation) => void;
+  onSelectConversation?: (conversation: Conversation) => void;
   onNewConversation?: () => void;
   onOpenModels?: () => void;
   installedModelsCount?: number;
@@ -21,31 +17,57 @@ export interface SidebarProps {
   onOpenServers?: () => void;
   onOpenAnalytics?: () => void;
   onLogout?: () => void;
-  onDeleteConversation?: (id: string, t: string) => void;
-  onRenameConversation?: (id: string, newTitle: string) => void;
+  onDeleteConversation?: (conversationId: string, title: string) => void;
+  onRenameConversation?: (conversationId: string, newTitle: string) => void;
   currentUser?: ControlPlaneUser | null;
   userName?: string;
   userEmail?: string;
-  userRole?: 'admin' | 'analyst' | 'user' | string;
+  userRole?: ControlPlaneUser['role'] | string;
   isAccountActive?: boolean;
 }
 
-export function formatRoleLabel(role?: string): string {
-  switch (role) {
-    case 'admin':
-      return 'ADMINISTRADOR';
-    case 'analyst':
-      return 'ANALISTA';
-    case 'user':
-    default:
-      return 'OPERADOR';
-  }
+export function formatRoleLabel(role?: ControlPlaneUser['role'] | string): string {
+  if (role === 'admin') return 'ADMINISTRADOR';
+  if (role === 'analyst') return 'ANALISTA';
+  if (role === 'user') return 'OPERADOR';
+  return 'USUARIO';
 }
 
-export function getInitials(name: string, role?: string): string {
+export function getInitials(name: string, role?: ControlPlaneUser['role'] | string): string {
   if (role === 'admin') return 'AD';
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'OP';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 0) return 'US';
+  if (parts.length === 1) {
+    const first = parts[0] || 'U';
+    return `${first.charAt(0)}${(first.charAt(1) || first.charAt(0))}`.toUpperCase();
+  }
+  return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+}
+
+export type SidebarNavId = 'models' | 'connectors' | 'skills' | 'admin' | 'servers' | 'analytics' | 'config' | 'profile';
+
+export interface SidebarNavItem {
+  id: SidebarNavId;
+  label: string;
+  onClick?: () => void;
+  visible?: boolean;
+  badge?: string | number;
+}
+
+export interface UserMenuAction {
+  id: 'models' | 'analytics' | 'admin' | 'connectors' | 'skills' | 'config' | 'profile' | 'logout';
+  label: string;
+  onClick?: () => void;
+  visible?: boolean;
+  tone?: 'default' | 'danger';
+}
+
+export interface SidebarIdentity {
+  name: string;
+  email?: string;
+  initials: string;
+  roleLabel?: string;
+  isAdmin?: boolean;
+  showAccountStatus?: boolean;
+  isAccountActive?: boolean;
 }

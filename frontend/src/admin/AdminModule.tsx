@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sidebar } from '../components/sidebar/Sidebar';
+import { AppSidebar } from '../components/sidebar/AppSidebar';
 import { TopBar } from '../components/layout/TopBar';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AdminRouterSwitch } from './AdminRouterSwitch';
@@ -9,6 +9,7 @@ import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
 import { useChatShellNavigation } from '../hooks/useChatShellNavigation';
 import { useDismissibleError } from '../hooks/useDismissibleError';
+import { formatRoleLabel, getInitials } from '../components/sidebar/sidebarUtils';
 
 export interface AdminModuleProps {
   currentUser: ControlPlaneUser;
@@ -22,21 +23,11 @@ const buildAdminChatRoutes = (isAdmin: boolean) => ({
   chat: isAdmin ? '/admin/chat' : '/chat',
   conversation: (id: string) => (isAdmin ? `/admin/c/${id}` : `/c/${id}`),
   isChatRoute: (route: string) =>
-    route === '/admin/chat' ||
-    route === '/chat' ||
-    route === '/home' ||
-    route.startsWith('/admin/c/') ||
-    route.startsWith('/c/'),
+    route === '/admin/chat' || route === '/chat' || route === '/home' || route.startsWith('/admin/c/') || route.startsWith('/c/'),
   isNewChatRoute: (route: string) => route === '/admin/chat' || route === '/home',
 });
 
-export const AdminModule: React.FC<AdminModuleProps> = ({
-  currentUser,
-  onLogout,
-  currentRoute,
-  conversationId,
-  navigate,
-}) => {
+export const AdminModule: React.FC<AdminModuleProps> = ({ currentUser, onLogout, currentRoute, conversationId, navigate }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const chat = useChat();
   const modelsManager = useModels();
@@ -47,32 +38,50 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
     clearModelsActionError: modelsManager.clearActionError,
   });
   const isAdmin = currentUser.role === 'admin';
+  const isAnalyst = currentUser.role === 'analyst';
   const {
-    isChatRoute,
-    conversations,
-    activeConversation,
-    handleSelectConversation,
-    handleNewConversation,
-    handleSendMessage,
-    handleDeleteConversation,
+    isChatRoute, conversations, activeConversation, handleSelectConversation,
+    handleNewConversation, handleSendMessage, handleDeleteConversation,
   } = useChatShellNavigation({
-    currentRoute,
-    conversationId,
-    navigate,
-    chat,
+    currentRoute, conversationId, navigate, chat,
     routes: buildAdminChatRoutes(isAdmin),
     deleteConfirmLabel: 'sesión',
   });
   const handleBackToActiveChat = () => {
-    if (chat.activeSessionId) {
-      navigate(isAdmin ? `/admin/c/${chat.activeSessionId}` : `/c/${chat.activeSessionId}`);
-    } else {
-      navigate(isAdmin ? '/admin/chat' : '/chat');
-    }
+    if (chat.activeSessionId) navigate(isAdmin ? `/admin/c/${chat.activeSessionId}` : `/c/${chat.activeSessionId}`);
+    else navigate(isAdmin ? '/admin/chat' : '/chat');
   };
+
+  const identity = {
+    name: currentUser.name || (isAdmin ? 'Administrador' : 'Usuario'),
+    email: currentUser.email,
+    initials: getInitials(currentUser.name || (isAdmin ? 'Administrador' : 'Usuario'), currentUser.role),
+    roleLabel: formatRoleLabel(currentUser.role),
+    isAdmin,
+    showAccountStatus: true,
+    isAccountActive: true,
+  };
+
+  const navItems = [
+    { id: 'models' as const, label: 'Modelos de IA', onClick: () => navigate(isAdmin ? '/admin/models' : '/models'), badge: modelsManager.installed.length },
+    { id: 'connectors' as const, label: 'Conectores', onClick: isAdmin ? () => navigate('/admin/connectors') : undefined, visible: isAdmin },
+    { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/admin/skills') },
+    { id: 'admin' as const, label: 'Panel Admin', onClick: isAdmin ? () => navigate('/admin') : undefined, visible: isAdmin },
+    { id: 'servers' as const, label: 'Servidores y Salud', onClick: isAdmin ? () => navigate('/admin/servers') : undefined, visible: isAdmin },
+    { id: 'analytics' as const, label: 'Analítica', onClick: (isAdmin || isAnalyst) ? () => navigate(isAdmin ? '/admin/analytics' : '/analytics') : undefined, visible: isAdmin || isAnalyst },
+  ];
+
+  const menuActions = [
+    { id: 'analytics' as const, label: 'Consumo de tokens', onClick: () => navigate(isAdmin ? '/admin/analytics' : '/analytics') },
+    { id: 'admin' as const, label: 'Panel de Administración', onClick: isAdmin ? () => navigate('/admin') : undefined, visible: isAdmin },
+    { id: 'connectors' as const, label: 'Conectores', onClick: isAdmin ? () => navigate('/admin/connectors') : undefined, visible: isAdmin },
+    { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/admin/skills') },
+    { id: 'logout' as const, label: 'Cerrar sesión', onClick: onLogout, tone: 'danger' as const },
+  ];
+
   return (
     <div className="h-screen w-full bg-canvas text-gray-200 flex overflow-hidden font-sans relative">
-      <Sidebar
+      <AppSidebar
         isOpen={isSidebarOpen}
         onOpen={() => setIsSidebarOpen(true)}
         onClose={() => setIsSidebarOpen(false)}
@@ -80,18 +89,11 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         activeConversationId={chat.activeSessionId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={() => navigate(isAdmin ? '/admin/chat' : '/chat')}
-        onOpenModels={() => navigate(isAdmin ? '/admin/models' : '/models')}
-        installedModelsCount={modelsManager.installed.length}
-        onOpenConnectors={() => navigate('/admin/connectors')}
-        onOpenSkills={() => navigate('/admin/skills')}
-        onOpenAdmin={() => navigate('/admin')}
-        onOpenServers={() => navigate('/admin/servers')}
-        onOpenAnalytics={() => navigate(isAdmin ? '/admin/analytics' : '/analytics')}
-        onLogout={onLogout}
-        currentUser={currentUser}
-        isAccountActive={true}
         onDeleteConversation={handleDeleteConversation}
         onRenameConversation={chat.renameSession}
+        navItems={navItems}
+        identity={identity}
+        menuActions={menuActions}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">

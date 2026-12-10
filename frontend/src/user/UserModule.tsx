@@ -13,7 +13,8 @@ import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
 import { useChatShellNavigation } from '../hooks/useChatShellNavigation';
 import { useDismissibleError } from '../hooks/useDismissibleError';
-import { UserSidebar } from './components/UserSidebar';
+import { AppSidebar } from '../components/sidebar/AppSidebar';
+import { getInitials } from '../components/sidebar/sidebarUtils';
 import { UserRouterSwitch } from './UserRouterSwitch';
 
 export interface UserModuleProps {
@@ -157,9 +158,28 @@ export const UserModule: React.FC<UserModuleProps> = ({
     ? 'No hay modelos activos o habilitados por el administrador en este momento.'
     : null;
 
+  const navItems = [
+    { id: 'models' as const, label: 'Modelos', onClick: () => navigate('/user/models'), badge: modelsManager.installed.length },
+    { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/user/skills') },
+    { id: 'analytics' as const, label: 'Analítica', onClick: () => navigate('/user/analytics') },
+    { id: 'config' as const, label: 'Configuración', onClick: () => navigate('/user/config') },
+    { id: 'profile' as const, label: 'Mi Perfil', onClick: () => navigate('/user/profile') },
+  ];
+  const menuActions = [
+    { id: 'models' as const, label: 'Modelos de IA', onClick: () => navigate('/user/models') },
+    { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/user/skills') },
+    { id: 'analytics' as const, label: 'Consumo de tokens', onClick: () => navigate('/user/analytics') },
+    { id: 'logout' as const, label: 'Cerrar sesión', onClick: onLogout, tone: 'danger' as const },
+  ];
+  const identity = {
+    name: currentUser.name || 'Usuario',
+    email: currentUser.email,
+    initials: getInitials(currentUser.name || 'Usuario', 'user'),
+  };
+
   return (
     <div className="h-screen w-full bg-canvas-deep text-gray-200 flex overflow-hidden font-mono relative">
-      <UserSidebar
+      <AppSidebar
         isOpen={isSidebarOpen}
         onOpen={() => setIsSidebarOpen(true)}
         onClose={() => setIsSidebarOpen(false)}
@@ -168,16 +188,13 @@ export const UserModule: React.FC<UserModuleProps> = ({
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
-        onOpenModels={() => navigate('/user/models')}
-        installedModelsCount={modelsManager.installed.length}
-        onOpenConnectors={() => navigate('/user/connectors')}
-        onOpenSkills={() => navigate('/user/skills')}
-        onOpenAnalytics={() => navigate('/user/analytics')}
-        onOpenConfig={() => navigate('/user/config')}
-        onOpenProfile={() => navigate('/user/profile')}
-        onLogout={onLogout}
-        userName={currentUser.name}
-        userEmail={currentUser.email}
+        navItems={navItems}
+        identity={identity}
+        menuActions={menuActions}
+        newConversationLabel="Nuevo chat"
+        navAriaLabel="Navegación de usuario"
+        brandSubtitle="Espacio de trabajo"
+        drawerAriaLabel="Menú de usuario"
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
