@@ -2,14 +2,46 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap');
-
 :root {
   color-scheme: dark;
-  --m3-ease: cubic-bezier(0.2, 0, 0, 1);
-  --surface-canvas: #0d0e11;
-  --surface-elevated: #14161c;
-  --accent-crimson: #b83244;
+
+  /* Fondos */
+  --bg-canvas: #0d0e11;
+  --bg-canvas-deep: #050508;
+  --bg-surface: #14161c;
+  --bg-elevated: #1a1d24;
+
+  /* Bordes */
+  --border-subtle: #242731;
+  --border-strong: #b83244;
+
+  /* Texto */
+  --text-primary: #e8eaed;
+  --text-secondary: #9aa0a6;
+  --text-muted: #6b7280;
+
+  /* Acento y estados */
+  --accent: #b83244;
+  --accent-hover: #cf475a;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #e06c7a;
+  --focus-ring: #b83244;
+
+  /* Radios */
+  --radius-sm: 0.75rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --m3-ease: var(--ease-standard);
+
+  /* Compatibilidad (aliases usados por código existente) */
+  --surface-canvas: var(--bg-canvas);
+  --surface-elevated: var(--bg-surface);
+  --accent-crimson: var(--accent);
   --accent-crimson-soft: rgba(158, 42, 59, 0.14);
 }
 
@@ -30,52 +62,40 @@ body,
 body {
   margin: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: var(--surface-canvas);
-  color: #e8eaed;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
 
-/* Fondo Google Dark con difuminado rojo carmesí hacia negro */
+/* Fondo con difuminado sutil de acento */
 .cyber-grid-bg {
-  background-color: #0d0e11;
+  background-color: var(--bg-canvas);
   background-image:
     radial-gradient(ellipse 65% 38% at 50% -8%, rgba(158, 42, 59, 0.14), transparent 72%),
     radial-gradient(ellipse 40% 30% at 85% 15%, rgba(125, 32, 46, 0.08), transparent 70%);
 }
 
-/* Superficies redondeadas limpias estilo Google Material 3 */
+/* Superficies redondeadas (Material 3) */
 .cut-corner-xs {
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
 }
 
 .cut-corner-sm {
-  border-radius: 0.875rem;
+  border-radius: var(--radius-md);
 }
 
 .cut-corner-lg {
-  border-radius: 1.25rem;
+  border-radius: var(--radius-lg);
 }
 
-.cut-tab-red,
-.cut-tab-yellow,
-.cut-pill-red,
-.cut-pill-cyan {
-  border-radius: 9999px;
-}
-
-/* Desactivar scanlines cyberpunk */
-.scanlines {
-  display: none;
-}
-
-/* Transiciones suaves Material 3 en controles interactivos */
+/* Transiciones suaves en controles interactivos */
 button,
 a,
 input,
 select,
 textarea {
-  transition-timing-function: var(--m3-ease);
+  transition-timing-function: var(--ease-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -85,7 +105,7 @@ textarea {
   }
 }
 
-/* Scrollbar discreta estilo Google Dark */
+/* Scrollbar discreta */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -95,7 +115,7 @@ textarea {
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(184, 50, 68, 0.55);

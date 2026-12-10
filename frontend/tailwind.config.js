@@ -7,6 +7,43 @@ export default {
   theme: {
     extend: {
       colors: {
+        /* Tokens semánticos (fuente de verdad) */
+        canvas: {
+          DEFAULT: '#0d0e11',
+          deep: '#050508',
+        },
+        surface: {
+          DEFAULT: '#14161c',
+          alt: '#111318',
+          elevated: '#1a1d24',
+          hover: '#222630',
+        },
+        line: {
+          subtle: '#242731',
+          strong: '#b83244',
+        },
+        ink: {
+          primary: '#e8eaed',
+          secondary: '#9aa0a6',
+          muted: '#6b7280',
+          inverse: '#ffffff',
+        },
+        accent: {
+          DEFAULT: '#b83244',
+          hover: '#cf475a',
+          muted: '#9e2a3b',
+          soft: '#e05264',
+        },
+        success: '#34d399',
+        warning: '#fbbf24',
+        danger: {
+          DEFAULT: '#e06c7a',
+          soft: '#f28b99',
+          bg: '#1a1114',
+        },
+        focus: '#b83244',
+
+        /* Compatibilidad: paleta cyber (clases existentes en uso) */
         cyber: {
           bg: '#0d0e11',
           surface: '#111318',
@@ -21,12 +58,6 @@ export default {
           'red-crimson': '#a82d3e',
           'red-glow': 'rgba(184, 50, 68, 0.22)',
           'red-glow-subtle': 'rgba(184, 50, 68, 0.10)',
-          yellow: '#b83244',
-          'yellow-dim': '#9e2a3b',
-          'yellow-glow': 'rgba(184, 50, 68, 0.18)',
-          cyan: '#8ab4f8',
-          'cyan-dim': '#669df6',
-          'cyan-glow': 'rgba(138, 180, 248, 0.18)',
           text: '#e8eaed',
           muted: '#9aa0a6',
         }
@@ -39,12 +70,16 @@ export default {
       boxShadow: {
         'cyber-red': '0 4px 20px rgba(158, 42, 59, 0.28)',
         'cyber-red-sm': '0 2px 10px rgba(158, 42, 59, 0.18)',
-        'cyber-yellow': '0 4px 20px rgba(158, 42, 59, 0.22)',
-        'cyber-cyan': '0 4px 20px rgba(138, 180, 248, 0.18)',
         'cyber-panel': '0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.45)',
+      },
+      borderRadius: {
+        'sm-ui': '0.75rem',
+        'md-ui': '0.875rem',
+        'lg-ui': '1.25rem',
       },
       transitionTimingFunction: {
         'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+        'standard': 'cubic-bezier(0.2, 0, 0, 1)',
       },
       animation: {
         'pulse-subtle': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
