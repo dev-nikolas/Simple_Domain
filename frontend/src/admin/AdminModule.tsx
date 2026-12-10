@@ -1,17 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Sidebar } from '../components/sidebar/Sidebar';
 import { TopBar } from '../components/layout/TopBar';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AdminRouterSwitch } from './AdminRouterSwitch';
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser } from '../services/controlPlaneService';
-import { Conversation } from '../types/conversations';
 import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
-import {
-  mapSessionDetailToConversation,
-  mapSessionsToConversations,
-} from '../hooks/chatSessionHelpers';
+import { useChatShellNavigation } from '../hooks/useChatShellNavigation';
+import { useDismissibleError } from '../hooks/useDismissibleError';
 
 export interface AdminModuleProps {
   currentUser: ControlPlaneUser;
@@ -21,6 +18,18 @@ export interface AdminModuleProps {
   navigate: (path: string, replace?: boolean) => void;
 }
 
+const buildAdminChatRoutes = (isAdmin: boolean) => ({
+  chat: isAdmin ? '/admin/chat' : '/chat',
+  conversation: (id: string) => (isAdmin ? `/admin/c/${id}` : `/c/${id}`),
+  isChatRoute: (route: string) =>
+    route === '/admin/chat' ||
+    route === '/chat' ||
+    route === '/home' ||
+    route.startsWith('/admin/c/') ||
+    route.startsWith('/c/'),
+  isNewChatRoute: (route: string) => route === '/admin/chat' || route === '/home',
+});
+
 export const AdminModule: React.FC<AdminModuleProps> = ({
   currentUser,
   onLogout,
@@ -29,63 +38,31 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
   navigate,
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
-  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const chat = useChat();
   const modelsManager = useModels();
-
-  const rawError = chat.error || modelsManager.actionError || null;
-  const activeError = rawError && rawError !== dismissedError ? rawError : null;
-  const handleDismissError = () => {
-    if (rawError) setDismissedError(rawError);
-    chat.clearError();
-    modelsManager.clearActionError();
-  };
-
-  useEffect(() => {
-    if (conversationId) {
-      if (conversationId !== chat.activeSessionId) {
-        chat.setActiveSessionId(conversationId);
-      }
-    } else if ((currentRoute === '/admin/chat' || currentRoute === '/home') && chat.activeSessionId !== null) {
-      chat.setActiveSessionId(null);
-    }
-  }, [conversationId, currentRoute, chat.activeSessionId, chat.setActiveSessionId]);
-
-  const handleSelectConversation = (conv: Conversation) => {
-    chat.setActiveSessionId(conv.id);
-    navigate(`/admin/c/${conv.id}`);
-  };
-
-  const handleNewConversation = () => {
-    chat.setActiveSessionId(null);
-    navigate('/admin/chat');
-  };
-
-  const handleSendMessage = async (text: string) => {
-    if (!chat.activeSessionId) {
-      const newSession = await chat.createNewSession();
-      navigate(`/admin/c/${newSession.id}`);
-      await chat.sendMessage(text, newSession.id);
-    } else {
-      await chat.sendMessage(text, chat.activeSessionId);
-    }
-  };
-
-  const handleDeleteConversation = async (convId: string, title: string) => {
-    if (!window.confirm(`¿Eliminar la sesión "${title}"?`)) return;
-    const deleted = await chat.deleteSession(convId);
-    if (deleted && chat.activeSessionId === convId) {
-      handleNewConversation();
-    }
-  };
-
+  const { activeError, handleDismissError } = useDismissibleError({
+    chatError: chat.error,
+    modelsActionError: modelsManager.actionError,
+    clearChatError: chat.clearError,
+    clearModelsActionError: modelsManager.clearActionError,
+  });
   const isAdmin = currentUser.role === 'admin';
-  const isChatRoute =
-    currentRoute === '/admin/chat' ||
-    currentRoute === '/chat' ||
-    currentRoute === '/home' ||
-    currentRoute.startsWith('/admin/c/') ||
-    currentRoute.startsWith('/c/');
+  const {
+    isChatRoute,
+    conversations,
+    activeConversation,
+    handleSelectConversation,
+    handleNewConversation,
+    handleSendMessage,
+    handleDeleteConversation,
+  } = useChatShellNavigation({
+    currentRoute,
+    conversationId,
+    navigate,
+    chat,
+    routes: buildAdminChatRoutes(isAdmin),
+    deleteConfirmLabel: 'sesión',
+  });
   const handleBackToActiveChat = () => {
     if (chat.activeSessionId) {
       navigate(isAdmin ? `/admin/c/${chat.activeSessionId}` : `/c/${chat.activeSessionId}`);
@@ -93,9 +70,6 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
       navigate(isAdmin ? '/admin/chat' : '/chat');
     }
   };
-  const conversations = mapSessionsToConversations(chat.sessions);
-  const activeConversation = mapSessionDetailToConversation(chat.activeSession);
-
   return (
     <div className="h-screen w-full bg-canvas text-gray-200 flex overflow-hidden font-sans relative">
       <Sidebar

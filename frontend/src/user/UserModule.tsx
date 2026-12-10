@@ -9,13 +9,10 @@ import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBan
 import { AppRoute } from '../hooks/useRouter';
 import { ControlPlaneUser, controlPlaneService, getStoredToken } from '../services/controlPlaneService';
 import { fetchBootstrap } from '../services/bootstrapApi';
-import { Conversation } from '../types/conversations';
 import { useChat } from '../hooks/useChat';
 import { useModels } from '../hooks/useModels';
-import {
-  mapSessionDetailToConversation,
-  mapSessionsToConversations,
-} from '../hooks/chatSessionHelpers';
+import { useChatShellNavigation } from '../hooks/useChatShellNavigation';
+import { useDismissibleError } from '../hooks/useDismissibleError';
 import { UserSidebar } from './components/UserSidebar';
 import { UserRouterSwitch } from './UserRouterSwitch';
 
@@ -30,6 +27,14 @@ export interface UserModuleProps {
   navigate: (path: string, replace?: boolean) => void;
 }
 
+const USER_CHAT_ROUTES = {
+  chat: '/user/chat',
+  conversation: (id: string) => `/user/c/${id}`,
+  isChatRoute: (route: string) =>
+    route === '/user/chat' || route === '/home' || route.startsWith('/user/c/'),
+  isNewChatRoute: (route: string) => route === '/user/chat' || route === '/home',
+};
+
 export const UserModule: React.FC<UserModuleProps> = ({
   currentUser,
   isLocalMode = false,
@@ -42,20 +47,33 @@ export const UserModule: React.FC<UserModuleProps> = ({
 }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [enabledModels, setEnabledModels] = useState<string[]>([]);
-  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const chat = useChat({ sessions: { deferInitialLoad: true } });
   const modelsManager = useModels({ enableAutoWarmup: isLocalMode, deferInitialLoad: true });
-
-  const rawError = chat.error || modelsManager.actionError || null;
-  const activeError = rawError && rawError !== dismissedError ? rawError : null;
-  const handleDismissError = () => {
-    if (rawError) setDismissedError(rawError);
-    chat.clearError();
-    modelsManager.clearActionError();
-  };
+  const { activeError, handleDismissError } = useDismissibleError({
+    chatError: chat.error,
+    modelsActionError: modelsManager.actionError,
+    clearChatError: chat.clearError,
+    clearModelsActionError: modelsManager.clearActionError,
+  });
+  const {
+    isChatRoute,
+    conversations,
+    activeConversation,
+    handleSelectConversation,
+    handleNewConversation,
+    handleSendMessage,
+    handleDeleteConversation,
+    handleBackToActiveChat,
+  } = useChatShellNavigation({
+    currentRoute,
+    conversationId,
+    navigate,
+    chat,
+    routes: USER_CHAT_ROUTES,
+    deleteConfirmLabel: 'conversación',
+  });
 
   const bootstrapRanRef = useRef(false);
-
   useEffect(() => {
     if (bootstrapRanRef.current) return;
     bootstrapRanRef.current = true;
@@ -79,7 +97,6 @@ export const UserModule: React.FC<UserModuleProps> = ({
       try {
         const snap = await fetchBootstrap();
         if (cancelled) return;
-
         void chat.hydrateInitial(Array.isArray(snap.sessions) ? snap.sessions : null);
         void modelsManager.hydrateInitial(snap.modelsOverview ?? null);
 
@@ -91,12 +108,11 @@ export const UserModule: React.FC<UserModuleProps> = ({
             : null);
         if (rawEnabled) {
           setEnabledModels(rawEnabled);
-          } else {
+        } else {
           await loadEnabledModelsFallback();
         }
       } catch {
         if (cancelled) return;
-        // Fallback automático a endpoints individuales existentes.
         void chat.hydrateInitial(null);
         void modelsManager.hydrateInitial(null);
         await loadEnabledModelsFallback();
@@ -140,57 +156,6 @@ export const UserModule: React.FC<UserModuleProps> = ({
   const chatDisabledReason = !hasAvailableModel
     ? 'No hay modelos activos o habilitados por el administrador en este momento.'
     : null;
-
-  useEffect(() => {
-    if (conversationId) {
-      if (conversationId !== chat.activeSessionId) {
-        chat.setActiveSessionId(conversationId);
-      }
-    } else if ((currentRoute === '/user/chat' || currentRoute === '/home') && chat.activeSessionId !== null) {
-      chat.setActiveSessionId(null);
-    }
-  }, [conversationId, currentRoute, chat.activeSessionId, chat.setActiveSessionId]);
-
-  const handleSelectConversation = (conv: Conversation) => {
-    chat.setActiveSessionId(conv.id);
-    navigate(`/user/c/${conv.id}`);
-  };
-
-  const handleNewConversation = () => {
-    chat.setActiveSessionId(null);
-    navigate('/user/chat');
-  };
-
-  const handleSendMessage = async (text: string) => {
-    if (!chat.activeSessionId) {
-      const newSession = await chat.createNewSession();
-      navigate(`/user/c/${newSession.id}`);
-      await chat.sendMessage(text, newSession.id);
-    } else {
-      await chat.sendMessage(text, chat.activeSessionId);
-    }
-  };
-
-  const handleDeleteConversation = async (convId: string, title: string) => {
-    if (!window.confirm(`¿Eliminar la conversación "${title}"?`)) return;
-    const deleted = await chat.deleteSession(convId);
-    if (deleted && chat.activeSessionId === convId) {
-      handleNewConversation();
-    }
-  };
-
-  const isChatRoute =
-    currentRoute === '/user/chat' ||
-    currentRoute === '/home' ||
-    currentRoute.startsWith('/user/c/');
-
-  const handleBackToActiveChat = () => {
-    if (chat.activeSessionId) navigate(`/user/c/${chat.activeSessionId}`);
-    else navigate('/user/chat');
-  };
-
-  const conversations = mapSessionsToConversations(chat.sessions);
-  const activeConversation = mapSessionDetailToConversation(chat.activeSession);
 
   return (
     <div className="h-screen w-full bg-canvas-deep text-gray-200 flex overflow-hidden font-mono relative">
