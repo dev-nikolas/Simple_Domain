@@ -1,23 +1,10 @@
-/**
- * Simple Domain — Hook useChatSessions
- * Principio de Responsabilidad Única (SRP): Gestión de estado reactivo de sesiones.
- */
-
 import { useState, useEffect, useCallback, useTransition, useRef } from 'react';
 import { sessionsApi, ChatSessionSummary, ChatSessionDetail } from '../services/sessionsApi';
-import { Message } from '../types/relic';
-import { saveSessionsBackup, loadSessionsBackup, saveActiveSessionMessages } from '../services/sessionStorage';
-import {
-  createSessionRecord,
-  deleteSessionRecord,
-  renameSessionRecord,
-  reconcileOfflineSessions,
-} from '../services/sessionActions';
-import {
-  buildUpdatedSessionDetail,
-  loadSessionDetailWithFallback,
-  updateSessionsListWithCount,
-} from './chatSessionHelpers';
+import { saveSessionsBackup, loadSessionsBackup } from '../services/sessionStorage';
+import { reconcileOfflineSessions } from '../services/sessionActions';
+import { loadSessionDetailWithFallback } from './chatSessionHelpers';
+import { useSessionPersistence } from './useSessionPersistence';
+import { useSessionMutations } from './useSessionMutations';
 
 export interface UseChatSessionsOptions {
   /** When true, skip the automatic initial fetch; caller must invoke hydrateInitial(). */
@@ -61,9 +48,7 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
       } else {
         setIsGatewayOffline(true);
         isOfflineRef.current = true;
-        if (status !== undefined && status >= 500) {
-          setSessionError(msg);
-        }
+        if (status !== undefined && status >= 500) setSessionError(msg);
       }
       const backup = loadSessionsBackup();
       setSessions(backup);
@@ -76,36 +61,23 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
     setIsLoading(true);
     const outcome = await loadSessionDetailWithFallback(id, currentList || sessionsRef.current, isOfflineRef.current);
     if (seq !== fetchSeqRef.current) return;
-
     if (outcome.kind === 'not_found') {
-      setSessions((prev) => {
-        const next = prev.filter((s) => s.id !== id);
-        saveSessionsBackup(next);
-        return next;
-      });
+      setSessions((prev) => { const next = prev.filter((s) => s.id !== id); saveSessionsBackup(next); return next; });
       setActiveSessionIdState(null);
       activeSessionRef.current = null;
       setActiveSession(null);
       setIsLoading(false);
-      try {
-        window.history.replaceState({}, '', '/new');
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      } catch {}
+      try { window.history.replaceState({}, '', '/new'); window.dispatchEvent(new PopStateEvent('popstate')); } catch {}
       return;
     }
-
     if (outcome.kind === 'error') {
       activeSessionRef.current = outcome.detail;
       setActiveSession(outcome.detail);
       setSessionError(outcome.message);
-      if (outcome.status !== undefined && outcome.status >= 500) {
-        setIsGatewayOffline(true);
-        isOfflineRef.current = true;
-      }
+      if (outcome.status !== undefined && outcome.status >= 500) { setIsGatewayOffline(true); isOfflineRef.current = true; }
       setIsLoading(false);
       return;
     }
-
     activeSessionRef.current = outcome.detail;
     setActiveSession(outcome.detail);
     setSessionError(null);
@@ -141,134 +113,15 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
     setIsLoading(false);
   }, [fetchSessions, fetchSessionDetail]);
 
-  useEffect(() => {
-    if (deferInitialLoad) return;
-    void hydrateInitial();
-  }, [deferInitialLoad, hydrateInitial]);
+  useEffect(() => { if (deferInitialLoad) return; void hydrateInitial(); }, [deferInitialLoad, hydrateInitial]);
 
-  const createNewSession = useCallback(async () => {
-    const { detail, nextList, error } = await createSessionRecord(isOfflineRef.current, sessionsRef.current);
-    if (error) setSessionError(error);
-    activeSessionRef.current = detail;
-    setSessions(nextList);
-    setActiveSessionIdState(detail.id);
-    setActiveSession(detail);
-    return detail;
-  }, []);
+  const { updateActiveSessionMessages, setActiveSessionId } = useSessionPersistence({
+    activeSessionId, activeSessionRef, setSessions, setActiveSession, setActiveSessionIdState, startTransition, fetchSessionDetail,
+  });
 
-  const applySessionTitle = useCallback((id: string, newTitle: string) => {
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
-    setSessions((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, title: trimmed } : s));
-      saveSessionsBackup(next);
-      return next;
-    });
-    if (activeSessionRef.current?.id === id) {
-      setActiveSession((prev) => {
-        const next = prev ? { ...prev, title: trimmed } : null;
-        activeSessionRef.current = next;
-        return next;
-      });
-    }
-  }, []);
-
-  const renameSession = useCallback(async (id: string, newTitle: string) => {
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
-    const { nextList, error } = await renameSessionRecord(id, trimmed, isOfflineRef.current, sessionsRef.current);
-    if (error) setSessionError(error);
-    setSessions(nextList);
-    if (activeSessionRef.current?.id === id) {
-      setActiveSession((prev) => {
-        const next = prev ? { ...prev, title: trimmed } : null;
-        activeSessionRef.current = next;
-        return next;
-      });
-    }
-  }, []);
-
-  const deleteSession = useCallback(async (id: string): Promise<boolean> => {
-    const { nextList, error } = await deleteSessionRecord(id, isOfflineRef.current, sessionsRef.current);
-    if (error) {
-      setSessionError(error);
-      return false;
-    }
-    setSessions(nextList);
-    if (activeSessionId === id) {
-      if (nextList.length > 0) {
-        setActiveSessionIdState(nextList[0].id);
-        fetchSessionDetail(nextList[0].id, nextList);
-      } else {
-        setActiveSessionIdState(null);
-        activeSessionRef.current = null;
-        setActiveSession(null);
-      }
-    }
-    return true;
-  }, [activeSessionId, fetchSessionDetail]);
-
-  const syncSessionListCount = useCallback((sessionId: string, newMessages: Message[]) => {
-    setSessions((prev) => {
-      const next = updateSessionsListWithCount(prev, sessionId, newMessages);
-      saveSessionsBackup(next);
-      return next;
-    });
-  }, []);
-
-  const updateActiveSessionMessages = useCallback((newMessages: Message[], targetId?: string, opts?: { persist?: boolean; syncList?: boolean }) => {
-    const sessionId = targetId || activeSessionRef.current?.id || activeSessionId;
-    const shouldPersist = opts?.persist === true;
-    const shouldSyncList = opts?.syncList === true;
-
-    if (shouldPersist && sessionId) saveActiveSessionMessages(sessionId, newMessages);
-
-    if (!targetId || activeSessionRef.current?.id === targetId) {
-      setActiveSession((prev) => {
-        const updated = buildUpdatedSessionDetail(prev, sessionId, newMessages);
-        activeSessionRef.current = updated;
-        return updated;
-      });
-    } else {
-      // Background session update: keep storage only when explicitly requested.
-      if (shouldPersist && sessionId) saveActiveSessionMessages(sessionId, newMessages);
-    }
-
-    if (sessionId && shouldSyncList) {
-      syncSessionListCount(sessionId, newMessages);
-    }
-  }, [activeSessionId, syncSessionListCount]);
-
-  const setActiveSessionId = useCallback((id: string | null) => {
-    const prev = activeSessionRef.current;
-    if (prev?.id && prev.id !== id) {
-      saveActiveSessionMessages(prev.id, prev.messages);
-      syncSessionListCount(prev.id, prev.messages);
-    }
-    startTransition(() => setActiveSessionIdState(id));
-    if (id) {
-      if (activeSessionRef.current?.id !== id) fetchSessionDetail(id);
-    } else {
-      activeSessionRef.current = null;
-      setActiveSession(null);
-    }
-  }, [fetchSessionDetail, syncSessionListCount]);
-
-  useEffect(() => {
-    const flush = () => {
-      const current = activeSessionRef.current;
-      if (current?.id) {
-        saveActiveSessionMessages(current.id, current.messages);
-        syncSessionListCount(current.id, current.messages);
-      }
-    };
-    window.addEventListener('pagehide', flush);
-    window.addEventListener('beforeunload', flush);
-    return () => {
-      window.removeEventListener('pagehide', flush);
-      window.removeEventListener('beforeunload', flush);
-    };
-  }, [syncSessionListCount]);
+  const { createNewSession, applySessionTitle, renameSession, deleteSession } = useSessionMutations({
+    isOfflineRef, sessionsRef, activeSessionRef, activeSessionId, setSessions, setActiveSession, setActiveSessionIdState, setSessionError, fetchSessionDetail,
+  });
 
   return {
     sessions,
