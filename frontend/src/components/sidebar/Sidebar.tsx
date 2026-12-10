@@ -192,7 +192,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {!isOpen ? (
           <SidebarCollapsedRail
             isAdmin={isAdmin}
-            isAnalyst={isAnalyst}
             onOpen={onOpen}
             onNewConversation={onNewConversation}
             onOpenModels={onOpenModels}

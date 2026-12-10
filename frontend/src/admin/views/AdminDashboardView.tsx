@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Activity, BarChart3, BookOpen, Cpu, Package, Plug, Server, ShieldCheck, Users } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, Cpu, Plug, Server, ShieldCheck, Users } from 'lucide-react';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
 
 interface AdminDashboardViewProps {

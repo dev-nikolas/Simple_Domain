@@ -21,7 +21,6 @@ import { useModels } from '../hooks/useModels';
 export interface AdminRouterSwitchProps {
   currentRoute: AppRoute;
   currentUser: ControlPlaneUser;
-  onUpdateUser: (user: ControlPlaneUser) => void;
   onLogout: () => void;
   navigate: (path: string, replace?: boolean) => void;
   modelsManager: ReturnType<typeof useModels>;
@@ -40,7 +39,6 @@ export interface AdminRouterSwitchProps {
 export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   currentRoute,
   currentUser,
-  onUpdateUser,
   onLogout,
   navigate,
   modelsManager,

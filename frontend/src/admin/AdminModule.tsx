@@ -15,7 +15,6 @@ import {
 
 export interface AdminModuleProps {
   currentUser: ControlPlaneUser;
-  onUpdateUser?: (user: ControlPlaneUser) => void;
   onLogout: () => void;
   currentRoute: AppRoute;
   conversationId: string | null;
@@ -24,7 +23,6 @@ export interface AdminModuleProps {
 
 export const AdminModule: React.FC<AdminModuleProps> = ({
   currentUser,
-  onUpdateUser,
   onLogout,
   currentRoute,
   conversationId,
@@ -145,7 +143,6 @@ export const AdminModule: React.FC<AdminModuleProps> = ({
         <AdminRouterSwitch
           currentRoute={currentRoute}
           currentUser={currentUser}
-          onUpdateUser={onUpdateUser || (() => undefined)}
           onLogout={onLogout}
           navigate={navigate}
           modelsManager={modelsManager}

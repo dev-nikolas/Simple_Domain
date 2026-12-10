@@ -152,7 +152,7 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
               </div>
               <div className="text-xs text-gray-400">
                 Reinicio mensual: <span className="font-mono text-gray-300">{new Date(sub.resetAt).toLocaleDateString()}</span> · Restantes:{' '}
-                <span className="font-mono text-gray-300">{sub.remaining.toLocaleString()}</span> tokens
+                <span className="font-mono text-gray-300">{sub.remaining == null ? 'Ilimitados' : sub.remaining.toLocaleString()}</span> tokens
               </div>
               {(sub.pctUsed ?? 0) >= 80 && (
                 <div className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 ${(sub.pctUsed ?? 0) >= 100 ? 'bg-red-950/40 border-red-500/30 text-red-200' : 'bg-amber-950/40 border-amber-500/30 text-amber-200'}`}>

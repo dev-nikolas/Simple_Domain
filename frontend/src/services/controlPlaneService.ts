@@ -12,7 +12,6 @@ import { RawAnalyticsSummary, normalizeAnalyticsSummary } from './controlPlaneAn
 import { cpFetch } from './controlPlaneClient';
 import { controlPlaneAdminMethods } from './controlPlaneAdmin';
 import {
-  USER_KEY,
   clearSession,
   getControlPlaneUrl,
   getStoredToken,

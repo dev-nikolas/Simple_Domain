@@ -15,7 +15,6 @@ import {
 
 interface SidebarCollapsedRailProps {
   isAdmin: boolean;
-  isAnalyst: boolean;
   onOpen?: () => void;
   onNewConversation?: () => void;
   onOpenModels?: () => void;
@@ -30,7 +29,6 @@ const railBtnCls =
 
 export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
   isAdmin,
-  isAnalyst,
   onOpen,
   onNewConversation,
   onOpenModels,

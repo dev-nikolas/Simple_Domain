@@ -236,7 +236,6 @@ export const App: React.FC = () => {
           <div className="flex-1 min-h-0">
             <AdminModule
               currentUser={currentUser}
-              onUpdateUser={setCurrentUser}
               onLogout={handleLogout}
               currentRoute={currentRoute}
               conversationId={conversationId}
