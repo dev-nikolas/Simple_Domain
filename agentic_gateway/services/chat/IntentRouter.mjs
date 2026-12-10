@@ -170,10 +170,10 @@ export class IntentRouter {
     sse.delta(outputText);
     sse.state('done');
     sse.done();
-    this.saveHistory(sessionId, prompt, outputText);
+    const userId = authContext.userId || payload.userId || payload.user_id || null;
+    this.saveHistory(sessionId, prompt, outputText, null, userId);
 
     if (engineCalled) {
-      const userId = authContext.userId || payload.userId || payload.user_id || null;
       const authHeader = authContext.authHeader || null;
       const promptTokens = Number.isFinite(upstreamUsage?.prompt_tokens)
         ? upstreamUsage.prompt_tokens
@@ -248,15 +248,15 @@ export class IntentRouter {
     }
   }
 
-  saveHistory(sessionId, prompt, responseText, parts = null) {
+  saveHistory(sessionId, prompt, responseText, parts = null, ownerId = null) {
     const hasParts = Array.isArray(parts) && parts.length > 0;
     if (sessionId && this.sessionStore && ((responseText && responseText.trim()) || hasParts)) {
-      this.sessionStore.addMessage(sessionId, { role: 'user', content: prompt });
+      this.sessionStore.addMessage(sessionId, { role: 'user', content: prompt }, ownerId);
       this.sessionStore.addMessage(sessionId, {
         role: 'assistant',
         content: responseText || '',
         ...(hasParts ? { parts } : {}),
-      });
+      }, ownerId);
     }
   }
 }

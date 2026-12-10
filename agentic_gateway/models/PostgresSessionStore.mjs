@@ -79,7 +79,12 @@ export class PostgresSessionStore {
       if (owner && existing.rows[0].user_id !== owner) return null;
       return existing.rows[0].title || 'Nueva Conversación';
     }
-    await client.query('INSERT INTO chat_sessions (id, user_id, title) VALUES ($1, $2, $3)', [id, owner || 'default', 'Nueva Conversación']);
+    // Sin owner real no auto-crear sesión (evita FK chat_sessions_user_id_fkey con 'default' inexistente).
+    if (!owner) {
+      console.warn('[PostgresSessionStore] Skip auto-create session without ownerId:', id);
+      return null;
+    }
+    await client.query('INSERT INTO chat_sessions (id, user_id, title) VALUES ($1, $2, $3)', [id, owner, 'Nueva Conversación']);
     return 'Nueva Conversación';
   }
 

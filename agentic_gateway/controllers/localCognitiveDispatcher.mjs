@@ -273,6 +273,7 @@ export async function dispatchLocalAutonomousChat({
   relicMemoryStore,
   targetUrl,
   emitter = null,
+  ownerId = null,
 }) {
   const sse = emitter || createSseEventEmitter(res);
   const allMemories = typeof relicMemoryStore?.getAll === 'function' ? relicMemoryStore.getAll() : [];
@@ -301,7 +302,7 @@ export async function dispatchLocalAutonomousChat({
   sse.done();
 
   if (sessionId && sessionStore) {
-    sessionStore.addMessage(sessionId, { role: 'user', content: prompt });
-    sessionStore.addMessage(sessionId, { role: 'assistant', content: fullResponse });
+    sessionStore.addMessage(sessionId, { role: 'user', content: prompt }, ownerId);
+    sessionStore.addMessage(sessionId, { role: 'assistant', content: fullResponse }, ownerId);
   }
 }

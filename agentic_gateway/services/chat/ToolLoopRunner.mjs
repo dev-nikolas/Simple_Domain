@@ -509,7 +509,7 @@ export class ToolLoopRunner {
 
       if (!clientAbortedRef.value) {
         const needsLlmTitle = this.intentRouter.sessionNeedsLlmTitle(sessionId);
-        this.intentRouter.saveHistory(sessionId, prompt, fullText, parts);
+        this.intentRouter.saveHistory(sessionId, prompt, fullText, parts, userId);
         sse.state('done');
         sse.done();
         // Título LLM asíncrono post-done (no bloquea cierre SSE). Persiste en store; SSE puede estar cerrado.
