@@ -33,21 +33,21 @@ const STATUS_META: Record<SandboxStatus, { label: string; tone: string; border: 
   passed: {
     label: 'Pasó',
     tone: 'text-emerald-300',
-    border: 'bg-[#14161c] border-emerald-500/35 text-gray-200',
+    border: 'bg-surface border-emerald-500/35 text-gray-200',
     icon: <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />,
     badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
   },
   failed: {
     label: 'Falló',
-    tone: 'text-[#f08c98]',
-    border: 'bg-[#1a1114] border-[#b83244]/50 text-red-100',
-    icon: <ShieldAlert className="w-4 h-4 text-[#e06c7a] shrink-0" />,
-    badge: 'bg-[#9e2a3b]/20 border-[#b83244]/45 text-red-200',
+    tone: 'text-danger-soft',
+    border: 'bg-danger-bg border-accent/50 text-red-100',
+    icon: <ShieldAlert className="w-4 h-4 text-danger shrink-0" />,
+    badge: 'bg-accent-muted/20 border-accent/45 text-red-200',
   },
   pending: {
     label: 'Pendiente',
     tone: 'text-amber-300',
-    border: 'bg-[#14161c] border-amber-500/35 text-gray-200',
+    border: 'bg-surface border-amber-500/35 text-gray-200',
     icon: <Loader2 className="w-4 h-4 text-amber-400 shrink-0 animate-spin" />,
     badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
   },
@@ -123,25 +123,25 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
       </div>
 
       {isExpanded && hasDetail && (
-        <div className="p-3.5 bg-[#0d0e11]/85 border-t border-white/10 space-y-2.5 min-w-0">
+        <div className="p-3.5 bg-canvas/85 border-t border-white/10 space-y-2.5 min-w-0">
           {detailText && (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-gray-400 text-[11px] font-medium mb-1">
-                <Terminal className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />
+                <Terminal className="w-3.5 h-3.5 text-danger shrink-0" />
                 <span>Detalle</span>
               </div>
-              <pre className="text-gray-300 bg-[#0d0e11] p-3 rounded-xl border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
+              <pre className="text-gray-300 bg-canvas p-3 rounded-xl border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
                 {detailText}
               </pre>
             </div>
           )}
           {stderr && (
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[#f08c98] text-[11px] font-medium mb-1">
-                <Terminal className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />
+              <div className="flex items-center gap-1.5 text-danger-soft text-[11px] font-medium mb-1">
+                <Terminal className="w-3.5 h-3.5 text-danger shrink-0" />
                 <span>Error</span>
               </div>
-              <pre className="text-red-200 bg-[#1a1114] p-3 rounded-xl border border-[#b83244]/40 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
+              <pre className="text-red-200 bg-danger-bg p-3 rounded-xl border border-accent/40 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
                 {stderr}
               </pre>
             </div>

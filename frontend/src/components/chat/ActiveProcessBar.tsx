@@ -38,8 +38,8 @@ function getStreamStateDisplay(streamState: ChatStreamStateInfo | undefined, isS
     case 'processing_prompt':
       return {
         label: isSimple ? 'Preparando respuesta...' : 'Procesando prompt...',
-        badgeClass: 'border-[#b83244]/40 text-gray-200',
-        icon: <Loader2 className="w-3.5 h-3.5 text-[#e06c7a] animate-spin shrink-0" />,
+        badgeClass: 'border-accent/40 text-gray-200',
+        icon: <Loader2 className="w-3.5 h-3.5 text-danger animate-spin shrink-0" />,
       };
     case 'compacting': {
       const pct =
@@ -61,8 +61,8 @@ function getStreamStateDisplay(streamState: ChatStreamStateInfo | undefined, isS
         label: streamState.tool
           ? (isSimple ? `Usando conector: ${streamState.tool}` : `Ejecutando herramienta: ${streamState.tool}`)
           : (isSimple ? 'Usando un conector...' : 'Ejecutando herramienta...'),
-        badgeClass: 'border-[#b83244]/40 text-gray-200',
-        icon: <Wrench className="w-3.5 h-3.5 text-[#e06c7a] animate-spin shrink-0" />,
+        badgeClass: 'border-accent/40 text-gray-200',
+        icon: <Wrench className="w-3.5 h-3.5 text-danger animate-spin shrink-0" />,
       };
     default:
       return null;
@@ -135,7 +135,7 @@ export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState 
     <div className="max-w-4xl w-full min-w-0 mx-auto px-3 sm:px-6 pt-2 space-y-1.5 font-sans">
       {stateDisplay && (
         <div
-          className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-[#14161c] border text-xs min-w-0 ${stateDisplay.badgeClass}`}
+          className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-surface border text-xs min-w-0 ${stateDisplay.badgeClass}`}
           role="status"
           aria-live="polite"
         >
@@ -146,10 +146,10 @@ export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState 
       {procs.map((p) => (
         <div
           key={p.id}
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#14161c] border border-[#b83244]/40 text-xs text-gray-200 min-w-0"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-surface border border-accent/40 text-xs text-gray-200 min-w-0"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Loader2 className="w-3.5 h-3.5 text-[#e06c7a] animate-spin shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 text-danger animate-spin shrink-0" />
             {!isSimple && <Terminal className="w-3.5 h-3.5 text-gray-400 shrink-0" />}
             <span className={`truncate ${isSimple ? 'font-sans font-medium' : 'font-mono text-[11px]'}`}>
               {isSimple ? 'Proceso en ejecución' : p.command}
@@ -163,7 +163,7 @@ export const ActiveProcessBar: React.FC<ActiveProcessBarProps> = ({ streamState 
           <button
             type="button"
             onClick={() => void stopProc(p.id)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[30px] rounded-full bg-[#9e2a3b]/20 hover:bg-[#9e2a3b] border border-[#b83244]/45 text-red-100 text-xs font-medium transition-colors cursor-pointer shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[30px] rounded-full bg-accent-muted/20 hover:bg-accent-muted border border-accent/45 text-red-100 text-xs font-medium transition-colors cursor-pointer shrink-0"
           >
             <Square className="w-3 h-3 shrink-0" />
             <span>Detener</span>

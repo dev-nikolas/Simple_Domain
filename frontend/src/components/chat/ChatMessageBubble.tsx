@@ -207,8 +207,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
       >
         {!isUser && (
           <div
-            className={`w-8 h-8 rounded-full bg-[#16181f] border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-              isGenerating ? 'border-[#b83244]/70' : 'border-white/10'
+            className={`w-8 h-8 rounded-full bg-surface-alt2 border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+              isGenerating ? 'border-accent/70' : 'border-white/10'
             }`}
           >
             <img src="/relic_mark.svg" alt="RELIC" className="w-4 h-4 object-contain" />
@@ -218,8 +218,8 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
         <div
           className={
             isUser
-              ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl bg-[#181a21] border border-white/10 text-[#e8eaed] px-4 py-3 shadow-sm'
-              : 'max-w-3xl w-full bg-transparent text-[#e8eaed] py-0.5 min-w-0'
+              ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl bg-surface-alt2 border border-white/10 text-ink-primary px-4 py-3 shadow-sm'
+              : 'max-w-3xl w-full bg-transparent text-ink-primary py-0.5 min-w-0'
           }
         >
           <MessageHeader
@@ -234,9 +234,9 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
             canToggleRaw={Boolean((message.content || '').length > 0)}
           />
 
-          <div className="leading-relaxed font-sans text-[14px] text-[#e8eaed] select-text cursor-text break-words [overflow-wrap:anywhere]">
+          <div className="leading-relaxed font-sans text-[14px] text-ink-primary select-text cursor-text break-words [overflow-wrap:anywhere]">
             {effectiveShowRaw ? (
-              <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed font-mono text-gray-200 bg-[#111318] border border-white/10 p-3.5 rounded-xl overflow-x-auto">
+              <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed font-mono text-gray-200 bg-surface-alt border border-white/10 p-3.5 rounded-xl overflow-x-auto">
                 {message.content || ''}
               </pre>
             ) : !isUser && rawParts.length > 0 ? (
@@ -342,17 +342,17 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
 
                 {thinkingContent && !showRaw && (
                   <details
-                    className="mb-3 rounded-2xl border border-white/10 bg-[#14161c] text-xs font-sans group overflow-hidden"
+                    className="mb-3 rounded-2xl border border-white/10 bg-surface text-xs font-sans group overflow-hidden"
                     open={isOnlyThinking}
                   >
                     <summary className="px-3.5 py-2 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
                       <span className="flex items-center gap-2 text-gray-300 font-medium">
-                        <Brain className="w-3.5 h-3.5 text-[#cf475a]" />
+                        <Brain className="w-3.5 h-3.5 text-accent-hover" />
                         <span>{isOnlyThinking && isGenerating ? 'Razonando…' : 'Razonamiento'}</span>
                       </span>
                       <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">▼</span>
                     </summary>
-                    <div className="px-3.5 py-3 border-t border-white/10 text-gray-400 text-xs leading-relaxed bg-[#111318] select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                    <div className="px-3.5 py-3 border-t border-white/10 text-gray-400 text-xs leading-relaxed bg-surface-alt select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {thinkingContent}
                     </div>
                   </details>
@@ -360,7 +360,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
 
                 {isThinking ? (
                   <div className="flex items-center gap-2 py-2 text-gray-400 text-xs font-sans">
-                    <span className="w-2 h-2 rounded-full bg-[#cf475a] animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-accent-hover animate-pulse" />
                     <span>Generando respuesta…</span>
                   </div>
                 ) : parsedError ? (

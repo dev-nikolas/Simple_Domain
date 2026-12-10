@@ -50,8 +50,8 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
       <div className="flex items-center gap-2 min-w-0">
         {isUser ? (
           <>
-            <span className="w-5 h-5 rounded-full bg-[#9e2a3b]/20 border border-[#b83244]/35 flex items-center justify-center shrink-0">
-              <User className="w-3 h-3 text-[#f08c98]" />
+            <span className="w-5 h-5 rounded-full bg-accent-muted/20 border border-accent/35 flex items-center justify-center shrink-0">
+              <User className="w-3 h-3 text-danger-soft" />
             </span>
             <span className="font-medium text-gray-200 truncate">Tú</span>
           </>
@@ -67,7 +67,7 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
             onClick={onToggleRaw}
             className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
               showRaw
-                ? 'bg-[#9e2a3b]/20 text-[#f08c98]'
+                ? 'bg-accent-muted/20 text-danger-soft'
                 : 'hover:bg-white/5 hover:text-gray-100'
             }`}
             title={showRaw ? 'Ver renderizado' : 'Ver texto crudo'}
@@ -83,7 +83,7 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
           onClick={handleCopy}
           className={`flex items-center justify-center gap-1 px-2.5 py-1 min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-0 rounded-full transition-colors cursor-pointer ${
             copied
-              ? 'bg-[#9e2a3b]/20 text-[#f08c98]'
+              ? 'bg-accent-muted/20 text-danger-soft'
               : 'hover:bg-white/5 hover:text-gray-100'
           }`}
           title="Copiar texto completo"

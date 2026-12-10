@@ -97,7 +97,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
 
       <form
         onSubmit={handleSubmit}
-        className="group relative flex flex-col bg-[#16181f] border border-white/10 focus-within:border-[#b83244]/50 transition-all duration-200 px-4 pt-3 pb-2.5 rounded-3xl overflow-visible shadow-cyber-panel min-w-0"
+        className="group relative flex flex-col bg-surface-alt2 border border-white/10 focus-within:border-accent/50 transition-all duration-200 px-4 pt-3 pb-2.5 rounded-3xl overflow-visible shadow-cyber-panel min-w-0"
       >
         <label htmlFor="command-input" className="sr-only">Mensaje</label>
         <textarea
@@ -117,7 +117,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
               ? 'Calentando modelo, espera un momento…'
               : 'Pregunta a RELIC…'
           }
-          className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-[#e8eaed] placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-ink-primary placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
         />
 
         <div className="flex items-center justify-between pt-2 mt-1 gap-2 min-w-0">
@@ -166,7 +166,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
                 onClick={onStopGeneration}
                 aria-label="Detener respuesta"
                 title="Detener respuesta"
-                className="h-9 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-[#9e2a3b] hover:bg-[#b83244] text-white transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm"
+                className="h-9 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-accent-muted hover:bg-accent text-white transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="hidden sm:inline">Detener</span>
@@ -179,7 +179,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
                 title="Enviar mensaje"
                 className={`h-9 w-9 sm:w-auto sm:px-3.5 rounded-full flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium ${
                   canSubmit
-                    ? 'bg-[#9e2a3b] hover:bg-[#b83244] text-white shadow-sm cursor-pointer'
+                    ? 'bg-accent-muted hover:bg-accent text-white shadow-sm cursor-pointer'
                     : 'bg-white/[0.06] text-gray-500 cursor-not-allowed'
                 }`}
               >

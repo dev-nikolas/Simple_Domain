@@ -107,12 +107,12 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
     data-error-kind={parsedError.kind}
     className={`rounded-2xl border p-4 text-xs font-sans min-w-0 max-w-full overflow-hidden ${
       parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT'
-        ? 'bg-[#181510] border-amber-500/35 text-amber-100'
+        ? 'bg-amber-950/40 border-amber-500/35 text-amber-100'
         : parsedError.kind === '401' || parsedError.kind === 'TIMEOUT'
-        ? 'bg-[#19130f] border-orange-500/35 text-orange-100'
+        ? 'bg-orange-950/30 border-orange-500/35 text-orange-100'
         : parsedError.kind === '503'
-        ? 'bg-[#1a1114] border-[#b83244]/50 text-red-100'
-        : 'bg-[#1a1114] border-rose-500/40 text-rose-100'
+        ? 'bg-danger-bg border-accent/50 text-red-100'
+        : 'bg-danger-bg border-rose-500/40 text-rose-100'
     }`}
   >
     <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
@@ -123,9 +123,9 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
         {(parsedError.kind === '401' || parsedError.kind === 'TIMEOUT') && (
           <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />
         )}
-        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-[#e06c7a] shrink-0" />}
+        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-danger shrink-0" />}
         {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
-        <span className="text-xs font-semibold text-[#f08c98] truncate">
+        <span className="text-xs font-semibold text-danger-soft truncate">
           {parsedError.hudCode}
         </span>
       </div>

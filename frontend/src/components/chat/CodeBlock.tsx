@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Check, Download, Terminal } from 'lucide-react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { relicPrismTheme } from './relicPrismTheme';
 import { useArtifacts } from '../artifacts/ArtifactContext';
 import { ArtifactCard } from '../artifacts/ArtifactCard';
 import { computeArtifactId, getExtensionForLanguage, inferArtifactMeta } from '../artifacts/artifactTypes';
@@ -80,10 +80,10 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, prop
   };
 
   return (
-    <div className="my-3 rounded-2xl overflow-hidden border border-white/10 bg-[#0d0e11] shadow-cyber-panel group relative font-mono max-w-full min-w-0">
-      <div className="flex items-center justify-between gap-2 bg-[#14161c] px-3.5 py-2 text-[11px] border-b border-white/10 select-none min-w-0">
+    <div className="my-3 rounded-2xl overflow-hidden border border-white/10 bg-canvas shadow-cyber-panel group relative font-mono max-w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 bg-surface px-3.5 py-2 text-[11px] border-b border-white/10 select-none min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
-          <Terminal className="w-3.5 h-3.5 text-[#e07080] shrink-0" />
+          <Terminal className="w-3.5 h-3.5 text-accent-soft shrink-0" />
           <span className="font-semibold uppercase tracking-wider text-gray-200 px-2 py-0.5 bg-white/5 rounded-full text-[10px] shrink-0">
             {cleanLang}
           </span>
@@ -116,7 +116,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, prop
 
       <div className="overflow-x-auto max-w-full min-w-0 text-[12px] leading-relaxed select-text cursor-text">
         <SyntaxHighlighter
-          style={vscDarkPlus as any}
+          style={relicPrismTheme}
           language={cleanLang}
           PreTag="div"
           showLineNumbers={lineCount > 3}

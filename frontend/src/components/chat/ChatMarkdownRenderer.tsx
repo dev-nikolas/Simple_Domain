@@ -87,10 +87,10 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
           return <li className="break-words [overflow-wrap:anywhere] min-w-0">{children}</li>;
         },
         img({ src, alt, ...props }) {
-          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded border border-[#232736]" loading="lazy" {...props} />;
+          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded border border-line-muted" loading="lazy" {...props} />;
         },
         hr() {
-          return <hr className="my-3 border-[#232736]" />;
+          return <hr className="my-3 border-line-muted" />;
         },
       }}
     >

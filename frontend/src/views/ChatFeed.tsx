@@ -55,7 +55,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   }, [messages, isGenerating, isAtBottom]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-[#0d0e11] font-sans">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-canvas font-sans">
       <ActiveProcessBar streamState={streamState} />
       <div
         ref={chatScrollRef}
@@ -80,7 +80,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           <button
             type="button"
             onClick={() => scrollToBottom(true)}
-            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-[#14161c]/95 hover:bg-[#9e2a3b] border border-white/15 hover:border-[#b83244] text-gray-100 hover:text-white rounded-full text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-surface/95 hover:bg-accent-muted border border-white/15 hover:border-accent text-gray-100 hover:text-white rounded-full text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
             title="Ir al final del chat"
           >
             <ArrowDown className="w-3.5 h-3.5 shrink-0" />

@@ -1,12 +1,12 @@
 /**
- * Simple Domain — Selector de Modelos Estilo Gemini (Integrado en CommandInput)
- * Muestra el modelo .relic activo con logotipo de familia, draft especulativo opcional y acceso a /models.
+ * Simple Domain — Selector de Modelos Compacto (Integrado en CommandInput)
+ * Agrupado por familia (Qwen, Llama, etc.), sin texto promocional innecesario.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronDown, Check, Cpu, Plus, Loader2, Zap } from 'lucide-react';
 import { InstalledRelicModel } from '../../types/models';
-import { ModelFamilyLogo } from '../models/ModelFamilyLogo';
+import { detectModelFamily, ModelFamily, ModelFamilyLogo } from '../models/ModelFamilyLogo';
 
 interface ModelSelectorProps {
   models: InstalledRelicModel[];
@@ -15,6 +15,27 @@ interface ModelSelectorProps {
   isSwitching?: boolean;
   onSelectModel: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub: () => void;
+}
+
+const FAMILY_LABELS: Record<ModelFamily, string> = {
+  qwen: 'Qwen',
+  llama: 'Llama',
+  deepseek: 'DeepSeek',
+  gemma: 'Gemma',
+  mistral: 'Mistral',
+  phi: 'Phi',
+  claude: 'Claude',
+  openai: 'OpenAI',
+  relic: 'Otros',
+};
+
+function formatCompactName(name: string): string {
+  return name
+    .replace(/\bHuihui\s+Ai\s+Huihui\s+/gi, '')
+    .replace(/\bQwen\s+Qwen/gi, 'Qwen')
+    .replace(/\s*Instruct\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export const ModelSelector: React.FC<ModelSelectorProps> = ({
@@ -26,6 +47,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   onOpenModelsHub,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedFamily, setSelectedFamily] = useState<ModelFamily | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,11 +64,27 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     };
   }, [isOpen]);
 
+  const grouped = useMemo(() => {
+    const map = new Map<ModelFamily, InstalledRelicModel[]>();
+    for (const m of models) {
+      const fam = detectModelFamily(m.displayName || m.id);
+      const list = map.get(fam) || [];
+      list.push(m);
+      map.set(fam, list);
+    }
+    return map;
+  }, [models]);
+
+  const families = useMemo(() => Array.from(grouped.keys()), [grouped]);
+  const activeFam = activeModel ? detectModelFamily(activeModel.displayName || activeModel.id) : families[0] || 'qwen';
+  const currentFamily = selectedFamily && grouped.has(selectedFamily) ? selectedFamily : activeFam;
+  const visibleModels = grouped.get(currentFamily) || models;
+
   const compatibleDrafts = activeModel
     ? models.filter((m) => m.id !== activeModel.id && m.vocabSize === activeModel.vocabSize && m.hiddenDim < activeModel.hiddenDim)
     : [];
 
-  const shortLabel = activeModel ? activeModel.displayName.replace(/\s*Instruct\s*/i, '').slice(0, 20) : 'Sin modelo';
+  const shortLabel = activeModel ? formatCompactName(activeModel.displayName).slice(0, 22) : 'Sin modelo';
 
   return (
     <div className="relative font-sans select-none min-w-0" ref={containerRef}>
@@ -64,18 +102,13 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         ) : activeModel ? (
           <ModelFamilyLogo
             modelIdOrName={activeModel.displayName || activeModel.id}
-            size={24}
+            size={22}
             className="!rounded-full !p-0.5"
           />
         ) : (
           <Cpu className="w-4 h-4 text-[#e06c7a] shrink-0" />
         )}
         <span className="truncate font-medium tracking-tight">{shortLabel}</span>
-        {activeDraftModelId && (
-          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#9e2a3b]/20 text-[#f08c98] text-[10px] font-medium shrink-0">
-            +Draft
-          </span>
-        )}
         <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180 text-white' : ''}`} />
       </button>
 
@@ -83,23 +116,34 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         <div
           role="listbox"
           aria-label="Modelos disponibles"
-          className="absolute bottom-full right-0 mb-2.5 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-[#14161c] border border-white/10 rounded-2xl p-2 z-50 shadow-2xl shadow-black/80 motion-reduce:transition-none"
+          className="absolute bottom-full right-0 mb-2 w-68 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-[#14161c] border border-white/10 rounded-2xl p-1.5 z-50 shadow-2xl shadow-black/80 animate-m3-enter"
         >
-          <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-200">Modelo</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#9e2a3b]/15 text-[11px] text-[#f08c98] font-medium">
-              {models.length} disponibles
-            </span>
-          </div>
+          {families.length > 1 && (
+            <div className="flex items-center gap-1 px-1 pb-1.5 mb-1 border-b border-white/10 overflow-x-auto">
+              {families.map((fam) => (
+                <button
+                  key={fam}
+                  type="button"
+                  onClick={() => setSelectedFamily(fam)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
+                    fam === currentFamily
+                      ? 'bg-[#9e2a3b] text-white'
+                      : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
+                  }`}
+                >
+                  {FAMILY_LABELS[fam]}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <div className="py-1.5 max-h-64 overflow-y-auto space-y-1">
-            {models.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-gray-400">
-                No se detectaron archivos <code className="font-mono text-[#f08c98]">.relic</code> en{' '}
-                <code className="font-mono text-gray-300">models/</code>.
+          <div className="max-h-56 overflow-y-auto space-y-0.5">
+            {visibleModels.length === 0 ? (
+              <div className="px-3 py-3 text-center text-xs text-gray-400">
+                Sin modelos en <code className="font-mono text-gray-300">models/</code>
               </div>
             ) : (
-              models.map((m) => {
+              visibleModels.map((m) => {
                 const isSelected = activeModel?.id === m.id;
                 return (
                   <button
@@ -111,24 +155,16 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                       setIsOpen(false);
                       if (!isSelected) onSelectModel(m.id, null);
                     }}
-                    className={`w-full text-left px-3 py-2.5 min-h-[44px] rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] ${
+                    className={`w-full text-left px-2.5 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-2.5 ${
                       isSelected
-                        ? 'bg-[#9e2a3b]/15 border border-[#b83244]/50 text-white'
+                        ? 'bg-[#9e2a3b]/18 border border-[#b83244]/50 text-white'
                         : 'hover:bg-[#1a1d24] border border-transparent text-gray-200'
                     }`}
                   >
-                    <ModelFamilyLogo
-                      modelIdOrName={m.displayName || m.id}
-                      size={24}
-                      className="!rounded-lg !p-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-gray-100 truncate">{m.geminiTier}</div>
-                      <div className="text-[11px] text-gray-400 truncate mt-0.5">
-                        {m.displayName} · <span className="font-mono">{m.quantLabel.replace('_FP16_4X4', '')}</span> · {(m.sizeMB / 1024).toFixed(2)} GB
-                      </div>
-                    </div>
-                    {isSelected && <Check className="w-4 h-4 text-[#e06c7a] shrink-0" />}
+                    <ModelFamilyLogo modelIdOrName={m.displayName || m.id} size={22} className="!rounded-lg !p-0.5" />
+                    <span className="text-xs font-medium truncate flex-1">{formatCompactName(m.displayName)}</span>
+                    <span className="text-[10px] font-mono text-gray-400 shrink-0">{(m.sizeMB / 1024).toFixed(1)}G</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />}
                   </button>
                 );
               })
@@ -136,51 +172,34 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
           </div>
 
           {activeModel && compatibleDrafts.length > 0 && (
-            <div className="border-t border-white/10 pt-2 pb-1 px-1.5 space-y-1">
-              <div className="px-1.5 pb-1 text-[11px] font-medium text-gray-400 flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />
-                <span>Speculative Draft (KL = 0.0)</span>
-              </div>
-              {compatibleDrafts.map((d) => {
-                const draftOn = activeDraftModelId === d.id;
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onSelectModel(activeModel.id, draftOn ? null : d.id);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-xl text-xs flex items-center gap-2 transition-colors cursor-pointer ${
-                      draftOn
-                        ? 'bg-[#9e2a3b]/20 text-white border border-[#b83244]/45'
-                        : 'text-gray-300 hover:bg-[#1a1d24] hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <ModelFamilyLogo
-                      modelIdOrName={d.displayName || d.id}
-                      size={24}
-                      className="!rounded-lg !p-0.5"
-                    />
-                    <span className="truncate flex-1">Acelerar con {d.displayName}</span>
-                    {draftOn && <Check className="w-3.5 h-3.5 text-[#e06c7a] shrink-0" />}
-                  </button>
-                );
-              })}
+            <div className="border-t border-white/10 pt-1.5 mt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onSelectModel(activeModel.id, activeDraftModelId ? null : compatibleDrafts[0].id);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  activeDraftModelId ? 'bg-[#9e2a3b]/15 text-[#f08c98]' : 'text-gray-400 hover:bg-[#1a1d24] hover:text-gray-200'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 truncate">
+                  <Zap className="w-3 h-3 text-[#e06c7a] shrink-0" />
+                  <span className="truncate">Draft rápido ({formatCompactName(compatibleDrafts[0].displayName)})</span>
+                </span>
+                {activeDraftModelId && <Check className="w-3 h-3 text-[#e06c7a] shrink-0" />}
+              </button>
             </div>
           )}
 
-          <div className="border-t border-white/10 pt-2 mt-1">
+          <div className="border-t border-white/10 pt-1.5 mt-1">
             <button
               type="button"
               onClick={() => { setIsOpen(false); onOpenModelsHub(); }}
-              className="w-full flex items-center justify-between px-3 py-2 min-h-[44px] sm:min-h-[38px] rounded-full text-xs font-medium text-[#f08c98] hover:bg-[#9e2a3b]/15 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244]"
+              className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#f08c98] hover:bg-[#9e2a3b]/15 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-1.5 truncate">
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Descargar / Convertir modelos</span>
-              </span>
-              <span className="text-[11px] font-mono text-gray-400 shrink-0">/models</span>
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Administrar modelos</span>
             </button>
           </div>
         </div>
