@@ -71,12 +71,12 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
           setIsOpen((prev) => !prev);
         }}
         disabled={isProcessing}
-        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] cursor-pointer disabled:opacity-50"
+        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-50"
         title="Adjuntar archivo CSV o JSON al chat"
         aria-label="Adjuntar archivo CSV o JSON al chat"
       >
         {isProcessing ? (
-          <Loader2 className="w-4 h-4 animate-spin text-[#cf475a]" />
+          <Loader2 className="w-4 h-4 animate-spin text-accent-hover" />
         ) : (
           <Plus className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-45 text-white' : ''}`} />
         )}
@@ -85,7 +85,7 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
       {isOpen && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-0 mb-2 w-72 bg-[#16181f] border border-white/10 rounded-2xl p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
+          className="absolute bottom-full left-0 mb-2 w-72 bg-surface-alt2 border border-white/10 rounded-2xl p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
         >
           <div className="flex items-center justify-between border-b border-white/10 pb-2 text-xs text-gray-400">
             <span className="font-medium text-white">Adjuntar archivo</span>
@@ -93,8 +93,8 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="flex items-center gap-2 p-2.5 bg-red-950/60 border border-[#b83244]/40 text-red-200 text-xs rounded-xl">
-              <AlertCircle className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 bg-red-950/60 border border-accent/40 text-red-200 text-xs rounded-xl">
+              <AlertCircle className="w-4 h-4 text-accent-hover shrink-0" />
               <span className="truncate">{errorMsg}</span>
             </div>
           )}
@@ -103,7 +103,7 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
             htmlFor="chat-file-upload-input"
             className="w-full flex items-center gap-3 p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors group cursor-pointer rounded-xl"
           >
-            <div className="p-2 bg-[#9e2a3b]/20 text-[#cf475a] rounded-xl shrink-0">
+            <div className="p-2 bg-accent-muted/20 text-accent-hover rounded-xl shrink-0">
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             </div>
             <div className="min-w-0 flex-1">

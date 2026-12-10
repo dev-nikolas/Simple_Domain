@@ -52,7 +52,7 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
       }}
       className={`w-full text-left px-3 py-2 transition-colors rounded-xl border cursor-pointer group relative font-sans ${
         isActive
-          ? 'bg-[#9e2a3b]/15 border-[#b83244]/40 text-white font-medium'
+          ? 'bg-accent-muted/15 border-accent/40 text-white font-medium'
           : 'bg-transparent border-transparent text-gray-300 hover:text-white hover:bg-white/[0.05]'
       }`}
     >
@@ -64,9 +64,9 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
             onChange={(e) => setEditingTitle(e.target.value)}
             autoFocus
             onKeyDown={(e) => e.key === 'Escape' && setIsEditing(false)}
-            className="flex-1 bg-[#0d0e11] border border-[#b83244]/60 px-2 py-1 text-xs text-white focus:outline-none rounded-lg"
+            className="flex-1 bg-canvas border border-accent/60 px-2 py-1 text-xs text-white focus:outline-none rounded-lg"
           />
-          <button type="submit" className="p-1 text-[#cf475a] hover:text-white cursor-pointer" title="Guardar título">
+          <button type="submit" className="p-1 text-accent-hover hover:text-white cursor-pointer" title="Guardar título">
             <Check className="w-3.5 h-3.5" />
           </button>
           <button type="button" onClick={cancelEditing} className="p-1 text-gray-400 hover:text-white cursor-pointer" title="Cancelar">
@@ -96,7 +96,7 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
                     e.stopPropagation();
                     onDelete(c.id, c.title);
                   }}
-                  className="p-1 text-gray-400 hover:text-[#cf475a] rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+                  className="p-1 text-gray-400 hover:text-accent-hover rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
                   title="Eliminar conversación"
                   aria-label={`Eliminar sesión ${c.title}`}
                 >

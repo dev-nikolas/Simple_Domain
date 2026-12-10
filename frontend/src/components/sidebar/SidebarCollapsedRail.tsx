@@ -53,7 +53,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
     <button
       type="button"
       onClick={() => onNewConversation?.()}
-      className="w-10 h-10 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white flex items-center justify-center transition-colors cursor-pointer shadow-sm"
+      className="w-10 h-10 rounded-full bg-accent-muted hover:bg-accent text-white flex items-center justify-center transition-colors cursor-pointer shadow-sm"
       title="Nueva conversación"
       aria-label="Nueva conversación"
     >
@@ -102,7 +102,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenAdmin()}
-        className="w-10 h-10 rounded-xl bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/25 text-[#f29aa6] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+        className="w-10 h-10 rounded-xl bg-accent-muted/15 hover:bg-accent-muted/25 text-danger-soft hover:text-white flex items-center justify-center transition-colors cursor-pointer"
         title="Panel de Administración"
         aria-label="Usuarios y Políticas"
       >
@@ -114,7 +114,7 @@ export const SidebarCollapsedRail: React.FC<SidebarCollapsedRailProps> = ({
       <button
         type="button"
         onClick={() => onOpenServers()}
-        className="w-10 h-10 rounded-xl bg-[#9e2a3b]/15 hover:bg-[#9e2a3b]/25 text-[#f29aa6] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+        className="w-10 h-10 rounded-xl bg-accent-muted/15 hover:bg-accent-muted/25 text-danger-soft hover:text-white flex items-center justify-center transition-colors cursor-pointer"
         title="Servidores y Salud"
         aria-label="Servidores y Salud"
       >

@@ -45,7 +45,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     : `Convirtiendo ${activeJob?.meta?.stagingId || 'modelo'} · ${activeJob?.pct ?? 0}%`;
 
   return (
-    <header className="w-full h-14 bg-[#0d0e11]/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 flex items-center justify-between relative z-20 select-none font-sans">
+    <header className="w-full h-14 bg-canvas/90 backdrop-blur-md border-b border-white/10 px-3 sm:px-5 flex items-center justify-between relative z-20 select-none font-sans">
       <div className="flex items-center gap-2.5 min-w-0">
         {onToggleSidebar && (
           <button
@@ -62,11 +62,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenModels}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#16181f] hover:bg-[#1c1f29] border border-white/10 hover:border-white/20 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-alt2 hover:bg-surface-hover border border-white/10 hover:border-white/20 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
           title="Modelo activo (clic para abrir Hub de Modelos)"
         >
-          <Cpu className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
-          <span className="truncate max-w-[160px] sm:max-w-[240px] font-medium text-[#e8eaed]">
+          <Cpu className="w-3.5 h-3.5 text-accent-hover shrink-0" />
+          <span className="truncate max-w-[160px] sm:max-w-[240px] font-medium text-ink-primary">
             {activeModelName || 'Sin modelo activo'}
           </span>
           {showWarmupStatus && activeModelName && (
@@ -93,10 +93,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onBackToActiveChat}
-            className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 hover:text-white truncate max-w-[280px] pl-3 border-l border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b83244] rounded-lg py-1 transition-colors"
+            className="hidden md:flex items-center gap-1.5 text-xs text-gray-400 hover:text-white truncate max-w-[280px] pl-3 border-l border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg py-1 transition-colors"
             title="Volver a esta conversación"
           >
-            {showBackToChat && <ArrowLeft className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />}
+            {showBackToChat && <ArrowLeft className="w-3.5 h-3.5 text-accent-hover shrink-0" />}
             <MessageSquare className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             <span className="truncate font-medium">{activeSessionTitle}</span>
           </button>
@@ -104,10 +104,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onBackToActiveChat}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16181f] hover:bg-[#1c1f29] border border-white/10 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-alt2 hover:bg-surface-hover border border-white/10 text-xs text-gray-200 transition-colors cursor-pointer shrink-0"
             title="Volver al chat"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
+            <ArrowLeft className="w-3.5 h-3.5 text-accent-hover shrink-0" />
             <span>Chat</span>
           </button>
         ) : null}
@@ -118,10 +118,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenModels}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9e2a3b]/20 hover:bg-[#9e2a3b]/30 border border-[#b83244]/40 text-xs font-medium text-white transition-colors cursor-pointer max-w-[240px]"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-muted/20 hover:bg-accent-muted/30 border border-accent/40 text-xs font-medium text-white transition-colors cursor-pointer max-w-[240px]"
             title="Ver progreso en Hub de Modelos"
           >
-            <Loader2 className="w-3.5 h-3.5 text-[#cf475a] animate-spin shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 text-accent-hover animate-spin shrink-0" />
             <span className="truncate">{jobLabel}</span>
           </button>
         )}
@@ -130,10 +130,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onRetryConnection}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-950/60 hover:bg-red-900/70 border border-[#b83244]/50 text-red-200 text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-950/60 hover:bg-red-900/70 border border-accent/50 text-red-200 text-xs font-medium transition-colors cursor-pointer"
             title="Gateway desconectado. Clic para reintentar"
           >
-            <AlertCircle className="w-3.5 h-3.5 text-[#cf475a] shrink-0" />
+            <AlertCircle className="w-3.5 h-3.5 text-accent-hover shrink-0" />
             <span>Sin conexión</span>
             <RefreshCw className="w-3 h-3 text-red-300 shrink-0" />
           </button>

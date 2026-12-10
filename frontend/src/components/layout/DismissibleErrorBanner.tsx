@@ -15,10 +15,10 @@ export const DismissibleErrorBanner: React.FC<DismissibleErrorBannerProps> = ({
   return (
     <div
       role="alert"
-      className="w-full bg-[#241115] border-b border-[#b83244]/40 px-4 py-2.5 text-xs font-sans text-red-100 flex items-center justify-between gap-3 z-20 shrink-0"
+      className="w-full bg-danger-bg border-b border-accent/40 px-4 py-2.5 text-xs font-sans text-red-100 flex items-center justify-between gap-3 z-20 shrink-0"
     >
       <div className="flex items-center gap-2 min-w-0">
-        <AlertCircle className="w-4 h-4 text-[#cf475a] shrink-0" />
+        <AlertCircle className="w-4 h-4 text-accent-hover shrink-0" />
         <span className="truncate">{message}</span>
       </div>
       <button

@@ -85,7 +85,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
       <button
         type="button"
         onClick={() => { onNewConversation?.(); onClose(); }}
-        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm"
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white transition-colors cursor-pointer text-[13px] font-medium shadow-sm"
         title="Iniciar nueva conversación"
       >
         <Plus className="h-4 w-4" />
@@ -102,7 +102,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           title="Gestionar, descargar y convertir modelos"
         >
           <span className="flex items-center gap-2.5">
-            <Cpu className="h-4 w-4 text-[#cf475a]" />
+            <Cpu className="h-4 w-4 text-accent-hover" />
             <span>Modelos de IA</span>
           </span>
           <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-300 text-[11px] font-medium">
@@ -117,7 +117,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           className={navBtnCls}
           title="Conectores y herramientas MCP"
         >
-          <Plug className="h-4 w-4 text-[#cf475a]" />
+          <Plug className="h-4 w-4 text-accent-hover" />
           <span>Conectores</span>
         </button>
       )}
@@ -128,7 +128,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           className={navBtnCls}
           title="Skills e instrucciones personalizadas"
         >
-          <BookOpen className="h-4 w-4 text-[#cf475a]" />
+          <BookOpen className="h-4 w-4 text-accent-hover" />
           <span>Skills</span>
         </button>
       )}
@@ -139,7 +139,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           className={navBtnCls}
           title="Gestión de Usuarios y Políticas"
         >
-          <Users className="h-4 w-4 text-[#cf475a]" />
+          <Users className="h-4 w-4 text-accent-hover" />
           <span>Panel Admin</span>
         </button>
       )}
@@ -150,7 +150,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           className={navBtnCls}
           title="Monitoreo de Servidores y Salud"
         >
-          <Server className="h-4 w-4 text-[#cf475a]" />
+          <Server className="h-4 w-4 text-accent-hover" />
           <span>Servidores y Salud</span>
         </button>
       )}
@@ -161,7 +161,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           className={navBtnCls}
           title="Telemetría y Analítica de Inferencia"
         >
-          <BarChart3 className="h-4 w-4 text-[#cf475a]" />
+          <BarChart3 className="h-4 w-4 text-accent-hover" />
           <span>Analítica</span>
         </button>
       )}

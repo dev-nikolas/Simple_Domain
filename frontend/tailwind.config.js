@@ -15,11 +15,14 @@ export default {
         surface: {
           DEFAULT: '#14161c',
           alt: '#111318',
+          alt2: '#16181f',
           elevated: '#1a1d24',
+          raised: '#171a22',
           hover: '#222630',
         },
         line: {
           subtle: '#242731',
+          muted: '#232736',
           strong: '#b83244',
         },
         ink: {
@@ -36,6 +39,7 @@ export default {
         },
         success: '#34d399',
         warning: '#fbbf24',
+        info: '#8ab4f8',
         danger: {
           DEFAULT: '#e06c7a',
           soft: '#f28b99',

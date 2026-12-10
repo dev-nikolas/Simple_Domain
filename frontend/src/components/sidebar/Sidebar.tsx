@@ -71,7 +71,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const routeKey = `${typeof window !== 'undefined' ? window.location.pathname : ''}::${activeConversationId ?? ''}`;
 
   const renderUserFooter = (collapsed: boolean, mobileMode: boolean) => (
-    <div className="relative shrink-0 p-2.5 border-t border-white/10 bg-[#111318]">
+    <div className="relative shrink-0 p-2.5 border-t border-white/10 bg-surface-alt">
       <SettingsPopover
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -97,8 +97,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title={`${effectiveName} (${roleLabel})`}
             className={`w-10 h-10 rounded-full border flex items-center justify-center text-xs font-semibold cursor-pointer transition-colors ${
               isSettingsOpen
-                ? 'bg-[#9e2a3b] text-white border-[#b83244]'
-                : 'bg-[#16181f] hover:bg-[#1c1f29] text-[#f29aa6] border-white/10 hover:border-white/20'
+                ? 'bg-accent-muted text-white border-accent'
+                : 'bg-surface-alt2 hover:bg-surface-hover text-danger-soft border-white/10 hover:border-white/20'
             }`}
           >
             {initials}
@@ -109,21 +109,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => setIsSettingsOpen((prev) => !prev)}
           aria-label="Abrir configuración de perfil"
-          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl bg-[#16181f] border text-left transition-colors cursor-pointer ${
+          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl bg-surface-alt2 border text-left transition-colors cursor-pointer ${
             isSettingsOpen
-              ? 'border-[#b83244]/60 bg-[#1a1d26]'
-              : 'border-white/10 hover:border-white/20 hover:bg-[#1a1d26]'
+              ? 'border-accent/60 bg-surface-elevated'
+              : 'border-white/10 hover:border-white/20 hover:bg-surface-elevated'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-full bg-[#9e2a3b]/20 border border-[#b83244]/40 text-[#f29aa6] flex items-center justify-center text-xs font-semibold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-accent-muted/20 border border-accent/40 text-danger-soft flex items-center justify-center text-xs font-semibold shrink-0">
               {initials}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-[13px] font-medium text-white truncate">{effectiveName}</span>
                 {isAdmin && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#9e2a3b]/20 text-[#f29aa6] font-medium shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent-muted/20 text-danger-soft font-medium shrink-0">
                     {roleLabel}
                   </span>
                 )}
@@ -185,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed sm:relative top-0 bottom-0 left-0 z-50 sm:z-40 shrink-0 bg-[#111318] border-r border-white/10 transition-all duration-200 font-sans flex flex-col justify-between select-none ${
+        className={`fixed sm:relative top-0 bottom-0 left-0 z-50 sm:z-40 shrink-0 bg-surface-alt border-r border-white/10 transition-all duration-200 font-sans flex flex-col justify-between select-none ${
           isOpen ? 'w-[84vw] max-w-xs sm:w-72' : 'w-16'
         }`}
       >

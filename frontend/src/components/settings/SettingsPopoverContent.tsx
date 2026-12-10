@@ -52,7 +52,7 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
         <span
           className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
             isAdmin
-              ? 'bg-[#9e2a3b]/25 text-[#f29aa6] border border-[#b83244]/40'
+              ? 'bg-accent-muted/25 text-danger-soft border border-accent/40'
               : 'bg-white/[0.06] text-gray-300 border border-white/10'
           }`}
         >
@@ -86,7 +86,7 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
         </div>
 
         <button type="button" onClick={onTokenUsageClick} className={itemBtnCls}>
-          <Activity className="w-4 h-4 text-[#cf475a] shrink-0" />
+          <Activity className="w-4 h-4 text-accent-hover shrink-0" />
           <span>Consumo de tokens</span>
         </button>
 
@@ -96,7 +96,7 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
             onClick={() => { onOpenAdmin(); onClose(); }}
             className={itemBtnCls}
           >
-            <ShieldCheck className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-accent-hover shrink-0" />
             <span>Panel de Administración</span>
           </button>
         )}
@@ -114,7 +114,7 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
             onClick={() => { onOpenConnectors(); onClose(); }}
             className={itemBtnCls}
           >
-            <Plug className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <Plug className="w-4 h-4 text-accent-hover shrink-0" />
             <span>Conectores</span>
           </button>
         )}
@@ -124,7 +124,7 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
             onClick={() => { onOpenSkills(); onClose(); }}
             className={itemBtnCls}
           >
-            <BookOpen className="w-4 h-4 text-[#cf475a] shrink-0" />
+            <BookOpen className="w-4 h-4 text-accent-hover shrink-0" />
             <span>Skills</span>
           </button>
         )}
@@ -135,9 +135,9 @@ export const SettingsPopoverContent: React.FC<SettingsPopoverContentProps> = ({
       <button
         type="button"
         onClick={() => { onLogout?.(); onClose(); }}
-        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-red-300 hover:text-white hover:bg-[#9e2a3b]/25 transition-colors cursor-pointer"
+        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-red-300 hover:text-white hover:bg-accent-muted/25 transition-colors cursor-pointer"
       >
-        <LogOut className="w-4 h-4 text-[#cf475a] shrink-0" />
+        <LogOut className="w-4 h-4 text-accent-hover shrink-0" />
         <span>Cerrar sesión</span>
       </button>
     </div>

@@ -18,7 +18,7 @@ const BENTO_CARDS = [
     description:
       'Zero-dependency C99/C11 tensor runtime with hand-tuned AVX2/FMA SIMD kernels and a deterministic Hybrid BPE tokenizer. Executes 4–8 GB .relic cartridges locally without Python overhead.',
     tags: ['C99 / AVX2 SIMD', 'Hybrid BPE', '<4ms Tokenize', '.relic Format'],
-    accent: 'text-[#cf475a]',
+    accent: 'text-accent-hover',
     span: 'lg:col-span-7',
     Icon: Cpu,
   },
@@ -38,7 +38,7 @@ const BENTO_CARDS = [
     description:
       'High-throughput orchestration plane for multi-tenant RBAC, deterministic token metering, and live cluster telemetry.',
     tags: ['.NET 8 API', 'PostgreSQL', 'Redis Cache'],
-    accent: 'text-[#8ab4f8]',
+    accent: 'text-info',
     span: 'lg:col-span-5',
     Icon: Database,
   },
@@ -61,10 +61,10 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
     <>
       <section id="architecture" className="mt-20 sm:mt-24 space-y-7">
         <div id="capabilities" className="space-y-2">
-          <span className="text-xs font-medium tracking-wide text-[#cf475a]">
+          <span className="text-xs font-medium tracking-wide text-accent-hover">
             Core Architecture · Infrastructure Stack
           </span>
-          <h2 className="text-2xl sm:text-3xl font-semibold text-[#e8eaed] tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-semibold text-ink-primary tracking-tight">
             Built from the metal up for sovereign inference
           </h2>
         </div>
@@ -75,24 +75,24 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             return (
               <div
                 key={card.id}
-                className={`${card.span} p-7 rounded-3xl bg-[#14161c] hover:bg-[#1a1d24] border border-white/10 transition-all duration-200 flex flex-col justify-between gap-6`}
+                className={`${card.span} p-7 rounded-3xl bg-surface hover:bg-surface-elevated border border-white/10 transition-all duration-200 flex flex-col justify-between gap-6`}
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className={`text-xs font-medium ${card.accent}`}>{card.id}</span>
                     <Icon className={`w-4 h-4 ${card.accent}`} />
                   </div>
-                  <h3 className="font-semibold text-xl sm:text-2xl text-[#e8eaed] tracking-tight">
+                  <h3 className="font-semibold text-xl sm:text-2xl text-ink-primary tracking-tight">
                     {card.title}
                   </h3>
-                  <p className="text-sm text-[#9aa0a6] leading-relaxed">{card.description}</p>
+                  <p className="text-sm text-ink-secondary leading-relaxed">{card.description}</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
                   {card.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="px-3 py-1 rounded-full bg-[#0d0e11] border border-white/10 text-xs text-[#9aa0a6]"
+                      className="px-3 py-1 rounded-full bg-canvas border border-white/10 text-xs text-ink-secondary"
                     >
                       {tag}
                     </span>
@@ -106,14 +106,14 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
 
 
       <section className="mt-16 sm:mt-20">
-        <div className="relative overflow-hidden rounded-3xl p-8 sm:p-10 bg-[#14161c] border border-white/10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div className="relative overflow-hidden rounded-3xl p-8 sm:p-10 bg-surface border border-white/10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 bg-[radial-gradient(circle,rgba(158,42,59,0.16),transparent_70%)]" />
 
           <div className="relative space-y-1.5">
-            <h2 className="font-semibold text-2xl sm:text-3xl text-[#e8eaed] tracking-tight">
+            <h2 className="font-semibold text-2xl sm:text-3xl text-ink-primary tracking-tight">
               Ready to own your AI stack?
             </h2>
-            <p className="text-sm text-[#9aa0a6]">
+            <p className="text-sm text-ink-secondary">
               Deploy RELIC-OS on-prem, air-gapped, or via the Simple Domain Control Plane.
             </p>
           </div>
@@ -122,7 +122,7 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
             <button
               type="button"
               onClick={onLoginClick}
-              className="px-6 py-3 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-white text-sm font-medium transition-all duration-200 inline-flex items-center gap-2 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
+              className="px-6 py-3 rounded-full bg-accent-muted hover:bg-accent text-white text-sm font-medium transition-all duration-200 inline-flex items-center gap-2 shadow-[0_4px_20px_rgba(158,42,59,0.28)]"
             >
               <span>Enter Console</span>
               <ArrowRight className="w-4 h-4" />
