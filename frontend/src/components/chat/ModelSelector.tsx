@@ -15,6 +15,7 @@ interface ModelSelectorProps {
   isSwitching?: boolean;
   onSelectModel: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub: () => void;
+  dropdownDirection?: 'up' | 'down';
 }
 
 const FAMILY_LABELS: Record<ModelFamily, string> = {
@@ -45,6 +46,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   isSwitching = false,
   onSelectModel,
   onOpenModelsHub,
+  dropdownDirection = 'up',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedFamily, setSelectedFamily] = useState<ModelFamily | null>(null);
@@ -116,7 +118,9 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         <div
           role="listbox"
           aria-label="Modelos disponibles"
-          className="absolute bottom-full right-0 mb-2 w-68 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-surface border border-white/10 rounded-2xl p-1.5 z-50 shadow-2xl shadow-black/80 animate-m3-enter"
+          className={`absolute right-0 w-68 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-surface border border-white/10 rounded-2xl p-1.5 z-50 shadow-2xl shadow-black/80 animate-m3-enter ${
+            dropdownDirection === 'down' ? 'top-full mt-2' : 'bottom-full mb-2'
+          }`}
         >
           {families.length > 1 && (
             <div className="flex items-center gap-1 px-1 pb-1.5 mb-1 border-b border-white/10 overflow-x-auto">

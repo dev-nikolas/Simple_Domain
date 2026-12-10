@@ -48,9 +48,9 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
   const showOnboarding = !activeModel || !engineWarmedUp || models.length === 0 || !engineOnline;
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-start px-4 py-8 relative z-10 overflow-y-auto font-sans">
+    <div className={`flex-1 flex flex-col items-center px-4 py-8 relative z-10 overflow-y-auto font-sans ${showOnboarding ? 'justify-start' : 'justify-center pb-24'}`}>
       <div className="w-full max-w-3xl mx-auto flex flex-col items-center">
-        <div className="w-full pt-6 sm:pt-10">
+        <div className="w-full pt-2 sm:pt-4">
           <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight mb-2 text-center">
             ¿En qué puedo ayudarte?
           </h1>
@@ -101,6 +101,7 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
             onSelectModel={onSelectModel}
             onOpenModelsHub={onOpenModelsHub}
             chatDisabledReason={chatDisabledReason}
+            dropdownDirection="down"
           />
         </div>
 

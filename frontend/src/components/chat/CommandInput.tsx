@@ -27,6 +27,7 @@ interface CommandInputProps {
   onSelectModel?: (modelId: string, draftModelId?: string | null) => void;
   onOpenModelsHub?: () => void;
   chatDisabledReason?: string | null;
+  dropdownDirection?: 'up' | 'down';
 }
 
 export const CommandInput: React.FC<CommandInputProps> = ({
@@ -47,6 +48,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   onSelectModel,
   onOpenModelsHub,
   chatDisabledReason = null,
+  dropdownDirection = 'up',
 }) => {
   const [inputVal, setInputVal] = useState<string>('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -115,7 +117,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
               ? 'Gateway desconectado. Esperando conexión…'
               : isWarmupBlocking
               ? 'Calentando modelo, espera un momento…'
-              : 'Pregunta a RELIC…'
+              : 'Escribe un mensaje…'
           }
           className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-ink-primary placeholder:text-gray-400 focus:outline-none resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
         />
@@ -156,6 +158,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
                   isSwitching={isSwitchingModel}
                   onSelectModel={onSelectModel}
                   onOpenModelsHub={onOpenModelsHub}
+                  dropdownDirection={dropdownDirection}
                 />
               </div>
             )}

@@ -27,7 +27,8 @@ export const ChatMarkdownRenderer: React.FC<{ content: string }> = ({ content })
 
           if (isBlock) {
             const lang = (match?.[1] || 'text').toLowerCase();
-            return <CodeBlock language={lang} codeString={codeString} props={props} />;
+            const offset = node?.position?.start?.offset ?? node?.position?.start?.line ?? 0;
+            return <CodeBlock language={lang} codeString={codeString} blockId={`blk_${offset}_${lang}`} props={props} />;
           }
 
           return (

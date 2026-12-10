@@ -6,7 +6,7 @@ import { getEnabledChatTools } from '../../tools/index.mjs';
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
   'You are a clear, precise, and honest technical assistant. Answer directly and usefully. If you do not know something or lack tool-verified evidence, say so explicitly. Never invent files, commands, names, or numbers. Always reply to the user in Spanish.';
 const RELIC_AGENT_SYSTEM_PROMPT =
-  'You are RELIC, a local neuro-symbolic engine. Answer clearly, precisely, and technically. Always reply to the user in Spanish.';
+  'You are a helpful, precise technical assistant. Answer clearly and directly. Always reply to the user in Spanish.';
 
 export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null }) {
   const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0

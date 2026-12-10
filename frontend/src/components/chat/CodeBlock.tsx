@@ -15,12 +15,13 @@ import { computeArtifactId, getExtensionForLanguage, inferArtifactMeta } from '.
 interface CodeBlockProps {
   language: string;
   codeString: string;
+  blockId?: string;
   props?: any;
 }
 
 const ARTIFACT_LINE_THRESHOLD = 6;
 
-export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, props }) => {
+export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, blockId, props }) => {
   const [copied, setCopied] = useState<boolean>(false);
   const artifactsCtx = useArtifacts();
 
@@ -31,14 +32,14 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, prop
   const artifact = useMemo(() => {
     const meta = inferArtifactMeta(cleanLang, codeString);
     return {
-      id: computeArtifactId(cleanLang, codeString),
+      id: blockId || computeArtifactId(cleanLang, codeString),
       title: meta.title,
       filename: meta.filename,
       language: cleanLang,
       code: codeString,
       lineCount,
     };
-  }, [cleanLang, codeString, lineCount]);
+  }, [blockId, cleanLang, codeString, lineCount]);
 
   useEffect(() => {
     if (isArtifact && artifactsCtx) {
