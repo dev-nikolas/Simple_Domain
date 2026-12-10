@@ -69,7 +69,9 @@ export async function runHfLoraImport(payload = {}, opts = {}) {
       const entries = await fs.readdir(modelDir);
       const relic = entries.find((n) => n.endsWith('.relic') && !n.endsWith('.lora.relic') && !n.endsWith('.kb.relic'));
       if (relic) baseModelPath = path.join(modelDir, relic);
-    } catch {}
+    } catch (err) {
+      console.warn("[CartridgeImport] Could not inspect modelDir for base .relic:", err?.message || err);
+    }
   }
   pushArg(args, '--base-model', baseModelPath || modelDir);
   pushArg(args, '--id', payload.id);
@@ -100,7 +102,9 @@ export async function runHfLoraImport(payload = {}, opts = {}) {
         const abs = path.isAbsolute(pth) ? pth : path.join(modelDir, pth);
         if (!against.includes(abs)) against.push(abs);
       }
-    } catch {}
+    } catch (err) {
+      console.warn("[CartridgeImport] Could not read moc_bank.json for orthogonalization:", err?.message || err);
+    }
     for (const pth of against) pushArg(args, '--orthogonalize-against', pth);
   } else {
     args.push('--no-orthogonalize');
@@ -122,7 +126,7 @@ export async function runHfLoraImport(payload = {}, opts = {}) {
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      try { child.kill('SIGKILL'); } catch {}
+      try { child.kill('SIGKILL'); } catch (killErr) { console.warn("[CartridgeImport] Failed to kill timed-out import process:", killErr?.message || killErr); }
       resolve({ ok: false, code: 'ERR_IMPORT_TIMEOUT', exitCode: null, stdout, stderr, timedOut: true });
     }, timeoutMs);
     child.stdout.on('data', (d) => { stdout += String(d); if (stdout.length > 256000) stdout = stdout.slice(-256000); });
@@ -147,7 +151,7 @@ export async function runHfLoraImport(payload = {}, opts = {}) {
     try { parsed = JSON.parse(outTrim); } catch {
       // try last JSON object in output
       const m = outTrim.match(/\{[\s\S]*\}\s*$/);
-      if (m) { try { parsed = JSON.parse(m[0]); } catch {} }
+      if (m) { try { parsed = JSON.parse(m[0]); } catch (parseErr) { console.warn("[CartridgeImport] Failed to parse trailing JSON output:", parseErr?.message || parseErr); } }
     }
   }
 

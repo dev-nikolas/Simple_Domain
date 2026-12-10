@@ -19,7 +19,7 @@ async function getClient() {
   lastInitAt = now;
   try {
     if (client) {
-      try { await client.quit(); } catch { try { client.disconnect(); } catch {} }
+      try { await client.quit(); } catch { try { client.disconnect(); } catch (discErr) { console.warn('[ResponseCache] Redis disconnect error:', discErr?.message || discErr); } }
       client = null;
     }
     const mod = await import('ioredis');
@@ -41,7 +41,7 @@ async function getClient() {
   } catch (err) {
     available = false;
     if (client) {
-      try { client.disconnect(); } catch {}
+      try { client.disconnect(); } catch (discErr) { console.warn('[ResponseCache] Redis cleanup disconnect error:', discErr?.message || discErr); }
       client = null;
     }
     console.warn('[ResponseCache] Redis no disponible, cache deshabilitado:', err?.message || err);
