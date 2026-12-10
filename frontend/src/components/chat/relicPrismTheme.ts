@@ -1,0 +1,57 @@
+import type { CSSProperties } from 'react';
+
+/**
+ * Paleta Prism personalizada para RELIC (Google Dark + Carmesí suave).
+ * Armoniza con #0d0e11, #14161c, #e06c7a, #8ab4f8 y #81c995.
+ */
+export const relicPrismTheme: Record<string, CSSProperties> = {
+  'code[class*="language-"]': {
+    color: '#e8eaed',
+    background: 'none',
+    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    textAlign: 'left',
+    whiteSpace: 'pre',
+    wordSpacing: 'normal',
+    wordBreak: 'normal',
+    lineHeight: '1.6',
+    tabSize: 2,
+  },
+  'pre[class*="language-"]': {
+    color: '#e8eaed',
+    background: 'none',
+    margin: 0,
+    padding: 0,
+    overflow: 'auto',
+  },
+  comment: { color: '#6e7681', fontStyle: 'italic' },
+  prolog: { color: '#6e7681' },
+  doctype: { color: '#6e7681' },
+  cdata: { color: '#6e7681' },
+  punctuation: { color: '#9aa0a6' },
+  property: { color: '#f08c98' },
+  tag: { color: '#e06c7a' },
+  boolean: { color: '#f08c98' },
+  number: { color: '#f08c98' },
+  constant: { color: '#fdd663' },
+  symbol: { color: '#f08c98' },
+  deleted: { color: '#e06c7a' },
+  selector: { color: '#81c995' },
+  'attr-name': { color: '#fdd663' },
+  string: { color: '#81c995' },
+  char: { color: '#81c995' },
+  builtin: { color: '#8ab4f8' },
+  inserted: { color: '#81c995' },
+  operator: { color: '#c8cdd5' },
+  entity: { color: '#fdd663' },
+  url: { color: '#8ab4f8' },
+  variable: { color: '#e8eaed' },
+  atrule: { color: '#e06c7a' },
+  'attr-value': { color: '#81c995' },
+  function: { color: '#8ab4f8' },
+  'class-name': { color: '#fdd663' },
+  keyword: { color: '#e06c7a' },
+  regex: { color: '#81c995' },
+  important: { color: '#e06c7a', fontWeight: 'bold' },
+  bold: { fontWeight: 'bold' },
+  italic: { fontStyle: 'italic' },
+};

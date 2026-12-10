@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { relicPrismTheme } from '../chat/relicPrismTheme';
 import { Check, Code2, Copy, Download, X } from 'lucide-react';
 import { useArtifacts } from './ArtifactContext';
 
@@ -33,10 +33,10 @@ export const ArtifactSplitPanel: React.FC = () => {
   return (
     <aside
       aria-label="Panel de artefactos"
-      className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[48%] xl:w-[50%] max-w-full h-full flex flex-col bg-[#12141a] border-l border-white/10 animate-m3-enter"
+      className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[48%] xl:w-[50%] max-w-full h-full flex flex-col bg-surface-alt border-l border-white/10 animate-m3-enter"
     >
       {/* Tabs + Actions */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-[#16181f] border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-surface-alt2 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
           {artifacts.map((art) => {
             const active = art.id === activeArtifact.id;
@@ -47,11 +47,11 @@ export const ArtifactSplitPanel: React.FC = () => {
                 onClick={() => selectArtifact(art.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#0d0e11] text-gray-100 border border-[#b83244]/45'
+                    ? 'bg-canvas text-gray-100 border border-accent/45'
                     : 'text-gray-400 hover:text-gray-200 hover:bg-white/5 border border-transparent'
                 }`}
               >
-                <Code2 className="w-3.5 h-3.5 text-[#e07080] shrink-0" />
+                <Code2 className="w-3.5 h-3.5 text-accent-soft shrink-0" />
                 <span className="truncate max-w-[150px]">{art.filename}</span>
               </button>
             );
@@ -70,7 +70,7 @@ export const ArtifactSplitPanel: React.FC = () => {
           <button
             type="button"
             onClick={handleDownload}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#9e2a3b] hover:bg-[#b83244] text-xs font-medium text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-xs font-medium text-white transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Descargar</span>
@@ -93,14 +93,14 @@ export const ArtifactSplitPanel: React.FC = () => {
       </div>
 
       {/* Code Canvas */}
-      <div className="flex-1 overflow-auto bg-[#0d0e11] p-2">
+      <div className="flex-1 overflow-auto bg-canvas p-2">
         <SyntaxHighlighter
-          style={vscDarkPlus as any}
+          style={relicPrismTheme}
           language={activeArtifact.language || 'text'}
           PreTag="div"
           showLineNumbers
           lineNumberStyle={{
-            color: '#525866',
+            color: '#6b7280',
             fontSize: '11px',
             minWidth: '2.75em',
             paddingRight: '1em',

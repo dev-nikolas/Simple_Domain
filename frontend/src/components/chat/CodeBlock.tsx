@@ -121,7 +121,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({ language, codeString, prop
           PreTag="div"
           showLineNumbers={lineCount > 3}
           lineNumberStyle={{
-            color: '#525866',
+            color: '#6b7280',
             fontSize: '10px',
             minWidth: '2.5em',
             paddingRight: '1em',
