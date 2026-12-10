@@ -320,7 +320,7 @@ export class RuntimeTargetManager {
     harnessPack = null,
     activeModelId = '',
     reason = 'manual',
-    timeoutMs = 8000,
+    timeoutMs = 30000,
     toolProfile = TOOL_PROFILE.CHAT_NO_TOOLS,
     allTools = null,
     userRole = 'user',
