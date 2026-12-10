@@ -30,16 +30,43 @@ services:
       - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
     command: >
       sh -c '
-        M="$${MODEL_PATH}";
-        if [ -z "$$M" ] || [ ! -f "$$M" ]; then
-          M=$$(find /app/models -maxdepth 3 -name "*.relic" -type f | head -n 1);
+        resolve_model() {
+          CANDIDATE="$${1}";
+          [ -n "$$CANDIDATE" ] || return 1;
+          case "$$CANDIDATE" in
+            /*) ;;
+            models/*) CANDIDATE="/app/$$CANDIDATE" ;;
+            *) CANDIDATE="/app/models/$$CANDIDATE" ;;
+          esac
+          case "$$CANDIDATE" in
+            *.lora.relic|*/episodic_log.relic) return 1 ;;
+          esac
+          [ -f "$$CANDIDATE" ] || return 1;
+          printf "%s" "$$CANDIDATE";
+          return 0;
+        }
+
+        M="$$(resolve_model "$${MODEL_PATH:-}" || true)";
+        if [ -z "$$M" ] && [ -f /app/models/registry.json ]; then
+          REG=$$(sed -n "s/.*\"activeModelId\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" /app/models/registry.json | head -n 1);
+          M="$$(resolve_model "$$REG" || true)";
         fi;
-        while [ -z "$$M" ] || [ ! -f "$$M" ]; do
-          echo "[RELIC] Esperando un archivo .relic en /app/models...";
+        if [ -z "$$M" ]; then
+          M="$$(resolve_model "qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic" || true)";
+        fi;
+        while [ -z "$$M" ]; do
+          echo "[RELIC] Esperando modelo .relic válido (MODEL_PATH o models/registry.json; default 1.5B instruct; excluye *.lora.relic/episodic_log.relic)...";
           sleep 5;
-          M=$$(find /app/models -maxdepth 3 -name "*.relic" -type f | head -n 1);
+          REG="";
+          if [ -f /app/models/registry.json ]; then
+            REG=$$(sed -n "s/.*\"activeModelId\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" /app/models/registry.json | head -n 1);
+          fi;
+          M="$$(resolve_model "$${MODEL_PATH:-}" || true)";
+          if [ -z "$$M" ]; then M="$$(resolve_model "$$REG" || true)"; fi;
+          if [ -z "$$M" ]; then M="$$(resolve_model "qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic" || true)"; fi;
         done;
         TH="$${RELIC_THREADS:-0}";
+        echo "[RELIC] Modelo seleccionado: $$M";
         exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT} --threads "$${TH}"
       '
     restart: unless-stopped
