@@ -41,8 +41,14 @@ public sealed class AuthService
         return user;
     }
 
+    private static bool PublicRegistrationEnabled() =>
+        string.Equals(Environment.GetEnvironmentVariable("ENABLE_PUBLIC_REGISTRATION"), "true", StringComparison.OrdinalIgnoreCase);
+
     public ServiceResult Register(string? email, string? password, string? name, string? ipAddress)
     {
+        if (!PublicRegistrationEnabled())
+            return new ServiceResult(403, new { error = "El registro público está deshabilitado. Pide a un administrador que cree tu cuenta.", code = "REGISTRATION_DISABLED" });
+
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return new ServiceResult(400, new { error = "Email and password are required." });
 
@@ -65,7 +71,8 @@ public sealed class AuthService
             Name = string.IsNullOrWhiteSpace(name) ? trimmedEmail : name.Trim(),
             PasswordHash = _hasher.Hash(password),
             Role = "user",
-            Plan = "free",
+            CloudAccess = false,
+            TokenLimit = null,
             ActiveAccount = true,
             EmailVerified = false,
             EmailVerificationToken = verificationToken,
@@ -174,7 +181,8 @@ public sealed class AuthService
                 email = target.Email,
                 name = target.Name,
                 role = target.Role,
-                plan = target.Plan,
+                cloudAccess = target.CloudAccess,
+                tokenLimit = target.TokenLimit,
                 activeAccount = target.ActiveAccount,
                 mustChangePassword = target.MustChangePassword,
                 language = target.Language,
@@ -216,27 +224,6 @@ public sealed class AuthService
         return new ServiceResult(200, new { ok = true, token, user = PublicUser(target) });
     }
 
-    public ServiceResult UpgradePlan(User caller, string? plan, string? ipAddress)
-    {
-        if (string.IsNullOrWhiteSpace(plan))
-            return new ServiceResult(400, new { error = "Plan is required." });
-
-        var normalized = plan.Trim().ToLowerInvariant();
-        if (normalized is not ("pro" or "enterprise"))
-            return new ServiceResult(400, new { error = "Plan must be pro or enterprise." });
-
-        var target = _users.GetById(caller.Id);
-        if (target is null)
-            return new ServiceResult(401, new { error = "Unauthorized." });
-
-        target.Plan = normalized;
-        target.ActiveAccount = true;
-        _users.Update(target);
-
-        LogAudit("billing.upgrade", caller.Id, target.Id, ipAddress, true, $"plan={target.Plan}");
-        return new ServiceResult(200, new { user = PublicUser(target) });
-    }
-
     public ServiceResult LogoutAllDevices(User caller, string? ipAddress = null) =>
         LogoutAllDevicesAsync(caller, ipAddress).GetAwaiter().GetResult();
 
@@ -265,7 +252,8 @@ public sealed class AuthService
         email = u.Email,
         name = u.Name,
         role = u.Role,
-        plan = u.Plan,
+        cloudAccess = u.CloudAccess,
+        tokenLimit = u.TokenLimit,
         activeAccount = u.ActiveAccount,
         mustChangePassword = u.MustChangePassword,
         language = u.Language,

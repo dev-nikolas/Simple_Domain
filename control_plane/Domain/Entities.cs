@@ -7,7 +7,8 @@ public sealed class User
     public string Name { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string Role { get; set; } = "user";
-    public string Plan { get; set; } = "none";
+    public bool CloudAccess { get; set; }
+    public long? TokenLimit { get; set; }
     public bool ActiveAccount { get; set; }
     public bool MustChangePassword { get; set; }
     public int TokenVersion { get; set; } = 1;
@@ -50,26 +51,13 @@ public sealed class AuditEntry
     public string? Detail { get; set; }
 }
 
-public sealed class Plan
-{
-    public string Id { get; set; } = string.Empty;
-    public string Name { get; set; } = string.Empty;
-    public long TokensPerPeriod { get; set; }
-    public long PriceCents { get; set; }
-    public string Currency { get; set; } = "USD";
-    public bool Active { get; set; } = true;
-}
-
 public sealed class Subscription
 {
     public string Id { get; set; } = string.Empty;
     public string UserId { get; set; } = string.Empty;
-    public string PlanId { get; set; } = "none";
-    public string Status { get; set; } = "inactive"; // active | inactive | canceled
     public DateTimeOffset PeriodStart { get; set; }
     public DateTimeOffset PeriodEnd { get; set; }
     public long TokensUsed { get; set; }
-    public long? CustomQuotaLimit { get; set; }
 }
 
 public sealed class TokenUsage
@@ -121,6 +109,5 @@ public sealed class ServerNode
 }
 
 public sealed record CloudPolicy(
-    List<string> AllowedPlans,
     bool AllowDockerCompose,
     List<string> AllowedRemoteHosts);

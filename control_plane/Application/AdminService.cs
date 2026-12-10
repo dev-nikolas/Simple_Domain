@@ -34,7 +34,8 @@ public sealed class AdminService
             email = u.Email,
             name = u.Name,
             role = u.Role,
-            plan = u.Plan,
+            cloudAccess = u.CloudAccess,
+            tokenLimit = u.TokenLimit,
             activeAccount = u.ActiveAccount,
             createdAt = u.CreatedAt,
             lastSeenAt = u.LastSeenAt
@@ -48,7 +49,8 @@ public sealed class AdminService
         string? password,
         string? name,
         string? role,
-        string? plan,
+        bool? cloudAccess,
+        long? tokenLimit,
         string? ipAddress)
     {
         if (!IsAdmin(caller)) return new ServiceResult(403, new { error = "Forbidden." });
@@ -66,9 +68,8 @@ public sealed class AdminService
         if (normalizedRole is not ("admin" or "analyst" or "user"))
             return new ServiceResult(400, new { error = "Role must be admin, analyst, or user." });
 
-        var normalizedPlan = string.IsNullOrWhiteSpace(plan) ? "free" : plan.Trim().ToLowerInvariant();
-        if (normalizedPlan is not ("none" or "free" or "pro" or "enterprise"))
-            return new ServiceResult(400, new { error = "Plan must be none, free, pro, or enterprise." });
+        if (tokenLimit.HasValue && tokenLimit.Value < 0)
+            return new ServiceResult(400, new { error = "El límite de tokens no puede ser negativo." });
 
         var existing = _users.GetByIdentifier(trimmedEmail);
         if (existing is not null && existing.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase))
@@ -81,7 +82,8 @@ public sealed class AdminService
             Name = string.IsNullOrWhiteSpace(name) ? trimmedEmail : name.Trim(),
             PasswordHash = _hasher.Hash(password),
             Role = normalizedRole,
-            Plan = normalizedPlan,
+            CloudAccess = cloudAccess ?? false,
+            TokenLimit = tokenLimit,
             ActiveAccount = true,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -96,7 +98,7 @@ public sealed class AdminService
             TargetId = user.Id,
             IpAddress = ipAddress,
             Success = true,
-            Detail = $"email={user.Email}, role={user.Role}, plan={user.Plan}"
+            Detail = $"email={user.Email}, role={user.Role}, cloudAccess={user.CloudAccess}, tokenLimit={user.TokenLimit?.ToString() ?? "unlimited"}"
         });
 
         return new ServiceResult(201, new { user = AuthService.PublicUser(user) });
@@ -107,7 +109,8 @@ public sealed class AdminService
         string id,
         bool? activeAccount,
         string? role,
-        string? plan,
+        bool? cloudAccess,
+        long? tokenLimit,
         string? name,
         string? email,
         string? password,
@@ -130,12 +133,14 @@ public sealed class AdminService
             target.Role = normalized;
         }
 
-        if (!string.IsNullOrWhiteSpace(plan))
+        if (cloudAccess.HasValue)
+            target.CloudAccess = cloudAccess.Value;
+
+        if (tokenLimit.HasValue)
         {
-            var normalizedPlan = plan.Trim().ToLowerInvariant();
-            if (normalizedPlan is not ("none" or "free" or "pro" or "enterprise"))
-                return new ServiceResult(400, new { error = "Plan must be none, free, pro, or enterprise." });
-            target.Plan = normalizedPlan;
+            if (tokenLimit.Value < 0)
+                return new ServiceResult(400, new { error = "El límite de tokens no puede ser negativo." });
+            target.TokenLimit = tokenLimit.Value;
         }
 
         if (name is not null)
@@ -176,7 +181,7 @@ public sealed class AdminService
             TargetId = target.Id,
             IpAddress = ipAddress,
             Success = true,
-            Detail = $"activeAccount={target.ActiveAccount}, role={target.Role}, plan={target.Plan}, passwordChanged={passwordChanged}"
+            Detail = $"activeAccount={target.ActiveAccount}, role={target.Role}, cloudAccess={target.CloudAccess}, tokenLimit={target.TokenLimit?.ToString() ?? "unlimited"}, passwordChanged={passwordChanged}"
         });
 
         return new ServiceResult(200, new { user = AuthService.PublicUser(target) });

@@ -93,7 +93,7 @@ public sealed class UserProfileService
             profile = new
             {
                 id = user.Id, email = user.Email, name = user.Name,
-                role = user.Role, plan = user.Plan, activeAccount = user.ActiveAccount,
+                role = user.Role, cloudAccess = user.CloudAccess, tokenLimit = user.TokenLimit, activeAccount = user.ActiveAccount,
                 language = user.Language, avatarUrl = user.AvatarUrl,
                 emailVerified = user.EmailVerified, createdAt = user.CreatedAt, lastSeenAt = user.LastSeenAt
             },

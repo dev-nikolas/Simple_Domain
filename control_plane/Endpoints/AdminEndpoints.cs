@@ -25,7 +25,7 @@ public static class AdminEndpoints
             var body = await ctx.Request.ReadFromJsonAsync<CreateUserRequest>();
             if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
 
-            return ToResult(admin.CreateUser(caller, body.Email, body.Password, body.Name, body.Role, body.Plan, GetClientIp(ctx)));
+            return ToResult(admin.CreateUser(caller, body.Email, body.Password, body.Name, body.Role, body.CloudAccess, body.TokenLimit, GetClientIp(ctx)));
         });
 
         app.MapPatch("/api/admin/users/{id}", async (string id, HttpContext ctx, AuthService auth, AdminService admin) =>
@@ -36,7 +36,7 @@ public static class AdminEndpoints
             var body = await ctx.Request.ReadFromJsonAsync<PatchUserRequest>();
             if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
 
-            return ToResult(admin.PatchUser(caller, id, body.ActiveAccount, body.Role, body.Plan, body.Name, body.Email, body.Password, GetClientIp(ctx)));
+            return ToResult(admin.PatchUser(caller, id, body.ActiveAccount, body.Role, body.CloudAccess, body.TokenLimit, body.Name, body.Email, body.Password, GetClientIp(ctx)));
         });
 
         app.MapDelete("/api/admin/users/{id}", (string id, HttpContext ctx, AuthService auth, AdminService admin) =>
@@ -67,7 +67,8 @@ public static class AdminEndpoints
                 caller,
                 id,
                 body?.DeltaTokens,
-                body?.CustomQuotaLimit,
+                body?.TokenLimit,
+                body?.ClearTokenLimit ?? false,
                 body?.ResetUsed ?? false,
                 body?.Reason,
                 referenceId,
@@ -138,19 +139,13 @@ public static class AdminEndpoints
             var body = await ctx.Request.ReadFromJsonAsync<CloudPolicy>();
             if (body is null) return Results.BadRequest(new { error = "Invalid cloud policy payload." });
 
-            var validPlans = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "none", "pro", "enterprise" };
-            var normalizedPlans = (body.AllowedPlans ?? new List<string>())
-                .Select(p => p.Trim().ToLowerInvariant())
-                .Where(p => validPlans.Contains(p))
-                .Distinct()
-                .ToList();
             var normalizedHosts = (body.AllowedRemoteHosts ?? new List<string>())
                 .Select(h => h.Trim().ToLowerInvariant())
                 .Where(h => h.Length > 0)
                 .Distinct()
                 .ToList();
 
-            var saved = new CloudPolicy(normalizedPlans, body.AllowDockerCompose, normalizedHosts);
+            var saved = new CloudPolicy(body.AllowDockerCompose, normalizedHosts);
             cloudPolicies.Save(saved);
             audit.Append(new AuditEntry
             {
@@ -160,7 +155,7 @@ public static class AdminEndpoints
                 ActorId = caller.Id,
                 IpAddress = GetClientIp(ctx),
                 Success = true,
-                Detail = $"plans={string.Join(",", saved.AllowedPlans)}, dockerCompose={saved.AllowDockerCompose}, hosts={saved.AllowedRemoteHosts.Count}"
+                Detail = $"dockerCompose={saved.AllowDockerCompose}, hosts={saved.AllowedRemoteHosts.Count}"
             });
             return Results.Ok(saved);
         });

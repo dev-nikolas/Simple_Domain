@@ -9,7 +9,7 @@ namespace ControlPlane.Endpoints;
 
 public static class UserEndpoints
 {
-    public static void MapUserEndpoints(this WebApplication app, string billingWebhookSecret)
+    public static void MapUserEndpoints(this WebApplication app)
     {
         app.MapGet("/api/models/available", (HttpContext ctx, AuthService auth, ModelsService models) =>
         {
@@ -107,7 +107,8 @@ public static class UserEndpoints
                 {
                     id = caller.Id,
                     role = caller.Role,
-                    plan = caller.Plan,
+                    cloudAccess = caller.CloudAccess,
+                    tokenLimit = caller.TokenLimit,
                     activeAccount = caller.ActiveAccount
                 },
                 config = ToUserConfigResponse(cfg, caller.Id),
@@ -174,42 +175,6 @@ public static class UserEndpoints
             if (caller is null) return Results.Unauthorized();
             var body = await ctx.Request.ReadFromJsonAsync<QuotaConsumeRequest>();
             return ToResult(quota.ConsumeTokensAtomic(caller, body?.TotalTokens ?? 0));
-        });
-
-        app.MapPost("/api/webhooks/billing", async (HttpContext ctx, QuotaService quota) =>
-        {
-            using var reader = new StreamReader(ctx.Request.Body);
-            var rawBody = await reader.ReadToEndAsync();
-            var sig = ctx.Request.Headers["X-Webhook-Signature"].FirstOrDefault();
-            return ToResult(quota.ProcessBillingWebhook(rawBody, sig, billingWebhookSecret));
-        });
-
-        app.MapGet("/api/plans", () => Results.Ok(new
-        {
-            cloudBillingEnabled = Environment.GetEnvironmentVariable("ENABLE_CLOUD_BILLING") == "true",
-            plans = new object[]
-            {
-                new { id = "pro", name = "Pro", priceMonthly = 19, tokenLimit = 500_000, features = new[] { "500k tokens", "Priority models" } },
-                new { id = "enterprise", name = "Enterprise", priceMonthly = 79, tokenLimit = 5_000_000, features = new[] { "5M tokens", "RBAC", "MCP" } }
-            }
-        }));
-
-        app.MapGet("/api/releases/latest", () => Results.Ok(new
-        {
-            tag = "v1.0.0-desktop",
-            windowsUrl = "/downloads/RELIC-Desktop-v1.0.0-win64.exe",
-            linuxUrl = "/downloads/RELIC-Desktop-v1.0.0-x86_64.AppImage"
-        }));
-
-        app.MapPost("/api/billing/upgrade", async (HttpContext ctx, AuthService auth) =>
-        {
-            var caller = Authenticate(ctx, auth);
-            if (caller is null) return Results.Unauthorized();
-
-            var body = await ctx.Request.ReadFromJsonAsync<UpgradePlanRequest>();
-            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
-
-            return ToResult(auth.UpgradePlan(caller, body.Plan ?? body.PlanId, GetClientIp(ctx)));
         });
 
         app.MapGet("/api/users/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>

@@ -16,12 +16,9 @@ public sealed class PostgresQuotaStore : IQuotaStore
     {
         Id = reader.GetString(0),
         UserId = reader.GetString(1),
-        PlanId = reader.GetString(2),
-        Status = reader.GetString(3),
-        PeriodStart = reader.GetFieldValue<DateTimeOffset>(4),
-        PeriodEnd = reader.GetFieldValue<DateTimeOffset>(5),
-        TokensUsed = reader.GetInt64(6),
-        CustomQuotaLimit = reader.IsDBNull(7) ? null : reader.GetInt64(7)
+        PeriodStart = reader.GetFieldValue<DateTimeOffset>(2),
+        PeriodEnd = reader.GetFieldValue<DateTimeOffset>(3),
+        TokensUsed = reader.GetInt64(4)
     };
 
     public Subscription EnsureAndGet(User user, Func<Subscription> defaultFactory)
@@ -30,7 +27,6 @@ public sealed class PostgresQuotaStore : IQuotaStore
         using var tx = conn.BeginTransaction();
 
         var sub = FindSubscriptionForUpdate(conn, tx, user.Id);
-
         var now = DateTimeOffset.UtcNow;
         if (sub is null)
         {
@@ -53,7 +49,7 @@ public sealed class PostgresQuotaStore : IQuotaStore
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit FROM subscriptions WHERE user_id = @user_id LIMIT 1",
+            "SELECT id, user_id, period_start, period_end, tokens_used FROM subscriptions WHERE user_id = @user_id LIMIT 1",
             conn);
         cmd.Parameters.AddWithValue("user_id", userId);
         using var reader = cmd.ExecuteReader();
@@ -66,27 +62,24 @@ public sealed class PostgresQuotaStore : IQuotaStore
         InsertOrUpdate(conn, null, subscription);
     }
 
-    public bool TryConsumeTokensAtomic(string userId, long delta, long limit, bool isAdmin, out Subscription updated)
+    public bool TryConsumeTokensAtomic(string userId, long delta, long? limit, bool isAdmin, out Subscription updated)
     {
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
         var sub = FindSubscriptionForUpdate(conn, tx, userId);
-
         var now = DateTimeOffset.UtcNow;
         sub ??= new Subscription
         {
             Id = $"sub_{Guid.NewGuid():N}"[..16],
             UserId = userId,
-            PlanId = "none",
-            Status = "inactive",
             PeriodStart = now,
             PeriodEnd = now.AddMonths(1)
         };
 
-        if (!isAdmin && sub.TokensUsed + delta > limit)
+        if (!isAdmin && limit.HasValue && sub.TokensUsed + delta > limit.Value)
         {
-            sub.TokensUsed = limit;
+            sub.TokensUsed = Math.Max(sub.TokensUsed, limit.Value);
             InsertOrUpdate(conn, tx, sub);
             tx.Commit();
             updated = sub;
@@ -126,7 +119,7 @@ public sealed class PostgresQuotaStore : IQuotaStore
     private static Subscription? FindSubscriptionForUpdate(NpgsqlConnection conn, NpgsqlTransaction tx, string userId)
     {
         using var cmd = new NpgsqlCommand(
-            "SELECT id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
+            "SELECT id, user_id, period_start, period_end, tokens_used FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
             conn, tx);
         cmd.Parameters.AddWithValue("user_id", userId);
         using var reader = cmd.ExecuteReader();
@@ -136,27 +129,37 @@ public sealed class PostgresQuotaStore : IQuotaStore
     public QuotaAdjustmentResult? AdjustQuotaWithLedger(
         string targetUserId,
         long? deltaTokens,
-        long? customQuotaLimit,
+        long? tokenLimit,
+        bool clearTokenLimit,
         bool resetUsed,
         string reason,
         string actorId,
-        string referenceId,
-        Func<string, long> planLimitResolver)
+        string referenceId)
     {
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
-        string? userPlan;
-        using (var userCmd = new NpgsqlCommand("SELECT plan FROM users WHERE id = @user_id FOR UPDATE", conn, tx))
+        long? currentLimit;
+        using (var userCmd = new NpgsqlCommand("SELECT token_limit FROM users WHERE id = @user_id FOR UPDATE", conn, tx))
         {
             userCmd.Parameters.AddWithValue("user_id", targetUserId);
             var obj = userCmd.ExecuteScalar();
             if (obj is null || obj is DBNull)
             {
-                tx.Rollback();
-                return null;
+                // Distinguish "row not found" from "token_limit is NULL".
+                using var existsCmd = new NpgsqlCommand("SELECT 1 FROM users WHERE id = @user_id", conn, tx);
+                existsCmd.Parameters.AddWithValue("user_id", targetUserId);
+                if (existsCmd.ExecuteScalar() is null)
+                {
+                    tx.Rollback();
+                    return null;
+                }
+                currentLimit = null;
             }
-            userPlan = obj.ToString();
+            else
+            {
+                currentLimit = Convert.ToInt64(obj);
+            }
         }
 
         var existingLedger = FindLedgerByReference(conn, tx, referenceId);
@@ -172,32 +175,39 @@ public sealed class PostgresQuotaStore : IQuotaStore
         {
             Id = $"sub_{Guid.NewGuid():N}"[..16],
             UserId = targetUserId,
-            PlanId = string.IsNullOrWhiteSpace(userPlan) ? "free" : userPlan.Trim().ToLowerInvariant(),
-            Status = "inactive",
             PeriodStart = now,
             PeriodEnd = now.AddMonths(1)
         };
 
-        static long EffectiveLimit(Subscription s, Func<string, long> resolver) =>
-            s.CustomQuotaLimit.HasValue ? Math.Max(0, s.CustomQuotaLimit.Value) : resolver(s.PlanId);
+        var limitBefore = currentLimit;
+        var balanceBefore = limitBefore.HasValue ? Math.Max(0, limitBefore.Value - sub.TokensUsed) : 0;
 
-        var limitBefore = EffectiveLimit(sub, planLimitResolver);
-        var balanceBefore = Math.Max(0, limitBefore - sub.TokensUsed);
+        if (clearTokenLimit)
+            currentLimit = null;
 
-        if (customQuotaLimit.HasValue)
-            sub.CustomQuotaLimit = Math.Max(0, customQuotaLimit.Value);
+        if (tokenLimit.HasValue)
+            currentLimit = Math.Max(0, tokenLimit.Value);
 
         if (deltaTokens.HasValue)
-            sub.CustomQuotaLimit = Math.Max(0, EffectiveLimit(sub, planLimitResolver) + deltaTokens.Value);
+        {
+            if (currentLimit.HasValue)
+                currentLimit = Math.Max(0, currentLimit.Value + deltaTokens.Value);
+            else if (deltaTokens.Value != 0)
+                currentLimit = Math.Max(0, deltaTokens.Value);
+        }
 
         if (resetUsed)
             sub.TokensUsed = 0;
 
-        var limitAfter = EffectiveLimit(sub, planLimitResolver);
-        if (limitAfter > 0 && !string.Equals(sub.Status, "active", StringComparison.OrdinalIgnoreCase))
-            sub.Status = "active";
+        using (var updateLimit = new NpgsqlCommand(
+            "UPDATE users SET token_limit = @token_limit WHERE id = @user_id", conn, tx))
+        {
+            updateLimit.Parameters.AddWithValue("user_id", targetUserId);
+            updateLimit.Parameters.AddWithValue("token_limit", (object?)currentLimit ?? DBNull.Value);
+            updateLimit.ExecuteNonQuery();
+        }
 
-        var balanceAfter = Math.Max(0, limitAfter - sub.TokensUsed);
+        var balanceAfter = currentLimit.HasValue ? Math.Max(0, currentLimit.Value - sub.TokensUsed) : 0;
         var entry = new TokenLedgerEntry
         {
             Id = $"ldg_{Guid.NewGuid():N}"[..16],
@@ -240,37 +250,21 @@ public sealed class PostgresQuotaStore : IQuotaStore
         return new QuotaAdjustmentResult(sub, entry, IdempotentReplay: false);
     }
 
-    public bool TryMarkWebhookProcessed(string eventId)
-    {
-        using var conn = _dataSource.OpenConnection();
-        using var cmd = new NpgsqlCommand(
-            "INSERT INTO webhook_events (event_id, processed_at) VALUES (@event_id, NOW()) ON CONFLICT (event_id) DO NOTHING",
-            conn);
-        cmd.Parameters.AddWithValue("event_id", eventId);
-        return cmd.ExecuteNonQuery() > 0;
-    }
-
     private static void InsertOrUpdate(NpgsqlConnection conn, NpgsqlTransaction? tx, Subscription sub)
     {
         using var cmd = new NpgsqlCommand("""
-            INSERT INTO subscriptions (id, user_id, plan_id, status, period_start, period_end, tokens_used, custom_quota_limit)
-            VALUES (@id, @user_id, @plan_id, @status, @period_start, @period_end, @tokens_used, @custom_quota_limit)
+            INSERT INTO subscriptions (id, user_id, period_start, period_end, tokens_used)
+            VALUES (@id, @user_id, @period_start, @period_end, @tokens_used)
             ON CONFLICT (user_id) DO UPDATE SET
-                plan_id = EXCLUDED.plan_id,
-                status = EXCLUDED.status,
                 period_start = EXCLUDED.period_start,
                 period_end = EXCLUDED.period_end,
-                tokens_used = EXCLUDED.tokens_used,
-                custom_quota_limit = EXCLUDED.custom_quota_limit;
+                tokens_used = EXCLUDED.tokens_used;
             """, conn, tx);
         cmd.Parameters.AddWithValue("id", sub.Id);
         cmd.Parameters.AddWithValue("user_id", sub.UserId);
-        cmd.Parameters.AddWithValue("plan_id", sub.PlanId);
-        cmd.Parameters.AddWithValue("status", sub.Status);
         cmd.Parameters.AddWithValue("period_start", sub.PeriodStart);
         cmd.Parameters.AddWithValue("period_end", sub.PeriodEnd);
         cmd.Parameters.AddWithValue("tokens_used", sub.TokensUsed);
-        cmd.Parameters.AddWithValue("custom_quota_limit", (object?)sub.CustomQuotaLimit ?? DBNull.Value);
         cmd.ExecuteNonQuery();
     }
 }

@@ -5,7 +5,6 @@ public interface IUserRepository
     List<User> GetAll();
     User? GetById(string id);
     User? GetByIdentifier(string identifier);
-    void SaveAll(List<User> users);
     void Create(User user);
     void Update(User user);
     void UpdateLastSeenAt(string id, DateTimeOffset lastSeenAt);
@@ -71,17 +70,16 @@ public interface IQuotaStore
     Subscription EnsureAndGet(User user, Func<Subscription> defaultFactory);
     Subscription? GetByUserId(string userId);
     void Save(Subscription subscription);
-    bool TryConsumeTokensAtomic(string userId, long delta, long limit, bool isAdmin, out Subscription updated);
-    bool TryMarkWebhookProcessed(string eventId);
+    bool TryConsumeTokensAtomic(string userId, long delta, long? limit, bool isAdmin, out Subscription updated);
     QuotaAdjustmentResult? AdjustQuotaWithLedger(
         string targetUserId,
         long? deltaTokens,
         long? customQuotaLimit,
+        bool clearCustomQuotaLimit,
         bool resetUsed,
         string reason,
         string actorId,
-        string referenceId,
-        Func<string, long> planLimitResolver);
+        string referenceId);
 }
 
 public interface ICloudPolicyRepository

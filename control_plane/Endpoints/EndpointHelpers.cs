@@ -51,13 +51,12 @@ internal static class EndpointHelpers
 public sealed record RegisterRequest(string Email, string Password, string? Name);
 public sealed record LoginRequest(string Email, string Password);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
-public sealed record CreateUserRequest(string Email, string Password, string? Name, string? Role, string? Plan);
-public sealed record PatchUserRequest(bool? ActiveAccount, string? Role, string? Plan, string? Name, string? Email, string? Password);
-public sealed record UpgradePlanRequest(string? Plan, string? PlanId);
+public sealed record CreateUserRequest(string Email, string Password, string? Name, string? Role, bool? CloudAccess, long? TokenLimit);
+public sealed record PatchUserRequest(bool? ActiveAccount, string? Role, bool? CloudAccess, long? TokenLimit, string? Name, string? Email, string? Password);
 public sealed record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec);
 public sealed record QuotaCheckRequest(int MaxTokens);
 public sealed record QuotaConsumeRequest(long TotalTokens);
-public sealed record AdminQuotaRequest(long? DeltaTokens, long? CustomQuotaLimit, bool? ResetUsed, string? Reason, string? ReferenceId);
+public sealed record AdminQuotaRequest(long? DeltaTokens, long? TokenLimit, bool? ClearTokenLimit, bool? ResetUsed, string? Reason, string? ReferenceId);
 public sealed record VerifyEmailRequest(string? Token, string? VerificationToken = null);
 public sealed record UpdateUserConfigRequest(bool? EnableRelicAgent, string? SystemPrompt, int? MaxTokens, List<string>? AllowedPaths = null);
 public sealed record UpdateProfileRequest(string? Name, string? Language, string? AvatarUrl);

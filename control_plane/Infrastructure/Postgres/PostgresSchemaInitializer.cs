@@ -22,7 +22,8 @@ public static class PostgresSchemaInitializer
                 name TEXT NOT NULL,
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL DEFAULT 'user',
-                plan TEXT NOT NULL DEFAULT 'none',
+                cloud_access BOOLEAN NOT NULL DEFAULT FALSE,
+                token_limit BIGINT NULL,
                 active_account BOOLEAN NOT NULL DEFAULT FALSE,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 last_seen_at TIMESTAMPTZ NULL
@@ -34,16 +35,22 @@ public static class PostgresSchemaInitializer
             ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
             ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token TEXT NULL;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS cloud_access BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE users ADD COLUMN IF NOT EXISTS token_limit BIGINT NULL;
 
+            -- Compatibilidad con bases existentes: conserva acceso cloud de quien tenía plan de pago.
+            -- No modifica credenciales ni contraseñas.
             DO $$
             BEGIN
-                IF NOT EXISTS (
-                    SELECT 1 FROM pg_constraint
-                    WHERE conname = 'users_plan_check' AND conrelid = 'users'::regclass
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'users' AND column_name = 'plan'
                 ) THEN
-                    ALTER TABLE users
-                        ADD CONSTRAINT users_plan_check
-                        CHECK (plan IN ('none', 'free', 'pro', 'enterprise'));
+                    UPDATE users
+                    SET cloud_access = TRUE
+                    WHERE role <> 'admin'
+                      AND cloud_access = FALSE
+                      AND plan IN ('pro', 'enterprise');
                 END IF;
             END $$;
 
@@ -57,7 +64,6 @@ public static class PostgresSchemaInitializer
 
             CREATE TABLE IF NOT EXISTS cloud_policies (
                 id INTEGER PRIMARY KEY,
-                allowed_plans JSONB NOT NULL DEFAULT '["pro","enterprise"]'::jsonb,
                 allow_docker_compose BOOLEAN NOT NULL DEFAULT TRUE,
                 allowed_remote_hosts JSONB NOT NULL DEFAULT '[]'::jsonb,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -89,17 +95,9 @@ public static class PostgresSchemaInitializer
             CREATE TABLE IF NOT EXISTS subscriptions (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL UNIQUE,
-                plan_id TEXT NOT NULL DEFAULT 'none',
-                status TEXT NOT NULL DEFAULT 'inactive',
                 period_start TIMESTAMPTZ NOT NULL,
                 period_end TIMESTAMPTZ NOT NULL,
-                tokens_used BIGINT NOT NULL DEFAULT 0,
-                custom_quota_limit BIGINT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS webhook_events (
-                event_id TEXT PRIMARY KEY,
-                processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                tokens_used BIGINT NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS token_ledger (
@@ -178,7 +176,12 @@ public static class PostgresSchemaInitializer
     {
         var usersRepo = new PostgresUserRepository(dataSource);
         var existingUsers = usersRepo.GetAll();
-        if (existingUsers.Any(u => u.Role == "admin")) return;
+        // Nunca recrear ni modificar usuarios existentes: conserva credenciales.
+        if (existingUsers.Any(u => string.Equals(u.Role, "admin", StringComparison.OrdinalIgnoreCase))) return;
+
+        var adminEmail = existingUsers.Any(u => string.Equals(u.Email, "admin", StringComparison.OrdinalIgnoreCase))
+            ? "admin@local"
+            : "admin";
 
         var envPwd = Environment.GetEnvironmentVariable("ADMIN_BOOTSTRAP_PASSWORD");
         var mustChange = string.IsNullOrWhiteSpace(envPwd);
@@ -186,29 +189,29 @@ public static class PostgresSchemaInitializer
             ? GenerateRandomPassword(20)
             : envPwd!;
 
-        var now = DateTimeOffset.UtcNow;
-        existingUsers.Add(new User
+        var admin = new User
         {
-            Id = "usr_admin_001",
-            Email = "admin",
+            Id = $"usr_admin_{Guid.NewGuid():N}"[..16],
+            Email = adminEmail,
             Name = "Administrador",
             PasswordHash = hasher.Hash(bootstrapPwd),
             Role = "admin",
-            Plan = "enterprise",
+            CloudAccess = true,
+            TokenLimit = null,
             ActiveAccount = true,
             MustChangePassword = mustChange,
-            CreatedAt = now
-        });
+            CreatedAt = DateTimeOffset.UtcNow
+        };
 
-        usersRepo.SaveAll(existingUsers);
+        usersRepo.Create(admin);
 
         if (mustChange)
         {
-            Console.WriteLine($"[BOOTSTRAP] Created initial admin 'admin' with one-time password: {bootstrapPwd}");
+            Console.WriteLine($"[BOOTSTRAP] Created initial admin '{adminEmail}' with one-time password: {bootstrapPwd}");
         }
         else
         {
-            Console.WriteLine("[BOOTSTRAP] Created initial admin 'admin' using ADMIN_BOOTSTRAP_PASSWORD.");
+            Console.WriteLine($"[BOOTSTRAP] Created initial admin '{adminEmail}' using ADMIN_BOOTSTRAP_PASSWORD.");
         }
     }
 

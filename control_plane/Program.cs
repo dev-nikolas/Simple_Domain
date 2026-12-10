@@ -166,11 +166,9 @@ app.Use(async (ctx, next) =>
 
 app.UseMiddleware<RedisRateLimiterMiddleware>();
 
-var billingWebhookSecret = Environment.GetEnvironmentVariable("BILLING_WEBHOOK_SECRET") ?? hmacSecret;
-
 app.MapAuthEndpoints();
 app.MapAdminEndpoints();
-app.MapUserEndpoints(billingWebhookSecret);
+app.MapUserEndpoints();
 app.MapAnalyticsEndpoints();
 app.MapServersEndpoints(pgDataSource, hmacSecret);
 app.MapSkillsEndpoints(hmacSecret);

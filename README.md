@@ -62,7 +62,7 @@ Esto levanta Postgres, Redis, Control Plane, Agentic Gateway, Frontend y el engi
 
 Comprobaciones rápidas:
 ```bash
-curl -fsS http://127.0.0.1:4100/api/plans
+curl -fsS http://127.0.0.1:4100/health
 curl -fsS http://127.0.0.1:3001/health
 ```
 
@@ -70,7 +70,7 @@ curl -fsS http://127.0.0.1:3001/health
 - **Modelo recomendado (primer arranque):** un RELIC cuantizado **Q4_K_M** (balance calidad/RAM/latencia) que quepa en tu equipo. Evita K-quants experimentales si no los habilitaste explícitamente.
 - Coloca el archivo `.relic` en `../RELIC-project/models/` (el engine lo detecta al iniciar; también puedes fijar `MODEL_PATH`).
 - Abre la UI: [http://localhost:5173](http://localhost:5173).
-- Inicia sesión con tu usuario (el control plane expone `/api/auth/login`; crea/provisiona el usuario admin según tu flujo de despliegue/seed interno). Luego ve a **Modelos**, selecciona el modelo y pulsa **Activar/Cargar** (warmup).
+- En el primer arranque el Control Plane crea el admin inicial y muestra una contraseña de un solo uso en sus logs (`docker logs relic_control_plane`). Cámbiala al entrar. El registro público está deshabilitado: el admin crea las demás cuentas. Luego ve a **Modelos**, selecciona el modelo y pulsa **Activar/Cargar** (warmup).
 
 ### 4) Probar
 En la UI, crea un chat y envía un prompt técnico (ej. "Resume el estado del sistema y verifica X"). Debes ver respuesta en streaming SSE.

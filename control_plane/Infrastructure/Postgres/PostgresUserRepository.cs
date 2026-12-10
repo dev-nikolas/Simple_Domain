@@ -13,7 +13,7 @@ public sealed class PostgresUserRepository : IUserRepository
     }
 
     private const string UserSelectColumns =
-        "id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token";
+        "id, email, name, password_hash, role, cloud_access, token_limit, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token";
 
     private static User ReadUser(NpgsqlDataReader reader) => new()
     {
@@ -22,16 +22,17 @@ public sealed class PostgresUserRepository : IUserRepository
         Name = reader.GetString(2),
         PasswordHash = reader.GetString(3),
         Role = reader.GetString(4),
-        Plan = reader.GetString(5),
-        ActiveAccount = reader.GetBoolean(6),
-        CreatedAt = reader.GetFieldValue<DateTimeOffset>(7),
-        LastSeenAt = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
-        MustChangePassword = reader.GetBoolean(9),
-        TokenVersion = reader.GetInt32(10),
-        Language = reader.GetString(11),
-        AvatarUrl = reader.GetString(12),
-        EmailVerified = reader.GetBoolean(13),
-        EmailVerificationToken = reader.IsDBNull(14) ? null : reader.GetString(14)
+        CloudAccess = reader.GetBoolean(5),
+        TokenLimit = reader.IsDBNull(6) ? null : reader.GetInt64(6),
+        ActiveAccount = reader.GetBoolean(7),
+        CreatedAt = reader.GetFieldValue<DateTimeOffset>(8),
+        LastSeenAt = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
+        MustChangePassword = reader.GetBoolean(10),
+        TokenVersion = reader.GetInt32(11),
+        Language = reader.GetString(12),
+        AvatarUrl = reader.GetString(13),
+        EmailVerified = reader.GetBoolean(14),
+        EmailVerificationToken = reader.IsDBNull(15) ? null : reader.GetString(15)
     };
 
     public List<User> GetAll()
@@ -71,59 +72,12 @@ public sealed class PostgresUserRepository : IUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
-    public void SaveAll(List<User> users)
-    {
-        using var conn = _dataSource.OpenConnection();
-        using var tx = conn.BeginTransaction();
-
-        var ids = users.Select(u => u.Id).ToArray();
-        if (ids.Length == 0)
-        {
-            using var delAll = new NpgsqlCommand("DELETE FROM users", conn, tx);
-            delAll.ExecuteNonQuery();
-        }
-        else
-        {
-            using var delCmd = new NpgsqlCommand("DELETE FROM users WHERE NOT (id = ANY(@ids))", conn, tx);
-            delCmd.Parameters.AddWithValue("ids", ids);
-            delCmd.ExecuteNonQuery();
-        }
-
-        const string upsertSql = """
-            INSERT INTO users (id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token)
-            VALUES (@id, @email, @name, @password_hash, @role, @plan, @active_account, @created_at, @last_seen_at, @must_change_password, @token_version, @language, @avatar_url, @email_verified, @email_verification_token)
-            ON CONFLICT (id) DO UPDATE SET
-                email = EXCLUDED.email,
-                name = EXCLUDED.name,
-                password_hash = EXCLUDED.password_hash,
-                role = EXCLUDED.role,
-                plan = EXCLUDED.plan,
-                active_account = EXCLUDED.active_account,
-                last_seen_at = EXCLUDED.last_seen_at,
-                must_change_password = EXCLUDED.must_change_password,
-                token_version = EXCLUDED.token_version,
-                language = EXCLUDED.language,
-                avatar_url = EXCLUDED.avatar_url,
-                email_verified = EXCLUDED.email_verified,
-                email_verification_token = EXCLUDED.email_verification_token;
-            """;
-
-        foreach (var u in users)
-        {
-            using var cmd = new NpgsqlCommand(upsertSql, conn, tx);
-            AddUserParameters(cmd, u);
-            cmd.ExecuteNonQuery();
-        }
-
-        tx.Commit();
-    }
-
     public void Create(User user)
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand("""
-            INSERT INTO users (id, email, name, password_hash, role, plan, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token)
-            VALUES (@id, @email, @name, @password_hash, @role, @plan, @active_account, @created_at, @last_seen_at, @must_change_password, @token_version, @language, @avatar_url, @email_verified, @email_verification_token);
+            INSERT INTO users (id, email, name, password_hash, role, cloud_access, token_limit, active_account, created_at, last_seen_at, must_change_password, token_version, language, avatar_url, email_verified, email_verification_token)
+            VALUES (@id, @email, @name, @password_hash, @role, @cloud_access, @token_limit, @active_account, @created_at, @last_seen_at, @must_change_password, @token_version, @language, @avatar_url, @email_verified, @email_verification_token);
             """, conn);
         AddUserParameters(cmd, user);
         cmd.ExecuteNonQuery();
@@ -138,7 +92,8 @@ public sealed class PostgresUserRepository : IUserRepository
                 name = @name,
                 password_hash = @password_hash,
                 role = @role,
-                plan = @plan,
+                cloud_access = @cloud_access,
+                token_limit = @token_limit,
                 active_account = @active_account,
                 last_seen_at = @last_seen_at,
                 must_change_password = @must_change_password,
@@ -179,7 +134,8 @@ public sealed class PostgresUserRepository : IUserRepository
         cmd.Parameters.AddWithValue("name", u.Name);
         cmd.Parameters.AddWithValue("password_hash", u.PasswordHash);
         cmd.Parameters.AddWithValue("role", u.Role);
-        cmd.Parameters.AddWithValue("plan", u.Plan);
+        cmd.Parameters.AddWithValue("cloud_access", u.CloudAccess);
+        cmd.Parameters.AddWithValue("token_limit", (object?)u.TokenLimit ?? DBNull.Value);
         cmd.Parameters.AddWithValue("active_account", u.ActiveAccount);
         cmd.Parameters.AddWithValue("created_at", u.CreatedAt);
         cmd.Parameters.AddWithValue("last_seen_at", (object?)u.LastSeenAt ?? DBNull.Value);
