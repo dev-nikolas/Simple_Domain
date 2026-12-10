@@ -11,6 +11,7 @@ import { UserAnalyticsView } from './views/UserAnalyticsView';
 import { UserConfigView } from './views/UserConfigView';
 import { UserModelsView } from './views/UserModelsView';
 import { UserProfileView } from './views/UserProfileView';
+import { ModelsHubView } from '../admin/views/ModelsHubView';
 import { ControlPlaneUser } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
@@ -95,6 +96,38 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   }
 
   if (currentRoute === '/user/models') {
+    if (isLocalMode) {
+      return (
+        <ModelsHubView
+          userRole="user"
+          onBackToChat={() => navigate('/user/chat')}
+          installed={modelsManager.installed}
+          staging={modelsManager.staging}
+          recommended={modelsManager.recommended}
+          activeModel={modelsManager.activeModel}
+          activeModelId={modelsManager.activeModelId}
+          activeDraftModelId={modelsManager.activeDraftModelId}
+          engineOnline={modelsManager.engineOnline}
+          engineWarmedUp={modelsManager.engineWarmedUp}
+          freeDiskGB={modelsManager.freeDiskGB}
+          isLoading={modelsManager.isLoading}
+          isSwitching={modelsManager.isSwitching}
+          isWarmingUp={modelsManager.isWarmingUp}
+          activeJob={modelsManager.activeJob}
+          actionError={modelsManager.actionError}
+          onClearError={modelsManager.clearActionError}
+          onRefresh={modelsManager.refreshModels}
+          onWarmup={modelsManager.warmupActiveModel}
+          onDownload={modelsManager.startDownload}
+          onConvert={modelsManager.startConversion}
+          onActivateModel={(id) => modelsManager.selectModel(id, null)}
+          onDeleteInstalledModel={modelsManager.removeInstalledModel}
+          onDeleteStaging={modelsManager.removeStaging}
+          onCancelJob={modelsManager.cancelActiveJob}
+          onDismissJob={modelsManager.dismissJobModal}
+        />
+      );
+    }
     return <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
   }
 
