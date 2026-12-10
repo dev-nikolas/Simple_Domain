@@ -18,6 +18,7 @@ import {
   requestWarmupModel,
 } from '../services/modelsApi';
 import { useModelJobs } from './useModelJobs';
+import { useModelAutoWarmup } from './useModelAutoWarmup';
 
 export interface UseModelsOptions {
   enableAutoWarmup?: boolean;
@@ -39,14 +40,8 @@ export function useModels(options: UseModelsOptions = {}) {
     fetchModelsOverview().then(setOverview).catch(() => undefined);
   }, []);
 
-  const {
-    activeJob,
-    attachIfIdle,
-    startDownload,
-    startConversion,
-    cancelActiveJob,
-    dismissJobModal,
-  } = useModelJobs(loadOverviewOnly, setActionError);
+  const { activeJob, attachIfIdle, startDownload, startConversion, cancelActiveJob, dismissJobModal } =
+    useModelJobs(loadOverviewOnly, setActionError);
 
   const refreshModels = useCallback(async () => {
     setIsLoading(true);
@@ -75,8 +70,7 @@ export function useModels(options: UseModelsOptions = {}) {
   }, [attachIfIdle, refreshModels]);
 
   useEffect(() => {
-    if (deferInitialLoad) return;
-    if (hasInitializedRef.current) return;
+    if (deferInitialLoad || hasInitializedRef.current) return;
     hasInitializedRef.current = true;
     void refreshModels();
   }, [deferInitialLoad, refreshModels]);
@@ -89,8 +83,7 @@ export function useModels(options: UseModelsOptions = {}) {
         await requestActivateModel(modelId, draftModelId);
         await refreshModels();
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Error al cambiar de modelo';
-        setActionError(msg);
+        setActionError(err instanceof Error ? err.message : 'Error al cambiar de modelo');
       } finally {
         setIsSwitching(false);
       }
@@ -105,8 +98,7 @@ export function useModels(options: UseModelsOptions = {}) {
         await requestDeleteInstalledModel(modelId);
         await refreshModels();
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'No se pudo eliminar el modelo';
-        setActionError(msg);
+        setActionError(err instanceof Error ? err.message : 'No se pudo eliminar el modelo');
       }
     },
     [refreshModels]
@@ -119,14 +111,11 @@ export function useModels(options: UseModelsOptions = {}) {
         await requestDeleteStaging(stagingId);
         await refreshModels();
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'No se pudo eliminar la carpeta temporal';
-        setActionError(msg);
+        setActionError(err instanceof Error ? err.message : 'No se pudo eliminar la carpeta temporal');
       }
     },
     [refreshModels]
   );
-
-  const autoWarmupKeyRef = useRef<string | null>(null);
 
   const warmupActiveModel = useCallback(async () => {
     setIsWarmingUp(true);
@@ -135,23 +124,20 @@ export function useModels(options: UseModelsOptions = {}) {
       await requestWarmupModel();
       await refreshModels();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'No se pudo calentar el modelo';
-      setActionError(msg);
+      setActionError(err instanceof Error ? err.message : 'No se pudo calentar el modelo');
     } finally {
       setIsWarmingUp(false);
     }
   }, [refreshModels]);
 
-  useEffect(() => {
-    if (!enableAutoWarmup) return;
-    const online = overview?.engineOnline ?? false;
-    const warmed = overview?.engineWarmedUp ?? false;
-    const key = overview?.activeModelId || 'default';
-    if (online && !warmed && !isWarmingUp && autoWarmupKeyRef.current !== key) {
-      autoWarmupKeyRef.current = key;
-      warmupActiveModel();
-    }
-  }, [enableAutoWarmup, overview?.engineOnline, overview?.engineWarmedUp, overview?.activeModelId, isWarmingUp, warmupActiveModel]);
+  useModelAutoWarmup({
+    enabled: enableAutoWarmup,
+    engineOnline: overview?.engineOnline ?? false,
+    engineWarmedUp: overview?.engineWarmedUp ?? false,
+    activeModelId: overview?.activeModelId ?? null,
+    isWarmingUp,
+    warmupActiveModel,
+  });
 
   const installed: InstalledRelicModel[] = overview?.installed || [];
   const staging: StagingModelItem[] = overview?.staging || [];

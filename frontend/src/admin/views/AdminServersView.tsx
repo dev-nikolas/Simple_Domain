@@ -1,6 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { AlertTriangle, ArrowLeft, Plus, RefreshCw, Server, Wifi, WifiOff } from 'lucide-react';
-import { ServerNode, ServersOverviewResponse, controlPlaneService } from '../../services/controlPlaneService';
 import { ServerHealthGrid } from './sections/servers/ServerHealthGrid';
 import { InterServiceLatencyMatrix } from './sections/servers/InterServiceLatencyMatrix';
 import { ServiceConsumptionBreakdown } from './sections/servers/ServiceConsumptionBreakdown';
@@ -8,112 +7,30 @@ import { ServerNodesTable } from './sections/servers/ServerNodesTable';
 import { DockerContainersTable } from './sections/servers/DockerContainersTable';
 import { RegisterServerModal } from './sections/servers/RegisterServerModal';
 import { formatTimestampTime } from './sections/servers/serverMetricFormatters';
-import { WsConnectionState, useServersWebSocket } from './sections/servers/useServersWebSocket';
+import { useAdminServersView, WS_BADGE_MAP } from './sections/servers/useAdminServersView';
 
 interface AdminServersViewProps {
   onBackToChat: () => void;
 }
 
-const WS_BADGE_MAP: Record<WsConnectionState, { label: string; className: string }> = {
-  connected: {
-    label: 'EN VIVO',
-    className: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
-  },
-  connecting: {
-    label: 'CONECTANDO',
-    className: 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300',
-  },
-  reconnecting: {
-    label: 'RECONECTANDO',
-    className: 'bg-amber-950/60 border-amber-500/50 text-amber-300',
-  },
-  disconnected: {
-    label: 'DESCONECTADO',
-    className: 'bg-red-950/60 border-red-500/50 text-red-300',
-  },
-};
-
 export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat }) => {
-  const [overview, setOverview] = useState<ServersOverviewResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isRegistering, setIsRegistering] = useState(false);
-  const [createdToken, setCreatedToken] = useState<string | null>(null);
-  const [createdNodeName, setCreatedNodeName] = useState<string | null>(null);
-
-  const handleWsSnapshot = useCallback((snapshot: ServersOverviewResponse) => {
-    setOverview(snapshot);
-    setError(null);
-    setIsLoading(false);
-  }, []);
-
-  const { wsState, lastValidSnapshotAt, reconnectNow, markSnapshotValid } = useServersWebSocket({
-    onSnapshot: handleWsSnapshot,
-    onError: setError,
-  });
-
-  useEffect(() => {
-    if (wsState === 'reconnecting' || wsState === 'disconnected') {
-      setIsLoading(false);
-    }
-  }, [wsState]);
-
-  const loadServers = useCallback(
-    async (silent = false) => {
-      if (!silent) setIsLoading(true);
-      try {
-        const data = await controlPlaneService.getAdminServers();
-        setOverview(data);
-        setError(null);
-        markSnapshotValid(data.timestamp);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Error al cargar estado de servidores');
-      } finally {
-        if (!silent) setIsLoading(false);
-      }
-    },
-    [markSnapshotValid]
-  );
-
-  const handleManualRefresh = () => {
-    void loadServers(false);
-    if (wsState !== 'connected') {
-      reconnectNow();
-    }
-  };
-
-  const handleRegisterServer = async (payload: { name: string; host: string; port?: number; role: string }) => {
-    setIsRegistering(true);
-    setError(null);
-    try {
-      const created = await controlPlaneService.registerAdminServer(payload);
-      setCreatedToken(created.nodeToken ?? null);
-      setCreatedNodeName(created.name);
-      await loadServers(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo registrar el servidor');
-    } finally {
-      setIsRegistering(false);
-    }
-  };
-
-  const handleDeleteNode = async (node: ServerNode) => {
-    if (!window.confirm(`¿Desconectar y eliminar el nodo "${node.name}"?`)) return;
-    try {
-      await controlPlaneService.deleteAdminServer(node.id);
-      await loadServers(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar el nodo');
-    }
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setCreatedToken(null);
-    setCreatedNodeName(null);
-  };
+  const {
+    overview,
+    isLoading,
+    error,
+    isModalOpen,
+    setIsModalOpen,
+    isRegistering,
+    createdToken,
+    createdNodeName,
+    wsState,
+    lastValidSnapshotAt,
+    reconnectNow,
+    handleManualRefresh,
+    handleRegisterServer,
+    handleDeleteNode,
+    closeModal,
+  } = useAdminServersView();
 
   const nodes = overview?.nodes ?? [];
   const isStale = wsState === 'reconnecting' || wsState === 'disconnected';

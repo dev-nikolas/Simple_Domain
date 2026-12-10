@@ -2,18 +2,12 @@
  * Simple Domain — Sección de Telemetría y Consumo de Tokens
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { Activity, Gauge, RefreshCw, RotateCcw, Zap } from 'lucide-react';
-import { buildApiUrl } from '../../config/endpoints';
-import { TokenConsumptionTelemetry } from '../../types/models';
-import { controlPlaneService, getStoredToken, UserRole, UserUsageSummary } from '../../services/controlPlaneService';
-import { ServicesStatusCards, ServicesTelemetry, UserTokenConsumptionView } from './TokenConsumptionCards';
-
-async function fetchTelemetryConsumption(): Promise<TokenConsumptionTelemetry | null> {
-  const res = await fetch(buildApiUrl('/v1/telemetry/consumption'));
-  if (!res.ok) return null;
-  return (await res.json()) as TokenConsumptionTelemetry;
-}
+import React from 'react';
+import { Activity, RefreshCw, RotateCcw, Zap } from 'lucide-react';
+import { UserRole } from '../../services/controlPlaneService';
+import { ServicesStatusCards, UserTokenConsumptionView } from './TokenConsumptionCards';
+import { TokenConsumptionAdminPanels } from './TokenConsumptionAdminPanels';
+import { useTokenConsumptionTelemetry } from './useTokenConsumptionTelemetry';
 
 interface TokenConsumptionSectionProps {
   userRole?: UserRole;
@@ -32,63 +26,8 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
   onWarmup,
   isWarmingUp = false,
 }) => {
-  const [telemetry, setTelemetry] = useState<TokenConsumptionTelemetry | null>(null);
-  const [services, setServices] = useState<ServicesTelemetry | null>(null);
-  const [myUsage, setMyUsage] = useState<UserUsageSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const fetchTelemetry = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      if (userRole === 'user') {
-        if (isLocalMode || !getStoredToken()) {
-          const cons = await fetchTelemetryConsumption();
-          if (cons) {
-            setMyUsage({
-              userId: 'local',
-              activeAccount: true,
-              promptTokens: cons.promptTokens ?? 0,
-              completionTokens: cons.completionTokens ?? 0,
-              totalTokens: cons.totalTokens ?? 0,
-              totalRequests: cons.totalRequests ?? 0,
-              avgTokPerSec: cons.averageTokensPerSec ?? 0,
-              avgLatencyMs: cons.lastInference?.durationMs ?? 0,
-            });
-          } else {
-            setMyUsage(null);
-          }
-          return;
-        }
-        const summary = await controlPlaneService.getAnalyticsSummary();
-        setMyUsage(summary.myUsage ?? null);
-        return;
-      }
-      const [consRes, svcRes] = await Promise.allSettled([
-        fetch(buildApiUrl('/v1/telemetry/consumption')),
-        fetch(buildApiUrl('/v1/telemetry/services')),
-      ]);
-      if (consRes.status === 'fulfilled' && consRes.value.ok) setTelemetry(await consRes.value.json());
-      if (svcRes.status === 'fulfilled' && svcRes.value.ok) setServices(await svcRes.value.json());
-    } catch (err) {
-      console.warn('[TokenConsumptionSection] Error cargando telemetria:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userRole, isLocalMode]);
-
-  const handleReset = async () => {
-    if (!window.confirm('¿Deseas reiniciar los contadores de consumo de tokens?')) return;
-    try {
-      const res = await fetch(buildApiUrl('/v1/telemetry/consumption/reset'), { method: 'POST' });
-      if (res.ok) setTelemetry(await res.json());
-    } catch (err) {
-      console.warn('[TokenConsumptionSection] Error reiniciando contadores:', err);
-    }
-  };
-
-  useEffect(() => {
-    fetchTelemetry();
-  }, [fetchTelemetry]);
+  const { telemetry, services, myUsage, isLoading, fetchTelemetry, handleReset } =
+    useTokenConsumptionTelemetry({ userRole, isLocalMode });
 
   if (userRole === 'user') {
     return <UserTokenConsumptionView myUsage={myUsage} isLoading={isLoading} onRefresh={fetchTelemetry} />;
@@ -144,65 +83,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
       </div>
 
       {services && <ServicesStatusCards services={services} isWarmingUp={isWarmingUp} onWarmup={onWarmup} />}
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
-          <div className="text-xs text-gray-400 font-medium truncate">Prompt</div>
-          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
-            {telemetry ? telemetry.promptTokens.toLocaleString() : '0'}
-          </div>
-          <div className="text-[11px] text-gray-500 truncate">Tokens de entrada</div>
-        </div>
-        <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
-          <div className="text-xs text-accent-soft font-medium truncate">Generados</div>
-          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
-            {telemetry ? telemetry.completionTokens.toLocaleString() : '0'}
-          </div>
-          <div className="text-[11px] text-gray-500 truncate">Tokens de salida</div>
-        </div>
-        <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
-          <div className="text-xs text-gray-400 font-medium truncate">Total</div>
-          <div className="text-lg sm:text-xl font-mono font-semibold text-gray-100 truncate">
-            {telemetry ? telemetry.totalTokens.toLocaleString() : '0'}
-          </div>
-          <div className="text-[11px] text-gray-500 truncate">
-            <span className="font-mono">{telemetry?.totalRequests || 0}</span> peticiones
-          </div>
-        </div>
-        <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
-          <div className="text-xs text-gray-400 font-medium flex items-center gap-1.5 truncate">
-            <Gauge className="w-3.5 h-3.5 text-accent-soft shrink-0" />
-            <span className="truncate">Velocidad</span>
-          </div>
-          <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
-            {telemetry?.lastInference?.tokensPerSecond || telemetry?.averageTokensPerSec || 0}{' '}
-            <span className="text-xs font-sans text-gray-400 font-normal">tok/s</span>
-          </div>
-          <div className="text-[11px] text-gray-500 truncate">Tasa medida</div>
-        </div>
-      </div>
-
-      {telemetry?.usageByModel && Object.keys(telemetry.usageByModel).length > 0 && (
-        <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 sm:p-5 space-y-3">
-          <div className="text-xs font-semibold text-gray-300">Desglose por Modelo</div>
-          <div className="space-y-2">
-            {Object.entries(telemetry.usageByModel).map(([modelId, u]) => (
-              <div
-                key={modelId}
-                className="flex flex-wrap items-center justify-between gap-2 text-xs bg-canvas border border-white/10 rounded-xl px-4 py-2.5"
-              >
-                <span className="font-mono text-gray-200 font-medium truncate max-w-[280px]">{modelId}</span>
-                <div className="flex flex-wrap items-center gap-3 text-gray-400">
-                  <span>In: <strong className="font-mono text-white">{u.promptTokens.toLocaleString()}</strong></span>
-                  <span>Out: <strong className="font-mono text-accent-soft">{u.completionTokens.toLocaleString()}</strong></span>
-                  <span>Req: <strong className="font-mono text-white">{u.requests}</strong></span>
-                  <span>Avg: <strong className="font-mono text-white">{u.avgTokPerSec} tok/s</strong></span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <TokenConsumptionAdminPanels telemetry={telemetry} />
     </section>
   );
 };

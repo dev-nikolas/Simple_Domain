@@ -4,7 +4,7 @@
  * [Instalados | Recomendados | Explorador & Conversión | Telemetría & Consumo]
  */
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import {
   InstalledRelicModel,
@@ -13,12 +13,9 @@ import {
   StagingModelItem,
 } from '../../types/models';
 import { ModelsPolicy, UserRole } from '../../services/controlPlaneService';
-import {
-  ModelsHubHeader,
-  ModelsHubTabBar,
-  ModelsTab,
-} from './sections/ModelsHubHeaderSection';
+import { ModelsHubHeader, ModelsHubTabBar } from './sections/ModelsHubHeaderSection';
 import { ModelsHubTabsContent } from './sections/ModelsHubTabsContent';
+import { useModelHubConfig } from '../../hooks/useModelHubConfig';
 
 interface ModelsHubViewProps {
   userRole?: UserRole;
@@ -97,28 +94,8 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   togglingRecommendModelId = null,
   togglingUserModelKey = null,
 }) => {
-  const [activeTab, setActiveTab] = useState<ModelsTab>('installed');
-  const [autoOpenGlobalConfig, setAutoOpenGlobalConfig] = useState<boolean>(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('configure') === 'global';
-    } catch {
-      return false;
-    }
-  });
+  const { activeTab, setActiveTab, autoOpenGlobalConfig } = useModelHubConfig();
   const isJobRunning = activeJob?.status === 'running';
-
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('configure') === 'global') {
-        setActiveTab('installed');
-        setAutoOpenGlobalConfig(true);
-        window.history.replaceState({}, '', window.location.pathname);
-      }
-    } catch {
-      // Ignora si no hay window.location
-    }
-  }, []);
 
   return (
     <main className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-8 font-sans pb-20 sm:pb-8">
