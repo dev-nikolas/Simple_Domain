@@ -36,9 +36,10 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
     );
     const { thinkingContent, isOnlyThinking } = useMemo(() => extractThinking(message.content || ''), [message.content]);
     const isStreaming = isGenerating && isLastAssistantMessage && !isUser;
-    const isThinking = isStreaming && isOnlyThinking;
     const sanitizedContent = sanitizeStreamingMarkdown(message.content || '', isStreaming);
     const parsedError = !isUser ? parseChatError(message.content) : null;
+    const hasVisibleContent = Boolean(sanitizedContent?.trim()) || rawParts.length > 0 || rawToolEvents.length > 0;
+    const isThinking = isStreaming && (isOnlyThinking || !hasVisibleContent);
 
     return (
       <article className={`w-full flex ${isUser ? 'justify-end' : 'justify-start'} group`} aria-live={isStreaming ? 'polite' : 'off'}>
