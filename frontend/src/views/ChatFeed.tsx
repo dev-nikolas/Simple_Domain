@@ -77,6 +77,19 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
               </ArtifactSourceProvider>
             );
           })}
+          {isGenerating && messages[messages.length - 1]?.role === 'user' && (
+            <div className="w-full flex justify-start" aria-live="polite">
+              <div className="w-8 h-8 mr-3 mt-1 shrink-0 rounded-xl border border-accent/30 bg-surface-elevated flex items-center justify-center" aria-hidden="true">
+                <img src="/relic_mark.svg" alt="" className="w-4 h-4 object-contain" />
+              </div>
+              <div className="flex-1 bg-transparent text-gray-100 pr-1">
+                <div className="flex items-center gap-2 py-2 text-gray-400 text-xs font-sans">
+                  <span className="w-2 h-2 rounded-full bg-accent-hover animate-pulse" />
+                  <span>Generando respuesta…</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

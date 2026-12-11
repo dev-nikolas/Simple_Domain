@@ -120,6 +120,14 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
 
     flushPending(false, false);
     const finalMessages = buildMessages();
+    const last = finalMessages[finalMessages.length - 1];
+    const hasVisible = Boolean(last?.content?.trim()) || (Array.isArray(last?.parts) && last.parts.length > 0) || (Array.isArray((last as any)?.toolEvents) && (last as any).toolEvents.length > 0);
+    if (!hasVisible && last?.role === 'assistant') {
+      finalMessages[finalMessages.length - 1] = {
+        ...last,
+        content: '[RELIC_ERROR:EMPTY_RESPONSE] No se recibió contenido del modelo. Intenta de nuevo o revisa el estado del motor.',
+      };
+    }
     updateMessages(finalMessages, targetSessionId, { persist: true, syncList: true });
     clearCheckpointTimer();
     markDoneIfNeeded(streamKey);

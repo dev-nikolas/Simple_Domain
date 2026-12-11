@@ -55,7 +55,11 @@ function getStreamStateDisplay(streamState: ChatStreamStateInfo | undefined, isS
       };
     }
     case 'generating':
-      return null;
+      return {
+        label: isSimple ? 'Generando respuesta...' : 'Generando respuesta...',
+        badgeClass: 'border-accent/40 text-gray-200',
+        icon: <Loader2 className="w-3.5 h-3.5 text-danger animate-spin shrink-0" />,
+      };
     case 'executing_tool':
       return {
         label: streamState.tool
