@@ -196,6 +196,58 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     }
   }
 
+  // Guardrail: bound prompt to model context to avoid KV-RESET (max_seq_len=2048 on current .relic packs).
+  const contextWindowTokens = Math.max(512, Number(modelSettings?.contextWindowTokens || payload?.contextWindowTokens || 2048));
+  const requestedMaxTokens = payload.max_tokens !== undefined
+    ? Number(payload.max_tokens)
+    : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 2048);
+  // Prevent KV overflow/reset on 2048-token .relic packs: reserve prompt room.
+  const maxGenCap = contextWindowTokens <= 2048 ? 512 : 1024;
+  const safeMaxTokens = Math.max(64, Math.min(requestedMaxTokens || 512, Math.floor(contextWindowTokens * 0.5), maxGenCap));
+  const promptBudgetTokens = Math.max(256, contextWindowTokens - safeMaxTokens - 64);
+  const estimateTokens = (msgs) => msgs.reduce((acc, m) => {
+    const c = typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content || '');
+    const t = Array.isArray(m?.tool_calls) ? JSON.stringify(m.tool_calls) : '';
+    return acc + Math.ceil((c.length + t.length) / 4) + 4;
+  }, 0);
+  if (estimateTokens(finalMessages) > promptBudgetTokens) {
+    const systemMsgs = finalMessages.filter((m) => m?.role === 'system');
+    const nonSystem = finalMessages.filter((m) => m?.role !== 'system');
+    // keep last user + its immediate preceding dynamic context if present
+    let lastUserIdx = -1;
+    for (let i = nonSystem.length - 1; i >= 0; i--) { if (nonSystem[i]?.role === 'user') { lastUserIdx = i; break; } }
+    const tail = [];
+    if (lastUserIdx >= 0) {
+      const prev = nonSystem[lastUserIdx - 1];
+      if (prev && prev.role === 'user' && typeof prev.content === 'string' && prev.content.startsWith('[Contexto dinámico de sesión]')) {
+        tail.push(prev);
+      }
+      tail.push(nonSystem[lastUserIdx]);
+    } else if (nonSystem.length > 0) {
+      tail.push(nonSystem[nonSystem.length - 1]);
+    }
+    // add recent history (oldest->newest) that fits, excluding tail messages
+    const tailSet = new Set(tail);
+    const history = nonSystem.filter((m) => !tailSet.has(m));
+    let kept = [...systemMsgs, ...tail];
+    // try to include as much recent history as fits
+    const keptHistory = [];
+    for (let i = history.length - 1; i >= 0; i--) {
+      const candidate = [ ...systemMsgs, history[i], ...keptHistory, ...tail ];
+      if (estimateTokens(candidate) <= promptBudgetTokens) keptHistory.unshift(history[i]);
+      else break;
+    }
+    // avoid orphan tool message at start of kept history
+    while (keptHistory.length > 0 && keptHistory[0]?.role === 'tool') keptHistory.shift();
+    kept = [...systemMsgs, ...keptHistory, ...tail];
+    if (estimateTokens(kept) > promptBudgetTokens) {
+      // last resort: keep system + last user only
+      const lastOnly = tail.filter((m) => !(typeof m.content === 'string' && m.content.startsWith('[Contexto dinámico de sesión]')));
+      kept = [...systemMsgs, ...lastOnly.slice(-1)];
+    }
+    finalMessages = kept;
+  }
+
   const requestPayload = {
     model: payload.model || activeModelId || 'relic_core',
     messages: finalMessages,
@@ -204,9 +256,7 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     temperature: payload.temperature !== undefined
       ? payload.temperature
       : (modelSettings.temperature !== undefined ? Number(modelSettings.temperature) : 0.3),
-    max_tokens: payload.max_tokens !== undefined
-      ? payload.max_tokens
-      : (modelSettings.maxTokens !== undefined ? Number(modelSettings.maxTokens) : 2048),
+    max_tokens: safeMaxTokens,
     ...(enabledTools.length > 0 ? { stop: ['</tool_call>', '<|im_end|>', '<|endoftext|>'] } : {}),
     ...(enabledTools.length > 0 ? { tools: enabledTools, tool_choice: 'auto' } : {}),
   };
