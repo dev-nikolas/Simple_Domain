@@ -155,7 +155,6 @@ D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debu
 D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debug/net11.0/data/usage_events.json
 /home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.runtime.json
 /home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.staticwebassets.endpoints.json
-/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane
 /home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.deps.json
 /home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.json
 /home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane.runtimeconfig.dev.json
