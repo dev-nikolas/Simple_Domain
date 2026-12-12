@@ -53,10 +53,10 @@ services:
           M="$$(resolve_model "$$REG" || true)";
         fi;
         if [ -z "$$M" ]; then
-          M="$$(resolve_model "qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic" || true)";
+          M="$$(resolve_model "qwen-qwen2.5-coder-0.5b-instruct/qwen-qwen2.5-coder-0.5b-instruct.relic" || true)";
         fi;
         while [ -z "$$M" ]; do
-          echo "[RELIC] Esperando modelo .relic válido (MODEL_PATH o models/registry.json; default 1.5B instruct; excluye *.lora.relic/episodic_log.relic)...";
+          echo "[RELIC] Esperando modelo .relic válido (MODEL_PATH o models/registry.json; default 0.5B coder instruct para >=20 tok/s; excluye *.lora.relic/episodic_log.relic)...";
           sleep 5;
           REG="";
           if [ -f /app/models/registry.json ]; then
@@ -64,7 +64,7 @@ services:
           fi;
           M="$$(resolve_model "$${MODEL_PATH:-}" || true)";
           if [ -z "$$M" ]; then M="$$(resolve_model "$$REG" || true)"; fi;
-          if [ -z "$$M" ]; then M="$$(resolve_model "qwen-qwen2.5-1.5b-instruct/qwen-qwen2.5-1.5b-instruct.relic" || true)"; fi;
+          if [ -z "$$M" ]; then M="$$(resolve_model "qwen-qwen2.5-coder-0.5b-instruct/qwen-qwen2.5-coder-0.5b-instruct.relic" || true)"; fi;
         done;
         TH="$${RELIC_THREADS:-2}";
         echo "[RELIC] Modelo seleccionado: $$M";
