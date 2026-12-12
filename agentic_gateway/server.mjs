@@ -36,18 +36,9 @@ import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAn
 import { HarnessPackLoader } from './services/harness/HarnessPackLoader.mjs';
 
 async function startServer() {
-  // 1. Inicializar Gestor Dinámico Local <-> Cloud y Modelos de Dominio
-  const runtimeTargetManager = new RuntimeTargetManager({
-    localUrl: RELIC_ENGINE_BASE_URL,
-  });
+  // 1. Inicializar loaders/modelos de dominio
   const sessionModel = new SessionModel(SESSIONS_FILE, DEFAULT_SYSTEM_PROMPT);
   const memoryModel = new MemoryModel(MEMORY_FILE);
-  const slotModel = new SlotModel({
-    relicEngineBaseUrl: () => runtimeTargetManager.getActiveEngineUrl(),
-    cacheDir: SLOTS_CACHE_DIR,
-    maxBytes: MAX_SLOTS_CACHE_BYTES,
-    tokenThreshold: KV_SAVE_TOKEN_THRESHOLD,
-  });
   const harnessPackLoader = new HarnessPackLoader({
     enabled: HARNESS_PACKS_ENABLED,
     packsDir: HARNESS_PACKS_DIR,
@@ -57,7 +48,6 @@ async function startServer() {
 
   await sessionModel.init();
   await memoryModel.init();
-  await slotModel.init();
   await harnessPackLoader.load({ force: true }).catch((err) => {
     console.warn('[HarnessPack] Carga inicial omitida:', err?.message || err);
   });
@@ -66,6 +56,19 @@ async function startServer() {
       harnessPackLoader.load({ force: false }).catch(() => {});
     }, HARNESS_PACK_RELOAD_MS).unref?.();
   }
+
+  // 2. Inicializar Gestor Dinámico Local <-> Cloud (después de harness para warmup con prefijo real)
+  const runtimeTargetManager = new RuntimeTargetManager({
+    localUrl: RELIC_ENGINE_BASE_URL,
+    harnessPackLoader,
+  });
+  const slotModel = new SlotModel({
+    relicEngineBaseUrl: () => runtimeTargetManager.getActiveEngineUrl(),
+    cacheDir: SLOTS_CACHE_DIR,
+    maxBytes: MAX_SLOTS_CACHE_BYTES,
+    tokenThreshold: KV_SAVE_TOKEN_THRESHOLD,
+  });
+  await slotModel.init();
 
   try {
     await fs.mkdir(QUARANTINE_DIR, { recursive: true });

@@ -106,6 +106,7 @@ export class RuntimeTargetManager {
     execFileImpl = execFileAsync,
     autoPrefixWarmup = true,
     harnessPackLoader = null,
+    modelSettingsProvider = null,
   } = {}) {
     this.relicProjectRoot = path.resolve(
       relicProjectRoot || process.env.RELIC_PROJECT_ROOT || path.resolve(__dirname, '..', '..', '..', 'RELIC-project')
@@ -135,6 +136,7 @@ export class RuntimeTargetManager {
     this.nodeCircuitState = new Map();
     this._rrIndex = 0;
     this.harnessPackLoader = harnessPackLoader || null;
+    this.modelSettingsProvider = typeof modelSettingsProvider === 'function' ? modelSettingsProvider : null;
     this._prefixWarmup = { inFlight: null, lastOkAt: 0, lastKey: null, lastError: null, timer: null, started: false };
 
     this._loadSync();
@@ -420,10 +422,20 @@ export class RuntimeTargetManager {
           const ageMs = Date.now() - (this._prefixWarmup.lastOkAt || 0);
           // Warmup al arrancar y también cuando engine ya está warmed (prefijo != warmup de engine).
           if (!this._prefixWarmup.lastOkAt || !warmed || ageMs > 10 * 60 * 1000) {
+            let modelSettings = {};
+            let activeModelId = health?.data?.active_model || '';
+            try {
+              const provided = this.modelSettingsProvider ? await this.modelSettingsProvider() : null;
+              if (provided && typeof provided === 'object') {
+                modelSettings = provided.modelSettings && typeof provided.modelSettings === 'object' ? provided.modelSettings : provided;
+                activeModelId = provided.activeModelId || modelSettings?.activeModelId || modelSettings?.modelId || activeModelId;
+              }
+            } catch { /* fallback a defaults */ }
             this.scheduleImmutablePrefixWarmup({
               baseUrl: localUrl,
               reason: !warmed ? 'health-not-warmed' : (!this._prefixWarmup.lastOkAt ? 'health-online-first' : 'periodic'),
-              activeModelId: health?.data?.active_model || '',
+              activeModelId,
+              modelSettings,
               harnessPack: this.harnessPackLoader?.getActivePack?.() || null,
             });
           }
