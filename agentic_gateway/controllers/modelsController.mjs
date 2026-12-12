@@ -135,7 +135,7 @@ export async function getModelsOverviewData(modelsService, req = null) {
     }
   }
 
-  await cacheSetJson(cacheKey, data, 15);
+  await cacheSetJson(cacheKey, data, 10);
   return { data, cacheHit: false };
 }
 

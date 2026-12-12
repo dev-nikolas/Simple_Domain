@@ -10,8 +10,28 @@ interface Params {
   hydrateModels: (prefetched?: ModelsOverviewResponse | null) => Promise<void>;
 }
 
+const ENABLED_MODELS_TTL_MS = 60_000;
+let enabledModelsCache: { at: number; value: string[] } | null = null;
+
+function readEnabledModelsCache(): string[] | null {
+  if (!getStoredToken()) return null;
+  if (!enabledModelsCache) return null;
+  if (Date.now() - enabledModelsCache.at > ENABLED_MODELS_TTL_MS) {
+    enabledModelsCache = null;
+    return null;
+  }
+  return enabledModelsCache.value;
+}
+
+function writeEnabledModelsCache(value: string[]) {
+  if (!getStoredToken()) return;
+  enabledModelsCache = { at: Date.now(), value };
+}
+
 export function useUserBootstrap({ isLocalMode, hydrateChat, hydrateModels }: Params) {
-  const [enabledModels, setEnabledModels] = useState<string[]>([]);
+  const [enabledModels, setEnabledModels] = useState<string[]>(() =>
+    isLocalMode ? [] : (readEnabledModelsCache() ?? [])
+  );
   const bootstrapRanRef = useRef(false);
 
   useEffect(() => {
@@ -20,9 +40,13 @@ export function useUserBootstrap({ isLocalMode, hydrateChat, hydrateModels }: Pa
     let cancelled = false;
     const loadEnabledModelsFallback = async () => {
       if (isLocalMode || !getStoredToken()) { if (!cancelled) setEnabledModels([]); return; }
+      const cached = readEnabledModelsCache();
+      if (cached) { if (!cancelled) setEnabledModels(cached); return; }
       try {
         const res = await controlPlaneService.getAvailableModels();
-        if (!cancelled) setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []);
+        const next = Array.isArray(res.enabledModels) ? res.enabledModels : [];
+        writeEnabledModelsCache(next);
+        if (!cancelled) setEnabledModels(next);
       } catch { if (!cancelled) setEnabledModels([]); }
     };
     (async () => {
@@ -35,7 +59,8 @@ export function useUserBootstrap({ isLocalMode, hydrateChat, hydrateModels }: Pa
         const rawEnabled = (raw && Array.isArray(raw.enabledModels) ? (raw.enabledModels as string[]) : null)
           || (raw && raw.modelsOverview && typeof raw.modelsOverview === 'object' && Array.isArray((raw.modelsOverview as Record<string, unknown>).enabledModels)
             ? ((raw.modelsOverview as Record<string, unknown>).enabledModels as string[]) : null);
-        if (rawEnabled) setEnabledModels(rawEnabled); else await loadEnabledModelsFallback();
+        if (rawEnabled) { writeEnabledModelsCache(rawEnabled); setEnabledModels(rawEnabled); }
+        else await loadEnabledModelsFallback();
       } catch {
         if (cancelled) return;
         void hydrateChat(null); void hydrateModels(null); await loadEnabledModelsFallback();
@@ -50,9 +75,16 @@ export function useUserBootstrap({ isLocalMode, hydrateChat, hydrateModels }: Pa
     if (prevLocalModeRef.current === isLocalMode) return;
     prevLocalModeRef.current = isLocalMode;
     if (isLocalMode || !getStoredToken()) { setEnabledModels([]); return; }
+    const cached = readEnabledModelsCache();
+    if (cached) { setEnabledModels(cached); return; }
     let cancelled = false;
     controlPlaneService.getAvailableModels()
-      .then((res) => { if (!cancelled) setEnabledModels(Array.isArray(res.enabledModels) ? res.enabledModels : []); })
+      .then((res) => {
+        if (cancelled) return;
+        const next = Array.isArray(res.enabledModels) ? res.enabledModels : [];
+        writeEnabledModelsCache(next);
+        setEnabledModels(next);
+      })
       .catch(() => { if (!cancelled) setEnabledModels([]); });
     return () => { cancelled = true; };
   }, [isLocalMode]);

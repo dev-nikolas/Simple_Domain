@@ -67,9 +67,15 @@ export class IntentRouter {
 
   _ensureEmitter(res, emitter = null) {
     if (emitter) return emitter;
+    // Reuse the per-response emitter to avoid interleaved writers/timers.
+    const existing = res?.__sseEmitter;
+    if (existing) {
+      if (!existing.closed && !res?.headersSent) existing.init();
+      return existing;
+    }
     const sse = createSseEventEmitter(res);
     // Si ya hay headers enviados, no reinicializamos; si no, iniciamos.
-    sse.init();
+    if (!res?.headersSent) sse.init();
     return sse;
   }
 
@@ -238,12 +244,14 @@ export class IntentRouter {
     }
     if (title && typeof this.sessionStore.updateTitle === 'function') {
       await this.sessionStore.updateTitle(sessionId, title);
-      if (emitter) {
-        emitter.sessionTitle({ sessionId, title });
-      } else {
-        // Compat: emite por res si no hay emitter.
-        const sse = createSseEventEmitter(res);
+      const sse = emitter || res?.__sseEmitter || null;
+      if (sse) {
+        // Unified emitter: no-op if stream already done/closed.
         sse.sessionTitle({ sessionId, title });
+      } else if (res && !res.writableEnded && !res.destroyed) {
+        // Compat fallback (no emitter in context): emit one-shot without creating a buffered second emitter.
+        const compat = createSseEventEmitter(res);
+        compat.sessionTitle({ sessionId, title });
       }
     }
   }

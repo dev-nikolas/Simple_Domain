@@ -77,9 +77,32 @@ export class ModelPolicyGuard {
     return { authHeader, userId };
   }
 
+  _authCacheKey(authHeader) {
+    if (!authHeader || typeof authHeader !== 'string') return null;
+    return crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
+  }
+
+  clearCachesForAuth(authHeader) {
+    const key = this._authCacheKey(authHeader);
+    if (!key) return;
+    this._userConfigCache.delete(key);
+    this._publishedModelsCache.delete(key);
+    // Quota preflight keys are namespaced by authHash prefix; clear matching entries.
+    for (const k of this._quotaPreflightCache.keys()) {
+      if (k.includes(`:${key}:`)) this._quotaPreflightCache.delete(k);
+    }
+    for (const k of this._skillsCache.keys()) {
+      if (k.startsWith(`${key}:`)) this._skillsCache.delete(k);
+    }
+  }
+
+  clearPolicyCaches() {
+    this._publishedModelsCache.clear();
+  }
+
   async fetchUserConfig(authHeader) {
     if (!authHeader || typeof authHeader !== 'string') return null;
-    const cacheKey = crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
+    const cacheKey = this._authCacheKey(authHeader);
     const now = Date.now();
     const cached = this._userConfigCache.get(cacheKey);
     if (cached && now < cached.expiresAt) return cached.data;
@@ -91,6 +114,11 @@ export class ModelPolicyGuard {
         headers: { Authorization: authHeader },
         signal: AbortSignal.timeout(3000),
       });
+      if (resp.status === 401 || resp.status === 403) {
+        // Token invalid/revoked/inactive: evict stale positive cache and do not fail-open.
+        this.clearCachesForAuth(authHeader);
+        return { __authError: resp.status };
+      }
       if (!resp.ok) return null;
       const data = await resp.json();
       if (this._userConfigCache.size > 500) this._userConfigCache.clear();
@@ -103,7 +131,7 @@ export class ModelPolicyGuard {
 
   async fetchPublishedModels(authHeader) {
     if (!authHeader || typeof authHeader !== 'string') return null;
-    const cacheKey = crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
+    const cacheKey = this._authCacheKey(authHeader);
     const now = Date.now();
     const cached = this._publishedModelsCache.get(cacheKey);
     if (cached && now < cached.expiresAt) return cached.data;
@@ -115,6 +143,11 @@ export class ModelPolicyGuard {
         headers: { Authorization: authHeader },
         signal: AbortSignal.timeout(3000),
       });
+      if (resp.status === 401 || resp.status === 403) {
+        // Token invalid/revoked: evict stale positive cache and do not fail-open.
+        this.clearCachesForAuth(authHeader);
+        return { __authError: resp.status, enabledModels: [] };
+      }
       if (!resp.ok) return null;
       const raw = await resp.json();
       const rawList = Array.isArray(raw) ? raw : (raw?.enabledModels ?? raw?.models ?? []);
@@ -226,6 +259,20 @@ export class ModelPolicyGuard {
     const skillsBlock = skillsResult.status === 'fulfilled' ? (skillsResult.value || '') : '';
     const pubData = pubResult.status === 'fulfilled' ? pubResult.value : null;
     let userRole = null;
+
+    // Auth definitivo: no fail-open ante 401/403 (token inválido/revocado/inactivo).
+    const authErrorStatus = (userCfg && typeof userCfg === 'object' && userCfg.__authError)
+      || (pubData && typeof pubData === 'object' && pubData.__authError)
+      || null;
+    if (authErrorStatus) {
+      return {
+        allowed: false,
+        status: Number(authErrorStatus) === 403 ? 403 : 401,
+        error: Number(authErrorStatus) === 403
+          ? 'Cuenta inactiva o acceso denegado.'
+          : 'Token inválido o expirado.',
+      };
+    }
 
     let userSystemPromptOverride = '';
     if (userCfg && typeof userCfg === 'object') {
@@ -384,6 +431,19 @@ export class ModelPolicyGuard {
         signal: AbortSignal.timeout(3000),
       });
 
+      if (resp.status === 401 || resp.status === 403) {
+        // AuthN/AuthZ definitivo: no cachear como allow y no fail-open.
+        this.clearCachesForAuth(authHeader);
+        this._quotaPreflightCache.delete(quotaKey);
+        return {
+          allowed: false,
+          status: resp.status,
+          error: resp.status === 403
+            ? 'Cuenta inactiva o acceso denegado.'
+            : 'Token inválido o expirado.',
+        };
+      }
+
       if (resp.status === 402) {
         this._quotaPreflightCache.delete(quotaKey);
         return {
@@ -414,6 +474,7 @@ export class ModelPolicyGuard {
       }
 
       if (!resp.ok) {
+        // Fail-open solo para errores transitorios/infra (5xx, etc.), nunca para auth/quota denials.
         console.warn(`[ModelPolicyGuard] /api/user/quota/check respondió HTTP ${resp.status}`);
         return { allowed: true };
       }

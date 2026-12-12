@@ -26,10 +26,26 @@ export class SseEventEmitter {
     };
     // 'close' fires on both normal end and abrupt disconnect.
     res?.on?.('close', onClose);
+    // Defensive: socket/stream errors must not leak timers or allow further writes.
+    res?.on?.('error', onClose);
+
+    // Unify: one emitter per response to prevent interleaved writers.
+    if (res && !res.__sseEmitter) {
+      try {
+        Object.defineProperty(res, '__sseEmitter', {
+          value: this,
+          writable: true,
+          configurable: true,
+          enumerable: false,
+        });
+      } catch {
+        // non-fatal: fallback to explicit passing
+      }
+    }
   }
 
   get closed() {
-    return this._closed || this._ended || !this.res || this.res.writableEnded === true;
+    return this._closed || this._ended || !this.res || this.res.writableEnded === true || this.res.destroyed === true;
   }
 
   canWrite() {
@@ -40,7 +56,12 @@ export class SseEventEmitter {
 
   init() {
     if (this.closed || this.res?.headersSent) return;
-    initSSEStream(this.res);
+    try {
+      initSSEStream(this.res);
+    } catch {
+      this._closed = true;
+      this._clearFlushTimer();
+    }
   }
 
   _clearFlushTimer() {
@@ -62,8 +83,38 @@ export class SseEventEmitter {
 
   _writeEvent(eventName, data) {
     if (!this.canWrite()) return false;
-    sendSSEEvent(this.res, eventName, data);
-    return true;
+    try {
+      sendSSEEvent(this.res, eventName, data);
+      return true;
+    } catch {
+      this._closed = true;
+      this._clearFlushTimer();
+      return false;
+    }
+  }
+
+  _writeDelta(chunk) {
+    if (!this.canWrite()) return false;
+    try {
+      writeSSEDelta(this.res, chunk);
+      return true;
+    } catch {
+      this._closed = true;
+      this._clearFlushTimer();
+      return false;
+    }
+  }
+
+  _writeRaw(payload) {
+    if (!this.canWrite()) return false;
+    try {
+      this.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      return true;
+    } catch {
+      this._closed = true;
+      this._clearFlushTimer();
+      return false;
+    }
   }
 
   flushText() {
@@ -76,12 +127,12 @@ export class SseEventEmitter {
     if (this._deltaBuffer) {
       const chunk = this._deltaBuffer;
       this._deltaBuffer = '';
-      writeSSEDelta(this.res, chunk);
+      this._writeDelta(chunk);
     }
     if (this._textBuffer) {
       const chunk = this._textBuffer;
       this._textBuffer = '';
-      sendSSEEvent(this.res, 'text', { delta: chunk });
+      this._writeEvent('text', { delta: chunk });
     }
   }
 
@@ -134,7 +185,7 @@ export class SseEventEmitter {
     if (this.closed || !this.canWrite()) return;
     this.flushText();
     // Payload ya viene en formato OpenAI tool_calls chunk.
-    this.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    this._writeRaw(payload);
   }
 
   error(errorMessage) {
@@ -151,8 +202,17 @@ export class SseEventEmitter {
       this._ended = true;
       return;
     }
-    sendSSEEvent(this.res, 'done', {});
-    this.res.write('data: [DONE]\n\n');
+    const ok = this._writeEvent('done', {});
+    if (ok && this.canWrite()) {
+      try {
+        this.res.write('data: [DONE]\n\n');
+      } catch {
+        this._closed = true;
+        this._clearFlushTimer();
+        this._ended = true;
+        return;
+      }
+    }
     this._clearFlushTimer();
     this._ended = true;
     try {
@@ -180,5 +240,7 @@ export class SseEventEmitter {
 }
 
 export function createSseEventEmitter(res, options) {
+  const existing = res?.__sseEmitter;
+  if (existing && !existing.closed) return existing;
   return new SseEventEmitter(res, options);
 }
