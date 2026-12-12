@@ -23,7 +23,7 @@ import {
 import { filterToolsByHarnessPack } from '../harness/HarnessPackLoader.mjs';
 import { handleDeterministicFallback, recoverFromRlhfRefusal } from './deterministicFallback.mjs';
 
-const MAX_TOOL_STEPS = 5;
+const MAX_TOOL_STEPS = Math.max(2, Math.min(6, Number(process.env.TOOL_LOOP_MAX_STEPS || 3)));
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +36,15 @@ function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v)).join(',')}]`;
   const keys = Object.keys(value).sort();
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
+function compactToolOutputForModel(output, maxChars = 2400) {
+  const s = String(output || '');
+  if (s.length <= maxChars) return s;
+  // Keep tail (tracebacks/errors usually end with the decisive lines).
+  const tail = s.slice(-Math.max(1200, Math.floor(maxChars * 0.7)));
+  const head = s.slice(0, Math.max(200, maxChars - tail.length - 80));
+  return `${head}\n...[salida recortada para caber en contexto; se conserva la cola del error/resultado]...\n${tail}`;
 }
 
 function toolCallSignature(toolCall) {
@@ -493,7 +502,7 @@ export class ToolLoopRunner {
 
         loopMessages.push(
           { role: 'assistant', content: ensureClosedToolCall(rawStepText) },
-          { role: 'tool', content: toolOutput }
+          { role: 'tool', content: compactToolOutputForModel(toolOutput) }
         );
       }
 
