@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Download, FileText, Search } from 'lucide-react';
 import { exportAuditLogs, queryAuditLogs } from '../../services/rbacAndAuditApi';
+import { RunLedgerPanel } from '../../components/guard/RunLedgerPanel';
+import { AdminWorkspaceAndBackupCard } from '../components/security/AdminWorkspaceAndBackupCard';
 import type { AuditLogsPage } from '../../types/rbacAndAudit';
 
 interface AdminAuditViewProps {
@@ -128,6 +130,10 @@ export const AdminAuditView: React.FC<AdminAuditViewProps> = ({ onBackToChat }) 
             </div>
           </div>
         )}
+
+        <RunLedgerPanel />
+
+        <AdminWorkspaceAndBackupCard />
       </div>
     </main>
   );

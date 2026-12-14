@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, FolderOpen, LogIn, 
 import { RelicFileExplorerModal } from '../../components/fs/RelicFileExplorerModal';
 import { ConnectionProfileCard } from '../../components/connection/ConnectionProfileCard';
 import { ExternalCredentialsPanel } from '../../components/credentials/ExternalCredentialsPanel';
+import { RunLedgerPanel } from '../../components/guard/RunLedgerPanel';
 import { CARD_CLS, INPUT_CLS, UserConfigViewProps, useUserConfig } from './useUserConfig';
 import { UserGatewayKeysSection } from './UserGatewayKeysSection';
 
@@ -123,6 +124,8 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
         <UserGatewayKeysSection isLocalMode={isLocalMode} hasToken={vm.hasToken} />
 
         <ExternalCredentialsPanel isLocalMode={isLocalMode} hasToken={vm.hasToken} />
+
+        <RunLedgerPanel isLocalMode={isLocalMode} hasToken={vm.hasToken} />
 
         <ConnectionProfileCard />
 
