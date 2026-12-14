@@ -130,6 +130,17 @@ function normalizeAllowedModels(rawAllowed) {
 }
 
 // Obtiene skills activas desde Control Plane, filtra por enabled y modelId, ordena (isDefault DESC, slug ASC) y limita a <= 4000 chars.
+// Excluye manuales de herramientas de documentos (documents-*): son specs grandes que confunden modelos pequeños
+// y ya se cargan on-demand vía la tool read_document_skill (disco) cuando realmente se va a crear un documento.
+function isToolManualSkill(skill) {
+  const slug = String(skill?.slug || '').trim().toLowerCase();
+  const name = String(skill?.name || '').trim().toLowerCase();
+  if (slug.startsWith('documents-')) return true;
+  // Defensa por nombre por si el slug cambia.
+  if (/\b(docx|pdf|xlsx|word|excel)\b/.test(slug) && /document/.test(name)) return true;
+  return false;
+}
+
 export async function fetchActiveSkillsForChat({
   authHeader,
   modelId,
@@ -160,6 +171,8 @@ export async function fetchActiveSkillsForChat({
   const targetModel = String(modelId || '').trim();
   const filtered = rawSkills.filter((skill) => {
     if (!skill || skill.enabled !== true) return false;
+    // Manuales de herramientas (documentos) se cargan on-demand; no inyectar en chat general.
+    if (isToolManualSkill(skill)) return false;
     const allowed = normalizeAllowedModels(skill.allowedModels);
     return allowed.includes('*') || (targetModel !== '' && allowed.includes(targetModel));
   });
