@@ -86,7 +86,7 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
           id: res.admin.id,
           email: res.admin.email,
           name: res.admin.name,
-          role: res.admin.role,
+          role: (res.admin.role as ControlPlaneUser['role']) || 'admin',
           cloudAccess: true,
           tokenLimit: null,
           activeAccount: true,

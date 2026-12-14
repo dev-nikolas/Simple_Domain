@@ -21,6 +21,7 @@ export const ResourceBudgetCard: React.FC = () => {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [host, setHost] = useState<any>(null);
   const [effective, setEffective] = useState<any>(null);
+  const [runtime, setRuntime] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export const ResourceBudgetCard: React.FC = () => {
       const res = await fetch(buildApiUrl('/v1/models/resource-config'), { cache: 'no-store', headers: auth ? { Authorization: `Bearer ${auth}` } : undefined });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-      setCfg(data.config); setHost(data.host); setEffective(data.effective);
+      setCfg(data.config); setHost(data.host); setEffective(data.effective); setRuntime(data.runtime ?? null);
     } catch (e: unknown) { setErr(e instanceof Error ? e.message : 'No se pudo cargar la configuración.'); }
     finally { setLoading(false); }
   };
@@ -51,7 +52,7 @@ export const ResourceBudgetCard: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || (data?.error?.details || []).join(', ') || `HTTP ${res.status}`);
-      setCfg(data.config); setHost(data.host); setEffective(data.effective);
+      setCfg(data.config); setHost(data.host); setEffective(data.effective); setRuntime(data.runtime ?? null);
       setMsg('Presupuesto guardado. Se aplica en próximas descargas/activaciones (load boundary).');
     } catch (e: unknown) { setErr(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     finally { setSaving(false); }
