@@ -5,6 +5,7 @@ import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
 import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models/hfConfigService.mjs';
 import { getResourceConfigStatus, saveResourceConfig, evaluateModelBudget } from '../services/models/resourceConfigService.mjs';
+import { extractRuntimeLimitsSnapshot } from '../services/models/autoTuner.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
 import { classifyModelOrigin } from '../services/models/modelOriginClassifier.mjs';
 import { config } from '../config.mjs';
@@ -113,6 +114,7 @@ export async function handleGetResourceConfig(modelsService, res) {
       runtime = {
         online: Boolean(health?.online),
         resources: health?.resources || null,
+        runtimeLimits: extractRuntimeLimitsSnapshot(health?.raw, status?.config),
         model_loaded: health?.raw?.model_loaded ?? null,
         warmed_up: health?.raw?.warmed_up ?? null,
         active_model: health?.raw?.active_model ?? null,

@@ -9,7 +9,8 @@ import { createSseEventEmitter } from './SseEventEmitter.mjs';
 import { compactContextIfNeeded } from './ContextCompactor.mjs';
 import { processSseStream } from '../../controllers/conversationalDispatcher.mjs';
 import { tokenUsageTracker } from '../tokenUsageTracker.mjs';
-import { executeTool, isToolEnabled } from '../../tools/index.mjs';
+import { executeTool, getToolCategory, isToolEnabled } from '../../tools/index.mjs';
+import { evaluateRbacAccess } from '../auth/rbacPolicyGuard.mjs';
 import {
   buildRequestContext,
   parseToolCall,
@@ -139,7 +140,7 @@ export class ToolLoopRunner {
     }
   }
 
-  async _dispatchToolCall({ sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole = 'user', parts }) {
+  async _dispatchToolCall({ sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userId = null, userRole = 'user', parts }) {
     const toolId = `t_${crypto.randomUUID().slice(0, 8)}`;
     const toolName = toolCall.function?.name || toolCall.name;
     const input = toolCall.arguments || {};
@@ -153,9 +154,23 @@ export class ToolLoopRunner {
     let approvalId;
     let toolCode;
 
+    const rbac = userId
+      ? await evaluateRbacAccess({
+        userId,
+        userRole,
+        toolName,
+        toolCategory: getToolCategory(toolName),
+        fetchImpl: this.fetchClient,
+      })
+      : { allowed: true };
+
     if (!allowlist.has(toolName)) {
       toolStatus = 'error';
       toolOutput = `error: herramienta no permitida (${toolName})`;
+    } else if (!rbac.allowed) {
+      toolStatus = 'error';
+      toolCode = rbac.code || 'RBAC_TOOL_DENIED';
+      toolOutput = `error [${toolCode}]: ${rbac.error}`;
     } else {
       const toolRes = await executeTool(toolName, input, {
         abortSignal: connectController.signal,
@@ -469,7 +484,7 @@ export class ToolLoopRunner {
         }
 
         const { toolStatus, toolOutput } = await this._dispatchToolCall({
-          sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userRole, parts,
+          sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userId, userRole, parts,
         });
         if (toolStatus === 'approval_required') break;
 

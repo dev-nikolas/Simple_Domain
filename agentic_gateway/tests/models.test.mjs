@@ -326,7 +326,7 @@ test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y
     assert.equal(res.status, 200);
     const overview = await res.json();
     assert.equal(overview.installed.length, 2);
-    assert.equal(overview.recommended.length, 4);
+    assert.equal(overview.recommended.length, 8);
     gwServer.close();
   } finally {
     mockEngine.close();

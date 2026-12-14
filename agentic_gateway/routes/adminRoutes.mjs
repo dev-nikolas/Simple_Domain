@@ -3,6 +3,7 @@
 import { sendError, sendJson } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { handleHealth, handleReady, handleServicesTelemetry } from '../controllers/healthController.mjs';
+import { handleGetSystemStorage } from '../controllers/systemController.mjs';
 import { handleExecuteTool } from '../controllers/toolController.mjs';
 import { resolveShellApproval } from '../tools/shellExecutor.mjs';
 import {
@@ -50,6 +51,13 @@ export async function handleAdminRoutes({
       relicEngineUrl: activeRuntimeManager?.getActiveEngineUrl?.(),
       res,
     });
+    return true;
+  }
+
+  if (pathname === '/v1/system/storage' && req.method === 'GET') {
+    if (await requireAdminRole(req, res)) {
+      await handleGetSystemStorage({ req, res });
+    }
     return true;
   }
 

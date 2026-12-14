@@ -44,6 +44,14 @@ function detectLinuxAvx2() {
   }
 }
 
+export function classifyFiveTierHardware(totalRamGB) {
+  if (totalRamGB <= 4.5) return 'baja';
+  if (totalRamGB <= 9) return 'media-baja';
+  if (totalRamGB <= 18) return 'media';
+  if (totalRamGB <= 36) return 'media-alta';
+  return 'alta';
+}
+
 function classifyHardwareTier(totalRamGB) {
   if (totalRamGB < 7) {
     return {
@@ -95,6 +103,7 @@ export function detectHardwareProfile(overrides = {}) {
   const avx2 = linuxAvx2 !== null ? Boolean(linuxAvx2) : parsed.avx2Likely;
   const recommendedThreads = Math.max(1, logicalCores - 1);
   const tierInfo = classifyHardwareTier(totalRamGB);
+  const hardwareTier5 = classifyFiveTierHardware(totalRamGB);
   const limitations = buildHardwareLimitations({ totalRamGB, avx2 });
 
   return {
@@ -108,6 +117,7 @@ export function detectHardwareProfile(overrides = {}) {
     freeRamGB,
     avx2,
     platform: process.platform,
+    hardwareTier5,
     recommendedTier: tierInfo.recommendedTier,
     recommendedQuant: tierInfo.recommendedQuant,
     recommendedModelSlug: tierInfo.recommendedModelSlug,

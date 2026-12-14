@@ -19,6 +19,8 @@ const DEFAULTS = Object.freeze({
   max_context_tokens: 4096,
   disk_min_free_gb: 10,
   enforce_mode: 'warn',        // warn|block
+  formatPolicy: 'gguf_direct', // gguf_direct|relic_optimized
+  autoTuned: true,
 });
 
 function ensureDir() { fs.mkdirSync(CONFIG_DIR, { recursive: true }); }
@@ -50,6 +52,7 @@ export function getResourceConfig() {
   const mode = raw.ram_budget_mode === 'mb' ? 'mb' : DEFAULTS.ram_budget_mode;
   const power = ['power_saver', 'balanced', 'performance'].includes(raw.power_profile) ? raw.power_profile : DEFAULTS.power_profile;
   const enforce = raw.enforce_mode === 'block' ? 'block' : DEFAULTS.enforce_mode;
+  const formatPolicy = raw.formatPolicy === 'relic_optimized' ? 'relic_optimized' : DEFAULTS.formatPolicy;
   return {
     ram_budget_mode: mode,
     ram_budget_pct: clampNum(toInt(raw.ram_budget_pct, DEFAULTS.ram_budget_pct), 10, 90),
@@ -62,6 +65,8 @@ export function getResourceConfig() {
     max_context_tokens: clampNum(toInt(raw.max_context_tokens, DEFAULTS.max_context_tokens), 256, 262144),
     disk_min_free_gb: clampNum(toInt(raw.disk_min_free_gb, DEFAULTS.disk_min_free_gb), 1, 100000),
     enforce_mode: enforce,
+    formatPolicy,
+    autoTuned: toBool(raw.autoTuned, DEFAULTS.autoTuned),
   };
 }
 
@@ -98,6 +103,13 @@ export function validateResourceConfigPatch(patch) {
   if ('enforce_mode' in p) {
     if (!['warn', 'block'].includes(p.enforce_mode)) errors.push('enforce_mode inválido (warn|block)');
     else out.enforce_mode = p.enforce_mode;
+  }
+  if ('formatPolicy' in p) {
+    if (!['gguf_direct', 'relic_optimized'].includes(p.formatPolicy)) errors.push('formatPolicy inválido (gguf_direct|relic_optimized)');
+    else out.formatPolicy = p.formatPolicy;
+  }
+  if ('autoTuned' in p) {
+    out.autoTuned = Boolean(p.autoTuned);
   }
   return { ok: errors.length === 0, errors, value: out };
 }
