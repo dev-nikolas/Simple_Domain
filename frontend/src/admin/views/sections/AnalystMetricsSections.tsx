@@ -1,6 +1,7 @@
 import React from 'react';
 import { Activity, CheckCircle2, Clock, Users, XCircle, Zap } from 'lucide-react';
 import { AnalyticsSummary } from '../../../services/controlPlaneService';
+import { UsageByOriginCard } from '../../../components/analytics/UsageByOriginCard';
 
 export const AnalystKpiCards: React.FC<{ summary: AnalyticsSummary | null }> = ({ summary }) => (
   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -115,6 +116,12 @@ export const AnalystUserUsageTable: React.FC<{
             )}
           </tbody>
         </table>
+      </div>
+      <div className="p-4 border-t border-white/10">
+        <UsageByOriginCard
+          byOrigin={(summary as unknown as { byOrigin?: never[] } | null)?.byOrigin}
+          byProvider={(summary as unknown as { byProvider?: never[] } | null)?.byProvider}
+        />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, ArrowLeft, Cloud, Cpu } from 'lucide-react';
 import { TokenConsumptionSection } from '../../components/telemetry/TokenConsumptionSection';
+import { UsageByOriginCard } from '../../components/analytics/UsageByOriginCard';
 import { controlPlaneService } from '../../services/controlPlaneService';
 import { CloudQuotaCard, CloudUsageTable } from './UserAnalyticsSections';
 
@@ -90,6 +91,13 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         )}
 
         {!isLocalMode && cloudData && <CloudUsageTable loading={loadingCloud} rows={cloudData.byModel} />}
+
+        {!isLocalMode && cloudData && (
+          <UsageByOriginCard
+            byOrigin={(cloudData as unknown as { byOrigin?: never[] }).byOrigin}
+            byProvider={(cloudData as unknown as { byProvider?: never[] }).byProvider}
+          />
+        )}
 
         <TokenConsumptionSection userRole="user" isLocalMode={isLocalMode} engineOnline={engineOnline} />
       </div>

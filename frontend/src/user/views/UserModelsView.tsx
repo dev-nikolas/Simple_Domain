@@ -6,6 +6,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Cpu, Info, RefreshCw } from 'lucide-react';
 import { AvailableModelsResponse, controlPlaneService } from '../../services/controlPlaneService';
+import { inferModelOrigin, ModelOriginBadge, ModelOriginFilterBar } from '../../components/models/ModelOriginBadge';
+import type { ModelOrigin } from '../../types/externalProviders';
 import { EnabledModelsSection, RecommendedModelsSection } from './UserModelsSections';
 
 interface UserModelsViewProps {
@@ -16,6 +18,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
   const [data, setData] = useState<AvailableModelsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [originFilter, setOriginFilter] = useState<'all' | ModelOrigin>('all');
 
   const loadModels = useCallback(async () => {
     setIsLoading(true);
@@ -37,8 +40,12 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
     loadModels();
   }, [loadModels]);
 
-  const enabledModels = data?.enabledModels ?? [];
-  const recommended = data?.recommended ?? [];
+  const enabledModels = (data?.enabledModels ?? []).filter(
+    (id) => originFilter === 'all' || inferModelOrigin(id) === originFilter
+  );
+  const recommended = (data?.recommended ?? []).filter(
+    (id) => originFilter === 'all' || inferModelOrigin(id) === originFilter
+  );
   const recommendedSet = new Set(recommended);
 
   return (
@@ -86,6 +93,19 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
             <button type="button" onClick={() => void loadModels()} disabled={isLoading} className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50">
               {isLoading ? 'Reintentando...' : 'Reintentar'}
             </button>
+          </div>
+        )}
+
+        <ModelOriginFilterBar selected={originFilter} onSelect={setOriginFilter} />
+
+        {enabledModels.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {enabledModels.map((id) => (
+              <div key={id} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface border border-white/10 text-xs">
+                <span className="font-mono text-white">{id}</span>
+                <ModelOriginBadge origin={inferModelOrigin(id)} />
+              </div>
+            ))}
           </div>
         )}
 

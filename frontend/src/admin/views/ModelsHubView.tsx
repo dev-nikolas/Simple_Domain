@@ -15,6 +15,9 @@ import {
 import { ModelsPolicy, UserRole } from '../../services/controlPlaneService';
 import { ModelsHubHeader, ModelsHubTabBar } from './sections/ModelsHubHeaderSection';
 import { ModelsHubTabsContent } from './sections/ModelsHubTabsContent';
+import { AdminCloudProvidersSection } from '../components/models/AdminCloudProvidersSection';
+import { ModelOriginFilterBar, inferModelOrigin, ModelOriginBadge } from '../../components/models/ModelOriginBadge';
+import type { ModelOrigin } from '../../types/externalProviders';
 import { useModelHubConfig } from '../../hooks/useModelHubConfig';
 
 interface ModelsHubViewProps {
@@ -96,6 +99,11 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
 }) => {
   const { activeTab, setActiveTab, autoOpenGlobalConfig } = useModelHubConfig();
   const isJobRunning = activeJob?.status === 'running';
+  const [originFilter, setOriginFilter] = React.useState<'all' | ModelOrigin>('all');
+  const filteredInstalled = React.useMemo(
+    () => installed.filter((m) => originFilter === 'all' || inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin) === originFilter),
+    [installed, originFilter]
+  );
 
   return (
     <main className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-8 font-sans pb-20 sm:pb-8">
@@ -135,11 +143,26 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           </div>
         )}
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ModelOriginFilterBar selected={originFilter} onSelect={setOriginFilter} />
+          {filteredInstalled.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {filteredInstalled.slice(0, 4).map((m) => (
+                <ModelOriginBadge
+                  key={m.id}
+                  origin={inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin)}
+                  blockedReason={(m as { blockedReason?: string | null }).blockedReason}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
         <ModelsHubTabsContent
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           userRole={userRole}
-          installed={installed}
+          installed={filteredInstalled}
           staging={staging}
           recommended={recommended}
           activeModelId={activeModelId}
@@ -164,6 +187,8 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           togglingRecommendModelId={togglingRecommendModelId}
           togglingUserModelKey={togglingUserModelKey}
         />
+
+        {userRole === 'admin' && <AdminCloudProvidersSection />}
       </div>
     </main>
   );
