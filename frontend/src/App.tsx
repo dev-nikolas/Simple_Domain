@@ -31,11 +31,11 @@ export const App: React.FC = () => {
       return;
     }
     if (!currentUser) {
-      if (currentRoute !== '/home' && currentRoute !== '/login' && currentRoute !== '/register') navigate('/home', true);
+      if (currentRoute !== '/home' && currentRoute !== '/login' && currentRoute !== '/register' && currentRoute !== '/setup') navigate('/home', true);
       return;
     }
     const role = normalizeRole(currentUser.role);
-    if (currentRoute === '/home' || currentRoute === '/login' || currentRoute === '/register' || !isRouteAllowedForRole(currentRoute, role)) {
+    if (currentRoute === '/home' || currentRoute === '/login' || currentRoute === '/register' || currentRoute === '/setup' || !isRouteAllowedForRole(currentRoute, role)) {
       navigate(getDefaultRouteForRole(role), true);
     }
   }, [isCheckingAuth, isLocalMode, currentUser, currentRoute, navigate]);
@@ -46,7 +46,12 @@ export const App: React.FC = () => {
   } else if (isLocalMode) {
     content = <UserModule currentUser={LOCAL_USER} isLocalMode={true} onLogout={handleLogout} onOpenCloudLogin={openCloudLogin} currentRoute={currentRoute} conversationId={conversationId} navigate={navigate} />;
   } else if (!currentUser) {
-    const publicMode = currentRoute === '/login' || currentRoute === '/register' ? 'login' : 'landing';
+    const publicMode =
+      currentRoute === '/setup'
+        ? 'setup'
+        : currentRoute === '/login' || currentRoute === '/register'
+          ? 'login'
+          : 'landing';
     content = (
       <div className="relative">
         <PublicHomeRouter mode={publicMode} onModeChange={(next) => navigate(next === 'landing' ? '/home' : `/${next}`)} onAuthSuccess={handleAuthSuccess} />

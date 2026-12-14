@@ -13,13 +13,14 @@ interface AuthFormProps {
   onPasswordChange: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onToggleMode: () => void;
+  allowRegister?: boolean;
 }
 
 const INPUT_CLASS =
   'w-full bg-canvas border border-white/10 focus:border-accent focus:ring-2 focus:ring-accent/20 rounded-xl pl-10 pr-4 py-3 text-sm text-ink-primary placeholder:text-ink-secondary/60 outline-none transition-all duration-200';
 
 export const AuthForm: React.FC<AuthFormProps> = ({
-  mode, name, email, password, isSubmitting, error, onNameChange, onEmailChange, onPasswordChange, onSubmit, onToggleMode,
+  mode, name, email, password, isSubmitting, error, onNameChange, onEmailChange, onPasswordChange, onSubmit, onToggleMode, allowRegister = true,
 }) => (
   <div className="space-y-5">
     {error && (
@@ -66,9 +67,11 @@ export const AuthForm: React.FC<AuthFormProps> = ({
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-3">
-        <button type="button" onClick={onToggleMode} className="text-sm font-medium text-accent-hover hover:text-ink-primary transition-all duration-200 text-left">
-          {mode === 'login' ? 'Crear una cuenta' : 'Ya tengo una cuenta'}
-        </button>
+        {allowRegister ? (
+          <button type="button" onClick={onToggleMode} className="text-sm font-medium text-accent-hover hover:text-ink-primary transition-all duration-200 text-left">
+            {mode === 'login' ? 'Crear una cuenta' : 'Ya tengo una cuenta'}
+          </button>
+        ) : <div />}
         <button type="submit" disabled={isSubmitting} className="px-7 py-2.5 bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-sm font-medium rounded-full transition-all duration-200 shadow-[0_4px_16px_rgba(158,42,59,0.28)]">
           {isSubmitting ? 'Procesando...' : mode === 'login' ? 'Entrar' : 'Registrarse'}
         </button>

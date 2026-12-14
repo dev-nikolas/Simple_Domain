@@ -27,6 +27,7 @@ export function normalizeAppPath(pathname: string, search: string = '', role?: S
 
   if (p === '/login') return '/login';
   if (p === '/register') return '/register';
+  if (p === '/setup') return '/setup';
   if (p === '/home' || p === '/' || p === '') return '/home';
 
   // Namespace /user/*

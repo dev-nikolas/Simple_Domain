@@ -9,6 +9,12 @@ export const ENDPOINTS = {
   HEALTH: '/health',
   INFO: '/v1/info',
   SCORE: '/v1/score',
+  SETUP_STATUS: '/api/setup/status',
+  SETUP_INITIALIZE: '/api/setup/initialize',
+  USER_GATEWAY_KEYS: '/api/user/gateway-keys',
+  SETUP_PREFLIGHT: '/v1/setup/preflight',
+  CONNECTION_PROFILE: '/v1/connection/profile',
+  CONNECTION_PROBE: '/v1/connection/probe',
 } as const;
 
 export type EndpointKey = keyof typeof ENDPOINTS;

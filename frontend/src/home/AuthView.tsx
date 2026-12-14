@@ -1,17 +1,23 @@
-import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, ChevronDown, ChevronUp, Network, Rocket } from 'lucide-react';
 import { controlPlaneService, ControlPlaneUser } from '../services/controlPlaneService';
+import { fetchSetupStatus } from '../services/setupApi';
+import type { SetupStatus } from '../types/setup';
+import { ConnectionProfileCard } from '../components/connection/ConnectionProfileCard';
 import { AuthForm } from './AuthForm';
 import { AuthRegisterSuccess } from './AuthRegisterSuccess';
 
 interface AuthViewProps {
   initialMode?: 'login' | 'register';
   onBackToLanding: () => void;
+  onOpenSetup?: () => void;
   onAuthSuccess: (user: ControlPlaneUser) => void;
 }
 
-export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBackToLanding, onAuthSuccess }) => {
+export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBackToLanding, onOpenSetup, onAuthSuccess }) => {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
+  const [showConnectionPanel, setShowConnectionPanel] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,6 +28,24 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
   const [isVerifyingEmail, setIsVerifyingEmail] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchSetupStatus()
+      .then((st) => {
+        if (!active) return;
+        setSetupStatus(st);
+        if (st.registrationMode === 'private' && mode === 'register') {
+          setMode('login');
+        }
+      })
+      .catch(() => {
+        // Control plane might be offline; keep normal login fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,8 +118,26 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
             </div>
           </div>
 
-          <div className="md:col-span-7">
-            {registeredUser ? (
+          <div className="md:col-span-7 space-y-5">
+            {setupStatus?.requiresSetup ? (
+              <div className="rounded-2xl bg-canvas border border-accent-muted/40 p-6 space-y-4">
+                <div className="flex items-center gap-2.5 text-accent-hover">
+                  <Rocket className="w-5 h-5" />
+                  <h2 className="text-base font-semibold text-white">Instancia nueva sin configurar</h2>
+                </div>
+                <p className="text-xs text-ink-secondary leading-relaxed">
+                  Aún no existe una cuenta de administrador. Completa el asistente inicial de 4 pasos para generar secretos criptográficos, crear el Admin raíz y verificar los servicios.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onOpenSetup?.()}
+                  className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Rocket className="w-4 h-4" />
+                  <span>Iniciar configuración</span>
+                </button>
+              </div>
+            ) : registeredUser ? (
               <AuthRegisterSuccess
                 emailVerified={emailVerified}
                 verifyError={verifyError}
@@ -106,19 +148,40 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
                 onContinue={() => onAuthSuccess(registeredUser)}
               />
             ) : (
-              <AuthForm
-                mode={mode}
-                name={name}
-                email={email}
-                password={password}
-                isSubmitting={isSubmitting}
-                error={error}
-                onNameChange={setName}
-                onEmailChange={setEmail}
-                onPasswordChange={setPassword}
-                onSubmit={handleSubmit}
-                onToggleMode={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}
-              />
+              <>
+                <AuthForm
+                  mode={mode}
+                  name={name}
+                  email={email}
+                  password={password}
+                  isSubmitting={isSubmitting}
+                  error={error}
+                  allowRegister={setupStatus?.registrationMode !== 'private'}
+                  onNameChange={setName}
+                  onEmailChange={setEmail}
+                  onPasswordChange={setPassword}
+                  onSubmit={handleSubmit}
+                  onToggleMode={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}
+                />
+                <div className="pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setShowConnectionPanel((v) => !v)}
+                    className="w-full flex items-center justify-between text-xs text-ink-secondary hover:text-white py-1 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Network className="w-3.5 h-3.5 text-accent-soft" />
+                      <span>Conectar a red local o VPS + SSH</span>
+                    </span>
+                    {showConnectionPanel ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                  {showConnectionPanel && (
+                    <div className="mt-3">
+                      <ConnectionProfileCard compact readOnlyHint />
+                    </div>
+                  )}
+                </div>
+              </>
             )}
           </div>
         </div>

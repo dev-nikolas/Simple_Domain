@@ -1,7 +1,9 @@
 import React from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, FolderOpen, LogIn, Save, ShieldCheck, Sliders } from 'lucide-react';
 import { RelicFileExplorerModal } from '../../components/fs/RelicFileExplorerModal';
+import { ConnectionProfileCard } from '../../components/connection/ConnectionProfileCard';
 import { CARD_CLS, INPUT_CLS, UserConfigViewProps, useUserConfig } from './useUserConfig';
+import { UserGatewayKeysSection } from './UserGatewayKeysSection';
 
 export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isLocalMode, onBackToChat, onOpenCloudLogin, onLogout }) => {
   const vm = useUserConfig({ currentUser, isLocalMode });
@@ -116,6 +118,10 @@ export const UserConfigView: React.FC<UserConfigViewProps> = ({ currentUser, isL
             </form>
           )}
         </section>
+
+        <UserGatewayKeysSection isLocalMode={isLocalMode} hasToken={vm.hasToken} />
+
+        <ConnectionProfileCard />
 
         <section className={CARD_CLS}>
           <div className="flex flex-wrap items-center justify-between gap-4">
