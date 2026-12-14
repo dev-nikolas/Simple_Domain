@@ -3,7 +3,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Cpu, Loader2, Search, Sparkles } from 'lucide-react';
+import { Cpu, KeyRound, Loader2, Search, Sparkles, X } from 'lucide-react';
 import { ModelJobSnapshot, RecommendedModelItem } from '../../../types/models';
 import { buildApiUrl } from '../../../config/endpoints';
 import { getStoredToken } from '../../../services/controlPlaneAuth';
@@ -38,19 +38,41 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
 }) => {
   const [selectedTask, setSelectedTask] = useState('all');
   const [query, setQuery] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [hwHeadline, setHwHeadline] = useState<string | null>(null);
   const [hwAdvice, setHwAdvice] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<DiscoveredModel[] | null>(null);
   const [discoverError, setDiscoverError] = useState<string | null>(null);
+  const [hfError, setHfError] = useState<string | null>(null);
+  const [hfTokenConfigured, setHfTokenConfigured] = useState<boolean | null>(null);
+
+  const fetchHfConfig = async () => {
+    try {
+      const token = getStoredToken();
+      if (!token) return;
+      const res = await fetch(buildApiUrl('/v1/models/hf-config'), {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setHfTokenConfigured(Boolean(data.configured));
+      }
+    } catch {
+      // no-op: badge is informational
+    }
+  };
 
   const runDiscovery = async (task = selectedTask, q = query) => {
+    const trimmed = q.trim();
     setLoading(true);
     setDiscoverError(null);
+    setHfError(null);
     try {
       const token = getStoredToken();
       const res = await fetch(
-        buildApiUrl(`/v1/models/discover?task=${encodeURIComponent(task)}&q=${encodeURIComponent(q)}`),
+        buildApiUrl(`/v1/models/discover?task=${encodeURIComponent(task)}&q=${encodeURIComponent(trimmed)}`),
         { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : undefined }
       );
       if (res.ok) {
@@ -58,6 +80,9 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
         setHwHeadline(data.hardware?.headline || null);
         setHwAdvice(data.hardware?.advice || null);
         setDiscovered(Array.isArray(data.models) ? data.models : null);
+        setActiveQuery(trimmed);
+        setHfError(typeof data.hfError === 'string' && data.hfError ? data.hfError : null);
+        if (typeof data.hfTokenConfigured === 'boolean') setHfTokenConfigured(data.hfTokenConfigured);
       } else {
         const msg = await res.text().catch(() => '');
         setDiscoverError(msg || `No se pudo consultar modelos (HTTP ${res.status}).`);
@@ -69,25 +94,30 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
     }
   };
 
-  useEffect(() => { void runDiscovery('all', ''); }, []);
+  useEffect(() => { void runDiscovery('all', ''); void fetchHfConfig(); }, []);
 
   const byRepo = new Map(items.map((it) => [it.repoId.toLowerCase(), it]));
-  const displayList: DiscoveredModel[] =
-    discovered ||
-    items.map((rec) => ({
-      id: rec.id,
-      slug: rec.slug,
-      repoId: rec.repoId,
-      displayName: rec.displayName,
-      taskLabel: rec.geminiTier,
-      description: rec.description,
-      recommendedQuant: rec.recommendedQuant,
-      recommendedFwht: rec.recommendedFwht,
-      estimatedRelicSizeMB: rec.estimatedRelicSizeMB,
-      fitStatus: rec.fitStatus || 'optimal',
-      fitLabel: rec.fitStatus === 'optimal' ? 'Recomendado para tu PC' : 'Compatible',
-      source: 'official',
-    }));
+  const showingSearchResults = activeQuery.trim().length > 0;
+  const recommendedFallback: DiscoveredModel[] = items.map((rec) => ({
+    id: rec.id,
+    slug: rec.slug,
+    repoId: rec.repoId,
+    author: rec.repoId.includes('/') ? rec.repoId.split('/')[0] : undefined,
+    displayName: rec.displayName,
+    taskLabel: rec.geminiTier,
+    description: rec.description,
+    recommendedQuant: rec.recommendedQuant,
+    recommendedFwht: rec.recommendedFwht,
+    estimatedRelicSizeMB: rec.estimatedRelicSizeMB,
+    sizeLabel: `~${(rec.estimatedRelicSizeMB / 1024).toFixed(1)} GB`,
+    sizeNote: 'estimado',
+    weightKind: 'RELIC',
+    fitStatus: rec.fitStatus || 'optimal',
+    fitLabel: rec.fitStatus === 'optimal' ? 'Recomendado para tu PC' : 'Compatible',
+    source: 'official',
+  }));
+
+  const displayList: DiscoveredModel[] = discovered ?? recommendedFallback;
 
   return (
     <section aria-labelledby="recommended-heading" className="space-y-4">
@@ -101,15 +131,21 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
             {hwAdvice || 'Evaluamos tu procesador y memoria para mostrarte modelos compatibles listos para descargar.'}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => runDiscovery(selectedTask, query)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-50"
-        >
-          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-          <span>Analizar mi computador</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium border ${hfTokenConfigured ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30' : 'bg-surface-elevated text-gray-400 border-white/10'}`} title={hfTokenConfigured ? 'Token de Hugging Face configurado' : 'Sin token HF (modo público, puede limitar resultados)'}>
+            <KeyRound className="w-3 h-3" />
+            {hfTokenConfigured ? 'Token HF activo' : 'Sin token HF'}
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => runDiscovery(selectedTask, query)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            <span>Analizar mi computador</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -127,7 +163,7 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
             </button>
           ))}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); void runDiscovery(selectedTask, query); }} className="relative sm:w-72 flex items-center gap-2">
+        <form onSubmit={(e) => { e.preventDefault(); void runDiscovery(selectedTask, query); }} className="relative sm:w-80 flex items-center gap-2">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -147,7 +183,27 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
           </button>
+          {query.trim() && (
+            <button
+              type="button"
+              onClick={() => { setQuery(''); setHfError(null); void runDiscovery(selectedTask, ''); }}
+              title="Limpiar búsqueda"
+              aria-label="Limpiar búsqueda"
+              className="p-2 rounded-xl bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </form>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="recommended-heading" className="text-sm font-semibold text-white">
+          {showingSearchResults ? `Resultados de búsqueda: “${activeQuery}”` : 'Modelos recomendados'}
+        </h2>
+        <span className="text-[11px] text-gray-500">
+          {showingSearchResults ? `${displayList.length} resultado(s) de Hugging Face` : `${displayList.length} recomendados`}
+        </span>
       </div>
 
       {discoverError && (
@@ -155,8 +211,17 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
           {discoverError}
         </div>
       )}
+      {hfError && (
+        <div className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
+          {hfError}
+        </div>
+      )}
 
-      <h2 id="recommended-heading" className="sr-only">Modelos Recomendados</h2>
+      {showingSearchResults && !loading && displayList.length === 0 && !discoverError && !hfError && (
+        <div className="p-4 rounded-2xl bg-surface border border-white/10 text-xs text-gray-400">
+          No se encontraron modelos en Hugging Face para “{activeQuery}”. Prueba otro término o limpia la búsqueda.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {displayList.map((rec) => (

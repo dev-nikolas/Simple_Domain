@@ -6,6 +6,7 @@ import {
   StagingModelItem,
 } from '../../../types/models';
 import { RecommendedModelsGrid } from '../../components/models/RecommendedModelsGrid';
+import { HfTokenSettingsCard } from '../../components/models/HfTokenSettingsCard';
 import { CustomModelSourceForm } from '../../components/models/CustomModelSourceForm';
 import { StagingModelsSection } from '../../components/models/StagingModelsSection';
 import { InstalledModelsList } from '../../components/models/InstalledModelsList';
@@ -114,6 +115,7 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
 
     {activeTab === 'recommended' && (
       <div className="space-y-4">
+        {userRole === 'admin' && <HfTokenSettingsCard />}
         <RecommendedModelsGrid
           items={recommended}
           isBusy={isJobRunning}
