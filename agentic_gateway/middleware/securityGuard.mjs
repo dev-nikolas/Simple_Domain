@@ -3,8 +3,9 @@
 
 import crypto from 'node:crypto';
 import { config } from '../config.mjs';
-import { sendJson } from '../views/jsonView.mjs';
+import { sendJson, sendError } from '../views/jsonView.mjs';
 import { createGatewayHeartbeat } from '../services/gatewayHeartbeat.mjs';
+import { extractGatewayKey, verifyGatewayKey } from '../services/auth/gatewayKeyVerifier.mjs';
 
 const rateLimitMemory = new Map(); // key -> { count, resetAt }
 const streamSlotsMemory = new Map(); // userKey -> count
@@ -14,7 +15,7 @@ let redisClient = null;
 let redisInitAttempted = false;
 let redisAvailable = false;
 
-async function getRedisClient() {
+export async function getRedisClient() {
   const redisUrl = String(process.env.REDIS_URL || config.REDIS_URL || '').trim();
   if (!redisUrl) return null;
   if (redisClient && redisAvailable) return redisClient;
@@ -52,6 +53,11 @@ export function extractClientKey(req) {
   const explicitUser = req?.headers?.['x-user-id'];
   if (explicitUser && String(explicitUser).trim()) {
     return `u:${String(explicitUser).trim()}`;
+  }
+  const gwKey = extractGatewayKey(req);
+  if (gwKey) {
+    const digest = crypto.createHash('sha256').update(String(gwKey)).digest('hex').slice(0, 16);
+    return `gw:${digest}`;
   }
   const auth = req?.headers?.authorization;
   if (auth && String(auth).trim()) {
@@ -210,4 +216,50 @@ export function startGatewayHeartbeat(options = {}) {
     getRedisClient,
     getActiveStreamsCount,
   });
+}
+
+export async function authenticateGatewayRequest(req, res, { fetchImpl = globalThis.fetch } = {}) {
+  const gwKey = extractGatewayKey(req);
+  if (gwKey) {
+    const redis = await getRedisClient();
+    const verified = await verifyGatewayKey(gwKey, { fetchImpl, redisClient: redis });
+    if (!verified?.valid) {
+      sendError(res, 401, 'API Key de gateway inválida o revocada');
+      return null;
+    }
+    req.gatewayUser = verified;
+    return verified;
+  }
+
+  const authHeader = req?.headers?.authorization || '';
+  if (!authHeader || !/^Bearer\s+\S+/i.test(authHeader)) {
+    sendError(res, 401, 'Autenticación requerida (Bearer o X-Relic-Gateway-Key)');
+    return null;
+  }
+
+  const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+  try {
+    const resp = await fetchImpl(`${cpUrl}/api/auth/me`, {
+      method: 'GET',
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) {
+      sendError(res, 401, 'Token inválido o expirado');
+      return null;
+    }
+    const data = await resp.json();
+    const user = {
+      valid: true,
+      userId: data?.user?.id || data?.id || '',
+      role: String(data?.user?.role || data?.role || 'user').toLowerCase(),
+      cloudAccess: Boolean(data?.user?.cloudAccess ?? data?.cloudAccess),
+    };
+    req.gatewayUser = user;
+    return user;
+  } catch (err) {
+    console.warn('[SecurityGuard] Control Plane auth check failed:', err?.message || err);
+    sendError(res, 503, 'Control Plane no disponible para verificar autenticación');
+    return null;
+  }
 }

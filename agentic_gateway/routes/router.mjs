@@ -6,13 +6,16 @@ import { McpRegistryStore } from '../services/mcpRegistry.mjs';
 import { ModelsService } from '../services/modelsService.mjs';
 import { RuntimeTargetManager } from '../services/RuntimeTargetManager.mjs';
 import { CartridgeService } from '../services/cartridges/cartridgeService.mjs';
-import { checkRateLimit } from '../middleware/securityGuard.mjs';
+import { checkRateLimit, authenticateGatewayRequest } from '../middleware/securityGuard.mjs';
+import { extractGatewayKey } from '../services/auth/gatewayKeyVerifier.mjs';
 import { handleAdminRoutes } from './adminRoutes.mjs';
 import { handleModelsRoutes } from './modelsRoutes.mjs';
 import { handleChatRoutes } from './chatRoutes.mjs';
 import { handleAgentRoutes } from './agentRoutes.mjs';
 import { handleFsRoutes } from './fsRoutes.mjs';
 import { handleCartridgeImportRoute } from './cartridges.mjs';
+import { handleSetupRoutes } from './setupRoutes.mjs';
+import { handleConnectionRoutes } from './connectionRoutes.mjs';
 
 export function createRouter({
   sessionStore,
@@ -57,6 +60,29 @@ export function createRouter({
       if (!(await checkRateLimit(req, res, { keyPrefix: 'rl:chat', limit: 30, windowSec: 60 }))) return;
     } else if (pathname.startsWith('/v1/')) {
       if (!(await checkRateLimit(req, res, { keyPrefix: 'rl:api', limit: 120, windowSec: 60 }))) return;
+    }
+
+    if (pathname.startsWith('/v1/') && extractGatewayKey(req)) {
+      const gwUser = await authenticateGatewayRequest(req, res);
+      if (!gwUser) return;
+    }
+
+    if (await handleSetupRoutes({
+      pathname,
+      req,
+      res,
+      activeModelsService,
+      activeRuntimeManager,
+    })) {
+      return;
+    }
+
+    if (await handleConnectionRoutes({
+      pathname,
+      req,
+      res,
+    })) {
+      return;
     }
 
     if (await handleAdminRoutes({
