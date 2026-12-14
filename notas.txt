@@ -1,102 +1,377 @@
 ================================================================================
+SIMPLE DOMAIN — NOTAS, HOJA DE RUTA Y ESTADO DE IMPLEMENTACIÓN
+================================================================================
+
+LEYENDA DE ESTADOS:
+- [IMPLEMENTADO]  : Ya existe y funciona en el código actual.
+- [PARCIAL]       : Base implementada; faltan partes de la idea original.
+- [PENDIENTE]     : Idea o prueba aún no implementada.
+- [RECTIFICADO]   : Cambió respecto a la idea original según decisiones reales del repo.
+
+================================================================================
+0. VISIÓN, PROPUESTA DE VALOR Y MODELOS DE NEGOCIO (DESPLIEGUE SOBERANO)
+================================================================================
+
+0.1 OBJETIVO PROPUESTO (POR QUÉ ELEGIR SIMPLE DOMAIN / RELIC)
+--------------------------------------------------------------------------------
+"Tu propia infraestructura de IA y agentes autónomos, en tu hardware, bajo tus
+reglas y sin depender de terceros."
+
+En lugar de obligar a las empresas a enviar código, contratos o datos sensibles
+a una nube compartida, cada organización despliega su propia instancia
+independiente de RELIC (on-premise, VPS o servidor local), adaptada a su
+hardware real y gobernada por permisos locales auditables.
+
+0.2 PILARES DE EVOLUCIÓN ARQUITECTÓNICA
+--------------------------------------------------------------------------------
+1) Despliegue independiente adaptado al hardware y operación en red / VPS:
+   - [PARCIAL] Perfilador de hardware al iniciar (`hardwareProfiler.mjs` detecta
+     CPU, AVX2, RAM y recomienda tier/cuantización).
+   - [PENDIENTE] Auto-ajuste operativo al arranque del nodo: fijar límites de
+     concurrencia, tamaño máximo de contexto, presupuesto de memoria y políticas
+     térmicas/ahorro según el servidor, garantizando autonomía operativa total.
+   - [PENDIENTE] Flujo completo de despliegue por el administrador (VPS o
+     servidor): despliega instancia, crea usuarios/contraseñas, fija
+     presupuesto/seguridad y deja modelos activos.
+   - [PENDIENTE] Dos vías de operación desde la PC del usuario (Docker local o
+     conectado al servidor de la empresa):
+     * En red local: inicia sesión, consulta su configuración y genera su
+       propio token/API Key para usar el gateway/herramientas en local o
+       conectarse a la instancia de la empresa.
+     * Desde cualquier entorno vía dominio/URL de la VPS + credenciales SSH:
+       conexión desde Docker/cliente sin abrir manualmente la web del servidor,
+       operando sobre carpetas locales mientras delega inferencia/políticas a la
+       VPS (con manejo explícito de desconexiones y aislamiento de llaves SSH).
+
+2) Convivencia de modelos directos (GGUF) vs. formato `.relic` optimizado:
+   - [PENDIENTE] Ruta dual sin conversión obligatoria:
+     * Modelos directos (ej. GGUF vía `mmap`): adopción inmediata, pruebas
+       rápidas y uso de cuantizaciones ya existentes sin paso previo pesado.
+     * Formato `.relic` optimizado [IMPLEMENTADO en motor/conversión]: pensado
+       para producción cuando la empresa busca carga más rápida, layout limpio,
+       menor sobrecarga y kernels más directos en su hardware.
+     * Política por caso de uso: el administrador combina modelos directos para
+       pruebas/uso puntual y `.relic` optimizados para cargas recurrentes.
+
+3) Control agéntico y administración local (RBAC + Auditoría):
+   - [PARCIAL] Existen roles base (`admin`/`user`), `token_limit`, `cloud_access`
+     y registro de uso/auditoría en PostgreSQL.
+   - [PENDIENTE] RBAC granular empresarial:
+     * Roles diferenciados: `Admin` (modelos, cuotas, políticas), `Operador /
+       Desarrollador` (pruebas de flujos, herramientas y modelos asignados) y
+       `Usuario / Área` (consumo de agentes y modelos permitidos).
+     * Permisos granulares por persona o grupo: qué modelos puede invocar, qué
+       herramientas agénticas puede ejecutar en su nombre (lectura, escritura,
+       shell, red/consultas externas) y topes de uso/concurrencia.
+     * Trazabilidad local completa: quién usó qué modelo o acción agéntica,
+       cuándo y con qué resultado, todo dentro del servidor de la empresa.
+
+4) Separación limpia de responsabilidades (sin frenar el motor):
+   - [IMPLEMENTADO como principio] El motor C99/C11 se mantiene puro (cargar,
+     inferir y liberar memoria sin lógica de usuarios/permisos en bucles
+     numéricos); Control Plane (.NET) + Gateway (Node) gestionan RBAC, catálogo,
+     políticas y enrutamiento dual (directo + `.relic`).
+
+0.3 SEGMENTOS DE MERCADO (A QUIÉN VA DIRIGIDO Y POR QUÉ LE ES ÚTIL)
+--------------------------------------------------------------------------------
+- PYMEs y startups técnicas:
+  * Qué gana: Asistentes de código/documentos y agentes internos sin facturas
+    por token ni mandar datos sensibles afuera.
+  * Condición clave: Arranque rápido con GGUF directo vía mmap y presupuestos
+    claros de RAM/CPU.
+- Medianas y grandes empresas / sectores regulados (Legal, Salud, Finanzas, Gobierno):
+  * Qué gana: Soberanía de datos, operación air-gapped o local y trazabilidad de
+    acciones agénticas.
+  * Condición clave: RBAC granular, identidad de agentes, auditoría firmada y
+    controles de cumplimiento (p. ej. Ley 1581 / Circular 002 SIC en Colombia,
+    EU AI Act, GDPR).
+  * [PENDIENTE] Brechas de escalamiento empresarial: OIDC/SCIM, identidad propia
+    de agentes con tokens efímeros, bitácoras firmadas exportables, DLP/gestión
+    de secretos y paquetes de evidencia para Ley 1581 / Circular 002 SIC / EU AI Act.
+- Equipos de ingeniería, agencias y consultoras:
+  * Qué gana: Aislamiento por cliente/proyecto con cartuchos y modo híbrido
+    (local + BYOK).
+  * Condición clave: Separación limpia de espacios de trabajo y cuotas/permisos
+    por rol.
+- Equipos pequeños / hardware modesto (4–8 GB RAM):
+  * Qué gana: Aprovechar máquinas existentes sin comprar GPUs costosas de
+    inmediato.
+  * Condición clave: Auto-ajuste al hardware, chunked prefill, compactación de
+    contexto y límites térmicos/de memoria.
+
+0.4 MODELOS DE NEGOCIO ACTUALES EN EL MERCADO (IA SOBERANA / SELF-HOSTED)
+--------------------------------------------------------------------------------
+1) Open-Core bajo licencia OSI (Estándar dominante en infraestructura AI):
+   - Edición Community/Self-Hosted gratuita bajo licencia OSI (motor, chat,
+     cartuchos básicos, despliegue en un nodo) para adopción rápida por
+     desarrolladores y TI.
+   - Capa Enterprise de pago: RBAC avanzado, OIDC/SCIM, auditoría firmada
+     exportable, DLP/gestión de secretos, conectores corporativos (ERP/CRM),
+     alta disponibilidad y SLA.
+2) Licenciamiento On-Premise / Air-Gapped (por nodo o infraestructura):
+   - Tarifa anual por servidor/nodo desplegado o recargo por paquetes
+     *air-gapped* certificados sin telemetría ni validación externa.
+3) Licenciamiento Híbrido (Asientos + Agentes/Flujos):
+   - Tarifa base por usuario o por agentes autónomos activos / flujos de
+     negocio automatizados (tendencia actual frente al cobro simple por chat).
+4) Servicios y Cartuchos de Especialidad:
+   - Venta de implementación, optimización `.relic` para el hardware del
+     cliente, creación de cartuchos verticales (legal, contable, soporte) e
+     integración con sistemas internos.
+5) [RECTIFICADO] Licencia Source-Available (tipo BSL):
+   - Se descarta BSL (Business Source License); el proyecto se orienta a modelo
+     Open-Core bajo licencia OSI para preservar adopción abierta y confianza
+     empresarial.
+
+================================================================================
 1. MODELOS Y REPOSITORIOS POR PROBAR
 ================================================================================
-- https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF (Probar)
-- Evaluar modelos gratuitos de proveedores confiables adicionales a Qwen (ej. NVIDIA y otros compatibles con .relic / GGUF), revisando utilidad real y compatibilidad de hardware.
+- [PENDIENTE] Probar y evaluar: https://huggingface.co/Peymandc/MiniCPM5-1B-Uncensored-Flawless-Peymandc-GGUF
+- [PARCIAL] Evaluar modelos gratuitos de proveedores confiables adicionales a Qwen (ej. NVIDIA y otros compatibles con .relic / GGUF), revisando utilidad real y compatibilidad de hardware.
+  > Rectificación: Ya está implementado el catálogo oficial (`recommendedCatalog.mjs`), el descubrimiento por hardware (`GET /v1/models/discover`) y la búsqueda/inspección en Hugging Face (`GET /api/admin/hf/search`, `POST /v1/models/inspect-hf`, `HfTokenSettingsCard.tsx`). Falta probar y curar más modelos de otros proveedores en hardware real.
+- [PENDIENTE] Diferenciación explícita de origen/proveedor en Models:
+  - Distinguir claramente en UI y catálogo el origen de cada modelo: **Local** (en la máquina del usuario), **VPS / Red interna** (servido por la instancia de la empresa) y **Cloud** (proveedores externos o corporativos), indicando requisitos de hardware, conexión o credenciales.
 
 ================================================================================
-2. DECISIONES DE NEGOCIO Y MARCO LEGAL (ANTES DE ABRIR PAGOS REALES)
+2. DECISIONES DE NEGOCIO Y MARCO LEGAL
 ================================================================================
-1. Unidad de cobro: definir si se cobra por tokens totales (1:1 por defecto en v1) o por prompt y completion con pesos separados.
-2. Comportamiento al agotar la cuota (100 %): bloquear hasta el reinicio mensual, ofrecer paquete extra, o sugerir pasar a Modo Local (sin servidor).
-3. Precios por plan: definir según el costo real por token del servidor (GPU/CPU, energía, ancho de banda).
-4. Pasarela de pago y marco legal: elegir pasarela según el mercado (ej. Wompi, MercadoPago, Stripe) y revisar facturación y tratamiento de datos personales (en Colombia, Ley 1581 de 2012) antes de habilitar pagos en producción.
-5. Términos de uso y privacidad: redactar políticas acordes con las leyes vigentes del país donde se ofrece el servicio; dejar explícito que el usuario es responsable de su uso en local (incluidos modelos sin censura) y limitar el monitoreo de usuarios por privacidad y prevención de riesgos legales.
+- [RECTIFICADO] Unidad de cobro, comportamiento al agotar cuota comercial (100 %), precios por plan y pasarelas de pago (Wompi, MercadoPago, Stripe):
+  > Rectificación: Según `database/migrations/004_free_selfhosted_access_and_token_limit.sql`, el proyecto pasó a un **modelo gratuito y autoalojado**, eliminando planes, precios, suscripciones y webhooks de pago. Ahora se usa `cloud_access` (booleano por usuario) y `token_limit` (`NULL` = ilimitado). Estas definiciones solo aplicarían si más adelante se lanza una oferta SaaS comercial.
+- [PENDIENTE] Términos de uso, privacidad y marco legal:
+  - Redactar políticas acordes con las leyes vigentes del país donde se ofrezca el servicio (en Colombia, Ley 1581 de 2012 sobre datos personales).
+  - Dejar explícito que el usuario es responsable de su uso en local (incluidos modelos sin censura) y limitar el monitoreo de usuarios por privacidad y prevención de riesgos legales.
 
 ================================================================================
-3. MODELO DE PRODUCTO Y PLANES (ESCRITORIO GRATIS VS PRO VS ENTERPRISE)
+3. MODELO DE PRODUCTO, ACCESO Y CONTROL DE TOKENS
 ================================================================================
-- Enfoque público (`HomePageSections.tsx`): centrar la página pública en la descarga gratuita de escritorio, sin tarjetas de precios de pago que contradigan el mensaje de "descarga gratis".
-- Al terminar el registro: si el usuario no tiene plan de pago, ofrecerle directamente la descarga de la versión gratuita local desde la pantalla post-registro.
-- Versión Gratuita (Local): corre en el computador del usuario con sus propios recursos (si tiene buena GPU/RAM/CPU no necesita comprar nada); permite personalizar 1 cartucho en local (creación/personalización múltiple reservada a planes de pago).
-- Plan Pro (Nube / Híbrido): acceso a recursos del servidor y llamadas a nuestros servicios incluso desde su propio computador; creación/modificación ilimitada de cartuchos y optimización de API keys externas (BYOK).
-- Plan Enterprise: recursos dedicados, mayor seguridad, personalización avanzada y controles dedicados.
-- Separar claramente las funciones de pago en nube ("Pro" y "Enterprise") respecto a lo incluido en local.
-- Administración manual de tokens: permitir desde el panel de administrador añadir o quitar tokens a cualquier usuario de forma manual.
+- [RECTIFICADO] Separación "Escritorio Gratis vs Pro vs Enterprise":
+  > Rectificación: No existen planes Pro/Enterprise en la base de datos ni en el Control Plane. El modelo actual es gratuito/autoalojado con permisos individuales (`cloud_access` y `token_limit`) gestionados por el administrador.
+- [IMPLEMENTADO] Administración manual de tokens por usuario:
+  - El panel de administrador ya permite ajustar cuotas/límites y resetear consumo (`PUT /api/admin/users/{id}/quota` en `AdminEndpoints.cs`, `AdminUsersTable.tsx`, `AdminUserEditForm.tsx`).
+- [PENDIENTE] Separación estricta de API Keys (acceso/gateway vs. proveedores externos):
+  - Distinguir de forma explícita las **API Keys de acceso/gateway** (generadas por el usuario o admin para uso local o en red contra el gateway) de las **credenciales/API Keys de proveedores externos** (BYOK, AWS, Azure), evitando mezclarlas en almacenamiento, UI o cabeceras.
+- [PENDIENTE] Plan para Home (`HomePageSections.tsx`) — Guía de instancia desplegada y paso a paso (sin saturar):
+  > Rectificación: Hoy `HomePageSections.tsx` muestra tarjetas técnicas internas (Motor C99/C11, Rust `relic_mcp`, Control Plane .NET+PG+Redis) y `AuthRegisterSuccess.tsx` solo incluye verificación de correo y acceso a consola.
+  > Nuevo enfoque para Home: mostrar la experiencia de una instancia ya desplegada, con introducción clara y guía completa paso a paso sin exponer detalles técnicos internos del motor:
+    * Bloque 1 — Qué hace tu instancia ya desplegada (en lenguaje claro): qué resuelve en tu equipo/empresa (chat, cartuchos, agentes y modelos Local, VPS o Cloud).
+    * Bloque 2 — Guía paso a paso (1 → 4):
+      1. Despliegue o acceso en red local / por dominio + SSH.
+      2. Obtener token/API Key de acceso y revisar configuración (idioma y modo).
+      3. Elegir/activar modelo (Local, VPS o Cloud según hardware/credenciales).
+      4. Operar en Docker local o contra la VPS (conectando herramientas y cartuchos con límites).
+    * Bloque 3 — Llamadas a la acción claras: ir a la consola/panel, revisar la guía de despliegue o consultar documentación breve.
+    * Gestión de nuevos usuarios (fuera de Home): mantener la creación/invitación de usuarios, roles y permisos en un módulo/flujo separado (administración / first-run / invitaciones), nunca mezclada en la portada.
 
 ================================================================================
 4. CARTUCHOS, ESPECIALIDADES Y MARKETPLACE DE CONOCIMIENTO
 ================================================================================
-- Cartuchos especialistas por dominio (ej. arte, traducción, programación, etc.) para agregar conocimiento específico a cada modelo mitigando el consumo de recursos.
-- Generación asistida por LLM: que el propio modelo ayude a construir y estructurar el cartucho en local para que el usuario sepa cómo está compuesto y pueda crear nuevos cartuchos con distintos modelos según la especialidad.
-- Límites por plan: gratuito = 1 cartucho personalizable; Pro / Enterprise = cartuchos ilimitados (requiere potencia de equipo según la calidad buscada).
-- Publicación comunitaria (a futuro): permitir que usuarios publiquen y descarguen cartuchos tipo "skills" adaptados a `.relic`, con verificación de confianza y seguridad (son conocimientos profundos y exclusivos).
+- [IMPLEMENTADO] Base de cartuchos especialistas por dominio:
+  - Implementado en `agentic_gateway/services/cartridges/cartridgeService.mjs`, `cartridgeImportService.mjs` y `routes/cartridges.mjs` (crear, listar, eliminar, importar e ingestar documentos hasta 5 MB con índice léxico BM25, `role_prompt` y soporte LoRA opcional).
+- [PENDIENTE] Generación asistida por LLM:
+  - Que el propio modelo ayude a construir y estructurar el cartucho paso a paso en local para que el usuario entienda su estructura y pueda crear nuevos cartuchos según especialidad.
+- [RECTIFICADO] Límites de cartuchos por plan (1 gratis vs ilimitados Pro/Enterprise):
+  > Rectificación: Al eliminarse los planes de pago, no hay límite por plan implementado. Queda por definir si en autoalojado serán ilimitados o si habrá límite por rol/configuración.
+- [PENDIENTE] Publicación comunitaria (marketplace):
+  - Permitir publicar y descargar cartuchos tipo "skills" adaptados a `.relic`, con verificación de confianza y seguridad.
 
 ================================================================================
 5. BYOK (API KEYS PROPIAS), FLUJO AGÉNTICO Y ENJAMBRES
 ================================================================================
-- Permitir que los usuarios conecten sus propias API keys o modelos externos (Gemini, Qwen u otros proveedores) para usar nuestras herramientas libremente.
-- Optimización de API keys externas (Pro y Enterprise): aplicar reglas y normativas estrictas en el flujo agéntico para reducir consumo de tokens, costos y fallos; separar contabilidad/gastos de API keys externas de usuarios.
-- Estudiar y perfeccionar el flujo agéntico propio para mayor eficiencia y soporte futuro de herramientas avanzadas (investigación profunda y enjambres).
+- [PARCIAL] Conexión de API keys externas (BYOK):
+  - Existe control de acceso a proveedores cloud (`cloud_access`, políticas cloud en `AdminEndpoints.cs`, `RuntimeTargetManager.mjs`), pero falta el flujo completo para que cada usuario conecte sus propias API keys (Gemini, Qwen, etc.) con aislamiento, optimización de consumo y contabilidad separada, manteniendo estricta separación respecto a las API Keys del gateway.
+- [PENDIENTE] Plan de integración para AWS y Azure:
+  - Configuración segura de credenciales, endpoints y deployments (AWS Bedrock / Azure OpenAI) cifrados en reposo.
+  - Control de cuotas, límites de gasto y timeouts por usuario/área con registro de uso separado.
+  - Bloqueo limpio con aviso explícito cuando el nodo esté en modo *air-gapped* o el usuario no tenga `cloud_access`.
+- [PARCIAL] Flujo agéntico propio y multiagentes:
+  - Ya está implementado el coordinador multiagente secuencial (`SequentialCoordinator.mjs`, hasta 4 roles en serie sobre el mismo motor para ahorrar RAM), además de `IntentRouter.mjs`, `SpecialistRunner.mjs` y `ToolLoopRunner.mjs`.
+  - Falta perfeccionar herramientas avanzadas de investigación profunda y soporte para enjambres más complejos.
 
 ================================================================================
-6. SEGURIDAD, CIFRADO Y CONTROL DE MODELOS
+6. SEGURIDAD, CIFRADO Y SUPERFICIE DE ATAQUE
 ================================================================================
-- Cifrado estricto de chats e información de usuarios en reposo y tránsito para proteger privacidad y evitar demandas.
-- Protección contra prompt injection y manipulación indebida de comportamiento de modelos.
-- Controles específicos para modelos sin censura en la nube ("Pro" y "Enterprise") frente al uso autónomo en local.
+- [IMPLEMENTADO] Seguridad base de credenciales, tokens y tráfico:
+  - Hashing de contraseñas con BCrypt (factor 12).
+  - Tokens firmados con HMAC-SHA256 y comparación en tiempo constante.
+  - Cifrado AES-256-GCM para configuraciones/secretos (`AesGcmEncryptionService.cs` en `PostgresUserConfigRepository.cs`).
+  - Rate limiting respaldado en Redis (`RedisRateLimiterMiddleware` y `securityGuard.mjs`), límites de concurrencia en streams SSE y headers de seguridad HTTP.
+- [PARCIAL] Cifrado estricto de chats e información de usuarios en reposo y tránsito:
+  - Falta revisar/completar cifrado explícito de contenido de mensajes e historial en almacenamiento local y base de datos.
+- [PENDIENTE] Protección dedicada contra prompt injection y manipulación indebida de comportamiento de modelos.
+- [PENDIENTE] Controles específicos para modelos sin censura en servidor frente al uso autónomo en local.
+- [PENDIENTE] Auditoría y cierre de capas de ataque (endurecimiento continuo de superficie de exposición).
+- [PENDIENTE] Cumplimiento y seguridad empresarial avanzada:
+  - Identidad propia de agentes con tokens efímeros de alcance mínimo.
+  - Bitácoras firmadas exportables, DLP/gestión de secretos y generación de paquetes de evidencia para **Ley 1581 / Circular 002 SIC / EU AI Act**.
 
 ================================================================================
 7. HARDWARE GAMA MEDIA-BAJA, UI ADMIN Y OPERACIÓN LOCAL
 ================================================================================
-- Hardware y Benchmark (`detectHardwareProfile`, `POST /v1/system/benchmark`, requisitos mínimos y limitaciones en `HomePageSections.tsx`): funciones orientadas tanto al administrador web como a quienes descargan la versión local (competencia directa a Ollama con motor propio más ligero).
-- UI Admin de modelos: clasificación de modelos recomendados por el administrador mostrando el logo/proveedor respectivo de cada modelo.
-- Organización de carpetas en local: definir con claridad qué datos/archivos permanecen estrictamente en local y qué sincroniza con servidor.
-- Perfiles y TUI local: diseñar perfiles de uso y una TUI más atractiva para instalar, configurar y hacer pruebas rápidas en local.
-- Evaluar opciones adicionales de bases de datos según escalado futuro.
-- Norma operativa Docker: evitar reconstruir `relic_ai` innecesariamente si no hubo cambios en código C (`RELIC-project`), por su tiempo de compilación y peso de contexto.
+- [IMPLEMENTADO] Perfilador de hardware y benchmark de sistema:
+  - `detectHardwareProfile` en `hardwareProfiler.mjs` (detecta CPU, generación, AVX2, RAM, tier recomendado y limitaciones) y endpoint `POST /v1/system/benchmark` (`modelsRoutes.mjs`).
+- [IMPLEMENTADO] UI Admin de modelos recomendados y separación global vs por usuario:
+  - `RecommendedModelCard.tsx` ya muestra logo/familia de proveedor (`ModelFamilyLogo`), autor y fuente (`Hugging Face` / `Catálogo oficial`) junto con compatibilidad de hardware (`fitStatus`).
+  - `ModelUserRecommendationsPanel.tsx` ya permite asignar/quitar modelos recomendados por usuario además de la disponibilidad global.
+- [IMPLEMENTADO] Norma operativa Docker:
+  - Evitar reconstruir `relic_ai` innecesariamente si no hubo cambios en código C (`RELIC-project`), por su tiempo de compilación y peso de contexto.
+- [PENDIENTE] Organización de carpetas en local: definir con claridad qué datos/archivos permanecen estrictamente en local y qué sincroniza con el servidor.
+- [PENDIENTE] Perfiles de uso y TUI local más atractiva para instalar, configurar y hacer pruebas rápidas en local.
+- [PENDIENTE] Evaluar opciones adicionales de bases de datos según escalado futuro (actualmente 100% PostgreSQL 16 + Redis 7).
 
 ================================================================================
-8. PRUEBAS DE RENDIMIENTO EN LOCAL PENDIENTES (GAMA MEDIA-BAJA)
+8. PRUEBAS DE RENDIMIENTO EN LOCAL (GAMA MEDIA-BAJA)
 ================================================================================
-- Benchmark de `tokens/s` y TTFT en equipos con 4 GB / 8 GB RAM (CPU sin AVX2 vs AVX2) usando modelos cuantizados pequeños (`q4_0_4x4`, `Q4_K_M`, 0.5B / 1B / 1.5B).
-- Medición de consumo real de RAM + KV cache según longitud de contexto (`2048` / `4096` tokens) y validación del umbral de compactación `70-80%`.
-- Pruebas de límites locales para `create_document` (tiempo máximo de renderizado `docx` / `xlsx` / `pdf`, límite de disco temporal y limpieza por TTL).
-- Pruebas de carga y memoria de multiagente secuencial en máquinas modestas (confirmar límite seguro de subagentes encadenados sin entrar en swap).
-- Validación de requisitos mínimos reales en hardware débil antes de publicar promesas de compatibilidad ("funciona en cualquier PC").
+- [PARCIAL] Mecanismos base ya implementados en código (pendientes de validación en hardware modesto real):
+  - Compactación de contexto al 70-80 % implementada en `ContextCompactor.mjs`.
+  - Límites de sandbox en `create_document` implementados en `documentSandbox.mjs` (`DOC_TIMEOUT_MS = 20000`, `DOC_MAX_BYTES = 10 MB`, `DOC_TTL_MS = 15 min` en `/tmp/relic_docs/`).
+  - Scripts base de benchmark disponibles en `tests/benchmarks/`.
+- [PENDIENTE] Mediciones reales en equipos físicos de 4 GB / 8 GB RAM (CPU sin AVX2 vs AVX2):
+  - Benchmark real de `tokens/s` y TTFT con modelos cuantizados pequeños (`q4_0_4x4`, `Q4_K_M`, 0.5B / 1B / 1.5B).
+  - Medición de consumo real de RAM + KV cache en contextos `2048` / `4096` y validación en campo del umbral de compactación `70-80 %`.
+  - Pruebas de límites locales reales de `create_document` (tiempo de renderizado `docx`/`xlsx`/`pdf`, disco temporal y limpieza por TTL).
+  - Pruebas de carga y memoria de multiagente secuencial en máquinas modestas (confirmar límite seguro sin entrar en swap).
+  - Validación de requisitos mínimos reales antes de publicar promesas de compatibilidad ("funciona en cualquier PC").
 
 ================================================================================
-9. EXPERIMENTAL E INVESTIGACIÓN FUTURA
+9. MÉTRICAS DE USUARIO, ARCHIVOS Y MEJORAS DE FRONTEND
 ================================================================================
-- Revisar el repositorio `free-llm-api-resources` para integraciones/referencias gratuitas.
-- Conexiones MCP más avanzadas (servidores externos y composición).
-- Revisar e integrar la arquitectura/herramienta vista en YouTube (pendiente anotar nombre exacto).
-- Investigar técnicas de gestión de contexto y anti-saturación de sesiones (estilo Claude).
+- [PENDIENTE] Estimador de consumo por gama de equipo:
+  - Mostrar al usuario una noción clara de lo que consumiría en su dispositivo según gama: baja, media-baja, media, media-alta y alta (nivel servidor más adelante).
+- [PENDIENTE] Uso de almacenamiento más detallado:
+  - Desglose claro en UI del espacio ocupado por modelos instalados, staging, cartuchos y archivos temporales.
+- [PENDIENTE] Política y análisis de archivos subidos:
+  - Definir exactamente qué tipos de archivo se permitirán subir y cómo los procesará/analizará el LLM (extracción de texto, límites, chunks, posibles OCR).
+- [PENDIENTE] Documentación e información más detallada en la página del frontend (alineada a guía práctica de despliegue Local / VPS / Cloud, sin jerga interna del motor ni gestión de usuarios en portada).
+- [RECTIFICADO] Rediseño de la página principal hacia estilo marketing / SaaS: se prioriza que la portada actúe como guía clara de una instancia desplegada y sus pasos de uso (Pista 1), dejando la gestión de usuarios en módulo separado.
 
+================================================================================
+10. EXPERIMENTAL, INVESTIGACIÓN FUTURA Y APRENDIZAJE
+================================================================================
+- [PARCIAL] Conexiones MCP más avanzadas:
+  - Ya existen `mcpRegistry.mjs`, `mcpClient.mjs` y `/v1/connectors`; falta composición y servidores externos avanzados.
+- [PARCIAL] Gestión de contexto y anti-saturación de sesiones (estilo Claude):
+  - Ya existe `ContextCompactor.mjs`; continuar investigando e integrando mejoras.
+- [PENDIENTE] Revisar el repositorio `free-llm-api-resources` para integraciones/referencias gratuitas.
+- [PENDIENTE] Revisar e integrar la arquitectura/herramienta vista en YouTube (pendiente anotar nombre exacto).
+- [PENDIENTE] Implementaciones empresariales avanzadas (asistentes tipo Jarvis y automatización integral).
+- [PENDIENTE] Temas personales por estudiar y dominar:
+  - Computación cuántica más avanzada.
+  - Comportamientos y variaciones de estudio/conocimiento de `jev`, `kimi` y `gpt`.
+  - Trabajar con servidores en producción de forma segura (sin cometer errores destructivos).
 
-10. metricas y rendimientos
--mostrar a los usuarios una nocion de lo que podria consumir en su dispositivo de computador incluso metricas de equipos de baja, media baja , media , media alta, alta, y nivel servidor pero la de servidor sera mas adelante
--documentos información mas detallada en la pagina del frontend faltan mas cosas 
--cambiar la pagina estilo marketing o de venta o de sas y modificar el frontend para que se adapte al mismo 
+================================================================================
+11. FLUJO DE CONFIGURACIÓN INICIAL (FIRST-RUN WIZARD DESDE UI) Y DESPLIEGUE PRIVADO
+================================================================================
+Objetivo: Que una empresa o usuario instale RELIC / Simple Domain por primera
+vez y pueda dejar toda la seguridad, secretos y parámetros listos desde la
+interfaz web, sin editar archivos `.env` ni usar scripts manuales complejos.
 
-11 que falta por aprender
--computuacion cuantica mas avanzada 
--comportamientos y variaaciones de estudio de conocmientos de jev , kimi y gpt 
--trabajar con servidores en produccion sin comter destrososo 
-12 implementaciones empresariales 
--tipo jarvis y demas 
-13 capaz de ataque 
-cerrar capaz de ataque 
+11.1 ESTADO ACTUAL VS. LO QUE FALTA EN INICIALIZACIÓN
+--------------------------------------------------------------------------------
+- [PARCIAL] Cambio forzado de contraseña inicial:
+  - Hoy `PostgresSchemaInitializer.cs` crea un admin semilla con
+    `must_change_password = true` y `ForcePasswordChangeModal.tsx` obliga a
+    cambiarla al iniciar sesión.
+  - Limitación actual: `CONTROL_PLANE_SECRET` (firma JWT/HMAC y clave AES-GCM)
+    y `DOC_SIGNING_SECRET` siguen leyéndose de variables de entorno con valor
+    por defecto de desarrollo (`relic-control-plane-dev-secret-key-change-me`).
 
-14 dividir los recomendados globales como locales 
-15 uso de almacenamiento mas detallado 
-16 que archivos se van a subir y como las va a analizar el llm
+- [PENDIENTE] Flujo completo de First-Run Wizard y detección en Login/Registro (`GET /api/setup/status`):
+  1) Detección automática en Login/Registro (`GET /api/setup/status`):
+     - Si hay 0 usuarios (nodo sin inicializar): mostrar botón **"Iniciar configuración"** hacia `/setup` (bloqueando login/registro normal hasta completar el asistente).
+     - Si ya está inicializada: mostrar **Login normal + opciones de conexión a VPS/red** (token/API Key en red local o dominio/URL de VPS + SSH).
+  2) Paso 1 — Idioma (`i18n`) y secretos criptográficos desde UI (autogenerados o personalizados):
+     - Generar con CSPRNG (256 bits) o permitir ingresar/rotar desde UI:
+       * Secreto de firma JWT / HMAC (`CONTROL_PLANE_SECRET`).
+       * Clave maestra de cifrado en reposo (`AesGcmEncryptionService`).
+       * Secreto de firma de documentos temporales (`DOC_SIGNING_SECRET`).
+     - Separar la clave de firma JWT de la clave de cifrado en reposo (y
+       versionar claves `enc:v1` -> `enc:v2`) para permitir rotar el secreto JWT
+       en el futuro sin corromper secretos ya cifrados en PostgreSQL.
+  3) Paso 2 — Creación del Administrador Raíz:
+     - Formulario para crear el primer usuario `admin` (nombre, correo y
+       contraseña fuerte validada con BCrypt factor 12), eliminando la
+       dependencia de contraseñas semilla por defecto.
+  4) Paso 3 — Política de privacidad y acceso de la instancia:
+     - Nombre de la organización/nodo y orígenes permitidos (`ALLOWED_ORIGINS`).
+     - Modo de registro: **Privado (solo por invitación/creación del admin)** vs
+       registro abierto con verificación de correo.
+     - Modo de red: **Solo Local / Air-Gapped** vs **Híbrido (Cloud habilitado)**.
+  5) Paso 4 — Preflight de infraestructura y primer modelo:
+     - Verificación visual en UI de PostgreSQL, Redis, motor de inferencia y
+       espacio en disco.
+     - Detección automática de hardware (`detectHardwareProfile`) y descarga o
+       selección del primer modelo (GGUF directo o `.relic`) para dejar el
+       sistema operativo en minutos.
 
+11.2 OTROS PENDIENTES CLAVE PARA DESPLIEGUE PRIVADO EMPRESARIAL
+--------------------------------------------------------------------------------
+- [PENDIENTE] Bloqueo de registro público / sistema de invitaciones:
+  - Permitir que el administrador desactive `/api/auth/register` abierto y
+    genere invitaciones firmadas o cree cuentas directamente para empleados.
+- [PENDIENTE] Rotación de secretos desde Panel Admin:
+  - Poder rotar JWT secret (invalidando sesiones previas vía `token_version` o
+    nueva firma) y claves API sin reiniciar manualmente contenedores.
+- [PENDIENTE] HTTPS / TLS local simplificado:
+  - Plantilla de reverse proxy (Caddy/Nginx) con certificados locales automáticos
+    para redes internas corporativas sin fricción.
+- [PENDIENTE] Visor y exportación de `audit_logs` en UI Admin:
+  - Consultar desde el panel quién inició sesión, cambios de permisos, modelos
+    invocados y herramientas ejecutadas por agentes, con filtros y exportación.
+- [PENDIENTE] Conexión remota desde PC del usuario (Docker local o VPS por dominio + SSH):
+  - En red local: iniciar sesión, consultar configuración y generar token/API Key propio para operar en local o contra la instancia de la empresa.
+  - Desde cualquier entorno vía dominio/enlace de la VPS + credenciales SSH: conectar el cliente/Docker sin abrir manualmente la UI web del servidor, trabajando sobre carpetas locales mientras delega inferencia/políticas a la VPS, con manejo explícito de desconexiones y aislamiento estricto de llaves SSH.
 
+- [PENDIENTE] Respaldo y restauración (Backup / Restore) desde UI Admin:
+  - Exportar/importar PostgreSQL + cartuchos + configuración de forma cifrada,
+    respetando la política de no destruir volúmenes.
 
-1. Cuerpos celestes: los agujeros negros son "discos duros" físicosEn astrofísica no es solo una idea futura; hoy es el centro de la física teórica moderna:Límite de Bekenstein: Existe un techo físico estricto sobre cuántos bits de información caben en una región del espacio según su energía y su tamaño.
- Si intentas meter más información de la que permite ese límite, el sistema colapsa gravitacionalmente y forma un agujero negro.Entropía de Bekenstein-Hawking:
-  Un agujero negro no es solo masa aplastada; es el objeto con la mayor densidad de información permitida por el universo. Su fórmula de entropía une en una sola ecuación la relatividad ($c$), la gravedad ($G$), la cuántica ($\hbar$) y la termodinámica ($k_B$):$$S = \frac{k_B c^3 A}{4 G \hbar}
-  $$Lo más desconcertante es que la información no escala con el volumen del agujero negro, sino con el área ($A$) de su superficie (de ahí nació el famoso principio holográfico).Estrellas y órbitas: A nivel práctico, una estrella funciona literalmente como una máquina térmica que exporta entropía al espacio frío para sostener su estructura
-  , y los algoritmos que descubren exoplanetas o simulan galaxias usan exactamente las mismas herramientas: 
-  conservación de energía (mecánica hamiltoniana) + inferencia probabilística para extraer señal de datos con muchísimo ruido.
+================================================================================
+12. ACCESO A CARPETAS LOCALES, CÓDIGO/SITIOS EXTERNOS Y PLAN DE AVANCE
+================================================================================
+
+12.1 PLAN PARA ACCESO A CARPETAS LOCALES DEL SERVIDOR
+--------------------------------------------------------------------------------
+- [PENDIENTE] Apertura anclada y restricción estricta de rutas:
+  - Anclar la apertura de carpetas al directorio autorizado (`openat2` con
+    `RESOLVE_BENEATH` y `RESOLVE_NO_SYMLINKS` en Linux + `Landlock` /
+    `seccomp-bpf`), separando workspaces de configuración, secretos y datos
+    internos del sistema.
+  - Bloquear lectura/escritura sobre archivos sensibles (`.env`, `.git/hooks`,
+    llaves SSH, privadas o certificados).
+- [PENDIENTE] Aislamiento de contenedores y ediciones seguras:
+  - Ejecutar contenedores sin privilegios (`no-new-privileges`, sin `root`) para
+    evitar escapes o efectos colaterales sobre el host.
+  - Realizar ediciones de código en `git worktree` temporal aislado antes de
+    integrar cambios.
+
+12.2 PLAN PARA MODIFICACIÓN DE CÓDIGO, REPOSITORIOS Y SITIOS EXTERNOS
+--------------------------------------------------------------------------------
+- [PENDIENTE] Credenciales efímeras, entorno desechable y red L7:
+  - Prohibir llaves personales permanentes o acceso directo a producción desde
+    el agente.
+  - Usar tokens efímeros de alcance mínimo, entornos desechables y lista blanca
+    L7 por dominio para cualquier salida externa.
+- [PENDIENTE] Action Guard, confirmación humana y Run Ledger:
+  - Exigir validación previa (tests/lint/build) y **Action Guard** con
+    aprobación humana sobre un `diff` legible antes de aplicar cambios con
+    impacto externo o de despliegue.
+  - Registrar toda ejecución en un libro mayor (**run ledger**) con ruta de
+    *rollback* clara.
+
+12.3 PROPUESTA DE AVANCE POR PISTAS CORTAS
+--------------------------------------------------------------------------------
+- [PENDIENTE] Pista 1: Rediseño de Home como guía de despliegue (1 → 4) + flujo
+  de instalación inicial e idioma (First-Run Wizard).
+- [PENDIENTE] Pista 2: Módulo separado de gestión de nuevos usuarios,
+  invitaciones, roles y permisos granulares (RBAC).
+- [PENDIENTE] Pista 3 (en paralelo): Endurecimiento de rutas de filesystem,
+  bloqueo de archivos sensibles y reglas de herramientas en el gateway/ejecutor.
+
+================================================================================
+13. APUNTES VARIOS / CURIOSIDADES (CONSERVADO)
+================================================================================
+- Cuerpos celestes y física de la información:
+  - Límite de Bekenstein: techo físico estricto sobre cuántos bits de información caben en una región del espacio según su energía y tamaño; superarlo colapsa gravitacionalmente en un agujero negro.
+  - Entropía de Bekenstein-Hawking: `S = (k_B * c^3 * A) / (4 * G * hbar)`. Une relatividad (`c`), gravedad (`G`), cuántica (`hbar`) y termodinámica (`k_B`); la información escala con el área (`A`) de la superficie (principio holográfico).
+  - Estrellas y órbitas: una estrella actúa como máquina térmica que exporta entropía al espacio frío para sostener su estructura; algoritmos de exoplanetas y galaxias combinan conservación de energía (mecánica hamiltoniana) e inferencia probabilística para extraer señal entre ruido.
