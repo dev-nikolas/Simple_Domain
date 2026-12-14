@@ -12,6 +12,8 @@ export const ENDPOINTS = {
   SETUP_STATUS: '/api/setup/status',
   SETUP_INITIALIZE: '/api/setup/initialize',
   USER_GATEWAY_KEYS: '/api/user/gateway-keys',
+  USER_EXTERNAL_CREDENTIALS: '/api/user/external-credentials',
+  ADMIN_CLOUD_PROVIDERS: '/api/admin/cloud-providers',
   SETUP_PREFLIGHT: '/v1/setup/preflight',
   CONNECTION_PROFILE: '/v1/connection/profile',
   CONNECTION_PROBE: '/v1/connection/probe',
