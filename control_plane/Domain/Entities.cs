@@ -36,6 +36,8 @@ public sealed class UsageEvent
     public long CompletionTokens { get; set; }
     public double LatencyMs { get; set; }
     public double TokPerSec { get; set; }
+    public string Origin { get; set; } = "local";
+    public string Provider { get; set; } = "relic_local";
     public DateTimeOffset Timestamp { get; set; }
 }
 

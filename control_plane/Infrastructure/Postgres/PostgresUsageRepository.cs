@@ -24,7 +24,7 @@ public sealed class PostgresUsageRepository : IUsageRepository
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand(
-            "SELECT id, user_id, model_id, prompt_tokens, completion_tokens, latency_ms, tok_per_sec, timestamp FROM usage_events ORDER BY timestamp ASC",
+            "SELECT id, user_id, model_id, prompt_tokens, completion_tokens, latency_ms, tok_per_sec, origin, provider, timestamp FROM usage_events ORDER BY timestamp ASC",
             conn);
         using var reader = cmd.ExecuteReader();
         var list = new List<UsageEvent>();
@@ -39,7 +39,9 @@ public sealed class PostgresUsageRepository : IUsageRepository
                 CompletionTokens = reader.GetInt64(4),
                 LatencyMs = reader.GetDouble(5),
                 TokPerSec = reader.GetDouble(6),
-                Timestamp = reader.GetFieldValue<DateTimeOffset>(7)
+                Origin = reader.IsDBNull(7) ? "local" : reader.GetString(7),
+                Provider = reader.IsDBNull(8) ? "relic_local" : reader.GetString(8),
+                Timestamp = reader.GetFieldValue<DateTimeOffset>(9)
             });
         }
         return list;
@@ -49,8 +51,8 @@ public sealed class PostgresUsageRepository : IUsageRepository
     {
         using var conn = _dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand("""
-            INSERT INTO usage_events (id, user_id, model_id, prompt_tokens, completion_tokens, latency_ms, tok_per_sec, timestamp)
-            VALUES (@id, @user_id, @model_id, @prompt_tokens, @completion_tokens, @latency_ms, @tok_per_sec, @timestamp)
+            INSERT INTO usage_events (id, user_id, model_id, prompt_tokens, completion_tokens, latency_ms, tok_per_sec, origin, provider, timestamp)
+            VALUES (@id, @user_id, @model_id, @prompt_tokens, @completion_tokens, @latency_ms, @tok_per_sec, @origin, @provider, @timestamp)
             ON CONFLICT (id) DO NOTHING;
             """, conn);
         cmd.Parameters.AddWithValue("id", usageEvent.Id);
@@ -60,6 +62,8 @@ public sealed class PostgresUsageRepository : IUsageRepository
         cmd.Parameters.AddWithValue("completion_tokens", usageEvent.CompletionTokens);
         cmd.Parameters.AddWithValue("latency_ms", usageEvent.LatencyMs);
         cmd.Parameters.AddWithValue("tok_per_sec", usageEvent.TokPerSec);
+        cmd.Parameters.AddWithValue("origin", string.IsNullOrWhiteSpace(usageEvent.Origin) ? "local" : usageEvent.Origin);
+        cmd.Parameters.AddWithValue("provider", string.IsNullOrWhiteSpace(usageEvent.Provider) ? "relic_local" : usageEvent.Provider);
         cmd.Parameters.AddWithValue("timestamp", usageEvent.Timestamp);
         cmd.ExecuteNonQuery();
     }

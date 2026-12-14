@@ -86,10 +86,15 @@ builder.Services.AddSingleton<IInstanceSettingsRepository>(sp =>
     new PostgresInstanceSettingsRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 builder.Services.AddSingleton<IGatewayKeyRepository>(sp =>
     new PostgresGatewayKeyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IExternalCredentialRepository>(sp =>
+    new PostgresExternalCredentialRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<ICloudProviderRepository>(sp =>
+    new PostgresCloudProviderRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<SetupService>();
 builder.Services.AddSingleton<GatewayKeyService>();
+builder.Services.AddSingleton<ExternalCredentialService>();
 builder.Services.AddSingleton<UserProfileService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
@@ -187,6 +192,8 @@ app.UseMiddleware<RedisRateLimiterMiddleware>();
 app.MapAuthEndpoints();
 app.MapSetupEndpoints();
 app.MapGatewayKeyEndpoints(internalSecret);
+app.MapExternalCredentialEndpoints(internalSecret);
+app.MapCloudProviderEndpoints();
 app.MapAdminEndpoints();
 app.MapUserEndpoints();
 app.MapAnalyticsEndpoints();

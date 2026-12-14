@@ -23,7 +23,9 @@ public sealed class AnalyticsService
         long promptTokens,
         long completionTokens,
         double latencyMs,
-        double tokPerSec)
+        double tokPerSec,
+        string? origin = null,
+        string? provider = null)
     {
         if (!caller.ActiveAccount && !string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
             return new ServiceResult(403, new { error = "Account is inactive." });
@@ -44,6 +46,8 @@ public sealed class AnalyticsService
             CompletionTokens = completionTokens,
             LatencyMs = latencyMs,
             TokPerSec = tokPerSec,
+            Origin = string.IsNullOrWhiteSpace(origin) ? "local" : origin.Trim().ToLowerInvariant(),
+            Provider = string.IsNullOrWhiteSpace(provider) ? "relic_local" : provider.Trim().ToLowerInvariant(),
             Timestamp = DateTimeOffset.UtcNow
         };
         _usage.Append(ev);
@@ -115,6 +119,7 @@ public sealed class AnalyticsService
                 };
             }).ToList();
 
+            var allEvents = pgUsage.GetAll();
             return new ServiceResult(200, new
             {
                 totalRequests = pgRequests,
@@ -124,7 +129,9 @@ public sealed class AnalyticsService
                 avgLatencyMs = pgAvgLat,
                 avgTokPerSec = pgAvgTps,
                 activeUsersCount,
-                perUser = pgPerUser
+                perUser = pgPerUser,
+                byOrigin = GroupUsageBy(allEvents, e => string.IsNullOrWhiteSpace(e.Origin) ? "local" : e.Origin),
+                byProvider = GroupUsageBy(allEvents, e => string.IsNullOrWhiteSpace(e.Provider) ? "relic_local" : e.Provider)
             });
         }
 
@@ -165,7 +172,9 @@ public sealed class AnalyticsService
             avgLatencyMs,
             avgTokPerSec,
             activeUsersCount,
-            perUser
+            perUser,
+            byOrigin = GroupUsageBy(events, e => string.IsNullOrWhiteSpace(e.Origin) ? "local" : e.Origin),
+            byProvider = GroupUsageBy(events, e => string.IsNullOrWhiteSpace(e.Provider) ? "relic_local" : e.Provider)
         });
     }
 
@@ -198,7 +207,22 @@ public sealed class AnalyticsService
             totalTokens = mine.Sum(e => e.PromptTokens + e.CompletionTokens),
             avgLatencyMs = mine.Count > 0 ? Math.Round(mine.Average(e => e.LatencyMs), 2) : 0,
             avgTokPerSec = mine.Count > 0 ? Math.Round(mine.Average(e => e.TokPerSec), 2) : 0,
-            byModel
+            byModel,
+            byOrigin = GroupUsageBy(mine, e => string.IsNullOrWhiteSpace(e.Origin) ? "local" : e.Origin),
+            byProvider = GroupUsageBy(mine, e => string.IsNullOrWhiteSpace(e.Provider) ? "relic_local" : e.Provider)
         });
     }
+
+    private static List<object> GroupUsageBy(List<UsageEvent> events, Func<UsageEvent, string> keySelector) =>
+        events
+            .GroupBy(keySelector, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (object)new
+            {
+                key = g.Key.ToLowerInvariant(),
+                totalRequests = g.Count(),
+                promptTokens = g.Sum(x => x.PromptTokens),
+                completionTokens = g.Sum(x => x.CompletionTokens),
+                totalTokens = g.Sum(x => x.PromptTokens + x.CompletionTokens)
+            })
+            .ToList();
 }

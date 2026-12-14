@@ -53,7 +53,7 @@ public sealed record LoginRequest(string Email, string Password);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 public sealed record CreateUserRequest(string Email, string Password, string? Name, string? Role, bool? CloudAccess, long? TokenLimit);
 public sealed record PatchUserRequest(bool? ActiveAccount, string? Role, bool? CloudAccess, long? TokenLimit, string? Name, string? Email, string? Password);
-public sealed record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec);
+public sealed record RecordUsageRequest(string? UserId, string ModelId, long PromptTokens, long CompletionTokens, double LatencyMs, double TokPerSec, string? Origin = null, string? Provider = null);
 public sealed record QuotaCheckRequest(int MaxTokens);
 public sealed record QuotaConsumeRequest(long TotalTokens);
 public sealed record AdminQuotaRequest(long? DeltaTokens, long? TokenLimit, bool? ClearTokenLimit, bool? ResetUsed, string? Reason, string? ReferenceId);
