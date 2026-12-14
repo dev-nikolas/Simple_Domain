@@ -42,9 +42,11 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
   const [hwHeadline, setHwHeadline] = useState<string | null>(null);
   const [hwAdvice, setHwAdvice] = useState<string | null>(null);
   const [discovered, setDiscovered] = useState<DiscoveredModel[] | null>(null);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
 
   const runDiscovery = async (task = selectedTask, q = query) => {
     setLoading(true);
+    setDiscoverError(null);
     try {
       const token = getStoredToken();
       const res = await fetch(
@@ -56,7 +58,12 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
         setHwHeadline(data.hardware?.headline || null);
         setHwAdvice(data.hardware?.advice || null);
         setDiscovered(Array.isArray(data.models) ? data.models : null);
+      } else {
+        const msg = await res.text().catch(() => '');
+        setDiscoverError(msg || `No se pudo consultar modelos (HTTP ${res.status}).`);
       }
+    } catch (err: unknown) {
+      setDiscoverError(err instanceof Error ? err.message : 'No se pudo consultar Hugging Face.');
     } finally {
       setLoading(false);
     }
@@ -120,17 +127,34 @@ export const RecommendedModelsGrid: React.FC<RecommendedModelsGridProps> = ({
             </button>
           ))}
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); void runDiscovery(selectedTask, query); }} className="relative sm:w-64">
-          <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar en Hugging Face…"
-            className="w-full pl-8 pr-3 py-2 rounded-xl bg-canvas border border-white/10 focus:border-accent text-xs text-gray-200 outline-none transition-colors"
-          />
+        <form onSubmit={(e) => { e.preventDefault(); void runDiscovery(selectedTask, query); }} className="relative sm:w-72 flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar en Hugging Face…"
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-canvas border border-white/10 focus:border-accent text-xs text-gray-200 outline-none transition-colors"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            title="Buscar en Hugging Face"
+            aria-label="Buscar en Hugging Face"
+            className="p-2 rounded-xl bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+          </button>
         </form>
       </div>
+
+      {discoverError && (
+        <div className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">
+          {discoverError}
+        </div>
+      )}
 
       <h2 id="recommended-heading" className="sr-only">Modelos Recomendados</h2>
 
