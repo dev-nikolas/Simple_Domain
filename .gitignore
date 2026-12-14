@@ -88,3 +88,7 @@ obj/
 bin/
 models/
 *.relic
+
+# .NET build artifacts
+control_plane/obj/
+control_plane/bin/

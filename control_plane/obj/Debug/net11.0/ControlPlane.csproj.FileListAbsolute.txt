@@ -198,3 +198,4 @@ D:/AltaPedagogia2/Desktop/Nicolas/Proyectos/Simple_Domain/control_plane/bin/Debu
 /home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.pdb
 /home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ControlPlane.genruntimeconfig.cache
 /home/user/apps/Simple_Domain/control_plane/obj/Debug/net11.0/ref/ControlPlane.dll
+/home/user/apps/Simple_Domain/control_plane/bin/Debug/net11.0/ControlPlane
