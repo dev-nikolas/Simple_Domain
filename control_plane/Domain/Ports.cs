@@ -27,6 +27,7 @@ public interface IUsageRepository
 public interface IAuditRepository
 {
     void Append(AuditEntry entry);
+    AuditQueryPage Query(AuditQueryFilter filter) => new(new List<AuditEntry>(), 0, filter.Page, filter.PageSize);
 }
 
 public interface IPasswordHasher

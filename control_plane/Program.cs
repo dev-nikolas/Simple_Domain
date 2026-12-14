@@ -90,11 +90,18 @@ builder.Services.AddSingleton<IExternalCredentialRepository>(sp =>
     new PostgresExternalCredentialRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 builder.Services.AddSingleton<ICloudProviderRepository>(sp =>
     new PostgresCloudProviderRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IRbacPolicyRepository>(sp =>
+    new PostgresRbacPolicyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IInvitationRepository>(sp =>
+    new PostgresInvitationRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<SetupService>();
 builder.Services.AddSingleton<GatewayKeyService>();
 builder.Services.AddSingleton<ExternalCredentialService>();
+builder.Services.AddSingleton<RbacService>();
+builder.Services.AddSingleton<InvitationService>();
+builder.Services.AddSingleton<AuditService>();
 builder.Services.AddSingleton<UserProfileService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
@@ -194,6 +201,9 @@ app.MapSetupEndpoints();
 app.MapGatewayKeyEndpoints(internalSecret);
 app.MapExternalCredentialEndpoints(internalSecret);
 app.MapCloudProviderEndpoints();
+app.MapRbacEndpoints(internalSecret);
+app.MapInvitationEndpoints();
+app.MapAuditEndpoints();
 app.MapAdminEndpoints();
 app.MapUserEndpoints();
 app.MapAnalyticsEndpoints();
