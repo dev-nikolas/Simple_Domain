@@ -50,9 +50,24 @@ export function useModelJobs(
     async (source: string, hfToken?: string) => {
       setActionError(null);
       try {
-        const job = await requestModelDownload(source, hfToken);
+        const job = await requestModelDownload(source, hfToken, false);
         attachJobStream(job);
       } catch (err: unknown) {
+        const e: any = err;
+        if (e?.isBudget && e?.httpStatus === 409) {
+          const ok = window.confirm(`${e.message}\n\n¿Quieres continuar de todas formas? (se enviará force=true)`);
+          if (ok) {
+            try {
+              const job = await requestModelDownload(source, hfToken, true);
+              attachJobStream(job);
+              return;
+            } catch (err2: unknown) {
+              const msg2 = err2 instanceof Error ? err2.message : 'Error al iniciar la descarga';
+              setActionError(msg2);
+              return;
+            }
+          }
+        }
         const msg = err instanceof Error ? err.message : 'Error al iniciar la descarga';
         setActionError(msg);
       }

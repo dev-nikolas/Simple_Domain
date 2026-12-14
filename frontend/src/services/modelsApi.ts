@@ -38,13 +38,29 @@ export async function inspectHuggingFaceSource(source: string, hfToken?: string)
   return parseApiJson<HfModelPreview>(res);
 }
 
-export async function requestModelDownload(source: string, hfToken?: string): Promise<ModelJobSnapshot> {
+async function parseBudgetAware(res: Response): Promise<any> {
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  const err = data?.error || {};
+  const code = String(err.code || '');
+  if (res.status === 409 && (code === 'BUDGET_RAM_EXCEEDED' || code === 'BUDGET_DISK_EXCEEDED' || code === 'BUDGET_EXCEEDED')) {
+    const msg = String(err.message || 'El modelo excede el presupuesto configurado.');
+    const e: any = new Error(msg);
+    e.code = code; e.budget = err.budget; e.reasons = err.reasons; e.httpStatus = 409; e.isBudget = true;
+    throw e;
+  }
+  const e: any = new Error(String(err.message || err.title || `HTTP ${res.status}`));
+  e.code = code; e.httpStatus = res.status; e.details = err;
+  throw e;
+}
+
+export async function requestModelDownload(source: string, hfToken?: string, force = false): Promise<ModelJobSnapshot> {
   const res = await fetchWithTimeout(buildApiUrl('/v1/models/download'), {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ source, hfToken: hfToken || undefined }),
+    body: JSON.stringify({ source, hfToken: hfToken || undefined, force }),
   });
-  const out = await parseApiJson<{ job: ModelJobSnapshot }>(res);
+  const out = await parseBudgetAware(res);
   return out.job;
 }
 
@@ -67,14 +83,15 @@ export async function requestModelConversion(params: {
 
 export async function requestActivateModel(
   modelId: string,
-  draftModelId: string | null = null
+  draftModelId: string | null = null,
+  force = false
 ): Promise<{ activeModelId: string; activeDraftModelId: string | null; engineReloaded: boolean }> {
   const res = await fetchWithTimeout(buildApiUrl('/v1/models/activate'), {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ modelId, draftModelId }),
+    body: JSON.stringify({ modelId, draftModelId, force }),
   });
-  return parseApiJson(res);
+  return parseBudgetAware(res);
 }
 
 export async function requestCancelModelJob(jobId: string): Promise<ModelJobSnapshot> {
