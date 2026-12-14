@@ -39,6 +39,10 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install Gateway Dependencies
+        working-directory: agentic_gateway
+        run: npm ci
+
       - name: ESLint Guard (Zero Empty Catch / Error Swallowing)
         working-directory: agentic_gateway
         run: npm run lint
