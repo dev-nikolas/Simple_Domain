@@ -3,138 +3,212 @@
 
   # RELIC // Simple Domain
 
-  **Asistente técnico local-first, determinista y verificable en sandbox.**  
-  *No es un chatbot generalista: es una suite para razonamiento técnico con trazabilidad y ejecución controlada.*
+  **Plataforma soberana de IA y agentes autónomos: local-first, determinista y verificable en sandbox.**  
+  *Diseñada para correr en tu propio hardware (CPU, VPS o local), sin depender de GPUs costosas ni ceder el control de tus datos.*
 
 </div>
 
 ---
 
-## Posicionamiento
+## ¿Qué es RELIC?
 
-RELIC (sobre Simple Domain) está diseñado para trabajo técnico local donde importa **demostrar**, no solo responder:
+**RELIC** (junto con su plano de control y orquestación **Simple Domain**) es una suite autoalojada para inferencia y ejecución agéntica donde importa **demostrar y controlar**, no solo chatear:
 
-- **Local-first / soberano:** inferencia y orquestación en tu máquina (sin telemetría obligatoria).
-- **Determinista y auditable:** respuestas orientadas a evidencia, trazas y contratos estables (SSE/REST).
-- **Verificable en sandbox:** ejecución de herramientas/código en entorno controlado (RELIC engine + toolchain sandbox) para validar afirmaciones.
-- **Asistente técnico, no chatbot general:** optimizado para ingeniería, análisis forense, reversing y tareas operativas reproducibles; no para conversación abierta genérica.
+- **Soberanía y local-first:** opera en tu infraestructura (*on-premise*, VPS o estación local) sin telemetría obligatoria ni fuga de código o datos sensibles.
+- **Eficiencia real en CPU:** motor nativo en **C99/C11** sin dependencias externas en runtime, con núcleos SIMD (`AVX2`/`FMA`), cuantizaciones compactas (`Q4_0_FP16_4X4`, `TERNARY_TL2`), caché *Radix KV* y telemetría real de memoria (`model_mapped_bytes`, `kv_bytes_reserved`, `process_rss_mb`).
+- **Ruta dual sin fricción (`GGUF` + `.relic`):** carga modelos `.gguf` directamente vía `mmap` para probar al instante sin conversión obligatoria, o usa cartuchos `.relic` optimizados para cargas recurrentes.
+- **Gobernanza y ejecución contenida:** RBAC granular (`admin`, `operator`, `user`), separación estricta de credenciales (`rlk_gw_*` vs. `BYOK`/`AWS`/`Azure`), bloqueo *air-gapped*, *Action Guard* con aprobación sobre *diff*, *Run Ledger* con *rollback* y sandboxing de rutas/`git worktree`.
 
-## Qué incluye este repo (estado real)
+---
 
-Simple Domain es la suite de interfaz + orquestación de RELIC:
+## Arquitectura de un vistazo
 
-- **`frontend/`** (React 19 + Vite + Tailwind): UI conversacional/HUD.
-- **`agentic_gateway/`** (Node.js ESM, MVC): API/SSE (`/v1/*`), sesiones, modelos, bootstrap, orquestación de chat.
-- **`control_plane/`** (.NET 9): auth/usuarios/roles, políticas, cuota y administración (PostgreSQL + Redis).
-- **`database/`**: esquema/seed PostgreSQL 16.
-- **`relic_mcp/`**: microkernel MCP (Rust) usado por la integración RELIC.
-- **`../RELIC-project`** (externo a este repo): motor/modelos RELIC (`.relic`) y herramientas de sandbox.
+```text
+  [ Cliente Local / Docker / Red / VPS+SSH ]
+                     │
+                     ▼
+        ┌─────────────────────────┐
+        │   Simple Domain UI      │  Home (guía 1→4), Wizard /setup, Modelos,
+        │   (React + TS + Vite)   │  Analítica por origen, RBAC, Audit & Guard
+        └────────────┬────────────┘
+                     │
+         ┌───────────┴───────────┐
+         ▼                       ▼
+┌─────────────────┐     ┌─────────────────────────┐
+│  Control Plane  │     │     Agentic Gateway     │
+│  (.NET + PG +   │     │     (Node.js ESM)       │
+│   Redis)        │     │  Auto-tuner, API/SSE,   │
+│  Auth, enc:v2,  │     │  Air-gap guard, RBAC    │
+│  RBAC, Invites, │     │  guard, Action Guard,   │
+│  Audit, Backup  │     │  Sandbox & Worktree     │
+└────────┬────────┘     └────────────┬────────────┘
+         │                           │
+         └─────────────┬─────────────┘
+                       ▼
+        ┌─────────────────────────────┐
+        │   RELIC Engine (C99/C11)    │
+        │   mmap GGUF & .relic,       │
+        │   Radix KV & Verificador    │
+        └─────────────────────────────┘
+```
 
-Puertos por defecto (Docker Compose): Frontend `5173`, Gateway `3001` (->3000 interno), Control Plane `4100`, Engine local `8086` (->8080 interno), Postgres/Redis internos.
+---
 
-## Inicio rápido (< 10 min)
+## Qué incluye la suite
 
-### Prerrequisitos
-- Docker + Docker Compose v2.
-- Un modelo RELIC en formato `.relic` disponible en `../RELIC-project/models/` (o define `MODEL_PATH`).
-- Puertos libres: `5173`, `3001`, `4100` (y `8086` si usas perfil local de engine).
+- `frontend/`: interfaz web dividida por dominios (`home`, `user`, `admin`), asistente inicial `/setup`, estimador por 5 gamas de hardware, desglose de disco, selector de política `GGUF` vs. `.relic`, gestión de invitaciones/RBAC, visor de `audit_logs` (JSON/CSV) y panel de *Action Guard* / *Run Ledger*.
+- `agentic_gateway/`: endpoints REST/SSE (`/v1/*`), auto-tuner al arranque según perfil de hardware, endpoint de mantenimiento (`/v1/system/storage`), clasificación `local` / `vps` / `cloud`, adaptadores (`BYOK`, `AWS Bedrock`, `Azure OpenAI`), guardia RBAC, sandbox de rutas/`git worktree` y *Action Guard*.
+- `control_plane/`: autenticación, secretos cifrados con `enc:v2` (`AES-256-GCM`) separados de JWT, API Keys de acceso al gateway (`rlk_gw_*`), credenciales externas cifradas (`maskedHint` en UI), RBAC granular, invitaciones (`rlk_inv_*` con `SHA-256`), auditoría exportable y Backup/Restore cifrado.
+- `database/`: esquema y migraciones incrementales idempotentes en PostgreSQL (`001` a `008`) junto con Redis para caché y rate-limit.
+- `RELIC-project/`: motor nativo en C99/C11 (`relic_ai`), soporte dual `GGUF` (`mmap`) y `.relic`, métricas reales de memoria y alertas Fase C (`THREADS_CAPPED`, `CONTEXT_CAPPED`, `DEGRADED_SWAP_RISK`).
 
-### 1) Configurar entorno
-Crea `.env` en la raíz de `Simple_Domain` (valores de ejemplo; cámbialos en real):
+**Puertos por defecto en Docker Compose:** Frontend `5173`, Gateway `3001` (`-> 3000`), Control Plane `4100`, Engine `8086` (`-> 8080`, perfil `local-cpu`), más PostgreSQL y Redis internos.
+
+---
+
+## Inicio Rápido
+
+### 1) Configurar el entorno
+
+Crea `.env` en `Simple_Domain` a partir de `.env.example` (cambia siempre los secretos antes de exponer cualquier puerto):
 
 ```bash
+cp .env.example .env
+# O genera tus secretos fuertes (ej. openssl rand -hex 32):
 cat > .env << 'ENV'
 POSTGRES_PASSWORD=change_me_local_pg
 REDIS_PASSWORD=change_me_local_redis
-CONTROL_PLANE_SECRET=change_me_local_hmac_secret
+CONTROL_PLANE_SECRET=change_me_control_plane_secret_32b_min
 ALLOWED_ORIGINS=http://localhost:5173
-# Opcional: perfil/engine
-# MODEL_PATH=/app/models/tu_modelo.relic
-# RELIC_SERVER_URL=http://relic_ai:8080
 ENV
 ```
 
-### 2) Levantar la suite
+### 2) Levantar los servicios
+
 ```bash
+# Stack principal + motor local CPU (relic_ai en 8086):
 docker compose --profile local-cpu up -d --build
 ```
-Esto levanta Postgres, Redis, Control Plane, Agentic Gateway, Frontend y el engine local (perfil `local-cpu`).
 
-Comprobaciones rápidas:
+Comprueba salud de los servicios principales:
+
 ```bash
 curl -fsS http://127.0.0.1:4100/health
 curl -fsS http://127.0.0.1:3001/health
+curl -fsS http://127.0.0.1:8086/health
 ```
 
-### 3) Elegir modelo recomendado y cargar
-- **Modelo recomendado (primer arranque):** un RELIC cuantizado **Q4_K_M** (balance calidad/RAM/latencia) que quepa en tu equipo. Evita K-quants experimentales si no los habilitaste explícitamente.
-- Coloca el archivo `.relic` en `../RELIC-project/models/` (el engine lo detecta al iniciar; también puedes fijar `MODEL_PATH`).
-- Abre la UI: [http://localhost:5173](http://localhost:5173).
-- En el primer arranque el Control Plane crea el admin inicial y muestra una contraseña de un solo uso en sus logs (`docker logs relic_control_plane`). Cámbiala al entrar. El registro público está deshabilitado: el admin crea las demás cuentas. Luego ve a **Modelos**, selecciona el modelo y pulsa **Activar/Cargar** (warmup).
+### 3) Asistente inicial (`/setup`) y primer modelo
 
-### 4) Probar
-En la UI, crea un chat y envía un prompt técnico (ej. "Resume el estado del sistema y verifica X"). Debes ver respuesta en streaming SSE.
+1. Abre `http://localhost:5173`. Si la instancia no tiene usuarios (`0 usuarios`), verás «Nodo sin inicializar» con acceso directo a `/setup`.
+2. Completa el asistente en 4 pasos: idioma, secretos CSPRNG, cuenta Admin raíz y política de registro/red (tras inicializar, `/setup` queda bloqueado con `409 Conflict`).
+3. Ve a **Modelos**, elige tu política (`gguf_direct` vía `mmap` para probar rápido sin convertir o `relic_optimized` para cargas recurrentes), revisa el estimador por gama de equipo y activa un modelo.
+4. Si necesitas conectar desde otra máquina o Docker local hacia una VPS, configura el perfil (`local_network` o `vps_ssh`), genera tu API Key de gateway (`rlk_gw_*`) y opera con tu token.
 
-Prueba rápida por API (opcional, con token):
-```bash
-# Obtén un TOKEN vía login (control plane) y luego:
-TOKEN="<jwt>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
-```
+### 4) Probar en chat o por API
 
-## Smoke test E2E (W4)
+Desde la UI abre una sesión y envía un prompt técnico para ver la respuesta en streaming SSE, o ejecuta el smoke test:
 
-Script: `scripts/smoke_w4_product.mjs` (Node ESM, sin dependencias externas).
-
-Verifica:
-- `GET /v1/bootstrap` responde con estructura mínima (`sessionsSummary`, `modelsOverview`, `engineStatus`).
-- `GET /v1/models` responde con catálogo/overview válido.
-- `POST /v1/chat/completions` responde en SSE con contrato mínimo (`state`/`text`/`tool_*`/`done`/`error` o `[DONE]`).
-
-Comandos:
 ```bash
 cd /home/user/apps/Simple_Domain
 node --check scripts/smoke_w4_product.mjs
-
-# Ejecución (gateway local en 3001; requiere token válido del control plane)
-TOKEN="<jwt>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
+TOKEN="<jwt_o_rlk_gw>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
 ```
 
-Variables de entorno soportadas:
-- `BASE_URL` (default `http://127.0.0.1:3001`): base del gateway.
-- `TOKEN` / `SMOKE_TOKEN`: Bearer token (JWT del control plane).
-- `USER_ID` / `SMOKE_USER_ID`: `x-user-id` opcional.
-- `TIMEOUT_MS` (default `15000`): timeout por request.
-- `SMOKE_CHAT_MODEL`: fuerza el `model` del chat (si no, lo infiere de `/v1/models`/bootstrap).
-- `SMOKE_CHAT_PROMPT` (default `Responde solo con: OK`).
-- `SMOKE_SKIP_CHAT=1`: omite el check de chat.
-- `SMOKE_ALLOW_CHAT_HTTP_ERROR=1`: no falla si chat responde HTTP no-200 (solo para diagnóstico).
-- `SMOKE_INSECURE_TLS=1`: permite TLS self-signed (entornos locales).
-- `SMOKE_VERBOSE=1`: logs de depuración.
+---
 
-Notas:
-- Los endpoints `/v1/*` del gateway requieren auth (Bearer). Sin `TOKEN` verás `401` (fallo esperado del smoke).
-- Si no hay engine/modelo cargado, el chat puede devolver error SSE; el smoke valida el contrato SSE cuando la respuesta es 200/stream.
+## Seguridad y operación responsable
 
-## Ejecución local sin Docker (desarrollo)
+- **Separación estricta de llaves:** las llaves de acceso al gateway (`rlk_gw_*`) nunca se mezclan ni se reenvían a proveedores externos (`BYOK`, `AWS Bedrock`, `Azure OpenAI`), cifrados en reposo con `enc:v2`.
+- **Modo air-gapped:** con `network_mode = local_only` o `cloud_access = false`, el gateway bloquea llamadas salientes a nubes externas con respuesta determinista.
+- **Control agéntico:** permisos por categoría (`read`, `write`, `shell`, `network`) con denegación por defecto, bloqueo de rutas sensibles (`.env`, `.git/hooks`, llaves SSH/PEM), aislamiento en `git worktree`, aprobación humana sobre `diff` en *Action Guard* y trazabilidad en *Run Ledger*.
+- **Sin persistencia JSON en Control Plane:** todo el estado y la auditoría viven en PostgreSQL + Redis, con exportación JSON/CSV y respaldo/restauración cifrada.
 
-`run.py` orquesta servicios locales (engine/MCP/gateway/frontend) en puertos detectados dinámicamente:
+---
+
+## Documentación del proyecto
+
+- [Documentación técnica (docs/README.md)](docs/README.md): guías de arquitectura y módulos.
+- [Bitácora y notas (notas.txt)](notas.txt): decisiones, experimentos y estado técnico.
+- [Reglas del repositorio (../AGENTS.md)](../AGENTS.md): convenciones, fronteras de módulos y puertas de verificación.
+```
+
+---
+
+## Qué incluye la suite
+
+- `frontend/`: interfaz web dividida por dominios (`home`, `user`, `admin`), asistente inicial `/setup`, estimador por 5 gamas de hardware, desglose de disco, selector de política `GGUF` vs. `.relic`, gestión de invitaciones/RBAC, visor de `audit_logs` (JSON/CSV) y panel de *Action Guard* / *Run Ledger*.
+- `agentic_gateway/`: endpoints REST/SSE (`/v1/*`), auto-tuner al arranque según perfil de hardware, endpoint de mantenimiento (`/v1/system/storage`), clasificación `local` / `vps` / `cloud`, adaptadores (`BYOK`, `AWS Bedrock`, `Azure OpenAI`), guardia RBAC, sandbox de rutas/`git worktree` y *Action Guard*.
+- `control_plane/`: autenticación, secretos cifrados con `enc:v2` (`AES-256-GCM`) separados de JWT, API Keys de acceso al gateway (`rlk_gw_*`), credenciales externas cifradas (`maskedHint` en UI), RBAC granular, invitaciones (`rlk_inv_*` con `SHA-256`), auditoría exportable y Backup/Restore cifrado.
+- `database/`: esquema y migraciones incrementales idempotentes en PostgreSQL (`001` a `008`) junto con Redis para caché y rate-limit.
+- `RELIC-project/`: motor nativo en C99/C11 (`relic_ai`), soporte dual `GGUF` (`mmap`) y `.relic`, métricas reales de memoria y alertas Fase C (`THREADS_CAPPED`, `CONTEXT_CAPPED`, `DEGRADED_SWAP_RISK`).
+
+**Puertos por defecto en Docker Compose:** Frontend `5173`, Gateway `3001` (`-> 3000`), Control Plane `4100`, Engine `8086` (`-> 8080`, perfil `local-cpu`), más PostgreSQL y Redis internos.
+
+---
+
+## Inicio Rápido
+
+### 1) Configurar el entorno
+
+Crea `.env` en `Simple_Domain` a partir de `.env.example` (cambia siempre los secretos antes de exponer cualquier puerto):
 
 ```bash
-python run.py
+cp .env.example .env
+# O genera tus secretos fuertes (ej. openssl rand -hex 32):
+cat > .env << 'ENV'
+POSTGRES_PASSWORD=change_me_local_pg
+REDIS_PASSWORD=change_me_local_redis
+CONTROL_PLANE_SECRET=change_me_control_plane_secret_32b_min
+ALLOWED_ORIGINS=http://localhost:5173
+ENV
 ```
 
-Para la suite completa con auth/cuota/persistencia usa Docker Compose (incluye control plane + Postgres + Redis).
+### 2) Levantar los servicios
 
-## Documentación
+```bash
+# Stack principal + motor local CPU (relic_ai en 8086):
+docker compose --profile local-cpu up -d --build
+```
 
-- **[Documentación técnica](docs/README.md)**: API/arquitectura.
-- **[Agentic Gateway](agentic_gateway/README.md)**: MVC, rutas y tests.
-- **[Frontend](frontend/README.md)**: UI y hooks.
-- **[Skills del entorno](docs/SKILLS.md)**: catálogo de skills.
-- **[Notas de conversión de modelos](NOTAS_CONVERSION_MODELOS.md)**: flujo de modelos.
+Comprueba salud de los servicios principales:
 
-## Seguridad y alcance
+```bash
+curl -fsS http://127.0.0.1:4100/health
+curl -fsS http://127.0.0.1:3001/health
+curl -fsS http://127.0.0.1:8086/health
+```
 
-- Autenticación JWT HMAC-SHA256, RBAC admin/user, rate-limit y headers de seguridad (ver `AGENTS.md`).
-- Sin almacenamiento JSON en control plane (PostgreSQL 16 + Redis 7).
-- RELIC está pensado para tareas técnicas verificables; no sustituye juicio humano ni es un asistente generalista.
+### 3) Asistente inicial (`/setup`) y primer modelo
+
+1. Abre `http://localhost:5173`. Si la instancia no tiene usuarios (`0 usuarios`), verás «Nodo sin inicializar» con acceso directo a `/setup`.
+2. Completa el asistente en 4 pasos: idioma, secretos CSPRNG, cuenta Admin raíz y política de registro/red (tras inicializar, `/setup` queda bloqueado con `409 Conflict`).
+3. Ve a **Modelos**, elige tu política (`gguf_direct` vía `mmap` para probar rápido sin convertir o `relic_optimized` para cargas recurrentes), revisa el estimador por gama de equipo y activa un modelo.
+4. Si necesitas conectar desde otra máquina o Docker local hacia una VPS, configura el perfil (`local_network` o `vps_ssh`), genera tu API Key de gateway (`rlk_gw_*`) y opera con tu token.
+
+### 4) Probar en chat o por API
+
+Desde la UI abre una sesión y envía un prompt técnico para ver la respuesta en streaming SSE, o ejecuta el smoke test:
+
+```bash
+cd /home/user/apps/Simple_Domain
+node --check scripts/smoke_w4_product.mjs
+TOKEN="<jwt_o_rlk_gw>" BASE_URL="http://127.0.0.1:3001" node scripts/smoke_w4_product.mjs
+```
+
+---
+
+## Seguridad y operación responsable
+
+- **Separación estricta de llaves:** las llaves de acceso al gateway (`rlk_gw_*`) nunca se mezclan ni se reenvían a proveedores externos (`BYOK`, `AWS Bedrock`, `Azure OpenAI`), cifrados en reposo con `enc:v2`.
+- **Modo air-gapped:** con `network_mode = local_only` o `cloud_access = false`, el gateway bloquea llamadas salientes a nubes externas con respuesta determinista.
+- **Control agéntico:** permisos por categoría (`read`, `write`, `shell`, `network`) con denegación por defecto, bloqueo de rutas sensibles (`.env`, `.git/hooks`, llaves SSH/PEM), aislamiento en `git worktree`, aprobación humana sobre `diff` en *Action Guard* y trazabilidad en *Run Ledger*.
+- **Sin persistencia JSON en Control Plane:** todo el estado y la auditoría viven en PostgreSQL + Redis, con exportación JSON/CSV y respaldo/restauración cifrada.
+
+---
+
+## Documentación del proyecto
+
+- [Documentación técnica (docs/README.md)](docs/README.md): guías de arquitectura y módulos.
+- [Bitácora y notas (notas.txt)](notas.txt): decisiones, experimentos y estado técnico.
+- [Reglas del repositorio (../AGENTS.md)](../AGENTS.md): convenciones, fronteras de módulos y puertas de verificación.
