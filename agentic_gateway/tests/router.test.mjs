@@ -20,17 +20,27 @@ function createMockResponse() {
   };
 }
 
-function setupRouter({ mcpInitialized = false } = {}) {
+function setupRouter({ mcpInitialized = false, modelsService = null } = {}) {
   const sessionStore = new SessionModel('./data/test_router_sessions.json', 'Prompt base');
   const relicMemoryStore = new MemoryModel('./data/test_router_memory.json');
   const mcpClient = { isAvailable: () => mcpInitialized, isInitialized: mcpInitialized, getTools: () => [] };
   const allTools = [{ function: { name: 'test_tool' } }];
   const executeTool = async (name) => ({ content: [{ type: 'text', text: `Ejecutado ${name}` }], isError: false });
+  const defaultModelsService = modelsService || {
+    modelsDir: './models',
+    getOverview: async () => ({
+      activeModelId: 'relic-local-test',
+      enabledModels: ['relic-local-test'],
+      installed: [{ id: 'relic-local-test', name: 'relic-local-test', origin: 'local', provider: 'relic_local', enabled: true, installed: true }],
+      models: [{ id: 'relic-local-test', name: 'relic-local-test', origin: 'local', provider: 'relic_local', enabled: true, installed: true }],
+    }),
+  };
 
   const router = createRouter({
     sessionStore,
     relicMemoryStore,
     slotPersistence: null,
+    modelsService: defaultModelsService,
     mcpClient,
     allTools,
     executeTool,
@@ -237,17 +247,22 @@ test('Router - POST /v1/chat/completions opera autónomamente si motor C está i
   };
 
   const chunks = [];
+  let resolveEnd;
+  const ended = new Promise((r) => { resolveEnd = r; });
   const res = {
     statusCode: 200,
     headers: {},
     setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
     writeHead(code, hdrs) { this.statusCode = code; },
     write(chunk) { chunks.push(chunk); },
-    end() {}
+    end(chunk) {
+      if (chunk) chunks.push(chunk);
+      resolveEnd();
+    }
   };
 
   await router(req, res);
-  await new Promise(r => setTimeout(r, 1800));
+  await Promise.race([ended, new Promise((r) => setTimeout(r, 8000))]);
 
   const totalOutput = chunks.join('');
   assert.ok(totalOutput.includes('data: '));
