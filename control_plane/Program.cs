@@ -94,6 +94,10 @@ builder.Services.AddSingleton<IRbacPolicyRepository>(sp =>
     new PostgresRbacPolicyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 builder.Services.AddSingleton<IInvitationRepository>(sp =>
     new PostgresInvitationRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IRunLedgerRepository>(sp =>
+    new PostgresRunLedgerRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IWorkspacePolicyRepository>(sp =>
+    new PostgresWorkspacePolicyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<SetupService>();
@@ -102,6 +106,8 @@ builder.Services.AddSingleton<ExternalCredentialService>();
 builder.Services.AddSingleton<RbacService>();
 builder.Services.AddSingleton<InvitationService>();
 builder.Services.AddSingleton<AuditService>();
+builder.Services.AddSingleton<RunLedgerService>();
+builder.Services.AddSingleton<BackupService>();
 builder.Services.AddSingleton<UserProfileService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
@@ -204,6 +210,8 @@ app.MapCloudProviderEndpoints();
 app.MapRbacEndpoints(internalSecret);
 app.MapInvitationEndpoints();
 app.MapAuditEndpoints();
+app.MapRunLedgerEndpoints(internalSecret);
+app.MapBackupEndpoints();
 app.MapAdminEndpoints();
 app.MapUserEndpoints();
 app.MapAnalyticsEndpoints();
