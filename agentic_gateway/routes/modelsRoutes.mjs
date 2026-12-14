@@ -23,6 +23,8 @@ import {
   handleGetHfConfig,
   handleUpdateHfConfig,
   handleClearHfConfig,
+  handleGetResourceConfig,
+  handleUpdateResourceConfig,
   requireAdminRole,
 } from '../controllers/modelsController.mjs';
 
@@ -53,6 +55,19 @@ export async function handleModelsRoutes({ pathname, parsedUrl, req, res, active
   if (pathname === '/v1/models/hf-config' && req.method === 'DELETE') {
     if (await requireAdminRole(req, res)) {
       await handleClearHfConfig(res);
+    }
+    return true;
+  }
+
+  if (pathname === '/v1/models/resource-config' && req.method === 'GET') {
+    if (await requireAdminRole(req, res)) {
+      await handleGetResourceConfig(res);
+    }
+    return true;
+  }
+  if (pathname === '/v1/models/resource-config' && req.method === 'PUT') {
+    if (await requireAdminRole(req, res)) {
+      await handleUpdateResourceConfig(req, res);
     }
     return true;
   }

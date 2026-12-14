@@ -4,6 +4,7 @@ import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
 import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models/hfConfigService.mjs';
+import { getResourceConfigStatus, saveResourceConfig, evaluateModelBudget } from '../services/models/resourceConfigService.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
 import { config } from '../config.mjs';
 import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
@@ -102,6 +103,22 @@ export async function handleClearHfConfig(res) {
   sendJson(res, 200, { ...status, message: 'Token de Hugging Face eliminado.' });
 }
 
+export async function handleGetResourceConfig(res) {
+  sendJson(res, 200, getResourceConfigStatus());
+}
+
+export function handleUpdateResourceConfig(req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    const result = saveResourceConfig(body);
+    if (!result.ok) {
+      sendJson(res, 400, { error: { code: 'INVALID_RESOURCE_CONFIG', message: 'Configuración inválida', details: result.errors } });
+      return;
+    }
+    sendJson(res, 200, { ...getResourceConfigStatus(), message: 'Configuración de recursos guardada.' });
+  });
+}
+
 export async function getModelsOverviewData(modelsService, req = null) {
   const authHeader = String(req?.headers?.authorization || '');
   const hasBearer = /^Bearer\s+\S+/i.test(authHeader);
@@ -177,12 +194,49 @@ export async function handleGetModelsOverview(modelsService, res, req = null) {
   }
 }
 
+async function precheckModelBudget({ source, repoId, estimatedRelicSizeMB = null, sizeBytes = null, force = false }) {
+  const budget = evaluateModelBudget({ sizeBytes, estimatedRelicSizeMB });
+  if (budget.ok) return { ok: true, budget };
+  if (budget.blocked && !force) return { ok: false, budget, httpStatus: 409 };
+  if (budget.warning && !force) return { ok: false, budget, httpStatus: 409 };
+  // force=true explicitly confirms warning; blocks still block when safety is exceeded? keep block hard for disk/ram safety in block mode.
+  if (budget.blocked && force) return { ok: false, budget, httpStatus: 409, forcedButBlocked: true };
+  return { ok: true, budget, forced: true };
+}
+
 export function handleStartModelDownload(modelsService, req, res) {
-  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+  return parseJsonBody(req, res, 64 * 1024, async (body) => {
     if (!body) return;
     try {
+      const source = String(body.source || '').trim();
+      let estimate = { sizeBytes: null, estimatedRelicSizeMB: null };
+      try {
+        const info = await inspectHuggingFaceModel(source, { hfToken: body.hfToken });
+        if (info && info.isHuggingFace) {
+          // inspect returns files list; sum weight files if present
+          const files = Array.isArray(info.files) ? info.files : [];
+          const weights = files.filter((f) => /\.(gguf|safetensors|bin)$/i.test(String(f?.name || f?.path || f?.rfilename || '')) && Number(f?.size || f?.lfs?.size) > 0);
+          const total = weights.reduce((acc, f) => acc + Number(f?.size || f?.lfs?.size || 0), 0);
+          if (total > 0) estimate = { sizeBytes: total, estimatedRelicSizeMB: Math.ceil(total / (1024 * 1024)) };
+        }
+      } catch {
+        // fallback to name-based estimate below
+      }
+      if (!estimate.sizeBytes) {
+        const m = source.match(/(\d+(?:\.\d+)?)b\b/i);
+        const b = m ? Number(m[1]) : 1.5;
+        estimate.estimatedRelicSizeMB = Math.round(b * 620);
+      }
+      const pre = await precheckModelBudget({ source, sizeBytes: estimate.sizeBytes, estimatedRelicSizeMB: estimate.estimatedRelicSizeMB, force: Boolean(body.force) });
+      if (!pre.ok) {
+        const code = pre.budget.reasons[0]?.code || 'BUDGET_EXCEEDED';
+        sendJson(res, pre.httpStatus, {
+          error: { code, message: pre.budget.reasons.map(r => r.message).join(' '), reasons: pre.budget.reasons, budget: pre.budget },
+        });
+        return;
+      }
       const job = await modelsService.startDownload(body.source, body.hfToken);
-      sendJson(res, 202, { job });
+      sendJson(res, 202, { job, budget: pre.budget });
     } catch (err) {
       sendJson(res, err.httpStatus || 400, {
         error: {
@@ -266,11 +320,36 @@ export function handleActivateModel(modelsService, req, res) {
   return parseJsonBody(req, res, 16 * 1024, async (body) => {
     if (!body) return;
     try {
+      let estimate = { sizeBytes: null, estimatedRelicSizeMB: null };
+      try {
+        const overview = await modelsService.getOverview();
+        const id = String(body.modelId || '');
+        const found = (overview?.installed || []).find((m) => String(m?.id || '') === id || String(m?.modelId || '') === id || String(m?.slug || '') === id);
+        if (found) {
+          const bytes = Number(found.sizeBytes || found.size_bytes || 0);
+          if (bytes > 0) estimate = { sizeBytes: bytes, estimatedRelicSizeMB: Math.ceil(bytes / (1024 * 1024)) };
+          else if (Number(found.estimatedRelicSizeMB) > 0) estimate = { sizeBytes: null, estimatedRelicSizeMB: Number(found.estimatedRelicSizeMB) };
+        }
+      } catch {}
+      // fallback estimate from modelId name
+      if (!estimate.sizeBytes && !estimate.estimatedRelicSizeMB) {
+        const m = String(body.modelId || '').match(/(\d+(?:\.\d+)?)b\b/i);
+        const b = m ? Number(m[1]) : 1.5;
+        estimate.estimatedRelicSizeMB = Math.round(b * 620);
+      }
+      const pre = await precheckModelBudget({ source: body.modelId, sizeBytes: estimate.sizeBytes, estimatedRelicSizeMB: estimate.estimatedRelicSizeMB, force: Boolean(body.force) });
+      if (!pre.ok) {
+        const code = pre.budget.reasons[0]?.code || 'BUDGET_EXCEEDED';
+        sendJson(res, pre.httpStatus, {
+          error: { code, message: pre.budget.reasons.map(r => r.message).join(' '), reasons: pre.budget.reasons, budget: pre.budget },
+        });
+        return;
+      }
       const result = await modelsService.activateModel({
         modelId: body.modelId,
         draftModelId: body.draftModelId || null,
       });
-      sendJson(res, 200, result);
+      sendJson(res, 200, { ...result, budget: pre.budget });
     } catch (err) {
       sendJson(res, err.httpStatus || 400, {
         error: {
