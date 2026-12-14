@@ -48,15 +48,33 @@ export class RelicEngineClient {
     }
   }
 
-  async reloadModel(modelRelativePath, draftModelId = '') {
+  async getHealth() {
     try {
+      const res = await this.fetchImpl(`${this.getBaseUrl()}/health`, {
+        headers: this.getAuthHeaders(),
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!res.ok) return { online: false, resources: null, raw: null };
+      const data = await res.json().catch(() => null);
+      return { online: true, resources: data?.resources || null, raw: data };
+    } catch {
+      return { online: false, resources: null, raw: null };
+    }
+  }
+
+  async reloadModel(modelRelativePath, draftModelId = '', resourceLimits = null) {
+    try {
+      const body = {
+        model_path: modelRelativePath,
+        draft_model_path: draftModelId || '',
+      };
+      if (resourceLimits && typeof resourceLimits === 'object') {
+        body.resource_limits = resourceLimits;
+      }
       const res = await this.fetchImpl(`${this.getBaseUrl()}/v1/models/reload`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
-        body: JSON.stringify({
-          model_path: modelRelativePath,
-          draft_model_path: draftModelId || '',
-        }),
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(30000),
       });
       if (res.ok) return true;

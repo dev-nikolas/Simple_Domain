@@ -103,8 +103,22 @@ export async function handleClearHfConfig(res) {
   sendJson(res, 200, { ...status, message: 'Token de Hugging Face eliminado.' });
 }
 
-export async function handleGetResourceConfig(res) {
-  sendJson(res, 200, getResourceConfigStatus());
+export async function handleGetResourceConfig(modelsService, res) {
+  const status = getResourceConfigStatus();
+  let runtime = null;
+  try {
+    if (modelsService?.engineClient?.getHealth) {
+      const health = await modelsService.engineClient.getHealth();
+      runtime = {
+        online: Boolean(health?.online),
+        resources: health?.resources || null,
+        model_loaded: health?.raw?.model_loaded ?? null,
+        warmed_up: health?.raw?.warmed_up ?? null,
+        active_model: health?.raw?.active_model ?? null,
+      };
+    }
+  } catch {}
+  sendJson(res, 200, { ...status, runtime });
 }
 
 export function handleUpdateResourceConfig(req, res) {

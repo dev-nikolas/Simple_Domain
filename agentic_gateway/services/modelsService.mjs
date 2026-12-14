@@ -568,7 +568,20 @@ export class ModelsService {
       resolvedDraftId = draft.id;
     }
 
-    const engineReloaded = await this.engineClient.reloadModel(target.relativePath, resolvedDraftId || '');
+    let resourceLimits = null;
+    try {
+      const { getResourceConfigStatus } = await import('./models/resourceConfigService.mjs');
+      const rc = getResourceConfigStatus();
+      resourceLimits = {
+        max_inference_threads: rc.effective.threads_effective,
+        max_context_tokens: rc.config.max_context_tokens,
+        max_prefill_chunk_tokens: rc.config.max_prefill_chunk_tokens,
+        power_profile: rc.config.power_profile,
+        allow_swap_spill: rc.config.allow_swap_spill,
+        ram_budget_mb: rc.effective.ram_effective_mb,
+      };
+    } catch {}
+    const engineReloaded = await this.engineClient.reloadModel(target.relativePath, resolvedDraftId || '', resourceLimits);
 
     if (this.slotPersistence?.clearAllSnapshots) {
       await this.slotPersistence.clearAllSnapshots();

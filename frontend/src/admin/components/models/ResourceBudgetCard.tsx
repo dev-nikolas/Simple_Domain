@@ -52,7 +52,7 @@ export const ResourceBudgetCard: React.FC = () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message || (data?.error?.details || []).join(', ') || `HTTP ${res.status}`);
       setCfg(data.config); setHost(data.host); setEffective(data.effective);
-      setMsg('Presupuesto guardado. Se aplica de inmediato en descargas/activaciones.');
+      setMsg('Presupuesto guardado. Se aplica en próximas descargas/activaciones (load boundary).');
     } catch (e: unknown) { setErr(e instanceof Error ? e.message : 'No se pudo guardar.'); }
     finally { setSaving(false); }
   };
@@ -130,9 +130,28 @@ export const ResourceBudgetCard: React.FC = () => {
         </div>
       )}
 
+      {runtime && (
+        <div className={`p-2 rounded-xl border text-[11px] ${runtime.online ? 'bg-canvas border-white/10 text-gray-300' : 'bg-canvas border-white/10 text-gray-500'}`}>
+          <div className="text-gray-500 mb-1">Runtime RELIC (estado real reportado)</div>
+          {!runtime.online && <div>Motor no disponible / sin respuesta de health.</div>}
+          {runtime.online && !runtime.resources && <div>Motor online pero sin telemetría de recursos (versión antigua o no expuesta).</div>}
+          {runtime.online && runtime.resources && (
+            <div className="space-y-0.5">
+              <div>Hilos: deseado={runtime.resources.desired_threads} efectivo=<span className="text-white font-medium">{runtime.resources.effective_threads}</span> hw={runtime.resources.hw_threads} <span className="text-gray-500">({runtime.resources.threads_reason})</span></div>
+              <div>Contexto máx: {runtime.resources.max_context_tokens || 'modelo/default'} · Prefill chunk: {runtime.resources.max_prefill_chunk_tokens} · Swap spill: {runtime.resources.allow_swap_spill ? 'permitido (RIESGO)' : 'bloqueado'}</div>
+              <div>Power: {runtime.resources.power_profile} ({runtime.resources.power_profile_reason}) · RSS proceso: {runtime.resources.process_rss_mb} MB</div>
+              <div className="text-gray-500">model_mapped_bytes={runtime.resources.model_mapped_bytes} · kv_bytes_reserved={runtime.resources.kv_bytes_reserved}</div>
+              {(runtime.resources.threads_reason === 'cpu_cores') && (
+                <div className="text-amber-300">Ajuste: el runtime recortó hilos por límite de CPU ({runtime.resources.threads_reason}).</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {msg && <div className="text-xs text-emerald-300">{msg}</div>}
       {err && <div className="text-xs text-danger-soft">{err}</div>}
-      <p className="text-[11px] text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, seguro disponible)</span>. El pre-chequeo usa tamaño del modelo + overhead KV/activaciones estimado; no reinicia servicios.</p>
+      <p className="text-[11px] text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, seguro disponible)</span>. Pre-chequeo usa tamaño base + overhead KV/activaciones. Límites de contexto/swap se aplican en frontera de carga/activación; el bloque “Runtime RELIC” muestra lo realmente aplicado.</p>
     </div>
   );
 };

@@ -61,7 +61,7 @@ export async function handleModelsRoutes({ pathname, parsedUrl, req, res, active
 
   if (pathname === '/v1/models/resource-config' && req.method === 'GET') {
     if (await requireAdminRole(req, res)) {
-      await handleGetResourceConfig(res);
+      await handleGetResourceConfig(activeModelsService, res);
     }
     return true;
   }
