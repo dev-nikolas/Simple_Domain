@@ -1,5 +1,6 @@
 using ControlPlane.Domain;
 using ControlPlane.Infrastructure.Security;
+using static ControlPlane.Application.ExternalCredentialValidation;
 
 namespace ControlPlane.Application;
 
@@ -26,11 +27,6 @@ public sealed record UpsertCloudProviderRequest(
 
 public sealed class ExternalCredentialService
 {
-    private static readonly HashSet<string> AllowedProviders = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "gemini", "qwen", "openai_compatible", "aws_bedrock", "azure_openai"
-    };
-
     private readonly IExternalCredentialRepository _creds;
     private readonly ICloudProviderRepository _providers;
     private readonly IInstanceSettingsRepository _settings;
@@ -251,57 +247,6 @@ public sealed class ExternalCredentialService
 
         return new { allowed = false, code = "EXTERNAL_CREDENTIAL_MISSING", error = $"No active credential configured for {provider}." };
     }
-
-    private static string? NormalizeProvider(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        var clean = raw.Trim().ToLowerInvariant();
-        return AllowedProviders.Contains(clean) ? clean : null;
-    }
-
-    private static string? ValidateProviderFields(string provider, string? region, string? endpoint, string? deployment)
-    {
-        if (provider == "aws_bedrock" && string.IsNullOrWhiteSpace(region))
-            return "AWS Bedrock requires region (e.g., us-east-1).";
-        if (provider == "azure_openai" && (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(deployment)))
-            return "Azure OpenAI requires endpoint and deployment.";
-        return null;
-    }
-
-    private static string BuildMaskedHint(string secret)
-    {
-        if (secret.Length <= 8) return "••••";
-        return $"{secret[..4]}••••{secret[^4..]}";
-    }
-
-    private static object ToPublicDto(ExternalCredential c) => new
-    {
-        id = c.Id,
-        provider = c.Provider,
-        label = c.Label,
-        maskedHint = c.MaskedHint,
-        region = c.Region,
-        endpoint = c.Endpoint,
-        deployment = c.Deployment,
-        timeoutMs = c.TimeoutMs,
-        tokenLimit = c.TokenLimit,
-        enabled = c.Enabled,
-        createdAt = c.CreatedAt,
-        updatedAt = c.UpdatedAt
-    };
-
-    private static object ToAdminDto(CloudProviderConfig c) => new
-    {
-        provider = c.Provider,
-        enabled = c.Enabled,
-        maskedHint = c.MaskedHint,
-        region = c.Region,
-        endpoint = c.Endpoint,
-        deployment = c.Deployment,
-        timeoutMs = c.TimeoutMs,
-        monthlyTokenLimit = c.MonthlyTokenLimit,
-        updatedAt = c.UpdatedAt
-    };
 
     private void LogAudit(string action, string actorId, string? targetId, string? ip, bool success, string? detail)
     {
