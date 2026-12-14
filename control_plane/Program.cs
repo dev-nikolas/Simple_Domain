@@ -39,6 +39,10 @@ builder.Services.AddHttpClient();
 
 var hmacSecret = Environment.GetEnvironmentVariable("CONTROL_PLANE_SECRET")
     ?? "relic-control-plane-dev-secret-key-change-me";
+var masterKey = Environment.GetEnvironmentVariable("CONTROL_PLANE_MASTER_KEY")
+    ?? $"{hmacSecret}::master-v2";
+var internalSecret = Environment.GetEnvironmentVariable("CONTROL_PLANE_INTERNAL_SECRET")
+    ?? hmacSecret;
 var postgresConn = builder.Configuration.GetConnectionString("Postgres")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__Postgres");
 
@@ -53,8 +57,9 @@ var pgDataSource = NpgsqlDataSource.Create(postgresConn);
 
 builder.Services.AddSingleton(pgDataSource);
 builder.Services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
-builder.Services.AddSingleton(_ => new AesGcmEncryptionService(hmacSecret));
-builder.Services.AddSingleton<ITokenService>(_ => new HmacTokenService(hmacSecret));
+builder.Services.AddSingleton(_ => new AesGcmEncryptionService(hmacSecret, masterKey));
+builder.Services.AddSingleton<HmacTokenService>(_ => new HmacTokenService(hmacSecret));
+builder.Services.AddSingleton<ITokenService>(sp => sp.GetRequiredService<HmacTokenService>());
 builder.Services.AddSingleton(_ => new RedisCacheService(redisUrl));
 
 builder.Services.AddSingleton<IUserRepository>(sp =>
@@ -77,8 +82,14 @@ builder.Services.AddSingleton<IQuotaStore>(sp =>
     new PostgresQuotaStore(sp.GetRequiredService<NpgsqlDataSource>()));
 builder.Services.AddSingleton(sp =>
     new PostgresSkillRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IInstanceSettingsRepository>(sp =>
+    new PostgresInstanceSettingsRepository(sp.GetRequiredService<NpgsqlDataSource>()));
+builder.Services.AddSingleton<IGatewayKeyRepository>(sp =>
+    new PostgresGatewayKeyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
 builder.Services.AddSingleton<AuthService>();
+builder.Services.AddSingleton<SetupService>();
+builder.Services.AddSingleton<GatewayKeyService>();
 builder.Services.AddSingleton<UserProfileService>();
 builder.Services.AddSingleton<AdminService>();
 builder.Services.AddSingleton<ModelsService>();
@@ -97,6 +108,13 @@ var app = builder.Build();
 PostgresSchemaInitializer.Initialize(
     pgDataSource,
     app.Services.GetRequiredService<IPasswordHasher>());
+
+var storedSettings = app.Services.GetRequiredService<IInstanceSettingsRepository>().Get();
+if (storedSettings.Initialized && !string.IsNullOrWhiteSpace(storedSettings.JwtSecretEnc))
+{
+    var decryptedJwt = app.Services.GetRequiredService<AesGcmEncryptionService>().Decrypt(storedSettings.JwtSecretEnc);
+    app.Services.GetRequiredService<HmacTokenService>().UpdateSecret(decryptedJwt);
+}
 
 app.UseCors();
 app.UseWebSockets();
@@ -167,6 +185,8 @@ app.Use(async (ctx, next) =>
 app.UseMiddleware<RedisRateLimiterMiddleware>();
 
 app.MapAuthEndpoints();
+app.MapSetupEndpoints();
+app.MapGatewayKeyEndpoints(internalSecret);
 app.MapAdminEndpoints();
 app.MapUserEndpoints();
 app.MapAnalyticsEndpoints();

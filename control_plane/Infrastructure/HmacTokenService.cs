@@ -7,11 +7,33 @@ namespace ControlPlane.Infrastructure;
 
 public sealed class HmacTokenService : ITokenService
 {
-    private readonly byte[] _secret;
+    private byte[] _secret;
+    private readonly object _lock = new();
 
     public HmacTokenService(string secret)
     {
+        if (string.IsNullOrWhiteSpace(secret))
+            throw new ArgumentException("JWT signing secret cannot be empty.", nameof(secret));
         _secret = Encoding.UTF8.GetBytes(secret);
+    }
+
+    public void UpdateSecret(string newSecret)
+    {
+        if (string.IsNullOrWhiteSpace(newSecret))
+            return;
+
+        lock (_lock)
+        {
+            _secret = Encoding.UTF8.GetBytes(newSecret);
+        }
+    }
+
+    private byte[] GetSecretCopy()
+    {
+        lock (_lock)
+        {
+            return _secret;
+        }
     }
 
     public string CreateToken(User user)
@@ -26,7 +48,7 @@ public sealed class HmacTokenService : ITokenService
             exp = DateTimeOffset.UtcNow.AddHours(ttlHours).ToUnixTimeSeconds()
         });
         var payloadB64 = Base64UrlEncode(Encoding.UTF8.GetBytes(payload));
-        using var hmac = new HMACSHA256(_secret);
+        using var hmac = new HMACSHA256(GetSecretCopy());
         var sigB64 = Base64UrlEncode(hmac.ComputeHash(Encoding.UTF8.GetBytes(payloadB64)));
         return $"{payloadB64}.{sigB64}";
     }
@@ -39,7 +61,7 @@ public sealed class HmacTokenService : ITokenService
 
         try
         {
-            using var hmac = new HMACSHA256(_secret);
+            using var hmac = new HMACSHA256(GetSecretCopy());
             var expectedSig = hmac.ComputeHash(Encoding.UTF8.GetBytes(parts[0]));
             var actualSig = Base64UrlDecode(parts[1]);
             if (!CryptographicOperations.FixedTimeEquals(expectedSig, actualSig))

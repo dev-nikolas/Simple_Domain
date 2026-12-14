@@ -18,10 +18,17 @@ public sealed class AuthService
     private readonly ITokenService _tokens;
     private readonly IAuditRepository _audit;
     private readonly RedisCacheService? _redis;
+    private readonly IInstanceSettingsRepository? _settings;
 
-    public AuthService(IUserRepository users, IPasswordHasher hasher, ITokenService tokens, IAuditRepository audit, RedisCacheService? redis = null)
+    public AuthService(
+        IUserRepository users,
+        IPasswordHasher hasher,
+        ITokenService tokens,
+        IAuditRepository audit,
+        RedisCacheService? redis = null,
+        IInstanceSettingsRepository? settings = null)
     {
-        _users = users; _hasher = hasher; _tokens = tokens; _audit = audit; _redis = redis;
+        _users = users; _hasher = hasher; _tokens = tokens; _audit = audit; _redis = redis; _settings = settings;
     }
 
     public User? AuthenticateToken(string? authorizationHeader)
@@ -41,13 +48,21 @@ public sealed class AuthService
         return user;
     }
 
-    private static bool PublicRegistrationEnabled() =>
-        string.Equals(Environment.GetEnvironmentVariable("ENABLE_PUBLIC_REGISTRATION"), "true", StringComparison.OrdinalIgnoreCase);
+    private bool PublicRegistrationEnabled()
+    {
+        if (_settings is not null)
+        {
+            var cfg = _settings.Get();
+            if (cfg.Initialized)
+                return string.Equals(cfg.RegistrationMode, "open", StringComparison.OrdinalIgnoreCase);
+        }
+        return string.Equals(Environment.GetEnvironmentVariable("ENABLE_PUBLIC_REGISTRATION"), "true", StringComparison.OrdinalIgnoreCase);
+    }
 
     public ServiceResult Register(string? email, string? password, string? name, string? ipAddress)
     {
         if (!PublicRegistrationEnabled())
-            return new ServiceResult(403, new { error = "El registro público está deshabilitado. Pide a un administrador que cree tu cuenta.", code = "REGISTRATION_DISABLED" });
+            return new ServiceResult(403, new { error = "Public registration is disabled by instance policy.", code = "REGISTRATION_DISABLED" });
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             return new ServiceResult(400, new { error = "Email and password are required." });
