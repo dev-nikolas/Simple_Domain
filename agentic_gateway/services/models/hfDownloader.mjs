@@ -106,7 +106,7 @@ export async function downloadModelToStaging({
   fetchImpl = globalThis.fetch,
   statfsFn = fsp.statfs,
   defaultHfOrigin = 'https://huggingface.co',
-  hfToken = process.env.HF_TOKEN || '',
+  hfToken = '',
 }) {
   const parsed = parseModelSourceInput(source, defaultHfOrigin);
   await fsp.mkdir(stagingDir, { recursive: true });
@@ -116,7 +116,8 @@ export async function downloadModelToStaging({
   }
 
   const { repoId, revision, origin } = parsed;
-  const authHeaders = hfToken ? { Authorization: `Bearer ${hfToken}` } : {};
+  const resolvedToken = resolveHfToken(hfToken);
+  const authHeaders = resolvedToken ? { Authorization: `Bearer ${resolvedToken}` } : {};
   onProgress?.({ pct: 2, stage: 'manifest', detail: `Consultando árbol de archivos de ${repoId}...`, bytesDownloaded: 0, totalBytes: 0 });
 
   const treeUrl = `${origin}/api/models/${repoId}/tree/${encodeURIComponent(revision)}?recursive=true`;

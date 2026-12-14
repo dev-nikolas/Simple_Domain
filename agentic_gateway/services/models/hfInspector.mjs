@@ -1,4 +1,5 @@
 // Simple Domain — Hugging Face Model Inspector (SRP: previsualización previa a descarga, solo HF)
+import { resolveHfToken } from './hfConfigService.mjs';
 
 export function parseHuggingFaceRepoId(rawSource) {
   const s = String(rawSource || '').trim();
@@ -31,7 +32,7 @@ function detectCompatibility(tags = [], files = [], configArch = '') {
   return { compatible: hasWeights, family: hasWeights ? 'Genérico (verificar arquitectura)' : 'Sin pesos detectados' };
 }
 
-export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThis.fetch, hfToken = process.env.HF_TOKEN || '' } = {}) {
+export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThis.fetch, hfToken = '' } = {}) {
   const repoId = parseHuggingFaceRepoId(rawSource);
   if (!repoId) {
     return {
@@ -42,7 +43,7 @@ export async function inspectHuggingFaceModel(rawSource, { fetchImpl = globalThi
   }
 
   const url = `https://huggingface.co/api/models/${repoId}?blobs=true`;
-  const cleanToken = String(hfToken || '').trim();
+  const cleanToken = resolveHfToken(hfToken);
   const headers = { Accept: 'application/json' };
   if (cleanToken) headers.Authorization = `Bearer ${cleanToken}`;
 

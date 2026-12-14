@@ -20,6 +20,9 @@ import {
   handleUpdateModelSettings,
   handleInspectHfModel,
   handleRunBenchmark,
+  handleGetHfConfig,
+  handleUpdateHfConfig,
+  handleClearHfConfig,
   requireAdminRole,
 } from '../controllers/modelsController.mjs';
 
@@ -33,6 +36,24 @@ export async function handleModelsRoutes({ pathname, parsedUrl, req, res, active
     const q = parsedUrl.searchParams.get('q') || '';
     const result = await discoverModelsForHardware({ task, query: q });
     sendJson(res, 200, result);
+    return true;
+  }
+  if (pathname === '/v1/models/hf-config' && req.method === 'GET') {
+    if (await requireAdminRole(req, res)) {
+      await handleGetHfConfig(res);
+    }
+    return true;
+  }
+  if (pathname === '/v1/models/hf-config' && req.method === 'PUT') {
+    if (await requireAdminRole(req, res)) {
+      await handleUpdateHfConfig(req, res);
+    }
+    return true;
+  }
+  if (pathname === '/v1/models/hf-config' && req.method === 'DELETE') {
+    if (await requireAdminRole(req, res)) {
+      await handleClearHfConfig(res);
+    }
     return true;
   }
   if (pathname === '/v1/models' && req.method === 'GET') {

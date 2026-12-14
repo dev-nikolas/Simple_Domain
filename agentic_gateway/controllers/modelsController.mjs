@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { sendJson, sendError } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
+import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models/hfConfigService.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
 import { config } from '../config.mjs';
 import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
@@ -73,6 +74,32 @@ export function handleInspectHfModel(req, res) {
       sendError(res, err.httpStatus || 400, err.message || 'No se pudo inspeccionar el repositorio');
     }
   });
+}
+
+export async function handleGetHfConfig(res) {
+  sendJson(res, 200, getHfConfigStatus());
+}
+
+export function handleUpdateHfConfig(req, res) {
+  return parseJsonBody(req, res, 16 * 1024, async (body) => {
+    if (!body) return;
+    const token = String(body.hfToken || '').trim();
+    if (!token) {
+      sendError(res, 400, 'hfToken es requerido (o usa DELETE para borrar).');
+      return;
+    }
+    if (token.length > 512) {
+      sendError(res, 400, 'hfToken inválido.');
+      return;
+    }
+    const status = saveHfToken(token);
+    sendJson(res, 200, { ...status, message: 'Token de Hugging Face guardado.' });
+  });
+}
+
+export async function handleClearHfConfig(res) {
+  const status = clearHfToken();
+  sendJson(res, 200, { ...status, message: 'Token de Hugging Face eliminado.' });
 }
 
 export async function getModelsOverviewData(modelsService, req = null) {
