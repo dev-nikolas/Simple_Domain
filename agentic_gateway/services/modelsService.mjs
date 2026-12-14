@@ -580,7 +580,9 @@ export class ModelsService {
         allow_swap_spill: rc.config.allow_swap_spill,
         ram_budget_mb: rc.effective.ram_effective_mb,
       };
-    } catch {}
+    } catch (err) {
+      console.warn('[ModelsService] Resource config load failed, using defaults:', err?.message || err);
+    }
     const engineReloaded = await this.engineClient.reloadModel(target.relativePath, resolvedDraftId || '', resourceLimits);
 
     if (this.slotPersistence?.clearAllSnapshots) {

@@ -232,25 +232,29 @@ export class ToolLoopRunner {
     const timeoutMs = config.ENGINE_TIMEOUT_MS || 180000;
     const harnessPack = this.harnessPackLoader?.getActivePack?.() || null;
     const harnessFilteredTools = filterToolsByHarnessPack(this.allTools, { harnessPack, connectorsState: null });
+    const preCompacted = Array.isArray(payload.messages) && payload.messages.length > 0
+      ? await compactContextIfNeeded({
+        messages: payload.messages,
+        maxMessages: Number(payload.maxMessages || modelSettings.maxMessages || config.MAX_CHAT_MESSAGES || 60),
+        contextWindowTokens: Number(
+          payload.contextWindowTokens || modelSettings.contextWindowTokens || modelSettings.contextLength || modelSettings.n_ctx || config.CONTEXT_WINDOW_TOKENS || 4096
+        ),
+        thresholdRatio: Number(payload.compactionThreshold || modelSettings.compactionThreshold || 0.75),
+        engineUrl: targetUrl,
+        headers: engineHeaders,
+        model: payload.model || activeModelId || 'relic_core',
+        fetchImpl: this.fetchClient,
+        onCompacting: ({ ratio }) => sse.state('compacting', { usageRatio: ratio }),
+      })
+      : null;
+    const effectivePayload = preCompacted?.compacted ? { ...payload, messages: preCompacted.messages } : payload;
+
     const { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools = [] } =
       await buildRequestContext({
-        prompt, payload, activeModelId, modelSettings, memoryStore: this.memoryStore,
+        prompt, payload: effectivePayload, activeModelId, modelSettings, memoryStore: this.memoryStore,
         allTools: harnessFilteredTools, userRole, harnessPack,
       });
-    const { messages: compactedMessages } = await compactContextIfNeeded({
-      messages: finalMessages,
-      maxMessages: Number(payload.maxMessages || modelSettings.maxMessages || config.MAX_CHAT_MESSAGES || 60),
-      contextWindowTokens: Number(
-        payload.contextWindowTokens || modelSettings.contextWindowTokens || modelSettings.contextLength || modelSettings.n_ctx || config.CONTEXT_WINDOW_TOKENS || 4096
-      ),
-      thresholdRatio: Number(payload.compactionThreshold || modelSettings.compactionThreshold || 0.75),
-      engineUrl: targetUrl,
-      headers: engineHeaders,
-      model: requestPayload.model,
-      fetchImpl: this.fetchClient,
-      onCompacting: ({ ratio }) => sse.state('compacting', { usageRatio: ratio }),
-    });
-    requestPayload.messages = compactedMessages;
+    requestPayload.messages = finalMessages;
     // Never send an empty tools schema. This gateway executes prompt-based tool calls
     // (<tool_call> tags) parsed by ToolLoopRunner; native tools are intentionally omitted
     // to avoid provider-side tool_call deltas that this loop would not execute.
@@ -291,7 +295,7 @@ export class ToolLoopRunner {
       let recoveryUsed = false;
       const fileCreationIntent = isToolEnabled('write_file') ? extractFileCreationIntent(prompt) : null;
       const pingIntentPrompt = isToolEnabled('ping') && allowlist.has('ping') && /\b(ping|latencia|conectividad)\b/i.test(prompt);
-      const loopMessages = [...compactedMessages];
+      const loopMessages = [...finalMessages];
       let lastFailedToolSig = '';
       let repeatedToolFailures = 0;
       let toolErrorCount = 0;

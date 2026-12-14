@@ -218,13 +218,21 @@ export function startGatewayHeartbeat(options = {}) {
   });
 }
 
+const EXTERNAL_KEY_PREFIX_RE = /^(?:AIza|sk-|AKIA|ASIA|ghp_|hf_)/i;
+
 export async function authenticateGatewayRequest(req, res, { fetchImpl = globalThis.fetch } = {}) {
+  const rawExplicitGw = req?.headers?.['x-relic-gateway-key'];
+  if (rawExplicitGw && !String(rawExplicitGw).trim().startsWith('rlk_gw_')) {
+    sendJson(res, 401, { error: 'Credencial inválida para el gateway.', code: 'INVALID_GATEWAY_AUTH' }, req);
+    return null;
+  }
+
   const gwKey = extractGatewayKey(req);
   if (gwKey) {
     const redis = await getRedisClient();
     const verified = await verifyGatewayKey(gwKey, { fetchImpl, redisClient: redis });
     if (!verified?.valid) {
-      sendError(res, 401, 'API Key de gateway inválida o revocada');
+      sendJson(res, 401, { error: 'API Key de gateway inválida o revocada', code: 'INVALID_GATEWAY_AUTH' }, req);
       return null;
     }
     req.gatewayUser = verified;
@@ -233,7 +241,13 @@ export async function authenticateGatewayRequest(req, res, { fetchImpl = globalT
 
   const authHeader = req?.headers?.authorization || '';
   if (!authHeader || !/^Bearer\s+\S+/i.test(authHeader)) {
-    sendError(res, 401, 'Autenticación requerida (Bearer o X-Relic-Gateway-Key)');
+    sendJson(res, 401, { error: 'Autenticación requerida (Bearer o X-Relic-Gateway-Key)', code: 'INVALID_GATEWAY_AUTH' }, req);
+    return null;
+  }
+
+  const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (EXTERNAL_KEY_PREFIX_RE.test(bearerToken)) {
+    sendJson(res, 401, { error: 'Las credenciales externas no autentican el gateway.', code: 'INVALID_GATEWAY_AUTH' }, req);
     return null;
   }
 

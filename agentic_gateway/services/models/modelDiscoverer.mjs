@@ -162,7 +162,7 @@ export async function discoverModelsForHardware({
     });
 
   // When user is actively searching, show ONLY HF search results (no default Qwen mix).
-  if (!hasQuery) {
+  if (!hasQuery && task === 'all') {
     return { hardware: summary, task: taskDef.id, tasks: DISCOVERY_TASKS, models: official, hasQuery: false, source: 'recommended' };
   }
 
@@ -171,7 +171,8 @@ export async function discoverModelsForHardware({
   if (typeof fetchImpl === 'function') {
     try {
       const token = resolveHfToken(hfToken);
-      const url = `https://huggingface.co/api/models?search=${encodeURIComponent(trimmedQuery)}&filter=text-generation&sort=downloads&direction=-1&limit=12&full=true`;
+      const searchTerm = trimmedQuery || taskDef.hfQuery;
+      const url = `https://huggingface.co/api/models?search=${encodeURIComponent(searchTerm)}&filter=text-generation&sort=downloads&direction=-1&limit=12&full=true`;
       const headers = { Accept: 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
       const resp = await fetchImpl(url, { headers, signal: AbortSignal.timeout(8000) });
@@ -196,9 +197,9 @@ export async function discoverModelsForHardware({
     hardware: summary,
     task: taskDef.id,
     tasks: DISCOVERY_TASKS,
-    models: hfItems,
-    hasQuery: true,
-    source: 'huggingface',
+    models: hasQuery ? hfItems : [...official, ...hfItems],
+    hasQuery,
+    source: hasQuery ? 'huggingface' : 'recommended',
     query: trimmedQuery,
     hfError,
     hfTokenConfigured: Boolean(resolveHfToken(hfToken)),

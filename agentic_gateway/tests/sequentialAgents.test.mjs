@@ -289,12 +289,16 @@ test('POST /v1/agents/sequential - endpoint autenticado ejecuta roles secuencial
   });
 
   const mockEngine = http.createServer(async (req, res) => {
-    activeCount += 1;
-    maxActiveCount = Math.max(maxActiveCount, activeCount);
+    const body = await readHttpBody(req);
+    const userPrompt = body.messages?.[1]?.content || '';
+    const isSequentialStep = String(req.url || '').includes('/v1/chat/completions')
+      && (userPrompt.includes('Paso 1') || userPrompt.includes('Paso 2'));
+    if (isSequentialStep) {
+      activeCount += 1;
+      maxActiveCount = Math.max(maxActiveCount, activeCount);
+    }
     try {
-      const body = await readHttpBody(req);
       await new Promise((r) => setTimeout(r, 20));
-      const userPrompt = body.messages?.[1]?.content || '';
       const reply = userPrompt.includes('Paso 2')
         ? 'Finalizado tras handoff.'
         : 'Hallazgo inicial.';
@@ -304,7 +308,7 @@ test('POST /v1/agents/sequential - endpoint autenticado ejecuta roles secuencial
         usage: { total_tokens: 22 },
       }));
     } finally {
-      activeCount -= 1;
+      if (isSequentialStep) activeCount -= 1;
     }
   });
 

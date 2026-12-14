@@ -6,6 +6,7 @@ import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
 import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models/hfConfigService.mjs';
 import { getResourceConfigStatus, saveResourceConfig, evaluateModelBudget } from '../services/models/resourceConfigService.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
+import { classifyModelOrigin } from '../services/models/modelOriginClassifier.mjs';
 import { config } from '../config.mjs';
 import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
 
@@ -117,7 +118,9 @@ export async function handleGetResourceConfig(modelsService, res) {
         active_model: health?.raw?.active_model ?? null,
       };
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[ModelsController] Engine health check skipped:', err?.message || err);
+  }
   sendJson(res, 200, { ...status, runtime });
 }
 
@@ -192,6 +195,10 @@ export async function getModelsOverviewData(modelsService, req = null) {
       // Si Control Plane no está disponible, devolver catálogo local sin filtrar
     }
   }
+
+  data.installed = Array.isArray(data.installed)
+    ? data.installed.map((m) => classifyModelOrigin(m))
+    : [];
 
   await cacheSetJson(cacheKey, data, 10);
   return { data, cacheHit: false };
@@ -344,7 +351,9 @@ export function handleActivateModel(modelsService, req, res) {
           if (bytes > 0) estimate = { sizeBytes: bytes, estimatedRelicSizeMB: Math.ceil(bytes / (1024 * 1024)) };
           else if (Number(found.estimatedRelicSizeMB) > 0) estimate = { sizeBytes: null, estimatedRelicSizeMB: Number(found.estimatedRelicSizeMB) };
         }
-      } catch {}
+      } catch (err) {
+        console.warn('[ModelsController] Overview lookup failed, using heuristic estimate:', err?.message || err);
+      }
       // fallback estimate from modelId name
       if (!estimate.sizeBytes && !estimate.estimatedRelicSizeMB) {
         const m = String(body.modelId || '').match(/(\d+(?:\.\d+)?)b\b/i);

@@ -47,7 +47,9 @@ export function saveHfToken(token) {
   ensureDir();
   const next = { hfToken: clean, updatedAt: new Date().toISOString() };
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2), 'utf8');
-  try { fs.chmodSync(CONFIG_FILE, 0o600); } catch {}
+  try { fs.chmodSync(CONFIG_FILE, 0o600); } catch (err) {
+    console.warn('[HfConfigService] chmod 0600 skipped:', err?.message || err);
+  }
   return getHfConfigStatus();
 }
 

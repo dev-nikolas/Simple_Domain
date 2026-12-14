@@ -109,7 +109,9 @@ export function saveResourceConfig(patch) {
   const next = { ...current, ...value, updatedAt: new Date().toISOString() };
   ensureDir();
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(next, null, 2), 'utf8');
-  try { fs.chmodSync(CONFIG_FILE, 0o600); } catch {}
+  try { fs.chmodSync(CONFIG_FILE, 0o600); } catch (err) {
+    console.warn('[ResourceConfig] chmod 0600 skipped:', err?.message || err);
+  }
   return { ok: true, config: getResourceConfig() };
 }
 
@@ -142,7 +144,9 @@ function readDiskFreeGb(targetPath) {
       const out = execSync(`df -Pk ${JSON.stringify(p)} 2>/dev/null | tail -1 | awk '{print $4}'`, { encoding: 'utf8', timeout: 2000 }).trim();
       const kb = Number(out);
       if (out && Number.isFinite(kb) && kb > 0) return Math.floor((kb / 1024 / 1024) * 100) / 100;
-    } catch {}
+    } catch (err) {
+      console.warn('[ResourceConfig] df probe failed:', err?.message || err);
+    }
   }
   return null;
 }

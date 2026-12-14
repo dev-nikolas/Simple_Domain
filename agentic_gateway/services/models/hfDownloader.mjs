@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { detectGitLfsPointer } from './stagingInspector.mjs';
+import { resolveHfToken } from './hfConfigService.mjs';
 
 export function parseModelSourceInput(rawInput, defaultHfOrigin = 'https://huggingface.co') {
   const trimmed = String(rawInput || '').trim();
