@@ -17,6 +17,9 @@ import { ModelsHubHeader, ModelsHubTabBar } from './sections/ModelsHubHeaderSect
 import { ModelsHubTabsContent } from './sections/ModelsHubTabsContent';
 import { AdminCloudProvidersSection } from '../components/models/AdminCloudProvidersSection';
 import { ModelOriginFilterBar, inferModelOrigin, ModelOriginBadge } from '../../components/models/ModelOriginBadge';
+import { HardwareTierEstimatorCard } from '../../components/models/HardwareTierEstimatorCard';
+import { StorageBreakdownCard } from '../../components/models/StorageBreakdownCard';
+import { FormatPolicyAndLimitsCard } from '../../components/models/FormatPolicyAndLimitsCard';
 import type { ModelOrigin } from '../../types/externalProviders';
 import { useModelHubConfig } from '../../hooks/useModelHubConfig';
 
@@ -188,7 +191,14 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
           togglingUserModelKey={togglingUserModelKey}
         />
 
-        {userRole === 'admin' && <AdminCloudProvidersSection />}
+        {userRole === 'admin' && (
+          <>
+            <FormatPolicyAndLimitsCard />
+            <StorageBreakdownCard />
+            <HardwareTierEstimatorCard />
+            <AdminCloudProvidersSection />
+          </>
+        )}
       </div>
     </main>
   );

@@ -14,7 +14,13 @@ export const ENDPOINTS = {
   USER_GATEWAY_KEYS: '/api/user/gateway-keys',
   USER_EXTERNAL_CREDENTIALS: '/api/user/external-credentials',
   ADMIN_CLOUD_PROVIDERS: '/api/admin/cloud-providers',
+  ADMIN_INVITATIONS: '/api/admin/invitations',
+  AUTH_ACCEPT_INVITE: '/api/auth/accept-invite',
+  ADMIN_AUDIT_LOGS: '/api/admin/audit-logs',
+  ADMIN_AUDIT_LOGS_EXPORT: '/api/admin/audit-logs/export',
   SETUP_PREFLIGHT: '/v1/setup/preflight',
+  SYSTEM_STORAGE: '/v1/system/storage',
+  MODELS_RESOURCE_CONFIG: '/v1/models/resource-config',
   CONNECTION_PROFILE: '/v1/connection/profile',
   CONNECTION_PROBE: '/v1/connection/probe',
 } as const;

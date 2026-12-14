@@ -14,6 +14,7 @@ const SkillsView = lazy(() => import('../views/SkillsView').then((m) => ({ defau
 const ModelsHubView = lazy(() => import('./views/ModelsHubView').then((m) => ({ default: m.ModelsHubView })));
 const AnalystDashboardView = lazy(() => import('./views/AnalystDashboardView').then((m) => ({ default: m.AnalystDashboardView })));
 const AdminUsersView = lazy(() => import('./views/AdminUsersView').then((m) => ({ default: m.AdminUsersView })));
+const AdminAuditView = lazy(() => import('./views/AdminAuditView').then((m) => ({ default: m.AdminAuditView })));
 const AdminDashboardView = lazy(() => import('./views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })));
 const AdminServersView = lazy(() => import('./views/AdminServersView').then((m) => ({ default: m.AdminServersView })));
 
@@ -58,6 +59,8 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
     );
   } else if (currentRoute === '/admin/users') {
     content = <AdminUsersView currentUser={currentUser} onBackToChat={() => navigate('/admin/chat')} />;
+  } else if (currentRoute === '/admin/audit') {
+    content = <AdminAuditView onBackToChat={() => navigate('/admin/chat')} />;
   } else if (currentRoute === '/admin/servers') {
     content = <AdminServersView onBackToChat={() => navigate('/admin/chat')} />;
   } else if (currentRoute === '/admin/analytics') {

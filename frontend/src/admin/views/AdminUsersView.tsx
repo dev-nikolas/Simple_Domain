@@ -2,6 +2,8 @@ import React from 'react';
 import { Shield, ArrowLeft, RefreshCw } from 'lucide-react';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
 import { AdminUsersTableSection } from './sections/AdminUsersSections';
+import { AdminInvitationsCard } from '../components/users/AdminInvitationsCard';
+import { AdminRbacPermissionsCard } from '../components/users/AdminRbacPermissionsCard';
 import { useAdminUsersView } from './sections/useAdminUsersView';
 
 interface AdminUsersViewProps {
@@ -87,6 +89,10 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
           onToggleActive={(u) => void handleToggleActive(u)}
           onDeleteUser={(u) => void handleDeleteUser(u)}
         />
+
+        <AdminRbacPermissionsCard users={users} onUpdated={() => void loadData()} />
+
+        <AdminInvitationsCard />
       </div>
     </div>
   );

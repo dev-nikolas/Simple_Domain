@@ -25,6 +25,13 @@ const ADMIN_MODULES = [
     badge: 'USUARIOS',
   },
   {
+    route: '/admin/audit',
+    title: 'Visor de Auditoría',
+    description: 'Consultar, filtrar y exportar audit_logs en JSON o CSV.',
+    icon: BarChart3,
+    badge: 'AUDITORÍA',
+  },
+  {
     route: '/admin/analytics',
     title: 'Analítica y Telemetría',
     description: 'Métricas de consumo de tokens, latencia, sesiones y rendimiento global.',

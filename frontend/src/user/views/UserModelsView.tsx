@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Cpu, Info, RefreshCw } from 'lucide-react';
 import { AvailableModelsResponse, controlPlaneService } from '../../services/controlPlaneService';
 import { inferModelOrigin, ModelOriginBadge, ModelOriginFilterBar } from '../../components/models/ModelOriginBadge';
+import { HardwareTierEstimatorCard } from '../../components/models/HardwareTierEstimatorCard';
 import type { ModelOrigin } from '../../types/externalProviders';
 import { EnabledModelsSection, RecommendedModelsSection } from './UserModelsSections';
 
@@ -111,6 +112,7 @@ export const UserModelsView: React.FC<UserModelsViewProps> = ({ onBackToChat }) 
 
         <RecommendedModelsSection recommended={recommended} />
         <EnabledModelsSection enabledModels={enabledModels} recommendedSet={recommendedSet} isLoading={isLoading} hasData={Boolean(data)} />
+        <HardwareTierEstimatorCard />
       </div>
     </main>
   );

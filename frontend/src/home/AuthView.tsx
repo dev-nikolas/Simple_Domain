@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronUp, Network, Rocket } from 'lucide-react';
 import { controlPlaneService, ControlPlaneUser } from '../services/controlPlaneService';
 import { fetchSetupStatus } from '../services/setupApi';
+import { acceptInvitation } from '../services/rbacAndAuditApi';
+import { TOKEN_KEY, USER_KEY } from '../services/controlPlaneAuth';
 import type { SetupStatus } from '../types/setup';
 import { ConnectionProfileCard } from '../components/connection/ConnectionProfileCard';
 import { AuthForm } from './AuthForm';
@@ -18,6 +20,13 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
   const [showConnectionPanel, setShowConnectionPanel] = useState(false);
+  const [inviteToken] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('invite')?.trim() || '';
+    } catch {
+      return '';
+    }
+  });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,7 +61,12 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
     setError(null);
     setIsSubmitting(true);
     try {
-      if (mode === 'login') {
+      if (inviteToken) {
+        const res = await acceptInvitation({ token: inviteToken, name: name.trim(), password });
+        localStorage.setItem(TOKEN_KEY, res.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        onAuthSuccess(res.user);
+      } else if (mode === 'login') {
         const res = await controlPlaneService.login(email.trim(), password);
         onAuthSuccess(res.user);
       } else {
@@ -89,12 +103,20 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
     }
   };
 
-  const heading = registeredUser ? 'Cuenta creada' : mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta';
-  const subtitle = registeredUser
-    ? registeredUser.email
-    : mode === 'login'
-      ? 'Usa tu cuenta del Control Plane de RELIC-OS para continuar.'
-      : 'Las cuentas nuevas se crean como usuario pendiente de activación.';
+  const heading = inviteToken
+    ? 'Aceptar invitación'
+    : registeredUser
+      ? 'Cuenta creada'
+      : mode === 'login'
+        ? 'Iniciar sesión'
+        : 'Crear cuenta';
+  const subtitle = inviteToken
+    ? 'Activa tu cuenta corporativa asignando tu nombre y contraseña fuerte (mín. 12 caracteres).'
+    : registeredUser
+      ? registeredUser.email
+      : mode === 'login'
+        ? 'Usa tu cuenta del Control Plane de RELIC-OS para continuar.'
+        : 'Las cuentas nuevas se crean como usuario pendiente de activación.';
 
   return (
     <div className="min-h-screen w-full bg-canvas text-ink-primary font-sans flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
@@ -147,6 +169,23 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
                 onVerifyEmail={() => void handleVerifyEmail()}
                 onContinue={() => onAuthSuccess(registeredUser)}
               />
+            ) : inviteToken ? (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                  <div className="p-3 rounded-xl bg-accent-muted/15 border border-accent/40 text-xs text-red-200">{error}</div>
+                )}
+                <div>
+                  <label className="block text-xs font-medium text-ink-secondary mb-1">Nombre completo</label>
+                  <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="w-full bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-ink-primary" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-ink-secondary mb-1">Contraseña fuerte (mín. 12 caracteres)</label>
+                  <input type="password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••••••" className="w-full bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-ink-primary" />
+                </div>
+                <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white text-sm font-medium cursor-pointer">
+                  {isSubmitting ? 'Activando…' : 'Activar cuenta invitada'}
+                </button>
+              </form>
             ) : (
               <>
                 <AuthForm
