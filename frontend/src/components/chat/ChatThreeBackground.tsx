@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 interface ChatThreeBackgroundProps {
   isGenerating?: boolean;
+  className?: string;
 }
 
 function readToken(name: string): string {
@@ -43,7 +44,10 @@ function supportsWebGL(): boolean {
   }
 }
 
-export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGenerating = false }) => {
+export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
+  isGenerating = false,
+  className = '',
+}) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const generatingRef = useRef(isGenerating);
   const [supported, setSupported] = useState<boolean>(true);
@@ -138,13 +142,13 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
     // Central hero block (levitating glowing monolith)
     const coreGeo = new THREE.BoxGeometry(1.35, 1.35, 1.35);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: accent.clone().multiplyScalar(0.4),
+      color: accent.clone().multiplyScalar(0.24),
       emissive: accent,
-      emissiveIntensity: 1.3,
+      emissiveIntensity: 0.7,
       roughness: 0.16,
       metalness: 0.3,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.5,
       clearcoat: 0.7,
     });
     const core = new THREE.Mesh(coreGeo, coreMat);
@@ -157,7 +161,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
       roughness: 0.06,
       metalness: 0.15,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.22,
     });
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.set(0, 2.35, 0);
@@ -182,7 +186,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
       cap.position.y = 2.35 + breathe + genBoost;
       core.rotation.y = t * 0.18;
       cap.rotation.y = t * 0.18;
-      coreMat.emissiveIntensity = 1.25 + (pulse ? 0.55 + Math.sin(t * 3.0) * 0.25 : Math.sin(t * 1.2) * 0.12);
+      coreMat.emissiveIntensity = 0.65 + (pulse ? 0.4 + Math.sin(t * 3.0) * 0.18 : Math.sin(t * 1.2) * 0.08);
       accentLight.intensity = 3.4 + (pulse ? 1.8 + Math.sin(t * 3.0) * 0.5 : Math.sin(t * 1.0) * 0.35);
       glowMat.opacity = 0.12 + (pulse ? 0.09 : 0.035) + Math.sin(t * 1.5) * 0.02;
 
@@ -258,7 +262,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
   if (!supported) {
     return (
       <div
-        className="absolute inset-0 pointer-events-none z-0"
+        className={`absolute inset-0 pointer-events-none z-0 ${className}`}
         aria-hidden="true"
         style={{
           background:
@@ -271,7 +275,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
   return (
     <div
       ref={mountRef}
-      className="absolute inset-0 pointer-events-none z-0"
+      className={`absolute inset-0 pointer-events-none z-0 ${className}`}
       aria-hidden="true"
       style={{
         maskImage: 'radial-gradient(ellipse 90% 80% at 50% 55%, black 38%, transparent 92%)',

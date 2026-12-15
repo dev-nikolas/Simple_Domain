@@ -48,7 +48,7 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
       open={isOpen}
       onToggle={(e) => setIsOpen(e.currentTarget.open)}
       className={`m3-accordion my-2.5 rounded-card text-xs font-sans transition-all duration-300 ease-emphasized overflow-hidden min-w-0 max-w-full animate-m3-enter ${
-        isError ? 'border border-relic-danger/40 bg-relic-danger-subtle' : isApproval ? 'border border-transparent bg-relic-warn-subtle' : 'border border-relic-border hover:border-relic-border-strong bg-relic-surface-1'
+        isError ? 'border border-relic-danger/40 bg-relic-danger-subtle' : isApproval ? 'border border-transparent bg-relic-warn-subtle' : 'border border-relic-border hover:border-relic-border-strong glass-surface-1'
       }`}
     >
       <summary className="list-none flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 min-h-[44px] cursor-pointer select-none text-relic-text hover:bg-relic-surface-2 transition-colors">

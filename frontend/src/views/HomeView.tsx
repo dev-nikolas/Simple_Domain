@@ -84,7 +84,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <ArtifactProvider key={activeConversation?.id || 'new'}>
       <div className="flex-1 flex flex-row min-w-0 h-full min-h-0 overflow-hidden bg-relic-bg cyber-grid-bg relative font-sans">
-        <ChatThreeBackground isGenerating={isGenerating} />
+        <ChatThreeBackground
+          isGenerating={isGenerating}
+          className={hasMessages ? 'opacity-60 transition-opacity duration-500' : 'transition-opacity duration-500'}
+        />
         <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden relative">
           {errorMessage && onDismissError && (
             <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />

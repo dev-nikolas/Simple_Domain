@@ -47,7 +47,7 @@ export const ToolExecutionCardBody: React.FC<Props> = ({
               <span>Salida</span>
               {truncated && <span className="px-2 py-0.5 rounded-badge bg-relic-warn-subtle text-relic-warn border border-transparent text-xs">salida recortada</span>}
             </div>
-            <pre className={`p-3 rounded-control border text-xs font-mono overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto ${isError ? 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger' : 'bg-relic-bg border-relic-border text-relic-text'}`}>
+            <pre className={`p-3 rounded-control border text-xs font-mono overflow-x-auto whitespace-pre-wrap break-words max-h-52 overflow-y-auto ${isError ? 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger' : 'glass-bg border-relic-border text-relic-text'}`}>
               {outputStr ? outputStr.split('\n').map((line, i) => (
                 <span key={i} className={`block ${line.startsWith('+ ') ? 'bg-relic-ok-subtle text-relic-ok' : line.startsWith('- ') ? 'bg-relic-danger-subtle text-relic-danger' : ''}`}>{line}</span>
               )) : 'Esperando salida…'}

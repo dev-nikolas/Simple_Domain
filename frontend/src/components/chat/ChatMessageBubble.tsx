@@ -48,13 +48,13 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
             <img src="/relic_mark.svg" alt="" className="w-4 h-4 object-contain" />
           </div>
         )}
-        <div className={`relative min-w-0 text-sm leading-[1.7] ${isUser ? 'max-w-[85%] sm:max-w-[75%] rounded-card bg-relic-surface-1 border border-relic-border text-relic-text px-4 py-3 shadow-sm' : 'flex-1 bg-transparent text-relic-text pr-1'}`}>
+        <div className={`relative min-w-0 text-sm leading-[1.7] ${isUser ? 'max-w-[85%] sm:max-w-[75%] rounded-card glass-surface-1 border border-relic-border text-relic-text px-4 py-3 shadow-sm' : 'flex-1 bg-transparent text-relic-text pr-1'}`}>
           <MessageHeader isUser={isUser} content={message.content} isLastAssistantMessage={isLastAssistantMessage} isGenerating={isGenerating} onRegenerate={onRegenerate} showRaw={effectiveShowRaw} onToggleRaw={() => setShowRaw((v) => !v)} canToggleRaw={hasContent && !isUser} />
 
           {isUser ? (
             <p className="whitespace-pre-wrap break-words">{message.content}</p>
           ) : effectiveShowRaw ? (
-            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-relic-text bg-relic-bg border border-relic-border rounded-control p-3 overflow-x-auto">{message.content || ''}</pre>
+            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-relic-text glass-bg border border-relic-border rounded-control p-3 overflow-x-auto">{message.content || ''}</pre>
           ) : rawParts.length > 0 ? (
             <div className="space-y-2.5">
               <AssistantMessageParts rawParts={rawParts} isStreaming={isStreaming} approvedOverrides={approvedOverrides} onApprove={handleApproveTool} />
@@ -76,7 +76,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
               )}
 
               {thinkingContent && !showRaw && (
-                <details className="mb-3 rounded-card border border-relic-border bg-relic-surface-1 text-xs font-sans group overflow-hidden" open={isOnlyThinking}>
+                <details className="mb-3 rounded-card border border-relic-border glass-surface-1 text-xs font-sans group overflow-hidden" open={isOnlyThinking}>
                   <summary className="px-4 py-2 cursor-pointer text-relic-muted hover:text-relic-text flex items-center justify-between select-none">
                     <span className="flex items-center gap-2 text-relic-text font-medium">
                       <Brain className="w-3.5 h-3.5 text-relic-muted" />
@@ -84,7 +84,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
                     </span>
                     <span className="text-xs text-relic-muted group-open:rotate-180 transition-transform">▼</span>
                   </summary>
-                  <div className="px-4 py-3 border-t border-relic-border text-relic-muted text-xs leading-relaxed bg-relic-surface-1 select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  <div className="px-4 py-3 border-t border-relic-border text-relic-muted text-xs leading-relaxed glass-surface-1 select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {thinkingContent}
                   </div>
                 </details>

@@ -74,7 +74,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="group relative flex flex-col bg-relic-surface-1 border border-relic-border focus-within:border-relic-accent transition-all duration-200 px-4 pt-3 pb-2.5 rounded-card overflow-visible shadow-cyber-panel min-w-0">
+      <form onSubmit={handleSubmit} className="group relative flex flex-col glass-surface-1 border border-relic-border focus-within:border-relic-accent transition-all duration-200 px-4 pt-3 pb-2.5 rounded-card overflow-visible shadow-cyber-panel min-w-0">
         <label htmlFor="command-input" className="sr-only">Mensaje</label>
         <textarea
           id="command-input"

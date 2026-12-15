@@ -56,12 +56,23 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   }, [messages, isGenerating, isAtBottom]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-relic-bg font-sans">
-      <ActiveProcessBar streamState={streamState} />
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-transparent font-sans">
+      {/* Scrim de legibilidad: deja ver el fondo 3D sin sacrificar contraste del texto */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          background:
+            'linear-gradient(to bottom, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 30%, transparent) 42%, color-mix(in srgb, var(--bg) 52%, transparent) 100%)',
+        }}
+      />
+      <div className="relative z-10">
+        <ActiveProcessBar streamState={streamState} />
+      </div>
       <div
         ref={chatScrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-3 sm:py-4 space-y-4"
+        className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-3 sm:py-4 space-y-4"
       >
         <div className="max-w-4xl w-full min-w-0 mx-auto space-y-4">
           {messages.map((msg, idx) => {

@@ -51,10 +51,10 @@ export const ArtifactSplitPanel: React.FC = () => {
   return (
     <aside
       aria-label="Panel de artefactos"
-      className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[48%] xl:w-[50%] max-w-full h-full flex flex-col bg-relic-surface-1 border-l border-relic-border animate-m3-enter"
+      className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[48%] xl:w-[50%] max-w-full h-full flex flex-col glass-surface-1 border-l border-relic-border animate-m3-enter"
     >
       {/* Tabs + Actions */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-relic-surface-1 border-b border-relic-border shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 glass-surface-1 border-b border-relic-border shrink-0">
         <div className="flex items-center gap-1.5 overflow-x-auto min-w-0">
           {artifacts.map((art) => {
             const active = art.id === activeArtifact.id;
@@ -111,7 +111,7 @@ export const ArtifactSplitPanel: React.FC = () => {
       </div>
 
       {/* Code Canvas */}
-      <div className="flex-1 overflow-auto bg-relic-bg p-2">
+      <div className="flex-1 overflow-auto glass-bg p-2">
         {isStreamingCode ? (
           rawCode
         ) : (

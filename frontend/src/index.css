@@ -147,3 +147,21 @@ details.m3-accordion > summary ~ * {
     transform: translateY(0);
   }
 }
+
+/* Superficies translúcidas: dejan ver el fondo 3D animado sin perder legibilidad */
+.glass-bg {
+  background-color: color-mix(in srgb, var(--bg) 76%, transparent);
+}
+.glass-surface-1 {
+  background-color: color-mix(in srgb, var(--surface-1) 82%, transparent);
+}
+.glass-surface-2 {
+  background-color: color-mix(in srgb, var(--surface-2) 86%, transparent);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-bg,
+  .glass-surface-1 {
+    -webkit-backdrop-filter: blur(10px) saturate(112%);
+    backdrop-filter: blur(10px) saturate(112%);
+  }
+}

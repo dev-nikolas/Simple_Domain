@@ -93,8 +93,8 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
   );
 
   return (
-    <div className="my-3 rounded-card overflow-hidden border border-relic-border bg-relic-bg shadow-cyber-panel group relative font-mono max-w-full min-w-0">
-      <div className="flex items-center justify-between gap-2 bg-relic-surface-1 px-4 py-2 text-xs border-b border-relic-border select-none min-w-0">
+    <div className="my-3 rounded-card overflow-hidden border border-relic-border glass-bg shadow-cyber-panel group relative font-mono max-w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 glass-surface-1 px-4 py-2 text-xs border-b border-relic-border select-none min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <Terminal className="w-3.5 h-3.5 text-relic-muted shrink-0" />
           <span className="font-semibold uppercase tracking-wider text-relic-text px-2 py-0.5 bg-relic-surface-2 rounded-badge text-xs shrink-0">
