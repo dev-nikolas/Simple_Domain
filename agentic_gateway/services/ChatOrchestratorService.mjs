@@ -12,6 +12,7 @@ import { IntentRouter, CircuitBreaker, CHAT_BYPASS_REGEX, FAST_GREETING_MESSAGE 
 import { ToolLoopRunner } from './chat/ToolLoopRunner.mjs';
 import { createSseEventEmitter } from './chat/SseEventEmitter.mjs';
 import { SpecialistRunner } from './chat/SpecialistRunner.mjs';
+import { streamCloudChat } from './providers/cloudChatStreamer.mjs';
 
 export class ChatOrchestratorService {
   constructor(sessionStoreOrDeps, maybeMemoryStore, options = {}) {
@@ -114,7 +115,7 @@ export class ChatOrchestratorService {
       return;
     }
 
-    const { authHeader, userId, userRole, activeModelId, effectiveSettings, enableRelicAgent } = authResult;
+    const { authHeader, userId, userRole, activeModelId, targetOrigin, targetProvider, targetCredentialId, effectiveSettings, enableRelicAgent } = authResult;
     const maxTokens = payload.max_tokens !== undefined
       ? Number(payload.max_tokens)
       : (payload.maxTokens !== undefined
@@ -131,6 +132,23 @@ export class ChatOrchestratorService {
     this._activeDispatches += 1;
 
     try {
+      if (targetOrigin === 'cloud') {
+        await streamCloudChat({
+          req,
+          res,
+          prompt,
+          sessionId,
+          payload,
+          provider: targetProvider,
+          credentialId: targetCredentialId,
+          userId: userId || 'local_device_user',
+          authHeader,
+          saveHistory: (sid, p, txt) => this.saveHistory(sid, p, txt),
+          fetchImpl: this.fetchClient,
+        });
+        return;
+      }
+
       // CAPA 1: Router Simbólico & Cortocircuito de Saludos
       if (enableRelicAgent && (intent === INTENT.GREETING || CHAT_BYPASS_REGEX.test(prompt))) {
         const sse = createSseEventEmitter(res);

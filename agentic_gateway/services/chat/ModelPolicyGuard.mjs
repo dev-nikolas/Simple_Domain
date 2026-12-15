@@ -8,6 +8,7 @@ import { config } from '../../config.mjs';
 import { relicFileExplorer } from '../fs/RelicFileExplorerService.mjs';
 import { fetchActiveSkillsForChat } from '../skills/SkillSeederAndLoader.mjs';
 import { applyHarnessToolPolicy, isHarnessPackCompatible } from '../harness/HarnessPackLoader.mjs';
+import { detectModelOriginAndProvider } from '../models/modelOriginClassifier.mjs';
 
 export function loadActiveModelContext() {
   try {
@@ -314,7 +315,9 @@ export class ModelPolicyGuard {
         : [];
     }
 
-    const shouldEnforceModelGate = Boolean(authHeader || this.modelsService || this.modelRegistryStore);
+    const requestedTarget = detectModelOriginAndProvider(payload?.model || activeModelId);
+    const isCloudTarget = requestedTarget.origin === 'cloud';
+    const shouldEnforceModelGate = !isCloudTarget && Boolean(authHeader || this.modelsService || this.modelRegistryStore);
     if (shouldEnforceModelGate) {
       if (!hasActiveModel) {
         return {
@@ -389,6 +392,9 @@ export class ModelPolicyGuard {
       userId,
       userRole: userRole || 'user',
       activeModelId,
+      targetOrigin: requestedTarget.origin,
+      targetProvider: requestedTarget.provider,
+      targetCredentialId: payload?.credentialId || null,
       effectiveSettings,
       enableRelicAgent,
       skillsBlock,

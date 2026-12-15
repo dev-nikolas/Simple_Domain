@@ -226,12 +226,16 @@ export async function runShortBenchmark({ engineClient = null, hardwareProfile =
   }
 }
 
-export function evaluateRecommendedModel(rec, hw) {
+export function evaluateRecommendedModel(rec, hw, effectiveBudget = null) {
   let effectiveQuant = rec.recommendedQuant;
   let effectiveSizeMB = rec.estimatedRelicSizeMB;
 
-  // Si un modelo viene en INT8 por defecto pero la RAM libre es justa (< 4 GB), sugerir Q4_0_4x4 (~55% tamaño)
-  if (effectiveQuant === 'int8_row' && hw.freeRamGB < 4.0) {
+  const budgetRamMB = Number(effectiveBudget?.ram_effective_mb);
+  const hasBudget = Number.isFinite(budgetRamMB) && budgetRamMB > 0;
+  const budgetRamGB = hasBudget ? Math.round((budgetRamMB / 1024) * 100) / 100 : hw.freeRamGB;
+
+  // Si un modelo viene en INT8 por defecto pero la RAM efectiva es justa (< 4 GB), sugerir Q4_0_4x4 (~55% tamaño)
+  if (effectiveQuant === 'int8_row' && budgetRamGB < 4.0) {
     effectiveQuant = 'q4_0_4x4';
     effectiveSizeMB = Math.round(rec.estimatedRelicSizeMB * 0.58);
   }
@@ -244,33 +248,42 @@ export function evaluateRecommendedModel(rec, hw) {
       recommendedQuant: effectiveQuant,
       estimatedRelicSizeMB: effectiveSizeMB,
       estimatedRamGB: requiredRamGB,
+      budgetRamGB,
       fitStatus: 'no_avx2',
       fitLabel: 'Sin AVX2',
       fitReason: `CPU (${hw.family}) sin soporte AVX2 verificado; puede fallar al ejecutar binario AVX2.`,
     };
   }
 
-  if (requiredRamGB > hw.freeRamGB * 1.15 && requiredRamGB > hw.totalRamGB * 0.65) {
+  const exceedsBudget = hasBudget
+    ? requiredRamGB > budgetRamGB
+    : requiredRamGB > hw.freeRamGB * 1.15 && requiredRamGB > hw.totalRamGB * 0.65;
+
+  if (exceedsBudget) {
     return {
       ...rec,
       recommendedQuant: effectiveQuant,
       estimatedRelicSizeMB: effectiveSizeMB,
       estimatedRamGB: requiredRamGB,
+      budgetRamGB,
       fitStatus: 'incompatible_ram',
-      fitLabel: 'RAM insuficiente',
-      fitReason: `Requiere ~${requiredRamGB} GB RAM; disponibles ${hw.freeRamGB} GB libres (${hw.totalRamGB} GB total).`,
+      fitLabel: hasBudget ? 'Excede presupuesto' : 'RAM insuficiente',
+      fitReason: hasBudget
+        ? `Requiere ~${requiredRamGB} GB; presupuesto efectivo configurado: ${budgetRamGB} GB (${hw.totalRamGB} GB total en host).`
+        : `Requiere ~${requiredRamGB} GB RAM; disponibles ${hw.freeRamGB} GB libres (${hw.totalRamGB} GB total).`,
     };
   }
 
-  if (requiredRamGB > hw.freeRamGB * 0.8) {
+  if (requiredRamGB > budgetRamGB * 0.82) {
     return {
       ...rec,
       recommendedQuant: effectiveQuant,
       estimatedRelicSizeMB: effectiveSizeMB,
       estimatedRamGB: requiredRamGB,
+      budgetRamGB,
       fitStatus: 'tight',
       fitLabel: 'Ajustado',
-      fitReason: `Ejecutable en ${effectiveQuant.toUpperCase()} (~${requiredRamGB} GB), aunque justo con ${hw.freeRamGB} GB libres.`,
+      fitReason: `Ejecutable en ${effectiveQuant.toUpperCase()} (~${requiredRamGB} GB), ajustado al límite de ${budgetRamGB} GB.`,
     };
   }
 
@@ -279,8 +292,9 @@ export function evaluateRecommendedModel(rec, hw) {
     recommendedQuant: effectiveQuant,
     estimatedRelicSizeMB: effectiveSizeMB,
     estimatedRamGB: requiredRamGB,
+    budgetRamGB,
     fitStatus: 'optimal',
     fitLabel: 'Óptimo para este equipo',
-    fitReason: `Se ajusta con holgura en ${effectiveQuant.toUpperCase()} (~${requiredRamGB} GB de ${hw.freeRamGB} GB libres).`,
+    fitReason: `Se ajusta con holgura en ${effectiveQuant.toUpperCase()} (~${requiredRamGB} GB de ${budgetRamGB} GB disponibles).`,
   };
 }

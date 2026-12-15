@@ -1,11 +1,16 @@
 // Simple Domain — Connection Profile Service (Red Local / VPS + Dominio + SSH)
 // Prohibido aceptar, persistir o registrar en logs llaves privadas SSH (PEM).
+import fs from 'node:fs';
+import path from 'node:path';
+import { detectRequestTopology } from './requestTopologyDetector.mjs';
 
 const PEM_PRIVATE_KEY_RE = /-----BEGIN\s+[A-Z0-9\s]*PRIVATE\s+KEY-----/i;
 const MAX_BACKOFF_MS = 30_000;
 
 export class ConnectionProfileService {
-  constructor() {
+  constructor({ storePath = null } = {}) {
+    this.storePath = storePath;
+    this.configuredManually = false;
     this.profile = {
       mode: 'local_network',
       localUrl: '',
@@ -22,6 +27,31 @@ export class ConnectionProfileService {
       lastError: null,
       recoverySteps: [],
     };
+    this.loadPersisted();
+  }
+
+  loadPersisted() {
+    if (!this.storePath) return;
+    try {
+      if (!fs.existsSync(this.storePath)) return;
+      const raw = JSON.parse(fs.readFileSync(this.storePath, 'utf8'));
+      if (raw && typeof raw === 'object') {
+        this.profile = { ...this.profile, ...raw };
+        this.configuredManually = true;
+      }
+    } catch (err) {
+      console.warn('[ConnectionProfileService] No se pudo leer perfil persistido:', err?.message || err);
+    }
+  }
+
+  savePersisted() {
+    if (!this.storePath) return;
+    try {
+      fs.mkdirSync(path.dirname(this.storePath), { recursive: true });
+      fs.writeFileSync(this.storePath, JSON.stringify(this.profile, null, 2), 'utf8');
+    } catch (err) {
+      console.warn('[ConnectionProfileService] No se pudo guardar perfil:', err?.message || err);
+    }
   }
 
   static containsPrivateKeyMaterial(payload) {
@@ -55,6 +85,27 @@ export class ConnectionProfileService {
     };
   }
 
+  getEffectiveProfile(req = null) {
+    const base = this.getSanitizedProfile();
+    const detected = detectRequestTopology(req, this.configuredManually ? base : null);
+    if (!this.configuredManually && detected.topology !== 'local_loopback') {
+      return {
+        ...base,
+        mode: 'vps_ssh',
+        vpsHost: detected.host,
+        status: 'connected',
+        lastError: null,
+        recoverySteps: [],
+        detected,
+      };
+    }
+    return {
+      ...base,
+      status: !this.configuredManually ? 'connected' : base.status,
+      detected,
+    };
+  }
+
   updateProfile(payload) {
     if (ConnectionProfileService.containsPrivateKeyMaterial(payload)) {
       return {
@@ -85,6 +136,8 @@ export class ConnectionProfileService {
       sshKeyFingerprint: String(payload?.sshKeyFingerprint || '').trim(),
       lastError: null,
     };
+    this.configuredManually = true;
+    this.savePersisted();
 
     return { ok: true, profile: this.getSanitizedProfile() };
   }
@@ -151,4 +204,6 @@ export class ConnectionProfileService {
   }
 }
 
-export const defaultConnectionProfileService = new ConnectionProfileService();
+export const defaultConnectionProfileService = new ConnectionProfileService({
+  storePath: path.resolve(process.cwd(), 'data', 'connection_profile.json'),
+});

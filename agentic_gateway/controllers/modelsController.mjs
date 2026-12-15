@@ -7,7 +7,7 @@ import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models
 import { getResourceConfigStatus, saveResourceConfig, evaluateModelBudget } from '../services/models/resourceConfigService.mjs';
 import { extractRuntimeLimitsSnapshot } from '../services/models/autoTuner.mjs';
 import { detectHardwareProfile, runShortBenchmark } from '../services/models/hardwareProfiler.mjs';
-import { classifyModelOrigin } from '../services/models/modelOriginClassifier.mjs';
+import { buildTopologyCacheSuffix, enrichModelsOverviewWithTopology } from '../services/models/modelsOverviewEnricher.mjs';
 import { config } from '../config.mjs';
 import { cacheGetJson, cacheSetJson } from '../services/responseCache.mjs';
 
@@ -144,7 +144,8 @@ export async function getModelsOverviewData(modelsService, req = null) {
   const authKey = hasBearer
     ? crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16)
     : 'anon';
-  const cacheKey = `gw:cache:models:overview:${authKey}`;
+  const topoKey = buildTopologyCacheSuffix(req);
+  const cacheKey = `gw:cache:models:overview:${topoKey}:${authKey}`;
 
   try {
     const cached = await cacheGetJson(cacheKey);
@@ -198,12 +199,10 @@ export async function getModelsOverviewData(modelsService, req = null) {
     }
   }
 
-  data.installed = Array.isArray(data.installed)
-    ? data.installed.map((m) => classifyModelOrigin(m))
-    : [];
+  const enriched = enrichModelsOverviewWithTopology(data, req);
 
-  await cacheSetJson(cacheKey, data, 10);
-  return { data, cacheHit: false };
+  await cacheSetJson(cacheKey, enriched, 10);
+  return { data: enriched, cacheHit: false };
 }
 
 export async function handleGetModelsOverview(modelsService, res, req = null) {

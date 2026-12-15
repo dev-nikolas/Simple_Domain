@@ -95,6 +95,13 @@ export class ModelsService {
     const stagingBySlug = new Map(staging.map((s) => [s.stagingId.toLowerCase(), s]));
 
     const hardwareProfile = detectHardwareProfile();
+    let effectiveBudget = null;
+    try {
+      const { getResourceConfigStatus } = await import('./models/resourceConfigService.mjs');
+      effectiveBudget = getResourceConfigStatus()?.effective ?? null;
+    } catch (err) {
+      console.warn('[ModelsService] No se pudo leer resourceConfigService para recomendados:', err?.message || err);
+    }
     const fitOrder = { optimal: 0, tight: 1, incompatible_ram: 2, no_avx2: 3 };
 
     const recommended = RECOMMENDED_MODELS.map((rec) => {
@@ -104,7 +111,7 @@ export class ModelsService {
         installedSlugs.has(slug) ||
         installedSlugs.has(rec.id.toLowerCase());
       const stg = stagingBySlug.get(slug);
-      const evaluated = evaluateRecommendedModel(rec, hardwareProfile);
+      const evaluated = evaluateRecommendedModel(rec, hardwareProfile, effectiveBudget);
       return {
         ...evaluated,
         slug,
@@ -123,6 +130,7 @@ export class ModelsService {
       freeDiskGB: freeDiskBytes !== null ? Math.round((freeDiskBytes / 1024 ** 3) * 100) / 100 : null,
       modelsRootRelative: 'models/',
       hardwareProfile,
+      effectiveBudget,
       installed,
       staging,
       recommended,

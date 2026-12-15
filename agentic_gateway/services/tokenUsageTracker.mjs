@@ -32,6 +32,8 @@ class TokenUsageTracker {
     durationMs = 0,
     userId = null,
     authHeader = null,
+    origin = null,
+    provider = null,
   }) {
     const mKey = String(modelId || 'default').trim() || 'default';
     const pTokens = Math.max(0, Number(promptTokens) || 0);
@@ -107,6 +109,8 @@ class TokenUsageTracker {
           completionTokens: cTokens,
           latencyMs: dur,
           tokPerSec: tps,
+          origin: origin || undefined,
+          provider: provider || undefined,
         }),
       })
         .then((resp) => {
