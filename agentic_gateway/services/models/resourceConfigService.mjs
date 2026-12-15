@@ -7,11 +7,33 @@ const DATA_DIR = process.env.RELIC_DATA_DIR || '/data/relic';
 const CONFIG_DIR = path.join(DATA_DIR, 'config');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'resources.json');
 
+const PROFILES = Object.freeze({
+  conservative: Object.freeze({
+    label: 'Conservador',
+    ram_budget_mode: 'pct', ram_budget_pct: 50, ram_budget_mb: 6144, ram_reserve_mb: 4096,
+    allow_swap_spill: false, max_inference_threads: 2, power_profile: 'power_saver',
+    max_prefill_chunk_tokens: 16, max_context_tokens: 2048, disk_min_free_gb: 10, enforce_mode: 'warn',
+  }),
+  balanced: Object.freeze({
+    label: 'Balanceado',
+    ram_budget_mode: 'pct', ram_budget_pct: 70, ram_budget_mb: 8192, ram_reserve_mb: 2048,
+    allow_swap_spill: false, max_inference_threads: 2, power_profile: 'balanced',
+    max_prefill_chunk_tokens: 32, max_context_tokens: 4096, disk_min_free_gb: 10, enforce_mode: 'warn',
+  }),
+  max: Object.freeze({
+    label: 'Máximo (usar lo que necesite)',
+    ram_budget_mode: 'auto', ram_budget_pct: 90, ram_budget_mb: 65536, ram_reserve_mb: 1536,
+    allow_swap_spill: false, max_inference_threads: 4, power_profile: 'performance',
+    max_prefill_chunk_tokens: 64, max_context_tokens: 4096, disk_min_free_gb: 10, enforce_mode: 'warn',
+  }),
+});
+
 const DEFAULTS = Object.freeze({
-  ram_budget_mode: 'pct',      // pct|mb
-  ram_budget_pct: 60,
+  profile: 'balanced',         // conservative|balanced|max|custom
+  ram_budget_mode: 'pct',      // auto|pct|mb
+  ram_budget_pct: 70,
   ram_budget_mb: 8192,
-  ram_reserve_mb: 4096,
+  ram_reserve_mb: 2048,
   allow_swap_spill: false,
   max_inference_threads: 2,
   power_profile: 'balanced',   // power_saver|balanced|performance
@@ -47,17 +69,18 @@ function toBool(v, fallback) {
 }
 function clampNum(n, min, max) { return Math.min(max, Math.max(min, n)); }
 
-export function getResourceConfig() {
-  const raw = readRaw();
-  const mode = raw.ram_budget_mode === 'mb' ? 'mb' : DEFAULTS.ram_budget_mode;
+function normalizeConfig(raw) {
+  const profile = ['conservative', 'balanced', 'max', 'custom'].includes(raw.profile) ? raw.profile : DEFAULTS.profile;
+  const mode = raw.ram_budget_mode === 'mb' ? 'mb' : (raw.ram_budget_mode === 'auto' ? 'auto' : DEFAULTS.ram_budget_mode);
   const power = ['power_saver', 'balanced', 'performance'].includes(raw.power_profile) ? raw.power_profile : DEFAULTS.power_profile;
   const enforce = raw.enforce_mode === 'block' ? 'block' : DEFAULTS.enforce_mode;
   const formatPolicy = raw.formatPolicy === 'relic_optimized' ? 'relic_optimized' : DEFAULTS.formatPolicy;
   return {
+    profile,
     ram_budget_mode: mode,
-    ram_budget_pct: clampNum(toInt(raw.ram_budget_pct, DEFAULTS.ram_budget_pct), 10, 90),
+    ram_budget_pct: clampNum(toInt(raw.ram_budget_pct, DEFAULTS.ram_budget_pct), 10, 95),
     ram_budget_mb: clampNum(toInt(raw.ram_budget_mb, DEFAULTS.ram_budget_mb), 512, 262144),
-    ram_reserve_mb: clampNum(toInt(raw.ram_reserve_mb, DEFAULTS.ram_reserve_mb), 1024, 65536),
+    ram_reserve_mb: clampNum(toInt(raw.ram_reserve_mb, DEFAULTS.ram_reserve_mb), 512, 65536),
     allow_swap_spill: toBool(raw.allow_swap_spill, DEFAULTS.allow_swap_spill),
     max_inference_threads: clampNum(toInt(raw.max_inference_threads, DEFAULTS.max_inference_threads), 1, 256),
     power_profile: power,
@@ -68,6 +91,20 @@ export function getResourceConfig() {
     formatPolicy,
     autoTuned: toBool(raw.autoTuned, DEFAULTS.autoTuned),
   };
+}
+
+export function getResourceConfig() {
+  return normalizeConfig(readRaw());
+}
+
+export function getResourceProfiles() {
+  return Object.entries(PROFILES).map(([id, p]) => ({ id, label: p.label, ...p }));
+}
+
+export function applyResourceProfile(profileId) {
+  const preset = PROFILES[profileId];
+  if (!preset) return { ok: false, errors: [`Perfil inválido: ${profileId}`] };
+  return saveResourceConfig({ profile: profileId, ...preset, autoTuned: false });
 }
 
 export function validateResourceConfigPatch(patch) {
@@ -81,13 +118,17 @@ export function validateResourceConfigPatch(patch) {
     return n;
   };
   const out = {};
+  if ('profile' in p) {
+    if (!['conservative', 'balanced', 'max', 'custom'].includes(p.profile)) errors.push('profile inválido (conservative|balanced|max|custom)');
+    else out.profile = p.profile;
+  }
   if ('ram_budget_mode' in p) {
-    if (p.ram_budget_mode !== 'pct' && p.ram_budget_mode !== 'mb') errors.push('ram_budget_mode inválido (pct|mb)');
+    if (!['auto', 'pct', 'mb'].includes(p.ram_budget_mode)) errors.push('ram_budget_mode inválido (auto|pct|mb)');
     else out.ram_budget_mode = p.ram_budget_mode;
   }
-  const pct = num('ram_budget_pct', 10, 90); if (pct !== undefined) out.ram_budget_pct = pct;
+  const pct = num('ram_budget_pct', 10, 95); if (pct !== undefined) out.ram_budget_pct = pct;
   const rb = num('ram_budget_mb', 512, 262144); if (rb !== undefined) out.ram_budget_mb = rb;
-  const rr = num('ram_reserve_mb', 1024, 65536); if (rr !== undefined) out.ram_reserve_mb = rr;
+  const rr = num('ram_reserve_mb', 512, 65536); if (rr !== undefined) out.ram_reserve_mb = rr;
   const th = num('max_inference_threads', 1, 256); if (th !== undefined) out.max_inference_threads = th;
   const pc = num('max_prefill_chunk_tokens', 1, 4096); if (pc !== undefined) out.max_prefill_chunk_tokens = pc;
   const ctx = num('max_context_tokens', 256, 262144); if (ctx !== undefined) out.max_context_tokens = ctx;
@@ -176,15 +217,30 @@ export function computeEffectiveLimits(config = getResourceConfig(), host = getH
   const cores = Number(host.cpu_cores) || 1;
   const diskFreeGb = Number(host.disk_free_gb);
 
-  const ramDesiredMb = config.ram_budget_mode === 'mb'
-    ? config.ram_budget_mb
-    : Math.floor(total * (config.ram_budget_pct / 100));
+  let ramDesiredMb;
+  let desiredLabel;
+  if (config.ram_budget_mode === 'mb') {
+    ramDesiredMb = config.ram_budget_mb;
+    desiredLabel = `fijo ${ramDesiredMb}MB`;
+  } else if (config.ram_budget_mode === 'auto') {
+    // "Usar lo que necesite": sin tope artificial; el límite real es la RAM disponible menos reserva.
+    ramDesiredMb = Math.max(0, total);
+    desiredLabel = `auto (todo el equipo)`;
+  } else {
+    ramDesiredMb = Math.floor(total * (config.ram_budget_pct / 100));
+    desiredLabel = `${config.ram_budget_pct}% de ${total}MB`;
+  }
   const ramSafeMb = Math.max(0, available - config.ram_reserve_mb);
   const ramEffectiveMb = Math.min(ramDesiredMb, ramSafeMb);
 
   let ramLimitReason = 'desired_budget';
-  if (ramEffectiveMb === ramSafeMb && ramSafeMb < ramDesiredMb) ramLimitReason = 'available_after_reserve';
-  if (ramDesiredMb <= ramSafeMb) ramLimitReason = 'desired_budget';
+  if (config.ram_budget_mode === 'auto') {
+    ramLimitReason = ramEffectiveMb === ramSafeMb ? 'available_after_reserve' : 'auto';
+  } else if (ramEffectiveMb === ramSafeMb && ramSafeMb < ramDesiredMb) {
+    ramLimitReason = 'available_after_reserve';
+  } else {
+    ramLimitReason = 'desired_budget';
+  }
 
   const threadsEffective = Math.min(config.max_inference_threads, cores);
   const threadsReason = threadsEffective < config.max_inference_threads ? 'cpu_cores' : 'desired_budget';
@@ -193,8 +249,8 @@ export function computeEffectiveLimits(config = getResourceConfig(), host = getH
     ram_desired_mb: ramDesiredMb,
     ram_safe_mb: ramSafeMb,
     ram_effective_mb: ramEffectiveMb,
-    ram_limit_reason: ramLimitReason, // desired_budget | available_after_reserve
-    ram_budget_explanation: `deseo=${ramDesiredMb}MB, seguro_ahora=${ramSafeMb}MB (available ${available}MB - reserve ${config.ram_reserve_mb}MB), efectivo=${ramEffectiveMb}MB`,
+    ram_limit_reason: ramLimitReason, // desired_budget | available_after_reserve | auto
+    ram_budget_explanation: `modo=${config.ram_budget_mode} (${desiredLabel}), seguro_ahora=${ramSafeMb}MB (available ${available}MB - reserve ${config.ram_reserve_mb}MB), efectivo=${ramEffectiveMb}MB`,
     threads_effective: threadsEffective,
     threads_limit_reason: threadsReason,
     disk_free_gb: Number.isFinite(diskFreeGb) ? diskFreeGb : null,
@@ -206,7 +262,7 @@ export function getResourceConfigStatus() {
   const config = getResourceConfig();
   const host = getHostSnapshot();
   const effective = computeEffectiveLimits(config, host);
-  return { config, host, effective };
+  return { config, host, effective, profiles: getResourceProfiles() };
 }
 
 function bytesToMb(bytes) { return Math.ceil(Number(bytes || 0) / (1024 * 1024)); }

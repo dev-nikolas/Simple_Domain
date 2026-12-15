@@ -4,7 +4,8 @@ import { buildApiUrl } from '../../../config/endpoints';
 import { getStoredToken } from '../../../services/controlPlaneAuth';
 
 type Cfg = {
-  ram_budget_mode: 'pct'|'mb';
+  profile?: 'conservative'|'balanced'|'max'|'custom';
+  ram_budget_mode: 'auto'|'pct'|'mb';
   ram_budget_pct: number;
   ram_budget_mb: number;
   ram_reserve_mb: number;
@@ -15,6 +16,12 @@ type Cfg = {
   max_context_tokens: number;
   disk_min_free_gb: number;
   enforce_mode: 'warn'|'block';
+};
+
+const PROFILE_PRESETS: Record<string, Partial<Cfg>> = {
+  conservative: { profile: 'conservative', ram_budget_mode: 'pct', ram_budget_pct: 50, ram_budget_mb: 6144, ram_reserve_mb: 4096, allow_swap_spill: false, max_inference_threads: 2, power_profile: 'power_saver', max_prefill_chunk_tokens: 16, max_context_tokens: 2048, enforce_mode: 'warn' },
+  balanced: { profile: 'balanced', ram_budget_mode: 'pct', ram_budget_pct: 70, ram_budget_mb: 8192, ram_reserve_mb: 2048, allow_swap_spill: false, max_inference_threads: 2, power_profile: 'balanced', max_prefill_chunk_tokens: 32, max_context_tokens: 4096, enforce_mode: 'warn' },
+  max: { profile: 'max', ram_budget_mode: 'auto', ram_budget_pct: 90, ram_budget_mb: 65536, ram_reserve_mb: 1536, allow_swap_spill: false, max_inference_threads: 4, power_profile: 'performance', max_prefill_chunk_tokens: 64, max_context_tokens: 4096, enforce_mode: 'warn' },
 };
 
 export const ResourceBudgetCard: React.FC = () => {
@@ -58,7 +65,12 @@ export const ResourceBudgetCard: React.FC = () => {
     finally { setSaving(false); }
   };
 
-  const set = (k: keyof Cfg, v: any) => setCfg((c) => c ? ({ ...c, [k]: v }) : c);
+  const set = (k: keyof Cfg, v: any) => setCfg((c) => c ? ({ ...c, [k]: v, profile: k === 'profile' ? v : 'custom' }) : c);
+  const applyProfile = (id: string) => {
+    const preset = PROFILE_PRESETS[id];
+    if (!preset) { set('profile', 'custom' as any); return; }
+    setCfg((c) => c ? ({ ...c, ...preset }) : c);
+  };
 
   return (
     <div className="p-4 rounded-2xl bg-surface border border-white/10 space-y-3">
@@ -91,19 +103,38 @@ export const ResourceBudgetCard: React.FC = () => {
 
       {cfg && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+          <label className="space-y-1 text-gray-300 sm:col-span-2 lg:col-span-3"><span>Perfil de recursos</span>
+            <div className="flex flex-wrap gap-2">
+              {([
+                ['conservative', 'Conservador', 'Reserva más RAM para el sistema'],
+                ['balanced', 'Balanceado', 'Buen equilibrio para uso diario'],
+                ['max', 'Máximo', 'Usa lo que necesite del equipo'],
+                ['custom', 'Personalizado', 'Ajuste manual'],
+              ] as const).map(([id, label, hint]) => (
+                <button key={id} type="button" onClick={() => applyProfile(id)}
+                  className={`px-3 py-2 rounded-xl border text-left transition-colors ${(cfg.profile || 'balanced') === id ? 'bg-relic-accent/15 border-relic-accent/60 text-white' : 'bg-canvas border-white/10 text-gray-300 hover:border-white/25'}`}>
+                  <div className="font-medium">{label}</div>
+                  <div className="text-[10px] text-gray-500">{hint}</div>
+                </button>
+              ))}
+            </div>
+          </label>
+
           <label className="space-y-1 text-gray-300"><span>Modo RAM</span>
             <select value={cfg.ram_budget_mode} onChange={e=>set('ram_budget_mode', e.target.value as any)} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200">
-              <option value="pct">% del total</option><option value="mb">MB fijos</option>
+              <option value="auto">Auto (usar lo disponible)</option>
+              <option value="pct">% del total</option>
+              <option value="mb">MB fijos</option>
             </select>
           </label>
           <label className="space-y-1 text-gray-300"><span>RAM budget % (deseo)</span>
-            <input type="number" min={10} max={90} value={cfg.ram_budget_pct} onChange={e=>set('ram_budget_pct', Number(e.target.value))} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200" />
+            <input type="number" min={10} max={95} value={cfg.ram_budget_pct} onChange={e=>set('ram_budget_pct', Number(e.target.value))} disabled={cfg.ram_budget_mode !== 'pct'} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200 disabled:opacity-40" />
           </label>
           <label className="space-y-1 text-gray-300"><span>RAM budget MB (deseo)</span>
-            <input type="number" min={512} value={cfg.ram_budget_mb} onChange={e=>set('ram_budget_mb', Number(e.target.value))} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200" />
+            <input type="number" min={512} value={cfg.ram_budget_mb} onChange={e=>set('ram_budget_mb', Number(e.target.value))} disabled={cfg.ram_budget_mode !== 'mb'} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200 disabled:opacity-40" />
           </label>
           <label className="space-y-1 text-gray-300"><span>Reserva RAM SO/servicios (MB)</span>
-            <input type="number" min={1024} value={cfg.ram_reserve_mb} onChange={e=>set('ram_reserve_mb', Number(e.target.value))} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200" />
+            <input type="number" min={512} value={cfg.ram_reserve_mb} onChange={e=>set('ram_reserve_mb', Number(e.target.value))} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200" />
           </label>
           <label className="space-y-1 text-gray-300"><span>Hilos máx. inferencia</span>
             <input type="number" min={1} max={256} value={cfg.max_inference_threads} onChange={e=>set('max_inference_threads', Number(e.target.value))} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200" />
@@ -124,7 +155,7 @@ export const ResourceBudgetCard: React.FC = () => {
           </label>
           <label className="space-y-1 text-gray-300"><span>Modo al exceder</span>
             <select value={cfg.enforce_mode} onChange={e=>set('enforce_mode', e.target.value as any)} className="w-full px-2 py-2 rounded-xl bg-canvas border border-white/10 text-gray-200">
-              <option value="warn">Avisar y confirmar</option><option value="block">Bloquear</option>
+              <option value="warn">Avisar (recomendado)</option><option value="block">Bloquear</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-gray-300 pt-5"><input type="checkbox" checked={cfg.allow_swap_spill} onChange={e=>set('allow_swap_spill', e.target.checked)} /> Permitir spill a swap (no recomendado)</label>
@@ -152,7 +183,7 @@ export const ResourceBudgetCard: React.FC = () => {
 
       {msg && <div className="text-xs text-emerald-300">{msg}</div>}
       {err && <div className="text-xs text-danger-soft">{err}</div>}
-      <p className="text-xs text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, seguro disponible)</span>. Pre-chequeo usa tamaño base + overhead KV/activaciones. Límites de contexto/swap se aplican en frontera de carga/activación; el bloque “Runtime RELIC” muestra lo realmente aplicado.</p>
+      <p className="text-xs text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, RAM disponible - reserva)</span>. En modo <span className="text-gray-300">Auto</span> el sistema usa lo que necesite del equipo (según RAM disponible real). La reserva evita dejar al SO sin memoria.</p>
     </div>
   );
 };

@@ -219,11 +219,12 @@ export async function handleGetModelsOverview(modelsService, res, req = null) {
 async function precheckModelBudget({ source, repoId, estimatedRelicSizeMB = null, sizeBytes = null, force = false }) {
   const budget = evaluateModelBudget({ sizeBytes, estimatedRelicSizeMB });
   if (budget.ok) return { ok: true, budget };
+  // block mode: hard stop (unless future override policy says otherwise)
   if (budget.blocked && !force) return { ok: false, budget, httpStatus: 409 };
-  if (budget.warning && !force) return { ok: false, budget, httpStatus: 409 };
-  // force=true explicitly confirms warning; blocks still block when safety is exceeded? keep block hard for disk/ram safety in block mode.
   if (budget.blocked && force) return { ok: false, budget, httpStatus: 409, forcedButBlocked: true };
-  return { ok: true, budget, forced: true };
+  // warn mode: no bloquear la operación; devolver warning para que la UI lo muestre.
+  if (budget.warning) return { ok: true, budget, warning: true, forced: Boolean(force) };
+  return { ok: true, budget, forced: Boolean(force) };
 }
 
 export function handleStartModelDownload(modelsService, req, res) {
