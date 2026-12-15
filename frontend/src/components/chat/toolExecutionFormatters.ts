@@ -53,15 +53,15 @@ export function getNaturalTitle(toolName: string, status: string, args?: Record<
 
 export function getStatusBadge(status: NonNullable<ToolExecutionProps['status']>) {
   if (status === 'preparing' || status === 'running') {
-    return { label: 'Ejecutando...', badgeClass: 'border-cyan-400/35 bg-cyan-500/10 text-cyan-300', dotClass: 'bg-cyan-400 animate-pulse' };
+    return { label: 'Ejecutando...', badgeClass: 'border-relic-border bg-relic-surface-2 text-relic-text', dotClass: 'bg-relic-muted animate-pulse' };
   }
   if (status === 'error') {
-    return { label: 'Error', badgeClass: 'border-accent/50 bg-accent-muted/15 text-red-300', dotClass: 'bg-danger' };
+    return { label: 'Error', badgeClass: 'border-relic-danger/40 bg-relic-danger-subtle text-relic-danger', dotClass: 'bg-relic-danger' };
   }
   if (status === 'approval_required') {
-    return { label: 'Aprobación', badgeClass: 'border-amber-400/35 bg-amber-500/10 text-amber-300', dotClass: 'bg-amber-400 animate-pulse' };
+    return { label: 'Aprobación', badgeClass: 'border-transparent bg-relic-warn-subtle text-relic-warn', dotClass: 'bg-relic-warn animate-pulse' };
   }
-  return { label: 'Completado', badgeClass: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300', dotClass: 'bg-emerald-400' };
+  return { label: 'Completado', badgeClass: 'border-transparent bg-relic-ok-subtle text-relic-ok', dotClass: 'bg-relic-ok' };
 }
 
 export function parseWebResults(outputStr: string): Array<{ title: string; domain: string; url: string }> {

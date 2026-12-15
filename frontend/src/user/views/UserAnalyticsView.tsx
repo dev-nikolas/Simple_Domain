@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Activity, ArrowLeft, Cloud, Cpu } from 'lucide-react';
+import { Activity, Cloud, Cpu } from 'lucide-react';
 import { TokenConsumptionSection } from '../../components/telemetry/TokenConsumptionSection';
 import { UsageByOriginCard } from '../../components/analytics/UsageByOriginCard';
 import { controlPlaneService } from '../../services/controlPlaneService';
@@ -19,7 +19,6 @@ interface UserAnalyticsViewProps {
 export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
   isLocalMode,
   engineOnline,
-  onBackToChat,
 }) => {
   const [cloudData, setCloudData] = useState<Awaited<ReturnType<typeof controlPlaneService.getMyAnalytics>> | null>(null);
   const [cloudQuota, setCloudQuota] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);
@@ -53,14 +52,12 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
-            <button type="button" onClick={onBackToChat} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer">
-              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
-              <span>Volver al chat</span>
-            </button>
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Activity className="w-5 h-5 text-emerald-400" />
+            </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
-                <Activity className="w-5 h-5 text-emerald-400" />
-                <span>Consumo de Tokens por Modelo</span>
+              <h1 className="font-display text-xl sm:text-2xl font-semibold text-white tracking-tight">
+                Consumo de Tokens por Modelo
               </h1>
               <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
                 {isLocalMode ? 'Métricas locales de este dispositivo (sin cuota ni servidor).' : 'Tu consumo de tokens agrupado por modelo y límite asignado.'}
@@ -78,7 +75,7 @@ export const UserAnalyticsView: React.FC<UserAnalyticsViewProps> = ({
         )}
 
         {!isLocalMode && cloudError && (
-          <div role="alert" className="rounded-2xl border border-accent/40 bg-accent-muted/15 p-4 text-xs sm:text-sm text-danger-soft flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="rounded-2xl border border-relic-danger/40 bg-relic-danger-subtle p-4 text-xs sm:text-sm text-danger-soft flex flex-wrap items-center justify-between gap-3">
             <span>{cloudError}</span>
             <button type="button" onClick={() => void loadCloud()} disabled={loadingCloud} className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50">
               {loadingCloud ? 'Reintentando...' : 'Reintentar'}

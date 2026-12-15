@@ -12,7 +12,7 @@ const CORPORATE_PROVIDERS: Array<{ id: ExternalProviderId; label: string }> = [
 ];
 
 const INPUT_CLS =
-  'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2 text-xs text-gray-100';
+  'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none px-3.5 py-2 text-xs text-gray-100';
 
 export const AdminCloudProvidersSection: React.FC = () => {
   const [configs, setConfigs] = useState<CloudProviderConfigItem[]>([]);
@@ -77,7 +77,7 @@ export const AdminCloudProvidersSection: React.FC = () => {
           <Cloud className="w-4 h-4 text-purple-400" />
           <div>
             <h2 className="text-sm font-semibold text-white">Proveedores Cloud Corporativos (AWS Bedrock / Azure OpenAI / Global)</h2>
-            <p className="text-[11px] text-gray-400">Credenciales cifradas enc:v2 en Control Plane, separadas de Gateway API Keys.</p>
+            <p className="text-xs text-gray-400">Credenciales cifradas enc:v2 en Control Plane, separadas de Gateway API Keys.</p>
           </div>
         </div>
       </div>
@@ -107,8 +107,8 @@ export const AdminCloudProvidersSection: React.FC = () => {
           </label>
           <div className="flex items-center gap-2">
             <input type="number" min={1000} max={180000} value={timeoutMs} onChange={(e) => setTimeoutMs(Number(e.target.value) || 30000)} className="w-28 rounded-xl bg-canvas border border-white/10 px-2.5 py-1.5 text-xs font-mono text-gray-100" />
-            <span className="text-[11px] text-gray-400">ms</span>
-            <button type="submit" className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+            <span className="text-xs text-gray-400">ms</span>
+            <button type="submit" className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 cursor-pointer">
               <Save className="w-3.5 h-3.5" />
               <span>Guardar proveedor</span>
             </button>
@@ -130,14 +130,14 @@ export const AdminCloudProvidersSection: React.FC = () => {
             <div key={c.provider} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-canvas border border-white/10 px-3.5 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-white">{c.provider}</span>
-                <code className="text-[11px] font-mono text-emerald-300">{c.maskedHint}</code>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] ${c.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-500/20 text-gray-400'}`}>
+                <code className="text-xs font-mono text-emerald-300">{c.maskedHint}</code>
+                <span className={`px-2 py-0.5 rounded-full text-xs ${c.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-500/20 text-gray-400'}`}>
                   {c.enabled ? 'Activo' : 'Inactivo'}
                 </span>
                 {c.region && <span className="text-gray-400">{c.region}</span>}
                 {c.deployment && <span className="text-gray-400">{c.deployment}</span>}
               </div>
-              <button type="button" onClick={() => void handleDelete(c.provider)} className="px-2.5 py-1 rounded-full bg-surface-elevated text-red-300 text-[11px] flex items-center gap-1 cursor-pointer">
+              <button type="button" onClick={() => void handleDelete(c.provider)} className="px-2.5 py-1 rounded-full bg-surface-elevated text-red-300 text-xs flex items-center gap-1 cursor-pointer">
                 <Trash2 className="w-3 h-3" />
                 <span>Quitar</span>
               </button>

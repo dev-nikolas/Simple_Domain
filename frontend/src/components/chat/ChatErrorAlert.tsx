@@ -105,42 +105,42 @@ export const ChatErrorAlert: React.FC<{ parsedError: ParsedChatError }> = ({ par
   <div
     role="alert"
     data-error-kind={parsedError.kind}
-    className={`rounded-2xl border p-4 text-xs font-sans min-w-0 max-w-full overflow-hidden ${
+    className={`rounded-card border p-4 text-xs font-sans min-w-0 max-w-full overflow-hidden ${
       parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT'
-        ? 'bg-amber-950/40 border-amber-500/35 text-amber-100'
+        ? 'bg-relic-warn-subtle border-transparent text-relic-warn'
         : parsedError.kind === '401' || parsedError.kind === 'TIMEOUT'
         ? 'bg-orange-950/30 border-orange-500/35 text-orange-100'
         : parsedError.kind === '503'
-        ? 'bg-danger-bg border-accent/50 text-red-100'
-        : 'bg-danger-bg border-rose-500/40 text-rose-100'
+        ? 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger'
+        : 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger'
     }`}
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-relic-border">
       <div className="flex items-center gap-2 min-w-0">
         {(parsedError.kind === '403' || parsedError.kind === '429' || parsedError.kind === 'RATE_LIMIT') && (
-          <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+          <Lock className="w-4 h-4 text-relic-warn shrink-0" />
         )}
         {(parsedError.kind === '401' || parsedError.kind === 'TIMEOUT') && (
           <ShieldAlert className="w-4 h-4 text-orange-400 shrink-0" />
         )}
-        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-danger shrink-0" />}
-        {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />}
-        <span className="text-xs font-semibold text-danger-soft truncate">
+        {parsedError.kind === '503' && <WifiOff className="w-4 h-4 text-relic-danger shrink-0" />}
+        {parsedError.kind === 'GENERIC' && <AlertTriangle className="w-4 h-4 text-relic-danger shrink-0" />}
+        <span className="text-xs font-semibold text-relic-danger truncate">
           {parsedError.hudCode}
         </span>
       </div>
-      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 border border-white/10 text-gray-200 shrink-0">
+      <span className="px-2.5 py-0.5 rounded-badge text-xs font-medium bg-relic-surface-2 border border-relic-border text-relic-text shrink-0">
         {parsedError.badge}
       </span>
     </div>
 
-    <div className="font-semibold text-sm mb-1 text-white">
+    <div className="font-semibold text-sm mb-1 text-relic-text">
       {parsedError.title}
     </div>
-    <p className="text-xs leading-relaxed text-gray-200 mb-2.5 break-words [overflow-wrap:anywhere]">
+    <p className="text-xs leading-relaxed text-relic-text mb-2.5 break-words [overflow-wrap:anywhere]">
       {parsedError.detail}
     </p>
-    <div className="text-[11px] text-gray-400 border-t border-white/10 pt-2 leading-relaxed">
+    <div className="text-xs text-relic-muted border-t border-relic-border pt-2 leading-relaxed">
       {parsedError.actionHint}
     </div>
   </div>

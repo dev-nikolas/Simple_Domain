@@ -1,62 +1,67 @@
 import React from 'react';
-import { Cpu, ShieldCheck, Terminal, Wrench } from 'lucide-react';
+import { CheckCircle2, Cpu, Lock, ShieldCheck } from 'lucide-react';
 
 export const HERO_SPECS = [
-  '4–8 GB RAM',
-  '0 External Telemetry',
-  'OpenAI-Compatible API',
-  'Air-Gapped Ready',
+  '4–8 GB de RAM',
+  'Sin telemetría externa',
+  'API compatible con OpenAI',
+  'Modo sin internet',
 ];
 
-const RUNTIME_TRACE = [
-  { line: '$ relic-runtime --cartridge mikoshi-7b-q4.relic', tone: 'text-ink-primary' },
-  { line: '[C99/AVX2] Tensor arena allocated (4.2 GB)', tone: 'text-ink-secondary' },
-  { line: '[BPE]      Hybrid tokenizer ready (3.1 ms)', tone: 'text-info' },
-  { line: '[RUST MCP] 14 cognitive tools mounted', tone: 'text-amber-300' },
-  { line: '[VERIFY]   Symbolic check: DETERMINISTIC PASS', tone: 'text-emerald-400' },
+const RUNTIME_STATUS = [
+  { label: 'Motor local optimizado', status: 'Activo', tone: 'text-relic-ok' },
+  { label: 'Memoria reservada', status: '4.2 GB', tone: 'text-relic-text' },
+  { label: 'Herramientas conectadas', status: '14 activas', tone: 'text-relic-warn' },
+  { label: 'Verificación de salida', status: 'Aprobada', tone: 'text-relic-ok' },
 ];
 
 const PREVIEW_METRICS = [
-  { label: 'Latency', value: '18 ms', tone: 'text-ink-primary' },
-  { label: 'Memory', value: '4.2 GB', tone: 'text-ink-primary' },
-  { label: 'Cipher', value: 'AES-256-GCM', tone: 'text-emerald-400' },
+  { label: 'Respuesta', value: '18 ms', tone: 'text-relic-text' },
+  { label: 'Memoria', value: '4.2 GB', tone: 'text-relic-text' },
+  { label: 'Cifrado', value: 'AES-256', tone: 'text-relic-ok' },
 ];
 
 export const HomeHeroPreview: React.FC = () => (
-  <div className="rounded-3xl bg-surface border border-white/10 p-6 shadow-[0_8px_32px_rgba(0,0,0,0.45)] space-y-5">
-    <div className="flex items-center justify-between text-xs">
-      <span className="text-ink-secondary font-medium">RELIC Core · Node 01</span>
-      <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-        Online · 42.8 tok/s
+  <div className="rounded-card bg-relic-surface-1 p-6 space-y-6">
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <span className="text-relic-muted font-medium">Nodo Principal · Simple Domain</span>
+      <span className="inline-flex items-center gap-1.5 text-relic-ok font-medium whitespace-nowrap">
+        <span className="w-2 h-2 rounded-full bg-relic-ok animate-pulse" />
+        En línea
       </span>
     </div>
 
-    <div className="rounded-2xl bg-canvas border border-white/10 p-4 space-y-2 font-mono text-xs leading-relaxed overflow-x-auto">
-      <div className="flex items-center gap-2 text-ink-secondary pb-2 border-b border-white/10">
-        <Terminal className="w-3.5 h-3.5 text-accent-hover shrink-0" />
-        <span>relic-runtime v1.0.0 · AVX2/FMA</span>
+    <div className="rounded-card bg-relic-bg p-4 space-y-2.5 text-xs">
+      <div className="flex items-center justify-between text-relic-muted pb-2 border-b border-relic-border">
+        <span className="font-medium text-relic-text">Estado del entorno</span>
+        <span className="inline-flex items-center gap-1 text-relic-ok">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          Listo
+        </span>
       </div>
-      {RUNTIME_TRACE.map((item) => (
-        <div key={item.line} className={`${item.tone} whitespace-nowrap`}>
-          {item.line}
+      {RUNTIME_STATUS.map((item) => (
+        <div key={item.label} className="flex items-center justify-between gap-3">
+          <span className="text-relic-muted">{item.label}</span>
+          <span className={`font-medium tabular-nums whitespace-nowrap ${item.tone}`}>{item.status}</span>
         </div>
       ))}
     </div>
 
-    <div className="grid grid-cols-3 gap-3">
+    <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
       {PREVIEW_METRICS.map((metric) => (
-        <div key={metric.label} className="rounded-2xl bg-canvas border border-white/10 px-3.5 py-3">
-          <div className="text-[11px] text-ink-secondary">{metric.label}</div>
-          <div className={`font-semibold text-sm sm:text-base mt-0.5 ${metric.tone}`}>{metric.value}</div>
+        <div key={metric.label} className="rounded-card bg-relic-bg px-3 py-3 min-w-0">
+          <div className="text-xs text-relic-muted">{metric.label}</div>
+          <div className={`font-display font-semibold text-sm sm:text-base mt-0.5 tabular-nums whitespace-nowrap ${metric.tone}`}>
+            {metric.value}
+          </div>
         </div>
       ))}
     </div>
 
-    <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs text-ink-secondary">
-      <span className="inline-flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-accent-hover" />C99 / AVX2</span>
-      <span className="inline-flex items-center gap-1.5"><Wrench className="w-3.5 h-3.5 text-amber-300" />Rust MCP</span>
-      <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />Verified</span>
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-relic-border text-xs text-relic-muted">
+      <span className="inline-flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-relic-muted" />CPU optimizada</span>
+      <span className="inline-flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 text-relic-warn" />Control RBAC</span>
+      <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-relic-ok" />Verificado</span>
     </div>
   </div>
 );

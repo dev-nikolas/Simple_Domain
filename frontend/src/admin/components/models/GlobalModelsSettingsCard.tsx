@@ -75,7 +75,7 @@ export const GlobalModelsSettingsCard: React.FC<GlobalModelsSettingsCardProps> =
       ref={cardRef}
       className={`rounded-2xl border transition-all duration-200 bg-surface ${
         highlight
-          ? 'border-accent ring-2 ring-accent/30'
+          ? 'border-relic-border ring-2 ring-accent/30'
           : 'border-white/10 hover:border-white/20'
       }`}
     >
@@ -85,8 +85,8 @@ export const GlobalModelsSettingsCard: React.FC<GlobalModelsSettingsCardProps> =
         className="w-full px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer hover:bg-surface-raised rounded-2xl transition-colors"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2.5 rounded-xl bg-accent-muted/15 border border-accent/30 shrink-0">
-            <SlidersHorizontal className="w-4 h-4 text-accent-soft" />
+          <div className="p-2.5 rounded-xl bg-relic-surface-2 border border-relic-border shrink-0">
+            <SlidersHorizontal className="w-4 h-4 text-relic-muted" />
           </div>
           <div className="min-w-0 font-sans">
             <div className="text-sm font-semibold text-white">Configuración general (todos los modelos)</div>

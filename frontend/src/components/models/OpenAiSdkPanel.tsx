@@ -28,9 +28,9 @@ export const OpenAiSdkPanel: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-cyber-red" />
+            <Terminal className="w-4 h-4 text-relic-accent" />
             <h2 className="text-sm font-bold text-white tracking-tight">Conectar vía OpenAI SDK</h2>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono uppercase">
+            <span className="px-2 py-0.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 text-xs font-mono uppercase">
               Compatible
             </span>
           </div>
@@ -38,9 +38,9 @@ export const OpenAiSdkPanel: React.FC = () => {
             Usa el endpoint local compatible con OpenAI. Cambia <code className="text-gray-200">model</code> por tu modelo activo.
           </p>
         </div>
-        <div className="text-[11px] font-mono text-gray-400 bg-canvas-deep border border-line-muted rounded px-2.5 py-1.5 break-all">
+        <div className="text-xs font-mono text-gray-400 bg-canvas-deep border border-line-muted rounded px-2.5 py-1.5 break-all">
           <span className="text-gray-500">Base URL: </span>
-          <span className="text-cyber-red">{baseUrl}</span>
+          <span className="text-relic-accent">{baseUrl}</span>
         </div>
       </div>
 
@@ -52,7 +52,7 @@ export const OpenAiSdkPanel: React.FC = () => {
             onClick={() => setActive(id)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               active === id
-                ? 'bg-cyber-red text-white'
+                ? 'bg-relic-accent-subtle text-white'
                 : 'bg-surface-alt border border-line-muted text-gray-400 hover:text-white hover:border-line-muted'
             }`}
           >
@@ -72,13 +72,13 @@ export const OpenAiSdkPanel: React.FC = () => {
       </div>
 
       <div className="relative">
-        <div className="absolute top-2 right-2 text-[10px] font-mono text-gray-500 uppercase">{current.language}</div>
-        <pre className="bg-canvas-deep border border-line-muted rounded-lg p-4 overflow-x-auto text-[11px] leading-relaxed font-mono text-gray-200">
+        <div className="absolute top-2 right-2 text-xs font-mono text-gray-500 uppercase">{current.language}</div>
+        <pre className="bg-canvas-deep border border-line-muted rounded-lg p-4 overflow-x-auto text-xs leading-relaxed font-mono text-gray-200">
           <code>{current.code}</code>
         </pre>
       </div>
 
-      <p className="text-[11px] text-gray-500 font-sans">
+      <p className="text-xs text-gray-500 font-sans">
         Respuesta en formato OpenAI <code className="text-gray-400">chat.completions</code>. Si ejecutas con autenticación, usa tu token como <code className="text-gray-400">api_key</code>.
       </p>
     </section>

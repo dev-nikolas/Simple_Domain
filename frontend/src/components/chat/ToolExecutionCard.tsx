@@ -47,42 +47,41 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
     <details
       open={isOpen}
       onToggle={(e) => setIsOpen(e.currentTarget.open)}
-      className={`my-2 rounded-2xl text-xs font-sans transition-colors overflow-hidden min-w-0 max-w-full ${
-        isError ? 'border border-accent/50 bg-danger-bg' : isApproval ? 'border border-amber-500/40 bg-amber-950/40' : 'border border-white/10 bg-surface'
+      className={`m3-accordion my-2.5 rounded-card text-xs font-sans transition-all duration-300 ease-emphasized overflow-hidden min-w-0 max-w-full animate-m3-enter ${
+        isError ? 'border border-relic-danger/40 bg-relic-danger-subtle' : isApproval ? 'border border-transparent bg-relic-warn-subtle' : 'border border-relic-border hover:border-relic-border-strong bg-relic-surface-1'
       }`}
     >
-      <summary className="list-none flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] cursor-pointer select-none text-gray-200 hover:bg-surface-elevated transition-colors">
-        <div className="flex items-center gap-2 min-w-0 flex-wrap">
-          {isPreparing || isRunning ? (
-            <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin shrink-0" />
-          ) : isError ? (
-            <AlertCircle className="w-3.5 h-3.5 text-danger shrink-0" />
-          ) : isApproval ? (
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          ) : toolName === 'relic_web_search' ? (
-            <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          ) : (
-            <Terminal className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          )}
+      <summary className="list-none flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5 min-h-[44px] cursor-pointer select-none text-relic-text hover:bg-relic-surface-2 transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`w-7 h-7 rounded-control flex items-center justify-center shrink-0 border ${
+            isError ? 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger' : isApproval ? 'bg-relic-warn-subtle border-transparent text-relic-warn' : 'bg-relic-bg border-relic-border text-relic-ok'
+          }`}>
+            {isPreparing || isRunning ? (
+              <Loader2 className="w-3.5 h-3.5 text-relic-muted animate-spin" />
+            ) : isError ? (
+              <AlertCircle className="w-3.5 h-3.5" />
+            ) : isApproval ? (
+              <ShieldAlert className="w-3.5 h-3.5" />
+            ) : toolName === 'relic_web_search' ? (
+              <Globe className="w-3.5 h-3.5" />
+            ) : (
+              <Terminal className="w-3.5 h-3.5" />
+            )}
+          </div>
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-canvas border border-white/10 text-[11px] max-w-full">
-            <span className="text-gray-400 shrink-0">Conector:</span>
-            <span className={`font-mono truncate font-semibold ${isRunning || isPreparing ? 'text-cyan-300' : isError ? 'text-danger-soft' : 'text-emerald-300'}`}>
-              {toolName}
-            </span>
+          <span className={`truncate text-xs font-medium ${isError ? 'text-relic-danger' : 'text-relic-text'}`} title={toolName}>
+            {title}
           </span>
-
-          <span className={`truncate font-medium ${isError ? 'text-red-200' : 'text-gray-100'}`}>{title}</span>
-          <ChevronRight className={`w-3.5 h-3.5 text-gray-500 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+          <ChevronRight className={`w-3.5 h-3.5 text-relic-muted shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${statusBadge.badgeClass}`}>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge border text-xs font-medium ${statusBadge.badgeClass}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
             {statusBadge.label}
           </span>
           {!isSimple && (
-            <span className="text-[11px] font-mono text-gray-400">
+            <span className="text-xs text-relic-muted tabular-nums">
               {isRunning || isPreparing ? 'en curso' : isApproval ? `${secondsLeft}s` : `${durationMs} ms`}
             </span>
           )}

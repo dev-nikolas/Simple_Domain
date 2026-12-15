@@ -1,59 +1,79 @@
-/**
- * Simple Domain — Cabecera informativa de la tarjeta de modelo instalado.
- */
-
 import React from 'react';
-import { Circle } from 'lucide-react';
+import { Loader2, ShieldAlert } from 'lucide-react';
 import { InstalledRelicModel } from '../../../types/models';
 import { ModelFamilyLogo } from '../../../components/models/ModelFamilyLogo';
+import { ModelOriginBadge, inferModelOrigin } from '../../../components/models/ModelOriginBadge';
+import type { ModelOrigin } from '../../../types/externalProviders';
+import { Badge } from '../../../components/ui';
+import { formatModelDisplayInfo } from './modelDisplayHelpers';
+import { ModelSpecsRow } from './ModelSpecsRow';
 
 interface InstalledModelCardHeaderProps {
   model: InstalledRelicModel;
   isActive: boolean;
+  isLoadingState?: boolean;
   isDraft: boolean;
-  isPublished: boolean;
-  hasPublishToggle: boolean;
+  showOriginBadge?: boolean;
 }
 
 export const InstalledModelCardHeader: React.FC<InstalledModelCardHeaderProps> = ({
   model: m,
   isActive,
+  isLoadingState = false,
   isDraft,
-  isPublished,
-  hasPublishToggle,
-}) => (
-  <div className="flex items-start gap-3.5 min-w-0">
-    <ModelFamilyLogo modelIdOrName={`${m.id} ${m.displayName}`} size={44} />
-    <div className="space-y-1.5 min-w-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm sm:text-base font-sans font-semibold text-white">{m.displayName}</span>
-        <span className="text-[11px] font-mono text-gray-400">{(m.sizeMB / 1024).toFixed(2)} GB</span>
-        {isActive ? (
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/45 text-emerald-300 text-[10px] font-medium flex items-center gap-1">
-            <Circle className="w-2 h-2 fill-emerald-400 text-emerald-400" />
-            Activo
-          </span>
-        ) : (
-          <span className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400 text-[10px] font-mono">
-            INACTIVO
-          </span>
-        )}
-        {isDraft && (
-          <span className="px-2 py-0.5 rounded-full bg-amber-950/50 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold">
-            ACELERADOR
-          </span>
-        )}
-        {hasPublishToggle && (
+  showOriginBadge = false,
+}) => {
+  const info = formatModelDisplayInfo(m);
+
+  return (
+    <div className="flex items-start gap-3 min-w-0">
+      <ModelFamilyLogo modelIdOrName={`${m.id} ${m.displayName}`} size={40} />
+      <div className="space-y-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
-              isPublished ? 'bg-cyan-950/60 border-cyan-500/45 text-cyan-300' : 'bg-zinc-900/80 border-zinc-700 text-gray-400'
-            }`}
+            className="text-sm font-semibold text-relic-text"
+            title={m.displayName}
           >
-            {isPublished ? 'Publicado' : 'Solo Admin'}
+            {info.cleanName}
           </span>
-        )}
+
+          <span className="font-mono text-xs text-relic-muted">
+            {info.quantChip}
+          </span>
+
+          {info.isUncensored && (
+            <Badge tone="warn" icon={<ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />}>
+              Sin censura
+            </Badge>
+          )}
+
+          {showOriginBadge && (
+            <ModelOriginBadge
+              origin={inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin)}
+              blockedReason={(m as { blockedReason?: string | null }).blockedReason}
+            />
+          )}
+
+          {isLoadingState && (
+            <Badge tone="warn" icon={<Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}>
+              Cargando
+            </Badge>
+          )}
+
+          {!isLoadingState && isActive && (
+            <Badge tone="ok">Activo</Badge>
+          )}
+        </div>
+
+        <ModelSpecsRow
+          requiredRamGB={info.requiredRamGB}
+          speedLabel={info.speedLabel}
+          speedWarning={info.speedWarning}
+          idealFor={info.idealFor}
+          extraNote={isDraft ? 'Acelerador activo' : null}
+          title={m.relativePath}
+        />
       </div>
-      <div className="text-[11px] font-mono text-gray-500 truncate select-text">{m.relativePath}</div>
     </div>
-  </div>
-);
+  );
+};

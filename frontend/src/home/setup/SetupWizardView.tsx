@@ -107,22 +107,22 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full bg-canvas text-ink-primary font-sans flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl rounded-3xl bg-surface border border-white/10 p-6 sm:p-8 shadow-[0_12px_48px_rgba(0,0,0,0.5)] space-y-6">
+    <div className="min-h-screen w-full bg-relic-bg text-relic-text font-sans flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-2xl rounded-card bg-relic-surface-1 border border-relic-border p-6 sm:p-8 shadow-[0_12px_48px_rgba(0,0,0,0.5)] space-y-6">
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={onBackToHome}
-            className="inline-flex items-center gap-1.5 text-xs text-ink-secondary hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs text-relic-muted hover:text-relic-text cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Volver al inicio</span>
           </button>
-          <span className="text-xs font-mono text-accent-hover">Paso {step} de 4</span>
+          <span className="text-xs font-mono text-relic-muted">Paso {step} de 4</span>
         </div>
 
-        <div className="h-1.5 w-full rounded-full bg-surface-elevated overflow-hidden">
-          <div className="h-full bg-accent-muted transition-all duration-300" style={{ width: `${(step / 4) * 100}%` }} />
+        <div className="h-1.5 w-full rounded-badge bg-relic-surface-2 overflow-hidden">
+          <div className="h-full bg-relic-accent transition-all duration-300" style={{ width: `${(step / 4) * 100}%` }} />
         </div>
 
         {step === 1 && (
@@ -168,17 +168,17 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-200">
+          <div className="rounded-control border border-relic-danger/40 bg-relic-danger-subtle p-3 text-xs text-relic-danger">
             {error}
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between pt-2 border-t border-relic-border">
           {step > 1 && step < 4 ? (
             <button
               type="button"
               onClick={() => setStep((s) => s - 1)}
-              className="px-4 py-2 rounded-full bg-surface-elevated border border-white/10 text-xs text-gray-200 hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-control bg-relic-surface-2 text-xs text-relic-text hover:text-relic-text cursor-pointer"
             >
               Anterior
             </button>
@@ -191,7 +191,7 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void handleNext()}
-              className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="px-6 py-2.5 rounded-control bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <span>{step === 3 ? (submitting ? 'Inicializando…' : 'Inicializar instancia') : 'Siguiente'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -200,7 +200,7 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
             <button
               type="button"
               onClick={() => completedUser && onSetupComplete(completedUser)}
-              className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="px-6 py-2.5 rounded-control bg-relic-ok hover:bg-relic-ok text-relic-text text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Entrar a la consola</span>

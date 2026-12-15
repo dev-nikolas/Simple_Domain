@@ -44,7 +44,7 @@ export const StorageBreakdownCard: React.FC = () => {
     <section className="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <HardDrive className="w-4 h-4 text-accent-soft" />
+          <HardDrive className="w-4 h-4 text-relic-muted" />
           <h3 className="text-sm font-semibold text-white">Desglose de Almacenamiento Local</h3>
         </div>
         <button
@@ -68,7 +68,7 @@ export const StorageBreakdownCard: React.FC = () => {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
             {items.map((it) => (
               <div key={it.label} className="rounded-xl bg-canvas border border-white/10 p-3 space-y-1">
-                <div className="text-[11px] text-gray-400 leading-tight">{it.label}</div>
+                <div className="text-xs text-gray-400 leading-tight">{it.label}</div>
                 <div className={`text-sm font-mono font-semibold ${it.cls}`}>{formatBytes(it.bytes)}</div>
               </div>
             ))}

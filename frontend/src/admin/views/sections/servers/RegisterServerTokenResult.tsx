@@ -56,7 +56,7 @@ export const RegisterServerTokenResult: React.FC<RegisterServerTokenResultProps>
         <button
           type="button"
           onClick={onDone}
-          className="px-5 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+          className="px-5 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium transition-all duration-200 cursor-pointer"
         >
           Listo
         </button>

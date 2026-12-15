@@ -8,11 +8,27 @@ export interface StreamConnectParams {
   securityLevel: number;
   maxTokens: number;
   temperature: number;
+  model?: string;
+  credentialId?: string | null;
   signal?: AbortSignal;
+}
+
+function readStoredSelectedModel(): { model?: string; credentialId?: string | null } {
+  try {
+    const raw = localStorage.getItem('relic_selected_chat_model');
+    if (!raw) return {};
+    if (raw.startsWith('{')) return JSON.parse(raw) as { model?: string; credentialId?: string | null };
+    return { model: raw };
+  } catch {
+    return {};
+  }
 }
 
 export async function openRelicStream(params: StreamConnectParams): Promise<{ reader: ReadableStreamDefaultReader<Uint8Array>; cleanup: () => void; signal?: AbortSignal }> {
   const { messages, sessionId, cartridge, securityLevel, maxTokens, temperature, signal } = params;
+  const stored = readStoredSelectedModel();
+  const effectiveModel = params.model || stored.model;
+  const effectiveCredentialId = params.credentialId ?? stored.credentialId ?? undefined;
   const url = `${API_BASE_URL}/v1/chat/completions`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const token = getStoredToken();
@@ -40,7 +56,17 @@ export async function openRelicStream(params: StreamConnectParams): Promise<{ re
   try {
     response = await fetch(url, {
       method: 'POST', headers,
-      body: JSON.stringify({ messages, session_id: sessionId, cartridge, security_level: securityLevel, stream: true, temperature, max_tokens: maxTokens }),
+      body: JSON.stringify({
+        messages,
+        session_id: sessionId,
+        cartridge,
+        security_level: securityLevel,
+        stream: true,
+        temperature,
+        max_tokens: maxTokens,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(effectiveCredentialId ? { credentialId: effectiveCredentialId } : {}),
+      }),
       signal: connectController.signal,
     });
   } catch (err: unknown) {

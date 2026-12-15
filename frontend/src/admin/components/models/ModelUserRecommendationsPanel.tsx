@@ -81,7 +81,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
           value={effectiveUserId}
           onChange={(e) => setSelectedUserId(e.target.value)}
           disabled={isLoadingUsers || users.length === 0}
-          className="bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-accent disabled:opacity-50"
+          className="bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-relic-accent disabled:opacity-50"
         >
           {isLoadingUsers ? (
             <option value="">Cargando usuarios...</option>
@@ -98,7 +98,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
       </div>
 
       {usersError && (
-        <div role="alert" className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+        <div role="alert" className="p-3 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
           <span>{usersError}</span>
           <button
             type="button"
@@ -158,7 +158,7 @@ export const ModelUserRecommendationsPanel: React.FC<ModelUserRecommendationsPan
                     disabled={isToggling}
                     onClick={() => onToggleUserRecommend(effectiveUserId, modelId, false)}
                     title="Quitar recomendación"
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated border border-white/10 text-xs text-gray-400 hover:text-danger-soft hover:border-accent/40 cursor-pointer disabled:opacity-50 transition-colors"
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated border border-white/10 text-xs text-gray-400 hover:text-danger-soft hover:border-relic-danger/40 cursor-pointer disabled:opacity-50 transition-colors"
                   >
                     <span className="truncate max-w-[180px]">{getDisplayName(modelId)}</span>
                     <X className="w-3 h-3 shrink-0" />

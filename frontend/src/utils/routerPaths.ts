@@ -47,6 +47,10 @@ export function normalizeAppPath(pathname: string, search: string = '', role?: S
   if (p.startsWith('/admin/audit')) return '/admin/audit';
   if (p.startsWith('/admin/servers')) return '/admin/servers';
   if (p.startsWith('/admin/chat') || p === '/chat' || p === '/new') return '/admin/chat';
+  if (p.startsWith('/admin/models/catalog')) return '/admin/models/catalog';
+  if (p.startsWith('/admin/models/explorer')) return '/admin/models/explorer';
+  if (p.startsWith('/admin/models/cartridges')) return '/admin/models/cartridges';
+  if (p.startsWith('/admin/models/infrastructure') || p.startsWith('/admin/config')) return '/admin/config';
   if (p.startsWith('/admin/models') || p.startsWith('/models')) return '/admin/models';
   if (p.startsWith('/admin/connectors') || p.startsWith('/admin/abilities') || p.startsWith('/abilities')) {
     return '/admin/connectors';
@@ -55,7 +59,7 @@ export function normalizeAppPath(pathname: string, search: string = '', role?: S
     return '/admin/skills';
   }
   if (p.startsWith('/admin/analytics') || p.startsWith('/analytics')) return '/admin/analytics';
-  if (p === '/admin' || p === '/admin/') return '/admin';
+  if (p === '/admin' || p === '/admin/') return '/admin/users';
   return '/home';
 }
 

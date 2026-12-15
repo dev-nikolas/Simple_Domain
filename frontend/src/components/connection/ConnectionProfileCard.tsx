@@ -9,7 +9,7 @@ interface ConnectionProfileCardProps {
 }
 
 const INPUT_CLS =
-  'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2 text-xs text-gray-100 transition-colors';
+  'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none px-3.5 py-2 text-xs text-gray-100 transition-colors';
 
 export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
   compact = false,
@@ -68,12 +68,12 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
     <div className="rounded-2xl bg-surface-elevated/60 border border-white/10 p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Network className="w-4 h-4 text-accent-soft" />
+          <Network className="w-4 h-4 text-relic-muted" />
           <h3 className="text-sm font-semibold text-white">Conexión Red Local / VPS + SSH</h3>
         </div>
         {profile && (
           <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono border flex items-center gap-1.5 ${
+            className={`px-2.5 py-0.5 rounded-full text-xs font-mono border flex items-center gap-1.5 ${
               profile.status === 'connected'
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                 : profile.status === 'degraded'
@@ -93,7 +93,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
           onClick={() => setMode('local_network')}
           className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
             mode === 'local_network'
-              ? 'bg-accent-muted/20 border-accent-muted text-white'
+              ? 'bg-relic-surface-2 border-relic-border text-white'
               : 'bg-canvas border-white/10 text-gray-400 hover:text-white'
           }`}
         >
@@ -105,7 +105,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
           onClick={() => setMode('vps_ssh')}
           className={`px-3 py-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
             mode === 'vps_ssh'
-              ? 'bg-accent-muted/20 border-accent-muted text-white'
+              ? 'bg-relic-surface-2 border-relic-border text-white'
               : 'bg-canvas border-white/10 text-gray-400 hover:text-white'
           }`}
         >
@@ -117,7 +117,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
       <form onSubmit={handleSaveAndProbe} className="space-y-3">
         {mode === 'local_network' ? (
           <div className="space-y-1">
-            <label className="block text-[11px] text-gray-300">URL de la instancia en red local</label>
+            <label className="block text-xs text-gray-300">URL de la instancia en red local</label>
             <input
               type="text"
               value={localUrl}
@@ -130,7 +130,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="sm:col-span-2 space-y-1">
-                <label className="block text-[11px] text-gray-300">Dominio o URL de la VPS</label>
+                <label className="block text-xs text-gray-300">Dominio o URL de la VPS</label>
                 <input
                   type="text"
                   value={vpsHost}
@@ -140,7 +140,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] text-gray-300">Puerto SSH</label>
+                <label className="block text-xs text-gray-300">Puerto SSH</label>
                 <input
                   type="number"
                   min={1}
@@ -153,7 +153,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="space-y-1">
-                <label className="block text-[11px] text-gray-300">Usuario SSH</label>
+                <label className="block text-xs text-gray-300">Usuario SSH</label>
                 <input
                   type="text"
                   value={sshUser}
@@ -163,7 +163,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-[11px] text-gray-300">Ruta local de llave en tu equipo (opcional)</label>
+                <label className="block text-xs text-gray-300">Ruta local de llave en tu equipo (opcional)</label>
                 <input
                   type="text"
                   value={sshKeyPath}
@@ -174,11 +174,11 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
               </div>
             </div>
             <div className="rounded-xl bg-canvas border border-white/10 p-3 space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] text-gray-300 font-medium">
-                <Terminal className="w-3.5 h-3.5 text-accent-soft" />
+              <div className="flex items-center gap-1.5 text-xs text-gray-300 font-medium">
+                <Terminal className="w-3.5 h-3.5 text-relic-muted" />
                 <span>Comando de túnel SSH (ejecutar en tu PC, nunca subas tu llave privada)</span>
               </div>
-              <code className="block text-[11px] font-mono text-emerald-300 break-all">{tunnelCmd}</code>
+              <code className="block text-xs font-mono text-emerald-300 break-all">{tunnelCmd}</code>
             </div>
           </div>
         )}
@@ -197,7 +197,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
               <span>Desconectado: {profile.lastError}</span>
             </div>
             {profile.recoverySteps.map((step) => (
-              <p key={step} className="text-[11px] text-amber-100/80 pl-5">• {step}</p>
+              <p key={step} className="text-xs text-amber-100/80 pl-5">• {step}</p>
             ))}
           </div>
         )}
@@ -214,7 +214,7 @@ export const ConnectionProfileCard: React.FC<ConnectionProfileCardProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className={`${compact ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-xs'} rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white font-medium flex items-center gap-1.5 cursor-pointer transition-colors`}
+              className={`${compact ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-xs'} rounded-full bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-relic-accent-fg font-medium flex items-center gap-1.5 cursor-pointer transition-colors`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>{loading ? 'Probando…' : 'Guardar y probar conexión'}</span>

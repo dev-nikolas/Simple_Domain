@@ -87,10 +87,10 @@ export const HfTokenSettingsCard: React.FC = () => {
     <div className="p-4 rounded-2xl bg-surface border border-white/10 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-white">
-          <KeyRound className="w-4 h-4 text-accent-soft" />
+          <KeyRound className="w-4 h-4 text-relic-muted" />
           <span>Token de Hugging Face</span>
         </div>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${configured ? 'text-emerald-300 border-emerald-500/30 bg-emerald-950/30' : 'text-gray-400 border-white/10 bg-surface-elevated'}`}>
+        <span className={`text-xs px-2 py-0.5 rounded-full border ${configured ? 'text-emerald-300 border-emerald-500/30 bg-emerald-950/30' : 'text-gray-400 border-white/10 bg-surface-elevated'}`}>
           {loading ? 'Cargando…' : configured ? `Activo (${maskedToken || source})` : 'Sin token (modo público)'}
         </span>
       </div>
@@ -101,10 +101,10 @@ export const HfTokenSettingsCard: React.FC = () => {
           value={tokenInput}
           onChange={(e) => setTokenInput(e.target.value)}
           placeholder={configured ? 'Nuevo token (dejar vacío para conservar)' : 'hf_...'}
-          className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-white/10 focus:border-accent text-xs text-gray-200 outline-none transition-colors"
+          className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-white/10 focus:border-relic-accent text-xs text-gray-200 outline-none transition-colors"
           autoComplete="off"
         />
-        <button type="button" onClick={save} disabled={saving || loading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent-muted hover:bg-accent text-white text-xs font-medium disabled:opacity-50">
+        <button type="button" onClick={save} disabled={saving || loading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium disabled:opacity-50">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Guardar
         </button>
         {configured && (

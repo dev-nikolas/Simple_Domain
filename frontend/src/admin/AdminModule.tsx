@@ -63,17 +63,20 @@ export const AdminModule: React.FC<AdminModuleProps> = ({ currentUser, onLogout,
   };
 
   const navItems = [
-    { id: 'models' as const, label: 'Modelos de IA', onClick: () => navigate(isAdmin ? '/admin/models' : '/models'), badge: modelsManager.installed.length },
+    { id: 'users' as const, label: 'Usuarios', onClick: isAdmin ? () => navigate('/admin/users') : undefined, visible: isAdmin },
+    { id: 'models' as const, label: 'Modelos de IA', onClick: () => navigate(isAdmin ? '/admin/models' : '/models') },
+    { id: 'config' as const, label: 'Configuración', onClick: isAdmin ? () => navigate('/admin/config') : undefined, visible: isAdmin },
     { id: 'connectors' as const, label: 'Conectores', onClick: isAdmin ? () => navigate('/admin/connectors') : undefined, visible: isAdmin },
     { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/admin/skills') },
-    { id: 'admin' as const, label: 'Panel Admin', onClick: isAdmin ? () => navigate('/admin') : undefined, visible: isAdmin },
     { id: 'servers' as const, label: 'Servidores y Salud', onClick: isAdmin ? () => navigate('/admin/servers') : undefined, visible: isAdmin },
+    { id: 'audit' as const, label: 'Auditoría', onClick: isAdmin ? () => navigate('/admin/audit') : undefined, visible: isAdmin },
     { id: 'analytics' as const, label: 'Analítica', onClick: (isAdmin || isAnalyst) ? () => navigate(isAdmin ? '/admin/analytics' : '/analytics') : undefined, visible: isAdmin || isAnalyst },
   ];
 
   const menuActions = [
     { id: 'analytics' as const, label: 'Consumo de tokens', onClick: () => navigate(isAdmin ? '/admin/analytics' : '/analytics') },
-    { id: 'admin' as const, label: 'Panel de Administración', onClick: isAdmin ? () => navigate('/admin') : undefined, visible: isAdmin },
+    { id: 'config' as const, label: 'Configuración', onClick: isAdmin ? () => navigate('/admin/config') : undefined, visible: isAdmin },
+    { id: 'admin' as const, label: 'Gestión de Usuarios', onClick: isAdmin ? () => navigate('/admin/users') : undefined, visible: isAdmin },
     { id: 'connectors' as const, label: 'Conectores', onClick: isAdmin ? () => navigate('/admin/connectors') : undefined, visible: isAdmin },
     { id: 'skills' as const, label: 'Skills', onClick: () => navigate('/admin/skills') },
     { id: 'logout' as const, label: 'Cerrar sesión', onClick: onLogout, tone: 'danger' as const },
@@ -110,7 +113,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({ currentUser, onLogout,
           isWarmingUp={modelsManager.isWarmingUp}
           showWarmupStatus={true}
           activeJob={modelsManager.activeJob}
-          showJobPill={currentRoute !== '/admin/models'}
+          showJobPill={!currentRoute.startsWith('/admin/models')}
           onOpenModels={() => navigate('/admin/models')}
         />
         {!isChatRoute && (

@@ -1,9 +1,9 @@
 /**
- * Simple Domain — Elemento de Conversación en la Barra Lateral (Material 3 Dark)
+ * Simple Domain — Elemento de Conversación en la Barra Lateral
  */
 
 import React, { useState } from 'react';
-import { Clock, Trash2, Edit2, Check, X } from 'lucide-react';
+import { Check, Edit2, Trash2, X } from 'lucide-react';
 import { Conversation } from '../../types/conversations';
 
 interface SidebarSessionItemProps {
@@ -42,18 +42,22 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
     setIsEditing(false);
   };
 
+  const time = new Date(c.updated_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const metaTitle = `${c.title} · ${time} · ${c.message_count ?? 0} msg`;
+
   return (
     <div
       onClick={() => !isEditing && onSelect(c)}
       role="button"
       tabIndex={0}
+      title={isEditing ? undefined : metaTitle}
       onKeyDown={(e) => {
         if (!isEditing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect(c); }
       }}
-      className={`w-full text-left px-3 py-2 transition-colors rounded-xl border cursor-pointer group relative font-sans focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt ${
+      className={`group relative w-full text-left min-h-[36px] px-3 py-2 rounded-control cursor-pointer font-sans transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${
         isActive
-          ? 'bg-accent-muted/15 border-accent/40 text-white font-medium'
-          : 'bg-transparent border-transparent text-gray-300 hover:text-white hover:bg-white/[0.05]'
+          ? 'bg-relic-surface-2 text-relic-text font-medium'
+          : 'text-relic-muted hover:text-relic-text hover:bg-relic-surface-2/60'
       }`}
     >
       {isEditing ? (
@@ -65,58 +69,46 @@ export const SidebarSessionItem: React.FC<SidebarSessionItemProps> = ({
             autoFocus
             aria-label="Editar título de conversación"
             onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setIsEditing(false); } }}
-            className="flex-1 bg-canvas border border-accent/60 px-2 py-1 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring rounded-lg"
+            className="flex-1 min-w-0 bg-relic-bg border border-relic-border px-2 py-1 text-xs text-relic-text focus:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent rounded-control"
           />
-          <button type="submit" className="p-1 text-accent-hover hover:text-white cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt" title="Guardar título" aria-label="Guardar título">
+          <button type="submit" className="p-1 text-relic-muted hover:text-relic-text cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg" title="Guardar título" aria-label="Guardar título">
             <Check className="w-3.5 h-3.5" />
           </button>
-          <button type="button" onClick={cancelEditing} className="p-1 text-gray-400 hover:text-white cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt" title="Cancelar" aria-label="Cancelar edición">
+          <button type="button" onClick={cancelEditing} className="p-1 text-relic-muted hover:text-relic-text cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg" title="Cancelar" aria-label="Cancelar edición">
             <X className="w-3.5 h-3.5" />
           </button>
         </form>
       ) : (
-        <>
-          <div className="flex items-center justify-between gap-1.5">
-            <div className="text-[13px] truncate flex-1" onDoubleClick={startEditing} title="Doble clic para renombrar">
-              {c.title}
-            </div>
-            <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="text-sm truncate flex-1 min-w-0 pr-8" onDoubleClick={startEditing} title="Doble clic para renombrar">
+            {c.title}
+          </div>
+          {isActive && <span className="w-1.5 h-1.5 rounded-full bg-relic-accent shrink-0 opacity-100 group-hover:opacity-0 group-focus-within:opacity-0 transition-opacity" aria-hidden="true" />}
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+            <div className={`flex items-center gap-0.5 rounded-control px-0.5 ${isActive ? 'bg-relic-surface-2' : 'bg-relic-surface-1 group-hover:bg-relic-surface-2'}`}>
               {onRename && (
                 <button
                   onClick={startEditing}
-                  className="p-1 text-gray-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt"
+                  className="p-1 text-relic-muted hover:text-relic-text rounded-control hover:bg-relic-surface-hover transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg"
                   title="Renombrar conversación"
                   aria-label={`Renombrar sesión ${c.title}`}
                 >
-                  <Edit2 className="w-3 h-3" />
+                  <Edit2 className="w-3.5 h-3.5" />
                 </button>
               )}
               {onDelete && (
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(c.id, c.title);
-                  }}
-                  className="p-1 text-gray-400 hover:text-accent-hover rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt"
+                  onClick={(e) => { e.stopPropagation(); onDelete(c.id, c.title); }}
+                  className="p-1 text-relic-muted hover:text-relic-text rounded-control hover:bg-relic-surface-hover transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg"
                   title="Eliminar conversación"
                   aria-label={`Eliminar sesión ${c.title}`}
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
-
-          <div className="flex items-center justify-between mt-1 text-[11px] text-gray-500">
-            <span className="flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              <span>{new Date(c.updated_at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
-            </span>
-            {c.message_count !== undefined && (
-              <span>{c.message_count} msg</span>
-            )}
-          </div>
-        </>
+        </div>
       )}
     </div>
   );

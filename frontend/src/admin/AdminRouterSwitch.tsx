@@ -15,8 +15,8 @@ const ModelsHubView = lazy(() => import('./views/ModelsHubView').then((m) => ({ 
 const AnalystDashboardView = lazy(() => import('./views/AnalystDashboardView').then((m) => ({ default: m.AnalystDashboardView })));
 const AdminUsersView = lazy(() => import('./views/AdminUsersView').then((m) => ({ default: m.AdminUsersView })));
 const AdminAuditView = lazy(() => import('./views/AdminAuditView').then((m) => ({ default: m.AdminAuditView })));
-const AdminDashboardView = lazy(() => import('./views/AdminDashboardView').then((m) => ({ default: m.AdminDashboardView })));
 const AdminServersView = lazy(() => import('./views/AdminServersView').then((m) => ({ default: m.AdminServersView })));
+const AdminConfigView = lazy(() => import('./views/AdminConfigView').then((m) => ({ default: m.AdminConfigView })));
 
 export interface AdminRouterSwitchProps {
   currentRoute: AppRoute;
@@ -46,29 +46,22 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
   const recommendedSet = new Set(policy.modelsPolicy?.globalRecommended ?? []);
 
   let content: React.ReactNode;
-  if (currentRoute === '/admin') {
-    content = (
-      <AdminDashboardView
-        currentUser={currentUser}
-        engineOnline={modelsManager.engineOnline}
-        isGatewayOffline={isGatewayOffline}
-        installedModelsCount={modelsManager.installed.length}
-        activeModelName={modelsManager.activeModel?.displayName || null}
-        onNavigate={(route) => navigate(route)}
-      />
-    );
-  } else if (currentRoute === '/admin/users') {
+  if (currentRoute === '/admin' || currentRoute === '/admin/users') {
     content = <AdminUsersView currentUser={currentUser} onBackToChat={() => navigate('/admin/chat')} />;
+  } else if (currentRoute === '/admin/config') {
+    content = <AdminConfigView onBackToChat={() => navigate('/admin/chat')} />;
   } else if (currentRoute === '/admin/audit') {
     content = <AdminAuditView onBackToChat={() => navigate('/admin/chat')} />;
   } else if (currentRoute === '/admin/servers') {
     content = <AdminServersView onBackToChat={() => navigate('/admin/chat')} />;
   } else if (currentRoute === '/admin/analytics') {
     content = <AnalystDashboardView currentUser={currentUser} onLogout={onLogout} onBackToChat={() => navigate('/admin/chat')} />;
-  } else if (currentRoute === '/admin/models') {
+  } else if (currentRoute.startsWith('/admin/models')) {
     content = (
       <ModelsHubView
         userRole="admin"
+        currentRoute={currentRoute}
+        onNavigateRoute={(route) => navigate(route)}
         onBackToChat={() => navigate('/admin/chat')}
         {...buildModelsHubSharedProps(modelsManager)}
         modelsPolicy={policy.modelsPolicy}

@@ -44,12 +44,12 @@ export const FormatPolicyAndLimitsCard: React.FC = () => {
     <section className="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-accent-soft" />
+          <Layers className="w-4 h-4 text-relic-muted" />
           <h3 className="text-sm font-semibold text-white">Política de Formato Dual y Límites del Runtime</h3>
         </div>
         {limits && (
-          <span className="px-2.5 py-0.5 rounded-full bg-canvas border border-white/10 text-[11px] font-mono text-emerald-300">
-            active_format: {limits.active_format}
+          <span className="px-3 py-0.5 rounded-full bg-canvas border border-line-subtle text-xs font-medium text-emerald-300">
+            Formato activo: {limits.active_format === 'relic' ? 'Optimizado' : 'Directo'}
           </span>
         )}
       </div>
@@ -59,59 +59,59 @@ export const FormatPolicyAndLimitsCard: React.FC = () => {
           type="button"
           disabled={saving}
           onClick={() => void handleSelectPolicy('gguf_direct')}
-          className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+          className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
             policy === 'gguf_direct'
-              ? 'bg-accent-muted/20 border-accent-muted text-white'
-              : 'bg-canvas border-white/10 text-gray-400 hover:text-white'
+              ? 'bg-relic-surface-2 border-relic-border text-white'
+              : 'bg-canvas border-line-subtle text-ink-secondary hover:text-ink-primary'
           }`}
         >
-          <div className="text-xs font-semibold">GGUF directo vía mmap</div>
-          <div className="text-[11px] opacity-80 mt-0.5">Carga inmediata sin conversión obligatoria para evaluación rápida.</div>
+          <div className="text-xs font-semibold">Carga directa sin conversión</div>
+          <div className="text-xs opacity-80 mt-0.5">Carga inmediata para evaluar modelos nuevos al instante.</div>
         </button>
         <button
           type="button"
           disabled={saving}
           onClick={() => void handleSelectPolicy('relic_optimized')}
-          className={`p-3 rounded-xl border text-left cursor-pointer transition-colors ${
+          className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
             policy === 'relic_optimized'
-              ? 'bg-accent-muted/20 border-accent-muted text-white'
-              : 'bg-canvas border-white/10 text-gray-400 hover:text-white'
+              ? 'bg-relic-surface-2 border-relic-border text-white'
+              : 'bg-canvas border-line-subtle text-ink-secondary hover:text-ink-primary'
           }`}
         >
-          <div className="text-xs font-semibold">.relic optimizado (Q4_0_4x4 / TL2)</div>
-          <div className="text-[11px] opacity-80 mt-0.5">Empaquetado nativo para cargas recurrentes y menor huella de memoria.</div>
+          <div className="text-xs font-semibold">Modo optimizado para CPU</div>
+          <div className="text-xs opacity-80 mt-0.5">Menor consumo de memoria y mayor velocidad en uso continuo.</div>
         </button>
       </div>
 
       {error && <div className="text-xs text-red-300">{error}</div>}
 
       {limits && (
-        <div className="space-y-3 pt-2 border-t border-white/10">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-gray-300">
-            <Sliders className="w-3.5 h-3.5 text-accent-soft" />
-            <span>Estado aplicado: Deseado (desired) vs Efectivo (effective)</span>
+        <div className="space-y-3 pt-2 border-t border-line-subtle">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+            <Sliders className="w-3.5 h-3.5 text-relic-muted" />
+            <span>Recursos asignados y en uso</span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div className="rounded-xl bg-canvas border border-white/10 p-3">
-              <div className="text-gray-400">Hilos (desired → effective)</div>
-              <div className="font-mono text-white mt-0.5">
+            <div className="rounded-xl bg-canvas border border-line-subtle p-3">
+              <div className="text-ink-secondary">Hilos de procesamiento</div>
+              <div className="font-medium tabular-nums text-ink-primary mt-0.5">
                 {limits.desired.max_inference_threads} → {limits.effective.threads_effective}
               </div>
             </div>
-            <div className="rounded-xl bg-canvas border border-white/10 p-3">
-              <div className="text-gray-400">Contexto efectivo</div>
-              <div className="font-mono text-white mt-0.5">
+            <div className="rounded-xl bg-canvas border border-line-subtle p-3">
+              <div className="text-ink-secondary">Ventana de contexto</div>
+              <div className="font-medium tabular-nums text-ink-primary mt-0.5">
                 {limits.desired.max_context_tokens} → {limits.effective.context_effective}
               </div>
             </div>
-            <div className="rounded-xl bg-canvas border border-white/10 p-3">
-              <div className="text-gray-400">model_mapped_bytes</div>
-              <div className="font-mono text-emerald-300 mt-0.5">{formatMb(limits.effective.model_mapped_bytes)}</div>
+            <div className="rounded-xl bg-canvas border border-line-subtle p-3">
+              <div className="text-ink-secondary">Memoria del modelo</div>
+              <div className="font-medium tabular-nums text-emerald-300 mt-0.5">{formatMb(limits.effective.model_mapped_bytes)}</div>
             </div>
-            <div className="rounded-xl bg-canvas border border-white/10 p-3">
-              <div className="text-gray-400">kv_bytes_reserved</div>
-              <div className="font-mono text-sky-300 mt-0.5">{formatMb(limits.effective.kv_bytes_reserved)}</div>
+            <div className="rounded-xl bg-canvas border border-line-subtle p-3">
+              <div className="text-ink-secondary">Memoria de conversación</div>
+              <div className="font-medium tabular-nums text-sky-300 mt-0.5">{formatMb(limits.effective.kv_bytes_reserved)}</div>
             </div>
           </div>
 

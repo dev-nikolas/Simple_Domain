@@ -67,10 +67,10 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium text-xs text-gray-400 uppercase tracking-wider flex items-center gap-2">
-          <Network className="w-3.5 h-3.5 text-accent-soft" />
+          <Network className="w-3.5 h-3.5 text-relic-muted" />
           <span>Matriz de Latencia Inter-Servicio</span>
         </h2>
-        <div className="flex items-center gap-3 text-[11px] font-mono text-gray-400">
+        <div className="flex items-center gap-3 text-xs font-mono text-gray-400">
           <span className="text-emerald-300">● &lt;15 ms</span>
           <span className="text-amber-300">● 15–60 ms</span>
           <span className="text-danger-soft">● &gt;60 ms</span>
@@ -88,17 +88,17 @@ export const InterServiceLatencyMatrix: React.FC<InterServiceLatencyMatrixProps>
               <div className="min-w-0 space-y-0.5">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
                   <span>{row.from}</span>
-                  <ArrowLeftRight className="w-3 h-3 text-accent-soft shrink-0" />
+                  <ArrowLeftRight className="w-3 h-3 text-relic-muted shrink-0" />
                   <span>{row.to}</span>
                 </div>
-                <div className="text-[11px] text-gray-500">RTT de enlace interno</div>
+                <div className="text-xs text-gray-500">RTT de enlace interno</div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <span className={`text-sm font-mono font-semibold ${style.text}`}>
                   {typeof row.latencyMs === 'number' ? `${Math.round(row.latencyMs)} ms` : '—'}
                 </span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-medium ${style.badge}`}>
+                <span className={`text-xs px-2 py-0.5 rounded-full border uppercase font-medium ${style.badge}`}>
                   {style.label}
                 </span>
               </div>

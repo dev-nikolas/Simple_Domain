@@ -68,13 +68,13 @@ export const CommandInput: React.FC<CommandInputProps> = ({
   return (
     <div className="w-full max-w-3xl mx-auto px-3 sm:px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] relative z-30 font-sans min-w-0">
       {chatDisabledReason && (
-        <div role="alert" className="mb-2.5 px-4 py-2.5 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+        <div role="alert" className="mb-2.5 px-4 py-2.5 rounded-card bg-relic-warn-subtle border border-transparent text-relic-warn text-xs flex items-center gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-relic-warn shrink-0" />
           <span>{chatDisabledReason}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="group relative flex flex-col bg-surface-alt2 border border-white/10 focus-within:border-accent/50 transition-all duration-200 px-4 pt-3 pb-2.5 rounded-3xl overflow-visible shadow-cyber-panel min-w-0">
+      <form onSubmit={handleSubmit} className="group relative flex flex-col bg-relic-surface-1 border border-relic-border focus-within:border-relic-accent transition-all duration-200 px-4 pt-3 pb-2.5 rounded-card overflow-visible shadow-cyber-panel min-w-0">
         <label htmlFor="command-input" className="sr-only">Mensaje</label>
         <textarea
           id="command-input"
@@ -84,8 +84,8 @@ export const CommandInput: React.FC<CommandInputProps> = ({
           onKeyDown={handleKeyDown}
           disabled={isWarmupBlocking || isGateBlocked}
           rows={1}
-          placeholder={chatDisabledReason ? 'Chat deshabilitado: no hay modelos activos o habilitados.' : isGatewayOffline ? 'Gateway desconectado. Esperando conexión…' : isWarmupBlocking ? 'Calentando modelo, espera un momento…' : 'Escribe un mensaje…'}
-          className="w-full bg-transparent px-1 py-1 font-sans text-[15px] md:text-sm text-ink-primary placeholder:text-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 rounded-md resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
+          placeholder={chatDisabledReason ? 'Chat deshabilitado: no hay modelos activos o habilitados.' : isGatewayOffline ? 'Servidor desconectado. Esperando conexión…' : isWarmupBlocking ? 'Precargando modelo, espera un momento…' : 'Escribe un mensaje…'}
+          className="w-full bg-transparent px-1 py-1 font-sans text-sm md:text-sm text-relic-text placeholder:text-relic-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg rounded-control resize-none leading-relaxed select-text cursor-text min-h-[44px] max-h-[180px] overflow-y-auto disabled:opacity-60 disabled:cursor-not-allowed"
         />
 
         <div className="flex items-center justify-between pt-2 mt-1 gap-2 min-w-0">
@@ -102,12 +102,12 @@ export const CommandInput: React.FC<CommandInputProps> = ({
             )}
 
             {isProcessing ? (
-              <button type="button" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-3.5 rounded-full flex items-center justify-center gap-1.5 bg-accent-muted hover:bg-accent text-white transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2">
+              <button type="button" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-4 rounded-control flex items-center justify-center gap-1.5 bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text border border-relic-border transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg">
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="hidden sm:inline">Detener</span>
               </button>
             ) : (
-              <button type="submit" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-3.5 rounded-full flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 ${canSubmit ? 'bg-accent-muted hover:bg-accent text-white shadow-sm cursor-pointer' : 'bg-white/[0.06] text-gray-500 cursor-not-allowed'}`}>
+              <button type="submit" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-4 rounded-control flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${canSubmit ? 'bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg shadow-sm cursor-pointer' : 'bg-relic-surface-2 text-relic-muted opacity-60 cursor-not-allowed'}`}>
                 <span className="hidden sm:inline">Enviar</span>
                 <ArrowUp className="h-4 w-4 stroke-[2.25]" />
               </button>

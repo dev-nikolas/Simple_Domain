@@ -1,10 +1,10 @@
 import React, { Suspense, lazy } from 'react';
-import { ControlPlaneUser } from '../services/controlPlaneService';
+import { ControlPlaneUser, CloudAvailableModelItem } from '../services/controlPlaneService';
 import { Conversation } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
 import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
-import { buildHomeViewModelProps, buildModelsHubSharedProps } from '../views/homeViewModelProps';
+import { buildHomeViewModelProps } from '../views/homeViewModelProps';
 import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
 
 const HomeView = lazy(() => import('../views/HomeView').then((m) => ({ default: m.HomeView })));
@@ -14,7 +14,6 @@ const UserAnalyticsView = lazy(() => import('./views/UserAnalyticsView').then((m
 const UserConfigView = lazy(() => import('./views/UserConfigView').then((m) => ({ default: m.UserConfigView })));
 const UserModelsView = lazy(() => import('./views/UserModelsView').then((m) => ({ default: m.UserModelsView })));
 const UserProfileView = lazy(() => import('./views/UserProfileView').then((m) => ({ default: m.UserProfileView })));
-const ModelsHubView = lazy(() => import('../admin/views/ModelsHubView').then((m) => ({ default: m.ModelsHubView })));
 
 export interface UserRouterSwitchProps {
   currentRoute: AppRoute;
@@ -36,12 +35,17 @@ export interface UserRouterSwitchProps {
   chatDisabledReason?: string | null;
   errorMessage?: string | null;
   onDismissError?: () => void;
+  selectedChatModelId?: string | null;
+  onSelectChatModel?: (modelId: string, credentialId?: string | null) => void;
+  cloudModels?: CloudAvailableModelItem[];
+  onRefreshAvailableModels?: () => void;
 }
 
 export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   currentRoute, currentUser, isLocalMode = false, onUpdateUser, onOpenCloudLogin, onLogout,
   navigate, modelsManager, isGatewayOffline, activeConversation, messages, isGenerating, streamState,
   onSendMessage, onStopGeneration, onRegenerate, chatDisabledReason = null, errorMessage = null, onDismissError,
+  selectedChatModelId = null, onSelectChatModel, cloudModels = [], onRefreshAvailableModels,
 }) => {
   let content: React.ReactNode;
   if (currentRoute === '/user/analytics') {
@@ -51,9 +55,21 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
   } else if (currentRoute === '/user/config') {
     content = <UserConfigView currentUser={currentUser} isLocalMode={isLocalMode} onBackToChat={() => navigate('/user/chat')} onOpenCloudLogin={onOpenCloudLogin} onLogout={onLogout} />;
   } else if (currentRoute === '/user/models') {
-    content = isLocalMode
-      ? <ModelsHubView userRole="user" onBackToChat={() => navigate('/user/chat')} {...buildModelsHubSharedProps(modelsManager)} />
-      : <UserModelsView onBackToChat={() => navigate('/user/chat')} />;
+    content = (
+      <UserModelsView
+        onBackToChat={() => navigate('/user/chat')}
+        installedHostModels={modelsManager.installed}
+        activeHostModelId={modelsManager.activeModelId}
+        engineOnline={modelsManager.engineOnline}
+        isLocalMode={isLocalMode}
+        selectedChatModelId={selectedChatModelId}
+        onSelectChatModel={onSelectChatModel}
+        onRefreshHostModels={() => {
+          void modelsManager.refreshModels();
+          onRefreshAvailableModels?.();
+        }}
+      />
+    );
   } else if (currentRoute === '/user/connectors') {
     content = <ConnectorsView userRole="user" />;
   } else if (currentRoute === '/user/skills') {
@@ -69,7 +85,7 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
         onStopGeneration={onStopGeneration}
         onRegenerate={onRegenerate}
         isGatewayOffline={isGatewayOffline}
-        {...buildHomeViewModelProps(modelsManager, { isLocalMode, isAdminMode: false, modelsRoute: '/user/models', navigate, chatDisabledReason })}
+        {...buildHomeViewModelProps(modelsManager, { isLocalMode, isAdminMode: false, modelsRoute: '/user/models', navigate, chatDisabledReason, selectedChatModelId, onSelectChatModel, cloudModels })}
         errorMessage={errorMessage}
         onDismissError={onDismissError}
       />

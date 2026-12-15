@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
-import { UserPlus, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Search, UserPlus, X } from 'lucide-react';
 import { AdjustUserQuotaPayload, ControlPlaneUser, UserRole } from '../../../services/controlPlaneService';
+import { Button, Card, Input } from '../../../components/ui';
 import { AdminCreateUserCard } from './AdminCreateUserCard';
 import { AdminAdjustQuotaCard } from './AdminAdjustQuotaCard';
 import { AdminUserEditForm } from './AdminUserEditForm';
 import { AdminUsersTableContent } from './AdminUsersTableContent';
+import { AdminUserDeleteModal } from '../../components/users/AdminUserDeleteModal';
 
 export const AdminUsersTableSection: React.FC<{
   users: ControlPlaneUser[];
   currentUserId: string;
+  onOpenDetail: (user: ControlPlaneUser) => void;
   onCreateUser: (payload: {
     name: string;
     email: string;
@@ -19,20 +22,24 @@ export const AdminUsersTableSection: React.FC<{
   }) => Promise<boolean>;
   onUpdateUser: (
     user: ControlPlaneUser,
-    patch: {
-      name?: string;
-      email?: string;
-      cloudAccess?: boolean;
-      tokenLimit?: number | null;
-      password?: string;
-    }
+    patch: { name?: string; email?: string; cloudAccess?: boolean; tokenLimit?: number | null; password?: string }
   ) => Promise<boolean>;
   onAdjustQuota: (user: ControlPlaneUser, payload: AdjustUserQuotaPayload) => Promise<boolean>;
-  onRoleChange: (user: ControlPlaneUser, role: UserRole) => void;
   onToggleActive: (user: ControlPlaneUser) => void;
   onDeleteUser: (user: ControlPlaneUser) => void;
-}> = ({ users, currentUserId, onCreateUser, onUpdateUser, onAdjustQuota, onRoleChange, onToggleActive, onDeleteUser }) => {
+}> = ({
+  users,
+  currentUserId,
+  onOpenDetail,
+  onCreateUser,
+  onUpdateUser,
+  onAdjustQuota,
+  onToggleActive,
+  onDeleteUser,
+}) => {
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [search, setSearch] = useState('');
+  const [onlyInactive, setOnlyInactive] = useState(false);
   const [editingUser, setEditingUser] = useState<ControlPlaneUser | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
@@ -41,6 +48,16 @@ export const AdminUsersTableSection: React.FC<{
   const [editPassword, setEditPassword] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [quotaUser, setQuotaUser] = useState<ControlPlaneUser | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ControlPlaneUser | null>(null);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (onlyInactive && u.activeAccount) return false;
+      if (!q) return true;
+      return u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
+    });
+  }, [users, search, onlyInactive]);
 
   const openEdit = (user: ControlPlaneUser) => {
     setQuotaUser(null);
@@ -50,11 +67,6 @@ export const AdminUsersTableSection: React.FC<{
     setEditCloudAccess(Boolean(user.cloudAccess));
     setEditTokenLimit(user.tokenLimit != null ? String(user.tokenLimit) : '');
     setEditPassword('');
-  };
-
-  const openQuota = (user: ControlPlaneUser) => {
-    setEditingUser(null);
-    setQuotaUser(user);
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -78,9 +90,7 @@ export const AdminUsersTableSection: React.FC<{
       cloudAccess: editCloudAccess,
       tokenLimit: parsedLimit,
     };
-    if (editPassword.trim().length > 0) {
-      patch.password = editPassword;
-    }
+    if (editPassword.trim().length > 0) patch.password = editPassword;
     const ok = await onUpdateUser(editingUser, patch);
     setIsSavingEdit(false);
     if (ok) {
@@ -90,64 +100,96 @@ export const AdminUsersTableSection: React.FC<{
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-white/10 overflow-hidden transition-all duration-200">
-      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-        <h2 className="font-semibold text-sm text-white tracking-tight">
-          Cuentas Registradas <span className="font-mono text-gray-400">({users.length})</span>
-        </h2>
-        <button
-          type="button"
-          onClick={() => setShowCreateForm((v) => !v)}
-          className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer ${
-            showCreateForm
-              ? 'bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200'
-              : 'bg-accent-muted hover:bg-accent text-white'
-          }`}
-        >
-          {showCreateForm ? <X className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
-          <span>{showCreateForm ? 'Cancelar' : 'Nuevo Usuario'}</span>
-        </button>
-      </div>
+    <>
+      <Card surface={1} padding="none" className="overflow-visible">
+        <div className="p-4 border-b border-relic-border flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+            <div className="flex-1 max-w-xs">
+              <Input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar usuario o correo…"
+                aria-label="Buscar usuario o correo"
+                leadingIcon={<Search className="w-4 h-4" />}
+              />
+            </div>
+            <Button
+              variant={onlyInactive ? 'secondary' : 'ghost'}
+              size="sm"
+              aria-pressed={onlyInactive}
+              onClick={() => setOnlyInactive((v) => !v)}
+            >
+              Solo inactivos
+            </Button>
+          </div>
 
-      {showCreateForm && (
-        <AdminCreateUserCard onCreateUser={onCreateUser} onCreated={() => setShowCreateForm(false)} />
-      )}
+          <Button
+            variant={showCreateForm ? 'secondary' : 'primary'}
+            size="sm"
+            onClick={() => setShowCreateForm((v) => !v)}
+          >
+            {showCreateForm ? (
+              <X className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <UserPlus className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>{showCreateForm ? 'Cancelar' : 'Nuevo usuario'}</span>
+          </Button>
+        </div>
 
-      {editingUser && (
-        <AdminUserEditForm
-          editName={editName}
-          editEmail={editEmail}
-          editCloudAccess={editCloudAccess}
-          editTokenLimit={editTokenLimit}
-          editPassword={editPassword}
-          isSavingEdit={isSavingEdit}
-          onNameChange={setEditName}
-          onEmailChange={setEditEmail}
-          onCloudAccessChange={setEditCloudAccess}
-          onTokenLimitChange={setEditTokenLimit}
-          onPasswordChange={setEditPassword}
-          onSubmit={(e) => void handleEditSubmit(e)}
-          onCancel={() => setEditingUser(null)}
+        {showCreateForm && (
+          <AdminCreateUserCard
+            onCreateUser={onCreateUser}
+            onCreated={() => setShowCreateForm(false)}
+          />
+        )}
+
+        {editingUser && (
+          <AdminUserEditForm
+            editName={editName}
+            editEmail={editEmail}
+            editCloudAccess={editCloudAccess}
+            editTokenLimit={editTokenLimit}
+            editPassword={editPassword}
+            isSavingEdit={isSavingEdit}
+            onNameChange={setEditName}
+            onEmailChange={setEditEmail}
+            onCloudAccessChange={setEditCloudAccess}
+            onTokenLimitChange={setEditTokenLimit}
+            onPasswordChange={setEditPassword}
+            onSubmit={(e) => void handleEditSubmit(e)}
+            onCancel={() => setEditingUser(null)}
+          />
+        )}
+
+        {quotaUser && (
+          <AdminAdjustQuotaCard
+            user={quotaUser}
+            onAdjustQuota={onAdjustQuota}
+            onClose={() => setQuotaUser(null)}
+          />
+        )}
+
+        <AdminUsersTableContent
+          users={filteredUsers}
+          currentUserId={currentUserId}
+          onOpenDetail={onOpenDetail}
+          onOpenQuota={(u) => {
+            setEditingUser(null);
+            setQuotaUser(u);
+          }}
+          onOpenEdit={openEdit}
+          onToggleActive={onToggleActive}
+          onRequestDelete={setDeleteTarget}
         />
-      )}
+      </Card>
 
-      {quotaUser && (
-        <AdminAdjustQuotaCard
-          user={quotaUser}
-          onAdjustQuota={onAdjustQuota}
-          onClose={() => setQuotaUser(null)}
-        />
-      )}
-
-      <AdminUsersTableContent
-        users={users}
-        currentUserId={currentUserId}
-        onOpenQuota={openQuota}
-        onOpenEdit={openEdit}
-        onRoleChange={onRoleChange}
-        onToggleActive={onToggleActive}
-        onDeleteUser={onDeleteUser}
+      <AdminUserDeleteModal
+        user={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={onDeleteUser}
       />
-    </div>
+    </>
   );
 };

@@ -35,7 +35,7 @@ export const CustomModelPreviewCard: React.FC<CustomModelPreviewCardProps> = ({
             type="button"
             disabled={isBusy}
             onClick={onConfirmDownload}
-            className="px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white font-medium cursor-pointer"
+            className="px-4 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg font-medium cursor-pointer"
           >
             Descargar de todos modos
           </button>
@@ -45,11 +45,11 @@ export const CustomModelPreviewCard: React.FC<CustomModelPreviewCardProps> = ({
   }
 
   return (
-    <div className="p-4 rounded-2xl bg-surface-raised border border-accent/40 space-y-3 text-xs">
+    <div className="p-4 rounded-2xl bg-surface-raised border border-relic-border space-y-3 text-xs">
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-semibold font-mono text-white flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-accent-soft" />
+            <CheckCircle2 className="w-4 h-4 text-relic-muted" />
             <span>{preview.repoId}</span>
           </div>
           <div className="text-xs text-gray-400 mt-0.5">
@@ -69,7 +69,7 @@ export const CustomModelPreviewCard: React.FC<CustomModelPreviewCardProps> = ({
       <div className="flex flex-wrap gap-3 text-xs font-mono text-gray-300 bg-canvas border border-white/10 rounded-xl p-3">
         <span>Tamaño pesos: <strong className="text-white">{preview.totalGB} GB</strong></span>
         <span>Archivos: <strong className="text-white">{preview.weightFilesCount}</strong></span>
-        <span>Familia: <strong className="text-accent-soft">{preview.compatibility?.family}</strong></span>
+        <span>Familia: <strong className="text-relic-muted">{preview.compatibility?.family}</strong></span>
       </div>
       <div className="flex items-center justify-end gap-2">
         <button
@@ -83,7 +83,7 @@ export const CustomModelPreviewCard: React.FC<CustomModelPreviewCardProps> = ({
           type="button"
           disabled={isBusy}
           onClick={onConfirmDownload}
-          className="px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200"
+          className="px-4 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Confirmar y Descargar</span>

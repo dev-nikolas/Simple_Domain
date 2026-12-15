@@ -6,7 +6,7 @@ export function useAdminModelsPolicy(currentRoute: string) {
   const [togglingPolicyKey, setTogglingPolicyKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentRoute !== '/admin/models') return;
+    if (!currentRoute.startsWith('/admin/models')) return;
     let cancelled = false;
     controlPlaneService.getModelsPolicy().then((policy) => {
       if (!cancelled) setModelsPolicy(policy);

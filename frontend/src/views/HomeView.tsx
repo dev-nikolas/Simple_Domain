@@ -14,6 +14,7 @@ import { ArtifactProvider } from '../components/artifacts/ArtifactContext';
 import { ArtifactSplitPanel } from '../components/artifacts/ArtifactSplitPanel';
 import { HomeEmptyHeroSection } from './sections/HomeEmptyHeroSection';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
+import { ChatThreeBackground } from '../components/chat/ChatThreeBackground';
 
 interface HomeViewProps {
   activeConversation: Conversation | null;
@@ -82,20 +83,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <ArtifactProvider key={activeConversation?.id || 'new'}>
-      <div className="flex-1 flex flex-row min-w-0 h-full min-h-0 overflow-hidden bg-canvas cyber-grid-bg relative font-sans">
+      <div className="flex-1 flex flex-row min-w-0 h-full min-h-0 overflow-hidden bg-relic-bg cyber-grid-bg relative font-sans">
+        <ChatThreeBackground isGenerating={isGenerating} />
         <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden relative">
           {errorMessage && onDismissError && (
             <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />
           )}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-            <div
-              className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[640px] h-[340px] blur-3xl opacity-20"
-              style={{
-                background:
-                  'radial-gradient(circle, rgba(158,42,59,0.28) 0%, rgba(94,23,34,0.08) 55%, transparent 78%)',
-              }}
-            />
-          </div>
 
           {hasMessages ? (
             <>

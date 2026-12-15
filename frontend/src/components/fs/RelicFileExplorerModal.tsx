@@ -88,10 +88,10 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
       <div className="w-full max-w-2xl bg-canvas border border-line-muted rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] min-w-0">
         <header className="bg-canvas-deep border-b border-line-muted px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <FolderOpen className="w-4 h-4 text-cyber-red shrink-0" />
+            <FolderOpen className="w-4 h-4 text-relic-accent shrink-0" />
             <h2 className="font-tech text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar explorador" title="Cerrar explorador" className="p-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+          <button type="button" onClick={onClose} aria-label="Cerrar explorador" title="Cerrar explorador" className="p-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
             <X className="w-4 h-4" />
           </button>
         </header>
@@ -99,23 +99,23 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
         {roots.length > 1 && (
           <div className="bg-canvas-deep border-b border-line-muted px-4 py-2 flex flex-wrap items-center gap-1.5">
             {roots.map((r) => (
-              <button key={r.path} type="button" onClick={() => void loadPath(r.path)} aria-label={`Ir a raíz ${r.label}`} className={`px-2.5 py-1 rounded text-[11px] border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${r.path === activeRootPath ? 'bg-cyber-red/20 border-cyber-red text-white font-bold' : 'bg-canvas border-line-muted text-gray-300 hover:text-white hover:border-line-muted'}`}>{r.label}</button>
+              <button key={r.path} type="button" onClick={() => void loadPath(r.path)} aria-label={`Ir a raíz ${r.label}`} className={`px-2.5 py-1 rounded text-xs border cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${r.path === activeRootPath ? 'bg-relic-accent-subtle border-relic-accent text-white font-bold' : 'bg-canvas border-line-muted text-gray-300 hover:text-white hover:border-line-muted'}`}>{r.label}</button>
             ))}
           </div>
         )}
 
         <div className="p-3 sm:p-4 space-y-3 flex-1 overflow-hidden flex flex-col">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={loading || !data?.parentPath} onClick={() => data?.parentPath && void loadPath(data.parentPath)} aria-label="Subir un nivel" className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
-              <ArrowUp className="w-3.5 h-3.5 text-cyber-red" />
+            <button type="button" disabled={loading || !data?.parentPath} onClick={() => data?.parentPath && void loadPath(data.parentPath)} aria-label="Subir un nivel" className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+              <ArrowUp className="w-3.5 h-3.5 text-relic-accent" />
               <span>Subir un nivel</span>
             </button>
-            <button type="button" disabled={loading || !currentPath} onClick={() => setShowNewFolder((prev) => !prev)} aria-label="Nueva carpeta" aria-expanded={showNewFolder} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
-              <FolderPlus className="w-3.5 h-3.5 text-cyber-red" />
+            <button type="button" disabled={loading || !currentPath} onClick={() => setShowNewFolder((prev) => !prev)} aria-label="Nueva carpeta" aria-expanded={showNewFolder} className="px-2.5 min-h-[44px] py-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-xs text-gray-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+              <FolderPlus className="w-3.5 h-3.5 text-relic-accent" />
               <span>Nueva carpeta</span>
             </button>
-            <button type="button" disabled={loading} onClick={() => void loadPath(currentPath || initialPath)} aria-label="Actualizar" title="Actualizar" className="ml-auto min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-gray-300 cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyber-red' : ''}`} />
+            <button type="button" disabled={loading} onClick={() => void loadPath(currentPath || initialPath)} aria-label="Actualizar" title="Actualizar" className="ml-auto min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-1.5 rounded-lg bg-canvas-deep hover:bg-surface-alt border border-line-muted text-gray-300 cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-relic-accent' : ''}`} />
             </button>
           </div>
 
@@ -123,9 +123,9 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
 
           {showNewFolder && (
             <form onSubmit={handleCreateFolder} className="flex flex-wrap items-center gap-2 bg-canvas-deep border border-line-muted rounded-lg p-2">
-              <input type="text" value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="Nombre de la nueva carpeta..." autoFocus aria-label="Nombre de la nueva carpeta" className="flex-1 min-w-[160px] min-h-[44px] bg-canvas border border-line-muted focus:border-cyber-red rounded px-2.5 py-1 text-[16px] md:text-xs text-gray-100 outline-none focus-visible:ring-2 focus-visible:ring-focus-ring" />
-              <button type="submit" disabled={creating || !newFolderName.trim()} className="min-h-[44px] px-3 py-1 rounded bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">{creating ? 'Creando…' : 'Crear'}</button>
-              <button type="button" onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} className="min-h-[44px] px-2.5 py-1 rounded bg-canvas border border-line-muted text-xs text-gray-300 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Cancelar</button>
+              <input type="text" value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="Nombre de la nueva carpeta..." autoFocus aria-label="Nombre de la nueva carpeta" className="flex-1 min-w-[160px] min-h-[44px] bg-canvas border border-line-muted focus:border-relic-accent rounded px-2.5 py-1 text-[16px] md:text-xs text-gray-100 outline-none focus-visible:ring-2 focus-visible:ring-relic-accent" />
+              <button type="submit" disabled={creating || !newFolderName.trim()} className="min-h-[44px] px-3 py-1 rounded bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">{creating ? 'Creando…' : 'Crear'}</button>
+              <button type="button" onClick={() => { setShowNewFolder(false); setNewFolderName(''); }} className="min-h-[44px] px-2.5 py-1 rounded bg-canvas border border-line-muted text-xs text-gray-300 hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Cancelar</button>
             </form>
           )}
 
@@ -135,10 +135,10 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
         </div>
 
         <footer className="bg-canvas-deep border-t border-line-muted px-4 py-3 flex items-center justify-between gap-3 min-w-0">
-          <span className="text-[11px] text-gray-400 truncate min-w-0">{currentPath || '—'}</span>
+          <span className="text-xs text-gray-400 truncate min-w-0">{currentPath || '—'}</span>
           <div className="flex items-center gap-2 shrink-0">
-            <button type="button" onClick={onClose} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-canvas hover:bg-surface-alt border border-line-muted text-xs text-gray-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">{onSelectPath ? 'Cancelar' : 'Cerrar'}</button>
-            {onSelectPath && <button type="button" disabled={!currentPath || loading} onClick={() => { onSelectPath(currentPath); onClose(); }} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-cyber-red hover:bg-cyber-red-bright text-white text-xs font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Seleccionar esta carpeta</button>}
+            <button type="button" onClick={onClose} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-canvas hover:bg-surface-alt border border-line-muted text-xs text-gray-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">{onSelectPath ? 'Cancelar' : 'Cerrar'}</button>
+            {onSelectPath && <button type="button" disabled={!currentPath || loading} onClick={() => { onSelectPath(currentPath); onClose(); }} className="min-h-[44px] px-3 py-1.5 rounded-lg bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">Seleccionar esta carpeta</button>}
           </div>
         </footer>
       </div>

@@ -1,10 +1,11 @@
 import React from 'react';
-import { CheckCircle2, Eye, EyeOff, Play, Star } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { InstalledRelicModel, ModelSettings } from '../../../types/models';
 import { ModelSettingsEditor } from './ModelSettingsEditor';
-import { ModelPolicySwitch } from './ModelPolicySwitch';
+import { ModelVisibilityControl } from './ModelVisibilityControl';
 import { InstalledModelCardMenu } from './InstalledModelCardMenu';
 import { InstalledModelCardHeader } from './InstalledModelCardHeader';
+import { Badge, Button, Card } from '../../../components/ui';
 
 export interface InstalledModelCardProps {
   model: InstalledRelicModel;
@@ -22,6 +23,7 @@ export interface InstalledModelCardProps {
   hasRecommendToggle: boolean;
   hasWarmup: boolean;
   hasDelete: boolean;
+  showOriginBadge?: boolean;
   draftSettings: ModelSettings | null;
   setDraftSettings: React.Dispatch<React.SetStateAction<ModelSettings | null>>;
   availableCartridges: Array<{ id: string; name: string; chunkCount: number }>;
@@ -55,6 +57,7 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
   hasRecommendToggle,
   hasWarmup,
   hasDelete,
+  showOriginBadge = false,
   draftSettings,
   setDraftSettings,
   availableCartridges,
@@ -71,52 +74,29 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
   onSaveSettings,
   onAutoSavePaths,
 }) => (
-  <div>
-    <div
-      className={`rounded-2xl p-4 sm:p-5 border transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-        isActive
-          ? 'bg-surface-raised border-accent/50'
-          : 'bg-surface border-white/10 hover:border-white/20 hover:bg-surface-raised'
-      }`}
+  <div className="space-y-2">
+    <Card
+      surface={isActive ? 2 : 1}
+      padding="sm"
+      interactive={!isActive}
+      className="flex flex-col lg:flex-row lg:items-center justify-between gap-4"
     >
       <InstalledModelCardHeader
         model={m}
         isActive={isActive}
+        isLoadingState={isActive && (isSwitching || isWarmingUp)}
         isDraft={isDraft}
-        isPublished={isPublished}
-        hasPublishToggle={hasPublishToggle}
+        showOriginBadge={showOriginBadge}
       />
 
       <div className="shrink-0 flex flex-wrap items-center gap-2">
-        {hasPublishToggle && onTogglePublish && (
-          <ModelPolicySwitch
-            checked={isPublished}
-            disabled={isTogglingPublish}
-            label="Visible para usuarios"
-            title={isPublished ? 'Ocultar modelo para usuarios finales' : 'Publicar modelo para usuarios finales'}
-            activeClass="bg-cyan-950/40 border-cyan-500/50 text-cyan-200 hover:bg-cyan-950/70"
-            trackClass="bg-cyan-500"
-            icon={isPublished ? <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 text-gray-500 shrink-0" />}
-            onClick={onTogglePublish}
-          />
-        )}
-
-        {hasRecommendToggle && onToggleRecommend && (
-          <ModelPolicySwitch
-            checked={isRecommended}
-            disabled={isTogglingRecommend || !isPublished}
-            label="Recomendado global"
-            title={
-              !isPublished
-                ? 'Publica el modelo primero para marcarlo como recomendado global'
-                : isRecommended
-                  ? 'Quitar de recomendados globales'
-                  : 'Marcar como recomendado global'
-            }
-            activeClass="bg-amber-950/40 border-amber-500/50 text-amber-200 hover:bg-amber-950/70"
-            trackClass="bg-amber-500"
-            icon={<Star className={`w-3.5 h-3.5 shrink-0 ${isRecommended ? 'text-amber-400 fill-amber-400' : 'text-gray-500'}`} />}
-            onClick={onToggleRecommend}
+        {hasPublishToggle && hasRecommendToggle && onTogglePublish && onToggleRecommend && (
+          <ModelVisibilityControl
+            isPublished={isPublished}
+            isRecommended={isRecommended}
+            busy={isTogglingPublish || isTogglingRecommend}
+            onTogglePublish={onTogglePublish}
+            onToggleRecommend={onToggleRecommend}
           />
         )}
 
@@ -137,24 +117,27 @@ export const InstalledModelCard: React.FC<InstalledModelCardProps> = ({
           onRequestDelete={onRequestDelete}
         />
 
-        {isActive ? (
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Activo · En memoria</span>
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={isSwitching}
-            onClick={onActivate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>Activar</span>
-          </button>
-        )}
+        {/* Ancho fijo para mantener alineado el control segmentado entre filas */}
+        <div className="w-[108px] flex justify-end shrink-0">
+          {isActive ? (
+            <Badge tone="ok" className="w-full justify-center min-h-[36px]">
+              En uso
+            </Badge>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={isSwitching}
+              onClick={onActivate}
+              className="w-full"
+            >
+              <Play className="w-3.5 h-3.5 text-relic-muted" aria-hidden="true" />
+              <span>Activar</span>
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </Card>
 
     {isEditorOpen && draftSettings && (
       <ModelSettingsEditor

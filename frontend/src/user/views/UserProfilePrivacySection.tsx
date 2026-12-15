@@ -34,7 +34,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
             type="button"
             onClick={onLogoutAll}
             disabled={busy}
-            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-accent-muted/20 border border-white/10 hover:border-accent-muted/50 text-red-200 text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-relic-danger-subtle border border-white/10 hover:border-relic-border-strong text-red-200 text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Cerrar en otros dispositivos</span>
@@ -51,12 +51,12 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
               <span className="font-medium text-gray-200">
                 {s.device || 'Dispositivo'}{' '}
                 {s.current && (
-                  <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <span className="ml-1.5 px-2 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                     Actual
                   </span>
                 )}
               </span>
-              <span className="font-mono text-[11px] text-gray-400">
+              <span className="font-mono text-xs text-gray-400">
                 {s.ip || ''} {s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : ''}
               </span>
             </li>
@@ -67,9 +67,9 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
       )}
     </section>
 
-    <section className="rounded-2xl bg-surface border border-accent-muted/30 hover:border-accent-muted/50 transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
+    <section className="rounded-2xl bg-surface border border-relic-border hover:border-relic-border-strong transition-all duration-200 p-5 sm:p-6 space-y-4 font-sans">
       <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-        <Shield className="w-4 h-4 text-accent-soft" />
+        <Shield className="w-4 h-4 text-relic-muted" />
         <span>Derechos Habeas Data — Ley 1581 de 2012</span>
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,7 +82,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
           disabled={busy}
           className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
-          <Download className="w-3.5 h-3.5 text-accent-soft" />
+          <Download className="w-3.5 h-3.5 text-relic-muted" />
           <span>Exportar mis datos (JSON)</span>
         </button>
       </div>
@@ -108,7 +108,7 @@ export const UserProfilePrivacySection: React.FC<UserProfilePrivacySectionProps>
         <button
           type="submit"
           disabled={busy}
-          className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+          className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
         >
           <Trash2 className="w-3.5 h-3.5" />
           <span>Eliminar mi cuenta</span>

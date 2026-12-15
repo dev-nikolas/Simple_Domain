@@ -1,15 +1,15 @@
-/**
- * Simple Domain — Biblioteca Organizada de Modelos de IA Instalados
- * Configuración general compartida + menú desplegable por modelo para personalización y acciones.
- */
-
 import React, { useState } from 'react';
-import { HardDrive } from 'lucide-react';
+import { HardDrive, Loader2, Settings, X } from 'lucide-react';
 import { InstalledRelicModel } from '../../../types/models';
 import { GlobalModelsSettingsCard } from './GlobalModelsSettingsCard';
 import { InstalledModelCard } from './InstalledModelCard';
 import { InstalledModelDeleteModal } from './InstalledModelDeleteModal';
+import { ActiveModelHeroCard } from './ActiveModelHeroCard';
+import { ActivateModelConfirmModal } from './ActivateModelConfirmModal';
+import { inferModelOrigin } from '../../../components/models/ModelOriginBadge';
+import type { ModelOrigin } from '../../../types/externalProviders';
 import { useModelSettingsEditor } from '../../../hooks/useModelSettingsEditor';
+import { Button, Card } from '../../../components/ui';
 
 interface InstalledModelsListProps {
   models: InstalledRelicModel[];
@@ -47,30 +47,78 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
   togglingRecommendModelId = null,
 }) => {
   const [modelToDelete, setModelToDelete] = useState<InstalledRelicModel | null>(null);
+  const [modelToActivate, setModelToActivate] = useState<InstalledRelicModel | null>(null);
+  const [showGlobalSettings, setShowGlobalSettings] = useState<boolean>(autoOpenGlobalConfig);
   const editor = useModelSettingsEditor();
 
-  return (
-    <section aria-labelledby="installed-models-heading" className="space-y-4">
-      <GlobalModelsSettingsCard autoOpen={autoOpenGlobalConfig} />
+  const activeModel = models.find((m) => m.id === activeModelId) ?? null;
+  const distinctOrigins = new Set(
+    models.map((m) => inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin)),
+  );
+  const showOriginBadge = distinctOrigins.size > 1;
 
-      <div className="flex items-center justify-between pt-1">
-        <div>
-          <h2 id="installed-models-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-accent-soft" />
-            <span>Modelos de IA Instalados <span className="font-mono text-gray-400">({models.length})</span></span>
+  return (
+    <section aria-labelledby="installed-models-heading" className="space-y-6">
+      <ActiveModelHeroCard
+        model={activeModel}
+        isWarmingUp={isWarmingUp}
+        isSwitching={isSwitching}
+        onWarmup={onWarmup}
+      />
+
+      {isSwitching && (
+        <Card surface={1} padding="sm" bordered role="status" className="space-y-2">
+          <div className="flex items-center gap-2 text-sm text-relic-text font-medium">
+            <Loader2 className="w-4 h-4 animate-spin text-relic-muted" aria-hidden="true" />
+            <span>Cargando modelo en memoria del servidor…</span>
+          </div>
+          <div className="h-1.5 w-full rounded-badge bg-relic-bg overflow-hidden">
+            <div className="h-full w-2/3 rounded-badge bg-relic-accent animate-pulse" />
+          </div>
+        </Card>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2
+            id="installed-models-heading"
+            className="text-base font-semibold text-relic-text flex items-center gap-2"
+          >
+            <HardDrive className="w-4 h-4 text-relic-muted shrink-0" aria-hidden="true" />
+            <span>
+              Modelos instalados{' '}
+              <span className="font-mono text-sm text-relic-muted">({models.length})</span>
+            </span>
           </h2>
-          <p className="text-xs text-gray-400 font-sans mt-0.5">
-            Heredan la configuración general; usa el menú de cada modelo si deseas personalizarlo por separado.
+          <p className="text-xs text-relic-muted">
+            Define la visibilidad de cada modelo y cuál está cargado para el equipo.
           </p>
         </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setShowGlobalSettings((v) => !v)}
+          aria-expanded={showGlobalSettings}
+        >
+          {showGlobalSettings ? (
+            <X className="w-4 h-4 text-relic-muted" aria-hidden="true" />
+          ) : (
+            <Settings className="w-4 h-4 text-relic-muted" aria-hidden="true" />
+          )}
+          <span>Ajustes generales</span>
+        </Button>
       </div>
 
+      {showGlobalSettings && <GlobalModelsSettingsCard autoOpen={true} />}
+
       {models.length === 0 ? (
-        <div className="border border-dashed border-white/15 rounded-2xl p-8 text-center text-xs text-gray-400 font-sans bg-surface/50">
-          No hay modelos instalados todavía. Descarga uno desde la pestaña Recomendados.
-        </div>
+        <Card surface={1} padding="lg" bordered className="text-center text-sm text-relic-muted">
+          No hay modelos instalados todavía. Agrega uno desde la pestaña{' '}
+          <strong className="text-relic-text font-medium">Añadir modelo</strong>.
+        </Card>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {models.map((m) => (
             <InstalledModelCard
               key={m.id}
@@ -89,6 +137,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
               hasRecommendToggle={Boolean(onToggleRecommendModel)}
               hasWarmup={Boolean(onWarmup)}
               hasDelete={Boolean(onDeleteModel)}
+              showOriginBadge={showOriginBadge}
               draftSettings={editor.draftSettings}
               setDraftSettings={editor.setDraftSettings}
               availableCartridges={editor.availableCartridges}
@@ -98,7 +147,7 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
               onOpenCustomEditor={() => void editor.openCustomEditor(m.slug)}
               onResetToGlobal={() => void editor.resetToGlobal(m.slug)}
               onWarmup={onWarmup}
-              onActivate={() => onActivate(m.id)}
+              onActivate={() => setModelToActivate(m)}
               onRequestDelete={() => setModelToDelete(m)}
               onTogglePublish={onTogglePublishModel ? () => onTogglePublishModel(m.id) : undefined}
               onToggleRecommend={onToggleRecommendModel ? () => onToggleRecommendModel(m.id) : undefined}
@@ -108,6 +157,13 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
           ))}
         </div>
       )}
+
+      <ActivateModelConfirmModal
+        model={modelToActivate}
+        activeModelName={activeModel?.displayName || null}
+        onCancel={() => setModelToActivate(null)}
+        onConfirm={(m) => onActivate(m.id)}
+      />
 
       {modelToDelete && (
         <InstalledModelDeleteModal
@@ -122,5 +178,3 @@ export const InstalledModelsList: React.FC<InstalledModelsListProps> = ({
     </section>
   );
 };
-
-export default InstalledModelsList;

@@ -81,14 +81,14 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={menuId}
-        className="flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-gray-300 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2 cursor-pointer disabled:opacity-50"
+        className="flex items-center justify-center w-9 h-9 rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover border border-relic-border text-relic-text hover:text-relic-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg cursor-pointer disabled:opacity-50"
         title="Adjuntar archivo CSV o JSON al chat"
         aria-label="Adjuntar archivo CSV o JSON al chat"
       >
         {isProcessing ? (
-          <Loader2 className="w-4 h-4 animate-spin text-accent-hover" />
+          <Loader2 className="w-4 h-4 animate-spin text-relic-muted" />
         ) : (
-          <Plus className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-45 text-white' : ''}`} />
+          <Plus className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-45 text-relic-text' : ''}`} />
         )}
       </button>
 
@@ -98,16 +98,16 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
           role="menu"
           aria-label="Adjuntar archivo"
           onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-full left-0 mb-2 w-72 bg-surface-alt2 border border-white/10 rounded-2xl p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
+          className="absolute bottom-full left-0 mb-2 w-72 bg-relic-surface-1 border border-relic-border rounded-card p-3 space-y-2.5 z-50 shadow-cyber-panel animate-m3-enter"
         >
-          <div className="flex items-center justify-between border-b border-white/10 pb-2 text-xs text-gray-400">
-            <span className="font-medium text-white">Adjuntar archivo</span>
-            <span className="text-[11px] text-gray-400">CSV / JSON</span>
+          <div className="flex items-center justify-between border-b border-relic-border pb-2 text-xs text-relic-muted">
+            <span className="font-medium text-relic-text">Adjuntar archivo</span>
+            <span className="text-xs text-relic-muted">CSV / JSON</span>
           </div>
 
           {errorMsg && (
-            <div className="flex items-center gap-2 p-2.5 bg-red-950/60 border border-accent/40 text-red-200 text-xs rounded-xl">
-              <AlertCircle className="w-4 h-4 text-accent-hover shrink-0" />
+            <div className="flex items-center gap-2 p-2.5 bg-relic-danger-subtle border border-relic-danger/40 text-relic-danger text-xs rounded-control">
+              <AlertCircle className="w-4 h-4 text-relic-muted shrink-0" />
               <span className="truncate">{errorMsg}</span>
             </div>
           )}
@@ -117,16 +117,16 @@ export const OperationsMenu: React.FC<OperationsMenuProps> = ({
             tabIndex={0}
             role="button"
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
-            className="w-full flex items-center gap-3 p-2.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors group cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt2"
+            className="w-full flex items-center gap-3 p-2.5 bg-relic-surface-2 hover:bg-relic-surface-hover border border-relic-border text-left transition-colors group cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg"
           >
-            <div className="p-2 bg-accent-muted/20 text-accent-hover rounded-xl shrink-0">
+            <div className="p-2 bg-relic-surface-2 text-relic-muted rounded-control shrink-0">
               {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium text-white truncate">
+              <div className="text-sm font-medium text-relic-text truncate">
                 {isProcessing ? 'Procesando archivo…' : 'Seleccionar archivo'}
               </div>
-              <div className="text-[11px] text-gray-400 truncate">
+              <div className="text-xs text-relic-muted truncate">
                 Datos estructurados (máx. 4 MB)
               </div>
             </div>

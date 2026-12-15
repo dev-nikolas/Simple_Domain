@@ -1,11 +1,14 @@
 /**
- * Simple Domain — Tarjeta de modelo recomendado/descubierto.
+ * Simple Domain — Tarjeta de modelo del catálogo recomendado.
  */
 
 import React from 'react';
-import { CheckCircle2, Download, Play } from 'lucide-react';
+import { Download, Play } from 'lucide-react';
 import { RecommendedModelItem } from '../../../types/models';
 import { ModelFamilyLogo } from '../../../components/models/ModelFamilyLogo';
+import { Badge, Button, Card } from '../../../components/ui';
+import { formatCatalogSpecs } from './modelDisplayHelpers';
+import { ModelSpecsRow } from './ModelSpecsRow';
 
 export interface DiscoveredModel {
   id: string;
@@ -46,74 +49,81 @@ export const RecommendedModelCard: React.FC<RecommendedModelCardProps> = ({
 }) => {
   const isInstalled = existing?.installState === 'installed';
   const isReadyToConvert = existing?.installState === 'staging_ready';
+  const isHeavyForServer = rec.fitStatus !== 'optimal';
+  const specs = formatCatalogSpecs(rec.displayName, rec.repoId, rec.estimatedRelicSizeMB);
 
   return (
-    <article className="bg-surface border border-white/10 hover:border-accent/45 hover:bg-surface-raised rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-all duration-200">
+    <Card
+      surface={1}
+      padding="md"
+      interactive
+      className="flex flex-col justify-between gap-4"
+    >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <ModelFamilyLogo modelIdOrName={`${rec.repoId} ${rec.displayName}`} size={42} />
-            <div className="min-w-0">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-accent-soft">{rec.taskLabel}</span>
-              <h3 className="text-sm sm:text-base font-semibold text-white truncate">{rec.displayName}</h3>
-              <p className="text-[11px] font-mono text-gray-400 truncate">{rec.repoId}</p>
-              {rec.author && (
-                <p className="text-[10px] text-gray-500 truncate">by <span className="text-gray-300">{rec.author}</span>{rec.source === 'huggingface' ? ' · Hugging Face' : ' · Catálogo oficial'}</p>
-              )}
+            <ModelFamilyLogo modelIdOrName={`${rec.repoId} ${rec.displayName}`} size={40} />
+            <div className="min-w-0 space-y-1">
+              <span className="block text-xs font-medium text-relic-muted">
+                {rec.taskLabel}
+              </span>
+              <h3 className="text-base font-semibold text-relic-text truncate" title={rec.displayName}>
+                {specs.cleanName}
+              </h3>
+              <p className="text-xs font-mono text-relic-muted truncate">{rec.repoId}</p>
             </div>
           </div>
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
-              rec.fitStatus === 'optimal'
-                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40'
-                : rec.fitStatus === 'tight'
-                ? 'bg-amber-950/60 text-amber-300 border-amber-500/40'
-                : 'bg-red-950/60 text-red-300 border-red-500/40'
-            }`}
-          >
-            {rec.fitLabel}
-          </span>
+
+          {isHeavyForServer && (
+            <Badge tone="warn" className="shrink-0">
+              Pesado para este servidor
+            </Badge>
+          )}
         </div>
-        <p className="text-xs text-gray-300 leading-relaxed font-sans">{rec.description}</p>
+
+        <p className="text-sm text-relic-muted leading-relaxed">{rec.description}</p>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
-        <span className="text-[11px] font-mono text-gray-400">
-          {rec.sizeLabel ? `Tamaño: ${rec.sizeLabel}` : `Tamaño aprox.: ~${(rec.estimatedRelicSizeMB / 1024).toFixed(1)} GB`}
-          {rec.sizeNote ? <span className="text-gray-500"> · {rec.sizeNote}</span> : null}
-          {rec.weightKind ? <span className="text-gray-500"> · {rec.weightKind}</span> : null}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-relic-border">
+        <ModelSpecsRow
+          requiredRamGB={specs.requiredRamGB}
+          speedLabel={specs.speedLabel}
+          speedWarning={specs.speedWarning}
+          idealFor={specs.idealFor}
+        />
+
         {isInstalled ? (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => existing && onActivateModel?.(`models/${existing.slug}/${existing.slug}.relic`)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium cursor-pointer"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Instalado</span>
-          </button>
+            <Badge tone="ok" className="px-0 py-0 bg-transparent border-0">
+              Instalado
+            </Badge>
+          </Button>
         ) : isReadyToConvert && existing ? (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={isBusy}
             onClick={() => onQuickConvert(existing, true)}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
-            <Play className="w-3.5 h-3.5" />
+            <Play className="w-4 h-4" aria-hidden="true" />
             <span>Convertir y activar</span>
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={isBusy}
             onClick={() => onDownload(rec.repoId)}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" aria-hidden="true" />
             <span>Descargar</span>
-          </button>
+          </Button>
         )}
       </div>
-    </article>
+    </Card>
   );
 };

@@ -10,7 +10,7 @@ export interface UserConfigViewProps {
 }
 
 export const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
-export const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
+export const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
 
 export function useUserConfig({ currentUser, isLocalMode }: Pick<UserConfigViewProps, 'currentUser' | 'isLocalMode'>) {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);

@@ -1,9 +1,11 @@
-import React from 'react';
-import { Shield, ArrowLeft, RefreshCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
 import { ControlPlaneUser } from '../../services/controlPlaneService';
+import { Button, Card, Skeleton, Tabs } from '../../components/ui';
 import { AdminUsersTableSection } from './sections/AdminUsersSections';
 import { AdminInvitationsCard } from '../components/users/AdminInvitationsCard';
 import { AdminRbacPermissionsCard } from '../components/users/AdminRbacPermissionsCard';
+import { AdminUserDetailDrawer } from '../components/users/AdminUserDetailDrawer';
 import { useAdminUsersView } from './sections/useAdminUsersView';
 
 interface AdminUsersViewProps {
@@ -11,10 +13,15 @@ interface AdminUsersViewProps {
   onBackToChat: () => void;
 }
 
+type UsersTab = 'users' | 'permissions' | 'invitations';
+
 export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   currentUser,
   onBackToChat,
 }) => {
+  const [activeTab, setActiveTab] = useState<UsersTab>('users');
+  const [drawerUser, setDrawerUser] = useState<ControlPlaneUser | null>(null);
+
   const {
     users,
     isLoading,
@@ -29,72 +36,123 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     handleAdjustQuota,
   } = useAdminUsersView();
 
+  const tabItems: Array<{ id: UsersTab; label: string; count?: number }> = [
+    { id: 'users', label: 'Usuarios', count: users.length },
+    { id: 'permissions', label: 'Permisos' },
+    { id: 'invitations', label: 'Invitaciones' },
+  ];
+
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-canvas text-gray-200 font-sans p-6 space-y-6">
+    <main className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-relic-bg text-relic-text font-sans p-4 sm:p-6 pb-20 sm:pb-8">
       <div className="max-w-6xl w-full mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-relic-border">
+          <div className="flex items-start gap-3 min-w-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
               onClick={onBackToChat}
-              className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
+              aria-label="Volver al chat"
+              title="Volver al chat"
             >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <h1 className="font-semibold text-lg text-white tracking-tight flex items-center gap-2">
-                <Shield className="w-5 h-5 text-accent-soft" />
-                <span>Administración de Usuarios</span>
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            </Button>
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-2xl font-semibold text-relic-text tracking-tight">
+                Usuarios
               </h1>
-              <p className="text-xs text-gray-400">
-                Sesión: <span className="font-mono text-gray-300">{currentUser.email}</span>
+              <p className="text-sm text-relic-muted">
+                Cuentas, cuotas de tokens, permisos RBAC e invitaciones.
               </p>
             </div>
           </div>
-          <button
+
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={isLoading}
             onClick={() => void loadData()}
-            disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Recargar</span>
-          </button>
-        </div>
+            {!isLoading && <RefreshCw className="w-4 h-4 text-relic-muted" aria-hidden="true" />}
+            <span>Actualizar</span>
+          </Button>
+        </header>
 
-        {error && (
-          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={() => void loadData()}
-              disabled={isLoading}
-              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
-            >
-              {isLoading ? 'Reintentando...' : 'Reintentar'}
-            </button>
-          </div>
-        )}
-        {statusMsg && (
-          <div role="status" className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
-            {statusMsg}
-          </div>
-        )}
-
-        <AdminUsersTableSection
-          users={users}
-          currentUserId={currentUser.id}
-          onCreateUser={handleCreateUser}
-          onUpdateUser={handleUpdateUser}
-          onAdjustQuota={handleAdjustQuota}
-          onRoleChange={(u, r) => void handleRoleChange(u, r)}
-          onToggleActive={(u) => void handleToggleActive(u)}
-          onDeleteUser={(u) => void handleDeleteUser(u)}
+        <Tabs
+          ariaLabel="Secciones de gestión de usuarios"
+          items={tabItems}
+          value={activeTab}
+          onChange={setActiveTab}
         />
 
-        <AdminRbacPermissionsCard users={users} onUpdated={() => void loadData()} />
+        {error && (
+          <div
+            role="alert"
+            className="p-4 rounded-card bg-relic-danger-subtle border border-relic-danger/40 text-sm text-relic-danger flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={isLoading}
+              onClick={() => void loadData()}
+            >
+              Reintentar
+            </Button>
+          </div>
+        )}
 
-        <AdminInvitationsCard />
+        {statusMsg && (
+          <div
+            role="status"
+            className="p-4 rounded-card bg-relic-ok-subtle text-sm text-relic-ok flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{statusMsg}</span>
+          </div>
+        )}
+
+        {activeTab === 'users' &&
+          (isLoading && users.length === 0 ? (
+            <Card surface={1} padding="md" className="space-y-3" aria-label="Cargando usuarios">
+              <Skeleton className="h-9 w-64" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </Card>
+          ) : (
+            <AdminUsersTableSection
+              users={users}
+              currentUserId={currentUser.id}
+              onOpenDetail={setDrawerUser}
+              onCreateUser={handleCreateUser}
+              onUpdateUser={handleUpdateUser}
+              onAdjustQuota={handleAdjustQuota}
+              onToggleActive={(u) => void handleToggleActive(u)}
+              onDeleteUser={(u) => void handleDeleteUser(u)}
+            />
+          ))}
+
+        {activeTab === 'permissions' && (
+          <AdminRbacPermissionsCard users={users} onUpdated={() => void loadData()} />
+        )}
+
+        {activeTab === 'invitations' && <AdminInvitationsCard />}
       </div>
-    </div>
+
+      <AdminUserDetailDrawer
+        user={drawerUser}
+        currentUserId={currentUser.id}
+        onClose={() => setDrawerUser(null)}
+        onRoleChange={(u, r) => void handleRoleChange(u, r)}
+        onUpdateCloudAccess={(u, cloudAccess) => handleUpdateUser(u, { cloudAccess })}
+        onUpdated={() => void loadData()}
+      />
+    </main>
   );
 };
 

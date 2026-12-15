@@ -65,10 +65,10 @@ export const ServerHealthGrid: React.FC<ServerHealthGridProps> = ({ services }) 
           <div key={key} className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 hover:bg-surface-raised p-4 space-y-2 transition-all duration-200">
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-white truncate">
-                <Icon className="w-4 h-4 text-accent-soft shrink-0" />
+                <Icon className="w-4 h-4 text-relic-muted shrink-0" />
                 <span className="truncate">{svc?.name || label}</span>
               </span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full border uppercase font-medium shrink-0 ${formatServerStatusBadge(status)}`}>
+              <span className={`text-xs px-2 py-0.5 rounded-full border uppercase font-medium shrink-0 ${formatServerStatusBadge(status)}`}>
                 {status}
               </span>
             </div>
@@ -81,7 +81,7 @@ export const ServerHealthGrid: React.FC<ServerHealthGridProps> = ({ services }) 
                 )
                 : svc?.details || 'Sin telemetría'}
             </div>
-            <div className="text-[11px] text-gray-500 font-mono truncate" title={svc?.lastCheckedAt || undefined}>
+            <div className="text-xs text-gray-500 font-mono truncate" title={svc?.lastCheckedAt || undefined}>
               Verificado: {checkedAt}
             </div>
           </div>

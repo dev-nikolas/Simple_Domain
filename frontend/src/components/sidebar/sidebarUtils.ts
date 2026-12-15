@@ -44,7 +44,7 @@ export function getInitials(name: string, role?: ControlPlaneUser['role'] | stri
   return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
 }
 
-export type SidebarNavId = 'models' | 'connectors' | 'skills' | 'admin' | 'servers' | 'analytics' | 'config' | 'profile';
+export type SidebarNavId = 'models' | 'connectors' | 'skills' | 'admin' | 'users' | 'audit' | 'servers' | 'analytics' | 'config' | 'profile';
 
 export interface SidebarNavItem {
   id: SidebarNavId;

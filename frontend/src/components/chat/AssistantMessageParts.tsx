@@ -49,11 +49,11 @@ export const AssistantMessageParts: React.FC<Props> = ({ rawParts, isStreaming, 
         const anyRunning = run.some((t) => t.status === 'running');
         nodes.push(
           <details key={`group-${run[0].id}`} open={anyActiveOrError} className="my-1.5">
-            <summary className="list-none inline-flex items-center gap-1.5 cursor-pointer text-xs text-gray-400 hover:text-gray-200 select-none py-1">
+            <summary className="list-none inline-flex items-center gap-1.5 cursor-pointer text-xs text-relic-muted hover:text-relic-text select-none py-1">
               <span>{anyRunning ? `Ejecutando ${run.length} comandos…` : `Ejecutó ${run.length} comandos`}</span>
-              <span className="text-[10px]">⌄</span>
+              <span className="text-xs">⌄</span>
             </summary>
-            <div className="mt-1.5 space-y-1.5 pl-3 border-l border-white/10">{run.map(renderTool)}</div>
+            <div className="mt-1.5 space-y-1.5 pl-3 border-l border-relic-border">{run.map(renderTool)}</div>
           </details>
         );
       }
@@ -62,7 +62,7 @@ export const AssistantMessageParts: React.FC<Props> = ({ rawParts, isStreaming, 
       const trimmed = part.text.trim();
       if (trimmed) {
         if (nextIsTool && trimmed.length <= 140) {
-          nodes.push(<p key={`txt-${i}`} className="text-xs text-gray-400">{trimmed}</p>);
+          nodes.push(<p key={`txt-${i}`} className="text-xs text-relic-muted">{trimmed}</p>);
         } else {
           nodes.push(<ChatMarkdownRenderer key={`txt-${i}`} content={sanitizeStreamingMarkdown(part.text, isStreaming && i === rawParts.length - 1)} />);
         }

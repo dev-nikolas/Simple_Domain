@@ -36,7 +36,7 @@ export const AnalystKpiCards: React.FC<{ summary: AnalyticsSummary | null }> = (
     <div className="p-5 rounded-2xl bg-surface border border-white/10 transition-all duration-200 hover:border-white/20 hover:bg-surface-raised">
       <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
         <span className="font-medium">Latencia Media</span>
-        <Clock className="w-4 h-4 text-accent-soft" />
+        <Clock className="w-4 h-4 text-relic-muted" />
       </div>
       <div className="text-2xl font-mono font-semibold text-white">
         {Math.round(summary?.avgLatencyMs ?? 0)} <span className="text-xs font-sans text-gray-400">ms</span>
@@ -62,7 +62,7 @@ export const AnalystUserUsageTable: React.FC<{
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+          <thead className="bg-canvas text-gray-400 uppercase text-xs tracking-wider border-b border-white/10">
             <tr>
               <th className="px-5 py-3 font-medium">Usuario</th>
               <th className="px-5 py-3 font-medium">Estado</th>
@@ -85,15 +85,15 @@ export const AnalystUserUsageTable: React.FC<{
                 <tr key={u.userId} className="hover:bg-surface-raised transition-colors">
                   <td className="px-5 py-3.5">
                     <div className="text-white font-medium">{u.name || u.userId}</div>
-                    {u.email && <div className="text-[11px] font-mono text-gray-500">{u.email}</div>}
+                    {u.email && <div className="text-xs font-mono text-gray-500">{u.email}</div>}
                   </td>
                   <td className="px-5 py-3.5">
                     {u.activeAccount ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-medium">
                         <CheckCircle2 className="w-3 h-3" /> Activa
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-accent-muted/15 border border-accent/40 text-danger-soft font-medium">
+                      <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-relic-danger-subtle border border-relic-danger/40 text-danger-soft font-medium">
                         <XCircle className="w-3 h-3" /> Inactiva
                       </span>
                     )}

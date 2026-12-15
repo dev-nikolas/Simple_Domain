@@ -115,45 +115,45 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
     : registeredUser
       ? registeredUser.email
       : mode === 'login'
-        ? 'Usa tu cuenta del Control Plane de RELIC-OS para continuar.'
+        ? 'Usa tu cuenta del Control Plane de RELIC para continuar.'
         : 'Las cuentas nuevas se crean como usuario pendiente de activación.';
 
   return (
-    <div className="min-h-screen w-full bg-canvas text-ink-primary font-sans flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div className="min-h-screen w-full bg-relic-bg text-relic-text font-sans flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[480px] bg-[radial-gradient(ellipse_at_center,rgba(158,42,59,0.18),rgba(13,14,17,0)_72%)]" />
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[480px] " />
       </div>
 
-      <div className="relative z-10 w-full max-w-4xl rounded-3xl bg-surface border border-white/10 p-7 sm:p-10 shadow-[0_12px_48px_rgba(0,0,0,0.5)] animate-m3-enter">
+      <div className="relative z-10 w-full max-w-4xl rounded-card bg-relic-surface-1 border border-relic-border p-7 sm:p-10 shadow-[0_12px_48px_rgba(0,0,0,0.5)] animate-m3-enter">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-start">
-          <div className="md:col-span-5 space-y-5">
-            <button type="button" onClick={onBackToLanding} className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink-primary transition-all duration-200">
+          <div className="md:col-span-5 space-y-6">
+            <button type="button" onClick={onBackToLanding} className="inline-flex items-center gap-1.5 text-xs font-medium text-relic-muted hover:text-relic-text transition-all duration-200 cursor-pointer">
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Volver al inicio</span>
             </button>
             <div className="space-y-4">
-              <img src="/relic_mark.svg" alt="RELIC-OS" className="w-11 h-11 object-contain" />
+              <img src="/relic_mark.svg" alt="RELIC" className="w-11 h-11 object-contain" />
               <div className="space-y-2">
-                <h1 className="text-2xl sm:text-3xl font-semibold text-ink-primary tracking-tight">{heading}</h1>
-                <p className="text-sm text-ink-secondary leading-relaxed">{subtitle}</p>
+                <h1 className="font-display text-2xl sm:text-3xl font-semibold text-relic-text tracking-tight">{heading}</h1>
+                <p className="text-sm text-relic-muted leading-relaxed">{subtitle}</p>
               </div>
             </div>
           </div>
 
-          <div className="md:col-span-7 space-y-5">
+          <div className="md:col-span-7 space-y-6">
             {setupStatus?.requiresSetup ? (
-              <div className="rounded-2xl bg-canvas border border-accent-muted/40 p-6 space-y-4">
-                <div className="flex items-center gap-2.5 text-accent-hover">
+              <div className="rounded-card bg-relic-bg p-6 space-y-4">
+                <div className="flex items-center gap-2.5 text-relic-muted">
                   <Rocket className="w-5 h-5" />
-                  <h2 className="text-base font-semibold text-white">Instancia nueva sin configurar</h2>
+                  <h2 className="text-base font-semibold text-relic-text">Instancia nueva sin configurar</h2>
                 </div>
-                <p className="text-xs text-ink-secondary leading-relaxed">
+                <p className="text-xs text-relic-muted leading-relaxed">
                   Aún no existe una cuenta de administrador. Completa el asistente inicial de 4 pasos para generar secretos criptográficos, crear el Admin raíz y verificar los servicios.
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenSetup?.()}
-                  className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-2.5 rounded-control bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Rocket className="w-4 h-4" />
                   <span>Iniciar configuración</span>
@@ -172,17 +172,17 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
             ) : inviteToken ? (
               <form onSubmit={handleSubmit} className="space-y-4">
                 {error && (
-                  <div className="p-3 rounded-xl bg-accent-muted/15 border border-accent/40 text-xs text-red-200">{error}</div>
+                  <div className="p-3 rounded-control bg-relic-danger-subtle border border-relic-danger/40 text-xs text-relic-danger">{error}</div>
                 )}
                 <div>
-                  <label className="block text-xs font-medium text-ink-secondary mb-1">Nombre completo</label>
-                  <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="w-full bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-ink-primary" />
+                  <label className="block text-xs font-medium text-relic-muted mb-1">Nombre completo</label>
+                  <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" className="w-full bg-relic-bg border border-relic-border rounded-control px-4 py-2.5 text-sm text-relic-text" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-ink-secondary mb-1">Contraseña fuerte (mín. 12 caracteres)</label>
-                  <input type="password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••••••" className="w-full bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-ink-primary" />
+                  <label className="block text-xs font-medium text-relic-muted mb-1">Contraseña fuerte (mín. 12 caracteres)</label>
+                  <input type="password" required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••••••" className="w-full bg-relic-bg border border-relic-border rounded-control px-4 py-2.5 text-sm text-relic-text" />
                 </div>
-                <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 rounded-full bg-accent-muted hover:bg-accent text-white text-sm font-medium cursor-pointer">
+                <button type="submit" disabled={isSubmitting} className="px-6 py-2.5 rounded-control bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-sm font-medium cursor-pointer">
                   {isSubmitting ? 'Activando…' : 'Activar cuenta invitada'}
                 </button>
               </form>
@@ -202,14 +202,14 @@ export const AuthView: React.FC<AuthViewProps> = ({ initialMode = 'login', onBac
                   onSubmit={handleSubmit}
                   onToggleMode={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}
                 />
-                <div className="pt-2 border-t border-white/10">
+                <div className="pt-2 border-t border-relic-border">
                   <button
                     type="button"
                     onClick={() => setShowConnectionPanel((v) => !v)}
-                    className="w-full flex items-center justify-between text-xs text-ink-secondary hover:text-white py-1 cursor-pointer"
+                    className="w-full flex items-center justify-between text-xs text-relic-muted hover:text-relic-text py-1 cursor-pointer"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Network className="w-3.5 h-3.5 text-accent-soft" />
+                      <Network className="w-3.5 h-3.5 text-relic-muted" />
                       <span>Conectar a red local o VPS + SSH</span>
                     </span>
                     {showConnectionPanel ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}

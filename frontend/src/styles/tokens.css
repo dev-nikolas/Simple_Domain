@@ -1,0 +1,137 @@
+/* ==========================================================================
+ * RELIC Design System Tokens — Single Source of Truth
+ * ==========================================================================
+ * Reglas:
+ * - Ningún hex suelto fuera de este archivo (excepción: brandColors.ts y
+ *   SVGs de terceros en public/models/).
+ * - Acento cobre (--accent) SOLO para: botón primario, foco, ítem activo de
+ *   navegación y barras de progreso (y logo RELIC).
+ * - Verde / ámbar / rojo SOLO para estado, siempre con ícono + texto.
+ * ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* 1. Superficies y capas (separación por tono de fondo) */
+  --bg: #0B0B0F;
+  --surface-1: #121218;
+  --surface-2: #181821;
+  --surface-hover: #20202C;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+
+  /* 2. Texto (contraste >= 4.5:1 sobre --bg, --surface-1 y --surface-2) */
+  --text: #ECECF1;
+  --text-muted: #A0A0AE;
+
+  /* 3. Acento único (cobre) */
+  --accent: #D17A3F;
+  --accent-hover: #E08A4E;
+  --accent-fg: #1A0F07;
+  --accent-subtle: rgba(209, 122, 63, 0.12);
+  --focus-ring: var(--accent);
+
+  /* 4. Semánticos de estado (SIEMPRE ícono + texto) */
+  --ok: #3DD68C;
+  --ok-subtle: rgba(61, 214, 140, 0.12);
+  --warn: #E5C14B;
+  --warn-subtle: rgba(229, 193, 75, 0.12);
+  --danger: #F0506E;
+  --danger-subtle: rgba(240, 80, 110, 0.12);
+  --danger-fg: #1A0F07;
+
+  /* 5. Radios */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-badge: 999px;
+
+  /* 6. Escala tipográfica (título 24 / sección 16 / cuerpo 14 / meta 12) */
+  --text-page: 1.5rem;
+  --text-section: 1rem;
+  --text-body: 0.875rem;
+  --text-meta: 0.75rem;
+
+  /* 7. Escala de espaciado (4 / 8 / 12 / 16 / 24 / 32) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* 8. Transiciones (120–180 ms) */
+  --transition-fast: 120ms;
+  --transition-base: 150ms;
+  --transition-slow: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 9. Resaltado de sintaxis (usado por relicPrismTheme.ts) */
+  --syntax-fg: #ECECF1;
+  --syntax-comment: #8B8B9A;
+  --syntax-punctuation: #A0A0AE;
+  --syntax-operator: #C8C8D4;
+  --syntax-keyword: #E08A4E;
+  --syntax-string: #3DD68C;
+  --syntax-number: #F08C98;
+  --syntax-function: #8AB4F8;
+  --syntax-type: #E5C14B;
+  --syntax-deleted: #F0506E;
+
+  /* ========================================================================
+   * Compatibilidad legacy (pantallas NO rediseñadas aún en Fases 2–4).
+   * Se mantienen aisladas aquí para NO mapear accent.* / cyber.* al cobre
+   * en bloque y evitar cambios visuales no solicitados fuera de fase.
+   * ======================================================================== */
+  --legacy-canvas: #0D0E11;
+  --legacy-canvas-deep: #050508;
+  --legacy-surface: #14161C;
+  --legacy-surface-alt: #111318;
+  --legacy-surface-alt2: #16181F;
+  --legacy-surface-elevated: #1A1D24;
+  --legacy-surface-raised: #171A22;
+  --legacy-surface-hover: #222630;
+  --legacy-line-subtle: #242731;
+  --legacy-line-muted: #232736;
+  --legacy-ink-primary: #E8EAED;
+  --legacy-ink-secondary: #9AA0A6;
+  --legacy-ink-muted: #6B7280;
+  --legacy-ink-inverse: #FFFFFF;
+  --legacy-accent: #B83244;
+  --legacy-accent-hover: #CF475A;
+  --legacy-accent-muted: #9E2A3B;
+  --legacy-accent-soft: #E05264;
+  --legacy-accent-crimson: #A82D3E;
+  --legacy-accent-dark: #5E1722;
+  --legacy-border-red: #4D1D26;
+  --legacy-info: #8AB4F8;
+  --legacy-danger: #DC2626;
+  --legacy-danger-soft: #F87171;
+  --legacy-danger-bg: #1F1012;
+  --legacy-warning: #FBBF24;
+  --legacy-warning-soft: #F59E0B;
+  --legacy-warning-bg: #181510;
+  --legacy-success: #34D399;
+  --legacy-red-glow: rgba(184, 50, 68, 0.22);
+  --legacy-red-glow-subtle: rgba(184, 50, 68, 0.10);
+
+  /* Aliases CSS existentes */
+  --bg-canvas: var(--legacy-canvas);
+  --bg-canvas-deep: var(--legacy-canvas-deep);
+  --bg-surface: var(--legacy-surface);
+  --bg-elevated: var(--legacy-surface-elevated);
+  --border-subtle: var(--legacy-line-subtle);
+  --text-primary: var(--legacy-ink-primary);
+  --text-secondary: var(--legacy-ink-secondary);
+  --success: var(--ok);
+  --warning: var(--warn);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-card);
+  --radius-lg: var(--radius-card);
+  --radius-pill: var(--radius-badge);
+  --m3-ease: var(--ease-emphasized);
+  --surface-canvas: var(--bg-canvas);
+  --surface-elevated: var(--bg-surface);
+  --accent-crimson: var(--legacy-accent);
+  --accent-crimson-soft: rgba(158, 42, 59, 0.14);
+}

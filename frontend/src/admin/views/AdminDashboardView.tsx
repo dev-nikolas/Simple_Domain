@@ -80,7 +80,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="rounded-2xl bg-surface border border-white/10 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 transition-all duration-200">
         <div>
-          <div className="flex items-center gap-2 text-accent-soft text-xs font-medium uppercase tracking-wider mb-1.5">
+          <div className="flex items-center gap-2 text-relic-muted text-xs font-medium uppercase tracking-wider mb-1.5">
             <ShieldCheck className="w-4 h-4" />
             <span>Panel de Control Administrativo</span>
           </div>
@@ -95,7 +95,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           className={`px-3 py-1 rounded-full text-xs font-medium border ${
             !isGatewayOffline
               ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-              : 'bg-accent-muted/20 text-danger-soft border-accent/40'
+              : 'bg-relic-danger-subtle text-danger-soft border-relic-danger/40'
           }`}
         >
           {isGatewayOffline ? 'Gateway Offline' : 'Gateway Online'}
@@ -106,7 +106,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="rounded-2xl bg-surface border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-surface-raised">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
             <span className="font-medium">Motor de Inferencia</span>
-            <Activity className="w-4 h-4 text-accent-soft" />
+            <Activity className="w-4 h-4 text-relic-muted" />
           </div>
           <div className="text-lg font-semibold font-mono text-white">{engineOnline ? 'ACTIVO' : 'INACTIVO'}</div>
           <div className="text-xs text-gray-400 mt-1 truncate">
@@ -117,7 +117,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="rounded-2xl bg-surface border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-surface-raised">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
             <span className="font-medium">Modelos Instalados</span>
-            <Cpu className="w-4 h-4 text-accent-soft" />
+            <Cpu className="w-4 h-4 text-relic-muted" />
           </div>
           <div className="text-lg font-semibold font-mono text-white">{installedModelsCount}</div>
           <div className="text-xs text-gray-400 mt-1">Disponibles en almacenamiento local</div>
@@ -126,7 +126,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <div className="rounded-2xl bg-surface border border-white/10 p-5 transition-all duration-200 hover:border-white/20 hover:bg-surface-raised">
           <div className="flex items-center justify-between text-xs text-gray-400 mb-2">
             <span className="font-medium">Sesión Administrativa</span>
-            <ShieldCheck className="w-4 h-4 text-accent-soft" />
+            <ShieldCheck className="w-4 h-4 text-relic-muted" />
           </div>
           <div className="text-lg font-semibold text-white uppercase">{currentUser.role}</div>
           <div className="text-xs text-gray-400 mt-1 truncate font-mono">{currentUser.email}</div>
@@ -149,10 +149,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <div className="w-9 h-9 rounded-xl bg-accent-muted/15 border border-accent/30 flex items-center justify-center">
-                      <Icon className="w-4 h-4 text-accent-soft group-hover:scale-105 transition-transform" />
+                    <div className="w-9 h-9 rounded-xl bg-relic-surface-2 border border-relic-border flex items-center justify-center">
+                      <Icon className="w-4 h-4 text-relic-muted group-hover:scale-105 transition-transform" />
                     </div>
-                    <span className="text-[10px] font-medium uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400">
+                    <span className="text-xs font-medium uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-gray-400">
                       {mod.badge}
                     </span>
                   </div>
@@ -161,7 +161,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </h3>
                   <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">{mod.description}</p>
                 </div>
-                <div className="text-xs text-accent-soft font-medium">
+                <div className="text-xs text-relic-muted font-medium">
                   Abrir módulo →
                 </div>
               </button>

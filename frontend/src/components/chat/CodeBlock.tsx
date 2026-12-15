@@ -87,20 +87,20 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
   };
 
   const rawFallback = (
-    <pre className="m-0 p-3 text-[12px] leading-relaxed font-mono text-gray-200 whitespace-pre overflow-x-auto">
+    <pre className="m-0 p-3 text-xs leading-relaxed font-mono text-relic-text whitespace-pre overflow-x-auto">
       {codeString}
     </pre>
   );
 
   return (
-    <div className="my-3 rounded-2xl overflow-hidden border border-white/10 bg-canvas shadow-cyber-panel group relative font-mono max-w-full min-w-0">
-      <div className="flex items-center justify-between gap-2 bg-surface px-3.5 py-2 text-[11px] border-b border-white/10 select-none min-w-0">
+    <div className="my-3 rounded-card overflow-hidden border border-relic-border bg-relic-bg shadow-cyber-panel group relative font-mono max-w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 bg-relic-surface-1 px-4 py-2 text-xs border-b border-relic-border select-none min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
-          <Terminal className="w-3.5 h-3.5 text-accent-soft shrink-0" />
-          <span className="font-semibold uppercase tracking-wider text-gray-200 px-2 py-0.5 bg-white/5 rounded-full text-[10px] shrink-0">
+          <Terminal className="w-3.5 h-3.5 text-relic-muted shrink-0" />
+          <span className="font-semibold uppercase tracking-wider text-relic-text px-2 py-0.5 bg-relic-surface-2 rounded-badge text-xs shrink-0">
             {cleanLang}
           </span>
-          <span className="text-gray-500 text-[10px] hidden sm:inline truncate">
+          <span className="text-relic-muted text-xs hidden sm:inline truncate">
             {lineCount} {lineCount === 1 ? 'línea' : 'líneas'}
           </span>
         </div>
@@ -110,24 +110,24 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
             type="button"
             onClick={handleDownload}
             aria-label={`Descargar código ${cleanLang}`}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer font-sans text-xs"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text hover:text-relic-text transition-colors cursor-pointer font-sans text-xs"
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Descargar</span>
+            <span className="text-xs">Descargar</span>
           </button>
           <button
             type="button"
             onClick={handleCopy}
             aria-label={`Copiar código ${cleanLang}`}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white transition-colors cursor-pointer font-sans text-xs"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text hover:text-relic-text transition-colors cursor-pointer font-sans text-xs"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            <span className="text-[11px]">{copied ? 'Copiado' : 'Copiar'}</span>
+            {copied ? <Check className="w-3.5 h-3.5 text-relic-ok" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="text-xs">{copied ? 'Copiado' : 'Copiar'}</span>
           </button>
         </div>
       </div>
 
-      <div className="overflow-x-auto max-w-full min-w-0 text-[12px] leading-relaxed select-text cursor-text">
+      <div className="overflow-x-auto max-w-full min-w-0 text-xs leading-relaxed select-text cursor-text">
         <Suspense fallback={rawFallback}>
           <SyntaxHighlighter
             style={relicPrismTheme}
@@ -135,7 +135,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = React.memo(({ language, codeS
             PreTag="div"
             showLineNumbers={lineCount > 3}
             lineNumberStyle={{
-              color: '#6b7280',
+              color: 'var(--text-muted)',
               fontSize: '10px',
               minWidth: '2.5em',
               paddingRight: '1em',

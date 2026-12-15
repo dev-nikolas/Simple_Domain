@@ -14,34 +14,34 @@ export const TokenConsumptionAdminPanels: React.FC<TokenConsumptionAdminPanelsPr
         <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
           {telemetry ? telemetry.promptTokens.toLocaleString() : '0'}
         </div>
-        <div className="text-[11px] text-gray-500 truncate">Tokens de entrada</div>
+        <div className="text-xs text-gray-500 truncate">Tokens de entrada</div>
       </div>
       <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
-        <div className="text-xs text-accent-soft font-medium truncate">Generados</div>
+        <div className="text-xs text-relic-muted font-medium truncate">Generados</div>
         <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
           {telemetry ? telemetry.completionTokens.toLocaleString() : '0'}
         </div>
-        <div className="text-[11px] text-gray-500 truncate">Tokens de salida</div>
+        <div className="text-xs text-gray-500 truncate">Tokens de salida</div>
       </div>
       <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
         <div className="text-xs text-gray-400 font-medium truncate">Total</div>
         <div className="text-lg sm:text-xl font-mono font-semibold text-gray-100 truncate">
           {telemetry ? telemetry.totalTokens.toLocaleString() : '0'}
         </div>
-        <div className="text-[11px] text-gray-500 truncate">
+        <div className="text-xs text-gray-500 truncate">
           <span className="font-mono">{telemetry?.totalRequests || 0}</span> peticiones
         </div>
       </div>
       <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 space-y-1 min-w-0">
         <div className="text-xs text-gray-400 font-medium flex items-center gap-1.5 truncate">
-          <Gauge className="w-3.5 h-3.5 text-accent-soft shrink-0" />
+          <Gauge className="w-3.5 h-3.5 text-relic-muted shrink-0" />
           <span className="truncate">Velocidad</span>
         </div>
         <div className="text-lg sm:text-xl font-mono font-semibold text-white truncate">
           {telemetry?.lastInference?.tokensPerSecond || telemetry?.averageTokensPerSec || 0}{' '}
           <span className="text-xs font-sans text-gray-400 font-normal">tok/s</span>
         </div>
-        <div className="text-[11px] text-gray-500 truncate">Tasa medida</div>
+        <div className="text-xs text-gray-500 truncate">Tasa medida</div>
       </div>
     </div>
 
@@ -57,7 +57,7 @@ export const TokenConsumptionAdminPanels: React.FC<TokenConsumptionAdminPanelsPr
               <span className="font-mono text-gray-200 font-medium truncate max-w-[280px]">{modelId}</span>
               <div className="flex flex-wrap items-center gap-3 text-gray-400">
                 <span>In: <strong className="font-mono text-white">{u.promptTokens.toLocaleString()}</strong></span>
-                <span>Out: <strong className="font-mono text-accent-soft">{u.completionTokens.toLocaleString()}</strong></span>
+                <span>Out: <strong className="font-mono text-relic-muted">{u.completionTokens.toLocaleString()}</strong></span>
                 <span>Req: <strong className="font-mono text-white">{u.requests}</strong></span>
                 <span>Avg: <strong className="font-mono text-white">{u.avgTokPerSec} tok/s</strong></span>
               </div>

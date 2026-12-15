@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { UserRole } from '../../../services/controlPlaneService';
+import { Button, Input, Select } from '../../../components/ui';
 
 export interface AdminCreateUserCardProps {
   onCreateUser: (payload: {
@@ -51,85 +52,68 @@ export const AdminCreateUserCard: React.FC<AdminCreateUserCardProps> = ({ onCrea
   return (
     <form
       onSubmit={(e) => void handleCreateSubmit(e)}
-      className="p-4 border-b border-white/10 bg-surface-raised grid grid-cols-1 md:grid-cols-7 gap-3 items-end"
+      className="p-4 border-b border-relic-border bg-relic-surface-2 grid grid-cols-1 md:grid-cols-7 gap-3 items-end"
     >
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Nombre</label>
-        <input
-          type="text"
-          required
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          placeholder="Nombre completo"
-          className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
-        />
-      </div>
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Correo</label>
-        <input
-          type="email"
-          required
-          value={newEmail}
-          onChange={(e) => setNewEmail(e.target.value)}
-          placeholder="usuario@dominio.com"
-          className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
-        />
-      </div>
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Contraseña (mín. 6)</label>
-        <input
-          type="password"
-          required
-          minLength={6}
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          placeholder="••••••"
-          className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
-        />
-      </div>
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Rol</label>
-        <select
-          value={newRole}
-          onChange={(e) => setNewRole(e.target.value as UserRole)}
-          className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-accent transition-colors"
-        >
-          <option value="user">user</option>
-          <option value="analyst">analyst</option>
-          <option value="admin">admin</option>
-        </select>
-      </div>
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Acceso Cloud</label>
-        <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-canvas border border-white/10 text-xs text-gray-200 cursor-pointer">
+      <Input
+        label="Nombre"
+        type="text"
+        required
+        value={newName}
+        onChange={(e) => setNewName(e.target.value)}
+        placeholder="Nombre completo"
+      />
+      <Input
+        label="Correo"
+        type="email"
+        required
+        value={newEmail}
+        onChange={(e) => setNewEmail(e.target.value)}
+        placeholder="usuario@dominio.com"
+      />
+      <Input
+        label="Contraseña (mín. 6)"
+        type="password"
+        required
+        minLength={6}
+        value={newPassword}
+        onChange={(e) => setNewPassword(e.target.value)}
+        placeholder="••••••"
+      />
+      <Select
+        label="Rol"
+        value={newRole}
+        onChange={(e) => setNewRole(e.target.value as UserRole)}
+        options={[
+          { value: 'user', label: 'Usuario' },
+          { value: 'analyst', label: 'Analista' },
+          { value: 'admin', label: 'Admin' },
+        ]}
+      />
+      <div className="space-y-1">
+        <span className="block text-xs font-medium text-relic-muted">Acceso Cloud</span>
+        <label className="flex items-center gap-2 min-h-[36px] px-3 py-2 rounded-control bg-relic-surface-1 border border-relic-border text-sm text-relic-text cursor-pointer">
           <input
             type="checkbox"
             checked={newCloudAccess}
             onChange={(e) => setNewCloudAccess(e.target.checked)}
-            className="accent-accent"
+            className="accent-relic-accent"
           />
           <span>Permitir</span>
         </label>
       </div>
-      <div>
-        <label className="block text-[11px] font-medium text-gray-300 mb-1">Límite tokens</label>
-        <input
-          type="number"
-          min={0}
-          value={newTokenLimit}
-          onChange={(e) => setNewTokenLimit(e.target.value)}
-          placeholder="Ilimitado"
-          className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
-        />
-      </div>
-      <button
-        type="submit"
-        disabled={isCreating}
-        className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all duration-200 cursor-pointer"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        <span>{isCreating ? 'Creando...' : 'Crear'}</span>
-      </button>
+      <Input
+        label="Límite tokens"
+        type="number"
+        min={0}
+        value={newTokenLimit}
+        onChange={(e) => setNewTokenLimit(e.target.value)}
+        placeholder="Ilimitado"
+        className="font-mono"
+      />
+      <Button type="submit" variant="primary" size="sm" loading={isCreating}>
+        {!isCreating && <Plus className="w-4 h-4" aria-hidden="true" />}
+        <span>Crear</span>
+      </Button>
     </form>
   );
 };

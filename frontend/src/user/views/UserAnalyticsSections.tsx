@@ -9,7 +9,7 @@ interface QuotaProps {
 
 export const CloudQuotaCard: React.FC<QuotaProps> = ({ used, limit, pctUsed, resetAt }) => {
   const pct = pctUsed ?? 0;
-  const barClass = pct >= 100 ? 'bg-accent' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400';
+  const barClass = pct >= 100 ? 'bg-relic-accent' : pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400';
   return (
     <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">

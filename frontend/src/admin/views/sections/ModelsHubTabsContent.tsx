@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   InstalledRelicModel,
   ModelJobSnapshot,
@@ -6,18 +6,27 @@ import {
   StagingModelItem,
 } from '../../../types/models';
 import { RecommendedModelsGrid } from '../../components/models/RecommendedModelsGrid';
-import { HfTokenSettingsCard } from '../../components/models/HfTokenSettingsCard';
-import { ResourceBudgetCard } from '../../components/models/ResourceBudgetCard';
 import { CustomModelSourceForm } from '../../components/models/CustomModelSourceForm';
 import { StagingModelsSection } from '../../components/models/StagingModelsSection';
 import { InstalledModelsList } from '../../components/models/InstalledModelsList';
 import { ModelUserRecommendationsPanel } from '../../components/models/ModelUserRecommendationsPanel';
 import { ModelFilesBrowser } from '../../components/models/ModelFilesBrowser';
+import { CartridgesTabSection } from '../../components/models/CartridgesTabSection';
 import { ModelsPolicy, UserRole } from '../../../services/controlPlaneService';
+import { SegmentedControl, SegmentedOption } from '../../../components/ui';
 import { ModelsTab } from './ModelsHubHeaderSection';
+
+type AddSource = 'catalog' | 'huggingface' | 'server';
+
+const SOURCE_OPTIONS: SegmentedOption<AddSource>[] = [
+  { value: 'catalog', label: 'Catálogo recomendado' },
+  { value: 'huggingface', label: 'Hugging Face / Git' },
+  { value: 'server', label: 'Carpetas del servidor' },
+];
 
 interface ModelsHubTabsContentProps {
   activeTab: ModelsTab;
+  initialAddSource?: AddSource;
   onSelectTab: (tab: ModelsTab) => void;
   userRole: UserRole;
   installed: InstalledRelicModel[];
@@ -55,7 +64,7 @@ interface ModelsHubTabsContentProps {
 
 export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   activeTab,
-  onSelectTab,
+  initialAddSource = 'catalog',
   userRole,
   installed,
   staging,
@@ -81,95 +90,111 @@ export const ModelsHubTabsContent: React.FC<ModelsHubTabsContentProps> = ({
   togglingPublishModelId = null,
   togglingRecommendModelId = null,
   togglingUserModelKey = null,
-}) => (
-  <>
-    {activeTab === 'installed' && (
-      <div className="space-y-4">
-        <InstalledModelsList
-          models={installed}
-          activeModelId={activeModelId}
-          activeDraftModelId={activeDraftModelId}
-          isSwitching={isSwitching}
-          onActivate={onActivateModel}
-          onDeleteModel={onDeleteInstalledModel}
-          onWarmup={onWarmup}
-          isWarmingUp={isWarmingUp}
-          autoOpenGlobalConfig={autoOpenGlobalConfig}
-          enabledModels={modelsPolicy?.enabledModels ?? []}
-          globalRecommended={modelsPolicy?.globalRecommended ?? []}
-          onTogglePublishModel={onTogglePublishModel}
-          onToggleRecommendModel={onToggleRecommendModel}
-          togglingPublishModelId={togglingPublishModelId}
-          togglingRecommendModelId={togglingRecommendModelId}
-        />
-        {userRole === 'admin' && onToggleUserRecommendModel && (
-          <ModelUserRecommendationsPanel
-            installedModels={installed}
+}) => {
+  const [addSource, setAddSource] = useState<AddSource>(initialAddSource);
+  useEffect(() => { setAddSource(initialAddSource); }, [initialAddSource]);
+
+  return (
+    <>
+      {activeTab === 'installed' && (
+        <div className="space-y-6">
+          <InstalledModelsList
+            models={installed}
+            activeModelId={activeModelId}
+            activeDraftModelId={activeDraftModelId}
+            isSwitching={isSwitching}
+            onActivate={onActivateModel}
+            onDeleteModel={onDeleteInstalledModel}
+            onWarmup={onWarmup}
+            isWarmingUp={isWarmingUp}
+            autoOpenGlobalConfig={autoOpenGlobalConfig}
             enabledModels={modelsPolicy?.enabledModels ?? []}
-            recommendedByUser={modelsPolicy?.recommendedByUser ?? {}}
-            onToggleUserRecommend={onToggleUserRecommendModel}
-            togglingKey={togglingUserModelKey}
+            globalRecommended={modelsPolicy?.globalRecommended ?? []}
+            onTogglePublishModel={onTogglePublishModel}
+            onToggleRecommendModel={onToggleRecommendModel}
+            togglingPublishModelId={togglingPublishModelId}
+            togglingRecommendModelId={togglingRecommendModelId}
           />
-        )}
-      </div>
-    )}
-
-    {activeTab === 'recommended' && (
-      <div className="space-y-4">
-        {userRole === 'admin' && <HfTokenSettingsCard />}
-        {userRole === 'admin' && <ResourceBudgetCard />}
-        <RecommendedModelsGrid
-          items={recommended}
-          isBusy={isJobRunning}
-          activeModelId={activeModelId}
-          activeJob={activeJob}
-          onCancelJob={onCancelJob}
-          onDownload={onDownload}
-          onActivateModel={onActivateModel}
-          onQuickConvert={(rec, autoWarmup = true) => {
-            if (rec.stagingId) {
-              onConvert({
-                stagingId: rec.stagingId,
-                quant: rec.recommendedQuant,
-                fwht: rec.recommendedFwht,
-                removeStagingAfter: true,
-                autoWarmup,
-              });
-            }
-          }}
-        />
-      </div>
-    )}
-
-    {activeTab === 'explorer' && userRole !== 'user' && (
-      <div className="space-y-6">
-        <div className="p-4 bg-surface border border-white/10 rounded-2xl text-xs text-gray-400">
-          <p>
-            Descarga modelos mediante repositorio HuggingFace / Git o analiza archivos Safetensors / GGUF locales para convertirlos a <code className="text-accent-soft font-mono">.relic</code>.
-          </p>
+          {userRole === 'admin' && onToggleUserRecommendModel && (
+            <ModelUserRecommendationsPanel
+              installedModels={installed}
+              enabledModels={modelsPolicy?.enabledModels ?? []}
+              recommendedByUser={modelsPolicy?.recommendedByUser ?? {}}
+              onToggleUserRecommend={onToggleUserRecommendModel}
+              togglingKey={togglingUserModelKey}
+            />
+          )}
         </div>
-        <StagingModelsSection
-          staging={staging}
-          isBusy={isJobRunning}
-          activeJob={activeJob}
-          onCancelJob={onCancelJob}
-          onConvert={onConvert}
-          onResumeDownload={onDownload}
-          onDeleteStaging={onDeleteStaging}
-        />
-        <CustomModelSourceForm
-          isBusy={isJobRunning}
-          onSubmitSource={onDownload}
-          activeJob={activeJob}
-          onCancelJob={onCancelJob}
-        />
-        <ModelFilesBrowser
-          isBusy={isJobRunning}
-          onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}
-          onActivateModel={onActivateModel}
-          onJumpToRecommended={() => onSelectTab('recommended')}
-        />
-      </div>
-    )}
-  </>
-);
+      )}
+
+      {activeTab === 'add' && (
+        <div className="space-y-6">
+          {userRole !== 'user' && (
+            <SegmentedControl
+              ariaLabel="Fuente para añadir modelos"
+              options={SOURCE_OPTIONS}
+              value={addSource}
+              onChange={setAddSource}
+              equalWidth={false}
+            />
+          )}
+
+          {staging.length > 0 && userRole !== 'user' && (
+            <StagingModelsSection
+              staging={staging}
+              isBusy={isJobRunning}
+              activeJob={activeJob}
+              onCancelJob={onCancelJob}
+              onConvert={onConvert}
+              onResumeDownload={onDownload}
+              onDeleteStaging={onDeleteStaging}
+            />
+          )}
+
+          {addSource === 'catalog' && (
+            <RecommendedModelsGrid
+              items={recommended}
+              isBusy={isJobRunning}
+              activeModelId={activeModelId}
+              activeJob={activeJob}
+              onCancelJob={onCancelJob}
+              onDownload={onDownload}
+              onActivateModel={onActivateModel}
+              onQuickConvert={(rec, autoWarmup = true) => {
+                if (rec.stagingId) {
+                  onConvert({
+                    stagingId: rec.stagingId,
+                    quant: rec.recommendedQuant,
+                    fwht: rec.recommendedFwht,
+                    removeStagingAfter: true,
+                    autoWarmup,
+                  });
+                }
+              }}
+            />
+          )}
+
+          {addSource === 'huggingface' && userRole !== 'user' && (
+            <CustomModelSourceForm
+              isBusy={isJobRunning}
+              onSubmitSource={onDownload}
+              activeJob={activeJob}
+              onCancelJob={onCancelJob}
+            />
+          )}
+
+          {addSource === 'server' && userRole !== 'user' && (
+            <ModelFilesBrowser
+              isBusy={isJobRunning}
+              onConvertTarget={(targetPath, quant, fwht) => onConvert({ targetPath, quant, fwht })}
+              onActivateModel={onActivateModel}
+              onJumpToRecommended={() => setAddSource('catalog')}
+            />
+          )}
+        </div>
+      )}
+
+      {activeTab === 'cartridges' && userRole !== 'user' && <CartridgesTabSection />}
+    </>
+  );
+};

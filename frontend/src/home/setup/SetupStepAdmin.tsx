@@ -11,7 +11,7 @@ interface SetupStepAdminProps {
 }
 
 const INPUT_CLS =
-  'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2.5 text-sm text-gray-100';
+  'w-full rounded-control bg-relic-bg border border-relic-border focus:border-relic-border outline-none px-4 py-2.5 text-sm text-relic-text';
 
 export function evaluatePasswordStrength(pwd: string) {
   return {
@@ -39,17 +39,17 @@ export const SetupStepAdmin: React.FC<SetupStepAdminProps> = ({
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-white">2. Cuenta de Administrador Raíz</h2>
-        <p className="text-xs text-gray-400">
+        <h2 className="text-base font-semibold text-relic-text">2. Cuenta de Administrador Raíz</h2>
+        <p className="text-xs text-relic-muted">
           Esta cuenta se almacena con BCrypt factor 12 y gobierna la instancia.
         </p>
       </div>
 
       <div className="space-y-3">
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-300">Nombre completo</label>
+          <label className="block text-xs font-medium text-relic-text">Nombre completo</label>
           <input
             type="text"
             value={adminName}
@@ -59,7 +59,7 @@ export const SetupStepAdmin: React.FC<SetupStepAdminProps> = ({
           />
         </div>
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-300">Correo electrónico</label>
+          <label className="block text-xs font-medium text-relic-text">Correo electrónico</label>
           <input
             type="email"
             value={adminEmail}
@@ -69,7 +69,7 @@ export const SetupStepAdmin: React.FC<SetupStepAdminProps> = ({
           />
         </div>
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-gray-300">Contraseña fuerte</label>
+          <label className="block text-xs font-medium text-relic-text">Contraseña fuerte</label>
           <input
             type="password"
             value={adminPassword}
@@ -80,20 +80,20 @@ export const SetupStepAdmin: React.FC<SetupStepAdminProps> = ({
         </div>
       </div>
 
-      <div className="rounded-xl bg-canvas border border-white/10 p-3.5 space-y-2">
-        <div className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-          <ShieldAlert className="w-3.5 h-3.5 text-accent-soft" />
+      <div className="rounded-control bg-relic-bg p-4 space-y-2">
+        <div className="text-xs font-medium text-relic-text flex items-center gap-1.5">
+          <ShieldAlert className="w-3.5 h-3.5 text-relic-muted" />
           <span>Requisitos de seguridad</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           {items.map((item) => (
             <div key={item.label} className="flex items-center gap-1.5 text-xs">
               {item.ok ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-relic-ok shrink-0" />
               ) : (
-                <Circle className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                <Circle className="w-3.5 h-3.5 text-relic-muted shrink-0" />
               )}
-              <span className={item.ok ? 'text-emerald-300' : 'text-gray-400'}>{item.label}</span>
+              <span className={item.ok ? 'text-relic-ok' : 'text-relic-muted'}>{item.label}</span>
             </div>
           ))}
         </div>

@@ -48,7 +48,7 @@ export const SYSTEM_CONNECTORS: BaseConnectorItem[] = [
 export const BaseConnectorsSection: React.FC<{ items: BaseConnectorItem[] }> = ({ items }) => (
   <section className="space-y-3 pt-2 font-sans">
     <div className="flex items-center gap-2 text-xs font-semibold text-gray-300">
-      <SlidersHorizontal className="w-4 h-4 text-accent-soft" />
+      <SlidersHorizontal className="w-4 h-4 text-relic-muted" />
       <span>
         Conectores base <span className="font-mono text-gray-400">({items.length})</span>
       </span>
@@ -68,12 +68,12 @@ export const BaseConnectorsSection: React.FC<{ items: BaseConnectorItem[] }> = (
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-white truncate">{item.name}</h3>
                 {item.status === 'connected' ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
                     <CheckCircle2 className="w-3 h-3" />
                     {item.statusLabel}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
                     <Clock className="w-3 h-3" />
                     {item.statusLabel}
                   </span>

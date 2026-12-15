@@ -64,16 +64,16 @@ export const ResourceBudgetCard: React.FC = () => {
     <div className="p-4 rounded-2xl bg-surface border border-white/10 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Gauge className="w-4 h-4 text-accent-soft" />
+          <Gauge className="w-4 h-4 text-relic-muted" />
           <span>Presupuesto de recursos (modelos/inferencia)</span>
         </div>
-        <button type="button" onClick={save} disabled={saving || loading || !cfg} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent-muted hover:bg-accent text-white text-xs font-medium disabled:opacity-50">
+        <button type="button" onClick={save} disabled={saving || loading || !cfg} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium disabled:opacity-50">
           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} Guardar
         </button>
       </div>
 
       {host && effective && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="p-2 rounded-xl bg-canvas border border-white/10 text-gray-300">
             <div className="text-gray-500 mb-1">Host (real)</div>
             <div>RAM: {host.ram_available_mb} MB disp / {host.ram_total_mb} MB total</div>
@@ -132,7 +132,7 @@ export const ResourceBudgetCard: React.FC = () => {
       )}
 
       {runtime && (
-        <div className={`p-2 rounded-xl border text-[11px] ${runtime.online ? 'bg-canvas border-white/10 text-gray-300' : 'bg-canvas border-white/10 text-gray-500'}`}>
+        <div className={`p-2 rounded-xl border text-xs ${runtime.online ? 'bg-canvas border-white/10 text-gray-300' : 'bg-canvas border-white/10 text-gray-500'}`}>
           <div className="text-gray-500 mb-1">Runtime RELIC (estado real reportado)</div>
           {!runtime.online && <div>Motor no disponible / sin respuesta de health.</div>}
           {runtime.online && !runtime.resources && <div>Motor online pero sin telemetría de recursos (versión antigua o no expuesta).</div>}
@@ -152,7 +152,7 @@ export const ResourceBudgetCard: React.FC = () => {
 
       {msg && <div className="text-xs text-emerald-300">{msg}</div>}
       {err && <div className="text-xs text-danger-soft">{err}</div>}
-      <p className="text-[11px] text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, seguro disponible)</span>. Pre-chequeo usa tamaño base + overhead KV/activaciones. Límites de contexto/swap se aplican en frontera de carga/activación; el bloque “Runtime RELIC” muestra lo realmente aplicado.</p>
+      <p className="text-xs text-gray-500">El límite efectivo es <span className="text-gray-300">min(deseo, seguro disponible)</span>. Pre-chequeo usa tamaño base + overhead KV/activaciones. Límites de contexto/swap se aplican en frontera de carga/activación; el bloque “Runtime RELIC” muestra lo realmente aplicado.</p>
     </div>
   );
 };

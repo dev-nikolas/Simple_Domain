@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, MailPlus, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Copy, MailPlus, Trash2 } from 'lucide-react';
 import { createInvitation, listInvitations, revokeInvitation } from '../../../services/rbacAndAuditApi';
 import type { RbacRole, UserInvitationItem } from '../../../types/rbacAndAudit';
-
-const INPUT_CLS =
-  'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2 text-xs text-gray-100';
+import { Badge, Button, Card, Input, Select } from '../../../components/ui';
 
 export const AdminInvitationsCard: React.FC = () => {
   const [items, setItems] = useState<UserInvitationItem[]>([]);
@@ -55,73 +53,112 @@ export const AdminInvitationsCard: React.FC = () => {
   };
 
   return (
-    <section className="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
-      <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-        <MailPlus className="w-4 h-4 text-accent-soft" />
-        <div>
-          <h2 className="text-sm font-semibold text-white">Invitaciones Empresariales (un solo uso)</h2>
-          <p className="text-[11px] text-gray-400">Permite activar cuentas sin abrir el registro público en modo privado.</p>
+    <Card surface={1} padding="md" className="space-y-6">
+      <div className="flex items-start gap-3 border-b border-relic-border pb-4">
+        <MailPlus className="w-4 h-4 text-relic-muted mt-1 shrink-0" aria-hidden="true" />
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-relic-text">
+            Invitaciones de un solo uso
+          </h2>
+          <p className="text-sm text-relic-muted">
+            Permite activar cuentas sin abrir el registro público.
+          </p>
         </div>
       </div>
 
-      <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center">
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="correo@empresa.com" className={`${INPUT_CLS} sm:col-span-2`} />
-        <select value={role} onChange={(e) => setRole(e.target.value as RbacRole)} className={INPUT_CLS}>
-          <option value="user">user (solo lectura)</option>
-          <option value="operator">operator (lectura + escritura)</option>
-          <option value="admin">admin</option>
-        </select>
+      <form onSubmit={(e) => void handleCreate(e)} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div className="sm:col-span-2">
+          <Input
+            label="Correo electrónico"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="correo@empresa.com"
+          />
+        </div>
+        <Select
+          label="Rol"
+          value={role}
+          onChange={(e) => setRole(e.target.value as RbacRole)}
+          options={[
+            { value: 'user', label: 'Usuario (solo lectura)' },
+            { value: 'operator', label: 'Operador (lectura y escritura)' },
+            { value: 'admin', label: 'Administrador' },
+          ]}
+        />
         <div className="flex items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer">
-            <input type="checkbox" checked={cloudAccess} onChange={(e) => setCloudAccess(e.target.checked)} className="accent-accent-muted" />
+          <label className="inline-flex items-center gap-2 min-h-[36px] text-sm text-relic-text cursor-pointer">
+            <input
+              type="checkbox"
+              checked={cloudAccess}
+              onChange={(e) => setCloudAccess(e.target.checked)}
+              className="accent-relic-accent"
+            />
             <span>Cloud</span>
           </label>
-          <button type="submit" className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium cursor-pointer">
+          <Button type="submit" variant="primary" size="sm">
             Invitar
-          </button>
+          </Button>
         </div>
       </form>
 
       {inviteTokenOnce && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3 space-y-2 text-xs">
-          <div className="text-emerald-300 font-medium">Enlace de invitación (solo se muestra una vez):</div>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 bg-canvas px-3 py-1.5 rounded-lg text-white font-mono break-all">
+        <div className="rounded-card bg-relic-ok-subtle p-4 space-y-2">
+          <div className="text-xs font-medium text-relic-ok">
+            Enlace de invitación (solo se muestra una vez):
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="flex-1 bg-relic-bg px-3 py-2 rounded-control text-xs text-relic-text font-mono break-all">
               {`${window.location.origin}/login?invite=${inviteTokenOnce}`}
             </code>
-            <button type="button" onClick={() => void handleCopy()} className="px-3 py-1.5 rounded-lg bg-surface-elevated border border-white/10 text-gray-200 flex items-center gap-1 cursor-pointer">
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>
+              {copied ? (
+                <Check className="w-4 h-4 text-relic-ok" aria-hidden="true" />
+              ) : (
+                <Copy className="w-4 h-4 text-relic-muted" aria-hidden="true" />
+              )}
               <span>{copied ? 'Copiado' : 'Copiar'}</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      {error && <div className="text-xs text-red-300">{error}</div>}
+      {error && (
+        <div role="alert" className="flex items-center gap-2 text-xs text-relic-danger">
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {items.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-white/10">
+        <div className="space-y-2 pt-4 border-t border-relic-border">
           {items.map((inv) => (
-            <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas border border-white/10 px-3.5 py-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-white font-medium">{inv.email}</span>
-                <span className="px-2 py-0.5 rounded-full bg-white/5 font-mono text-[10px] text-gray-300">{inv.role}</span>
-                {inv.usedAt && <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px]">Usada</span>}
-                {inv.revokedAt && <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 text-[10px]">Revocada</span>}
+            <div
+              key={inv.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-relic-surface-2 px-4 py-3 text-sm"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-relic-text font-medium font-mono text-xs">{inv.email}</span>
+                <Badge tone="neutral">{inv.role}</Badge>
+                {inv.usedAt && <Badge tone="ok">Usada</Badge>}
+                {inv.revokedAt && <Badge tone="danger">Revocada</Badge>}
                 {!inv.usedAt && !inv.revokedAt && (
-                  <span className="text-[11px] text-gray-400">Expira: {new Date(inv.expiresAt).toLocaleDateString()}</span>
+                  <span className="text-xs text-relic-muted">
+                    Expira: {new Date(inv.expiresAt).toLocaleDateString()}
+                  </span>
                 )}
               </div>
               {!inv.usedAt && !inv.revokedAt && (
-                <button type="button" onClick={() => void handleRevoke(inv.id)} className="px-2.5 py-1 rounded-full bg-surface-elevated text-red-300 text-[11px] flex items-center gap-1 cursor-pointer">
-                  <Trash2 className="w-3 h-3" />
+                <Button variant="danger" size="sm" onClick={() => void handleRevoke(inv.id)}>
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Revocar</span>
-                </button>
+                </Button>
               )}
             </div>
           ))}
         </div>
       )}
-    </section>
+    </Card>
   );
 };

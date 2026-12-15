@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Activity, RefreshCw, LogOut, ArrowLeft } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import {
   AnalyticsSummary,
   ControlPlaneUser,
   controlPlaneService,
 } from '../../services/controlPlaneService';
+import { PageHeader } from '../../components/ui/PageHeader';
 import {
   AnalystKpiCards,
   AnalystUserUsageTable,
@@ -17,8 +18,6 @@ interface AnalystDashboardViewProps {
 }
 
 export const AnalystDashboardView: React.FC<AnalystDashboardViewProps> = ({
-  currentUser,
-  onLogout,
   onBackToChat,
 }) => {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
@@ -43,57 +42,34 @@ export const AnalystDashboardView: React.FC<AnalystDashboardViewProps> = ({
   }, [loadSummary]);
 
   return (
-    <div className="min-h-screen w-full bg-canvas text-gray-200 font-sans flex flex-col">
-      <header className="border-b border-white/10 bg-surface px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {onBackToChat && (
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-canvas text-ink-primary font-sans p-4 sm:p-6">
+      <div className="max-w-6xl w-full mx-auto space-y-6">
+        <PageHeader
+          title="Analítica y Consumo"
+          subtitle="Métricas agregadas de solicitudes, tokens y actividad por usuario."
+          icon={<Activity className="w-5 h-5 text-relic-muted" />}
+          onBack={onBackToChat}
+          actions={
             <button
-              onClick={onBackToChat}
-              className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
-              title="Volver al chat"
+              type="button"
+              onClick={() => void loadSummary()}
+              disabled={isLoading}
+              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-line-subtle text-xs text-ink-primary font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Actualizar</span>
             </button>
-          )}
-          <div>
-            <h1 className="font-semibold text-base text-white tracking-tight flex items-center gap-2">
-              <Activity className="w-4 h-4 text-accent-soft" />
-              <span>Panel de Analítica</span>
-            </h1>
-            <p className="text-xs text-gray-400">
-              {currentUser.name} (<span className="font-mono">{currentUser.email}</span>) · Rol: {currentUser.role}
-            </p>
-          </div>
-        </div>
+          }
+        />
 
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => void loadSummary()}
-            disabled={isLoading}
-            className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Actualizar</span>
-          </button>
-          <button
-            onClick={onLogout}
-            className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-xs text-white font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Salir</span>
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
         {error && (
-          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="p-3.5 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>
             <button
               type="button"
               onClick={() => void loadSummary()}
               disabled={isLoading}
-              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-line-subtle text-ink-primary font-medium transition-all duration-200 cursor-pointer disabled:opacity-50"
             >
               {isLoading ? 'Reintentando...' : 'Reintentar'}
             </button>
@@ -102,7 +78,7 @@ export const AnalystDashboardView: React.FC<AnalystDashboardViewProps> = ({
 
         <AnalystKpiCards summary={summary} />
         <AnalystUserUsageTable summary={summary} isLoading={isLoading} />
-      </main>
+      </div>
     </div>
   );
 };

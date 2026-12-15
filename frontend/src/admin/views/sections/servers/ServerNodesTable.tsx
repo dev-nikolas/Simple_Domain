@@ -39,7 +39,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
   <section className="rounded-2xl bg-surface border border-white/10 overflow-hidden transition-all duration-200">
     <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
       <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-        <HardDrive className="w-4 h-4 text-accent-soft" />
+        <HardDrive className="w-4 h-4 text-relic-muted" />
         <span>Nodos Conectados <span className="font-mono text-gray-400">({nodes.length})</span></span>
       </h2>
       <span className="text-xs text-gray-400">Escalado horizontal</span>
@@ -47,7 +47,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
 
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs">
-        <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+        <thead className="bg-canvas text-gray-400 uppercase text-xs tracking-wider border-b border-white/10">
           <tr>
             <th className="px-4 py-3 font-medium">Nodo</th>
             <th className="px-4 py-3 font-medium">Host / Rol</th>
@@ -93,10 +93,10 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
                       {node.host}
                       {node.port ? `:${node.port}` : ''}
                     </div>
-                    <div className="text-[10px] text-gray-500 uppercase">{node.role}</div>
+                    <div className="text-xs text-gray-500 uppercase">{node.role}</div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full border uppercase font-medium ${formatServerStatusBadge(node.status)}`}>
+                    <span className={`text-xs px-2.5 py-0.5 rounded-full border uppercase font-medium ${formatServerStatusBadge(node.status)}`}>
                       {node.status}
                     </span>
                   </td>
@@ -117,14 +117,14 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
                   <td className="px-4 py-3.5 text-right font-mono text-cyan-300">
                     {latency !== null ? `${Math.round(latency)} ms` : '—'}
                   </td>
-                  <td className="px-4 py-3.5 text-right font-mono text-gray-400 text-[11px]">
+                  <td className="px-4 py-3.5 text-right font-mono text-gray-400 text-xs">
                     {formatTimestampTime(lastSeen)}
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <button
                       type="button"
                       onClick={() => onDeleteNode(node)}
-                      className="px-3 py-1 rounded-full text-[11px] font-medium bg-accent-muted/15 hover:bg-accent-muted/30 border border-accent/40 text-danger-soft inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
+                      className="px-3 py-1 rounded-full text-xs font-medium bg-relic-danger-subtle hover:bg-relic-danger-subtle border border-relic-danger/40 text-danger-soft inline-flex items-center gap-1 transition-all duration-200 cursor-pointer"
                       title="Eliminar nodo"
                     >
                       <Trash2 className="w-3 h-3" />

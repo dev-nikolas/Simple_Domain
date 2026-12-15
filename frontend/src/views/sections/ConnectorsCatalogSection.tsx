@@ -56,7 +56,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
             <div onClick={() => setOpenPacks((p) => ({ ...p, [pack.id]: !open }))} className="px-5 py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] transition-colors">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="p-2.5 rounded-xl bg-surface-elevated border border-white/10 shrink-0">
-                  <Icon className="w-4 h-4 text-accent-soft" />
+                  <Icon className="w-4 h-4 text-relic-muted" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -68,7 +68,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 {!readOnly && (
-                  <button type="button" disabled={busyPack === pack.id} onClick={async (e) => { e.stopPropagation(); setBusyPack(pack.id); try { await onTogglePack(packTools.map((t) => t.name), !allEnabled); } finally { setBusyPack(null); } }} className={`px-3 py-1 rounded-full text-[11px] font-medium border cursor-pointer transition-all duration-200 disabled:opacity-50 ${allEnabled ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25' : 'bg-surface-elevated hover:bg-surface-hover border-white/10 text-gray-300 hover:text-white'}`}>
+                  <button type="button" disabled={busyPack === pack.id} onClick={async (e) => { e.stopPropagation(); setBusyPack(pack.id); try { await onTogglePack(packTools.map((t) => t.name), !allEnabled); } finally { setBusyPack(null); } }} className={`px-3 py-1 rounded-full text-xs font-medium border cursor-pointer transition-all duration-200 disabled:opacity-50 ${allEnabled ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25' : 'bg-surface-elevated hover:bg-surface-hover border-white/10 text-gray-300 hover:text-white'}`}>
                     {allEnabled ? 'Desactivar paquete' : 'Activar todo'}
                   </button>
                 )}
@@ -76,7 +76,7 @@ export const ConnectorToolsCatalogSection: React.FC<{
               </div>
             </div>
             {open && (
-              <div className="border-t border-white/10 divide-y divide-white/[0.06]">
+              <div className="border-t border-line-subtle p-4 grid grid-cols-1 md:grid-cols-2 gap-3 bg-canvas/40">
                 {packTools.map((tool) => (
                   <ConnectorToolRow key={tool.name} tool={tool} readOnly={readOnly} onToggle={onToggle} onRunTest={onRunTest} />
                 ))}

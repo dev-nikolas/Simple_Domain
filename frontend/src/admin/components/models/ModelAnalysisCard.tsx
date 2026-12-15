@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { Cpu } from 'lucide-react';
+import { Button, Card, Select } from '../../../components/ui';
 import { ActionableErrorCard, ActionableErrorPayload } from './ActionableErrorCard';
 
 export interface AnalysisResult {
@@ -50,54 +51,57 @@ export const ModelAnalysisCard: React.FC<ModelAnalysisCardProps> = ({
   if (!analysis.ok) return null;
 
   return (
-    <div className="bg-surface-raised border border-accent/40 rounded-2xl p-4 space-y-3 text-xs font-sans">
+    <Card surface={2} padding="sm" className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="text-[10px] uppercase text-accent-soft font-semibold tracking-wider">
+        <div className="min-w-0 space-y-1">
+          <span className="text-xs font-medium text-relic-muted">
             {analysis.classification}
           </span>
-          <h3 className="text-sm font-semibold font-mono text-white">{analysis.targetPath}</h3>
+          <h3 className="text-sm font-semibold font-mono text-relic-text truncate">
+            {analysis.targetPath}
+          </h3>
         </div>
-        <span className="text-gray-300 font-mono">
+        <span className="text-xs text-relic-muted font-mono tabular-nums">
           {analysis.shardsCount} archivo(s) ·{' '}
           {((analysis.totalBytes || 0) / 1024 ** 3).toFixed(2)} GB
         </span>
       </div>
 
       {analysis.archMeta && (
-        <p className="text-gray-400 font-mono">
+        <p className="text-xs text-relic-muted font-mono">
           arch={analysis.archMeta.modelType} · d_model={analysis.archMeta.hiddenSize} · capas=
           {analysis.archMeta.numLayers} · vocab={analysis.archMeta.vocabSize}
         </p>
       )}
 
       {analysis.warnings && analysis.warnings.length > 0 && (
-        <p className="text-gray-300 bg-canvas p-3 rounded-xl border border-white/10">
+        <p className="text-xs text-relic-warn bg-relic-warn-subtle p-3 rounded-control">
           {analysis.warnings[0]}
         </p>
       )}
 
       {analysis.classification !== 'RELIC_BINARY' && analysis.targetPath && (
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <select
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-relic-border">
+          <Select
+            aria-label="Cuantización de conversión"
             value={quant}
             onChange={(e) => setQuant(e.target.value as 'q4_0_4x4' | 'int8_row')}
-            className="bg-canvas border border-white/10 focus:border-accent rounded-xl px-3 py-2 text-xs font-mono text-gray-200 outline-none"
-          >
-            <option value="q4_0_4x4">Q4_0_4X4 + FWHT (Compacto SIMD)</option>
-            <option value="int8_row">INT8_ROW (Máxima Precisión)</option>
-          </select>
-          <button
-            type="button"
+            options={[
+              { value: 'q4_0_4x4', label: 'Q4_0_4X4 + FWHT (Compacto SIMD)' },
+              { value: 'int8_row', label: 'INT8_ROW (Máxima Precisión)' },
+            ]}
+          />
+          <Button
+            variant="primary"
+            size="sm"
             disabled={isBusy}
             onClick={() => onConvertTarget(analysis.targetPath!, quant, quant === 'q4_0_4x4')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white font-medium transition-all duration-200 cursor-pointer"
           >
-            <Cpu className="w-3.5 h-3.5" />
+            <Cpu className="w-4 h-4" aria-hidden="true" />
             <span>Convertir a .relic</span>
-          </button>
+          </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

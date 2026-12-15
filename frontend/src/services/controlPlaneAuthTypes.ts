@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'analyst' | 'user';
+export type UserRole = 'admin' | 'operator' | 'analyst' | 'user';
 
 export interface ControlPlaneUser {
   id: string;

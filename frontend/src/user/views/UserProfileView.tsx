@@ -1,9 +1,9 @@
 import React from 'react';
-import { ArrowLeft, KeyRound, Save, Sparkles, User } from 'lucide-react';
+import { KeyRound, Save, Sparkles, User } from 'lucide-react';
 import { UserProfilePrivacySection } from './UserProfilePrivacySection';
 import { CARD_CLS, INPUT_CLS, UserProfileViewProps, getInitials, useUserProfile } from './useUserProfile';
 
-export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, isLocalMode, onUpdateUser, onBackToChat, onLogout }) => {
+export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, isLocalMode, onUpdateUser, onLogout }) => {
   const vm = useUserProfile({ currentUser, isLocalMode, onUpdateUser, onLogout });
 
   return (
@@ -11,14 +11,12 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center gap-3.5">
-            <button type="button" onClick={onBackToChat} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs font-medium text-gray-200 hover:text-white flex items-center gap-2 transition-all duration-200 cursor-pointer">
-              <ArrowLeft className="w-3.5 h-3.5 text-accent-soft" />
-              <span>Volver al chat</span>
-            </button>
+            <div className="w-10 h-10 rounded-xl bg-relic-surface-2 border border-relic-border flex items-center justify-center shrink-0">
+              <User className="w-5 h-5 text-relic-muted" />
+            </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
-                <User className="w-5 h-5 text-accent-soft" />
-                <span>Mi Perfil y Privacidad</span>
+              <h1 className="font-display text-xl sm:text-2xl font-semibold text-white tracking-tight">
+                Mi Perfil y Privacidad
               </h1>
               <p className="text-xs sm:text-sm text-gray-400 mt-0.5">Datos personales, instrucciones base, sesiones y derechos Ley 1581 de 2012.</p>
             </div>
@@ -69,14 +67,14 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
 
           <div className="space-y-1.5 pt-1">
             <label htmlFor="profile-system-prompt" className="text-xs font-medium text-gray-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-accent-soft" />
+              <Sparkles className="w-3.5 h-3.5 text-relic-muted" />
               <span>System Prompt personal</span>
             </label>
             <textarea id="profile-system-prompt" rows={3} value={vm.systemPrompt} onChange={(e) => vm.setSystemPrompt(e.target.value)} placeholder="Instrucciones personales para el estilo y contexto del asistente..." className={INPUT_CLS} />
           </div>
 
           <div className="flex justify-end">
-            <button type="submit" disabled={vm.busy} className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
+            <button type="submit" disabled={vm.busy} className="px-5 py-2.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-relic-accent-fg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-200 cursor-pointer">
               <Save className="w-4 h-4" />
               <span>Guardar perfil</span>
             </button>
@@ -86,7 +84,7 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ currentUser, i
         {vm.hasCloud && (
           <form onSubmit={vm.handleChangePassword} className={`${CARD_CLS} space-y-4`}>
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-accent-soft" />
+              <KeyRound className="w-4 h-4 text-relic-muted" />
               <span>Cambiar Contraseña</span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

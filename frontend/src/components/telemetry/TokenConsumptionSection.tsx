@@ -33,7 +33,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
     return (
       <div className="space-y-3">
         {error && (
-          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="p-3.5 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>
             <button type="button" onClick={fetchTelemetry} disabled={isLoading} className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50">
               {isLoading ? 'Reintentando...' : 'Reintentar'}
@@ -50,7 +50,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="consumption-heading" className="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
-            <Activity className="w-4 h-4 text-accent-soft" />
+            <Activity className="w-4 h-4 text-relic-muted" />
             <span>Consumo y Telemetría del Motor</span>
           </h2>
           <p className="text-xs text-gray-400 mt-0.5">
@@ -67,7 +67,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 disabled:opacity-50 ${
                 engineWarmedUp
                   ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'bg-accent-muted hover:bg-accent text-white'
+                  : 'bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg'
               }`}
             >
               <Zap className={`w-3.5 h-3.5 ${isWarmingUp ? 'animate-spin' : ''}`} />
@@ -82,13 +82,13 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
             className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50"
             title="Actualizar métricas"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-accent-soft' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-relic-muted' : ''}`} />
           </button>
           <button
             type="button"
             onClick={handleReset}
             aria-label="Reiniciar contadores de consumo"
-            className="p-2 rounded-full bg-surface-elevated hover:bg-accent-muted/20 border border-white/10 hover:border-accent-muted/50 text-gray-300 hover:text-danger-soft transition-all duration-200 cursor-pointer"
+            className="p-2 rounded-full bg-surface-elevated hover:bg-relic-danger-subtle border border-white/10 hover:border-relic-border-strong text-gray-300 hover:text-danger-soft transition-all duration-200 cursor-pointer"
             title="Reiniciar contadores"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -97,7 +97,7 @@ export const TokenConsumptionSection: React.FC<TokenConsumptionSectionProps> = (
       </div>
 
       {error && (
-        <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+        <div role="alert" className="p-3.5 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={fetchTelemetry} disabled={isLoading} className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 font-medium transition-all duration-200 cursor-pointer disabled:opacity-50">
             {isLoading ? 'Reintentando...' : 'Reintentar'}

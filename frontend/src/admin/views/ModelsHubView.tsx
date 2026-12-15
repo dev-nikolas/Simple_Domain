@@ -1,7 +1,5 @@
 /**
  * Simple Domain — Vista Principal /models (RELIC Models Hub)
- * Segmentada en 4 pestañas estrictas para evitar el muro vertical y saturación visual:
- * [Instalados | Recomendados | Explorador & Conversión | Telemetría & Consumo]
  */
 
 import React from 'react';
@@ -13,18 +11,32 @@ import {
   StagingModelItem,
 } from '../../types/models';
 import { ModelsPolicy, UserRole } from '../../services/controlPlaneService';
-import { ModelsHubHeader, ModelsHubTabBar } from './sections/ModelsHubHeaderSection';
+import { ModelsHubHeader, ModelsHubTabBar, ModelsTab } from './sections/ModelsHubHeaderSection';
 import { ModelsHubTabsContent } from './sections/ModelsHubTabsContent';
-import { AdminCloudProvidersSection } from '../components/models/AdminCloudProvidersSection';
-import { ModelOriginFilterBar, inferModelOrigin, ModelOriginBadge } from '../../components/models/ModelOriginBadge';
-import { HardwareTierEstimatorCard } from '../../components/models/HardwareTierEstimatorCard';
-import { StorageBreakdownCard } from '../../components/models/StorageBreakdownCard';
-import { FormatPolicyAndLimitsCard } from '../../components/models/FormatPolicyAndLimitsCard';
+import { ModelOriginFilterBar, inferModelOrigin } from '../../components/models/ModelOriginBadge';
 import type { ModelOrigin } from '../../types/externalProviders';
 import { useModelHubConfig } from '../../hooks/useModelHubConfig';
+import { detectBrowserTopology } from '../../utils/connectionTopology';
+import { Button, Card, Skeleton } from '../../components/ui';
+
+const TAB_TO_ROUTE: Record<ModelsTab, string> = {
+  installed: '/admin/models',
+  add: '/admin/models/catalog',
+  cartridges: '/admin/models/cartridges',
+};
+
+function routeToTab(route?: string): ModelsTab | null {
+  if (!route) return null;
+  if (route.startsWith('/admin/models/cartridges')) return 'cartridges';
+  if (route.startsWith('/admin/models/catalog') || route.startsWith('/admin/models/explorer')) return 'add';
+  if (route.startsWith('/admin/models')) return 'installed';
+  return null;
+}
 
 interface ModelsHubViewProps {
   userRole?: UserRole;
+  currentRoute?: string;
+  onNavigateRoute?: (route: string) => void;
   onBackToChat: () => void;
   installed: InstalledRelicModel[];
   staging: StagingModelItem[];
@@ -68,6 +80,8 @@ interface ModelsHubViewProps {
 
 export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   userRole = 'admin',
+  currentRoute,
+  onNavigateRoute,
   onBackToChat,
   installed,
   staging,
@@ -100,17 +114,38 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
   togglingRecommendModelId = null,
   togglingUserModelKey = null,
 }) => {
-  const { activeTab, setActiveTab, autoOpenGlobalConfig } = useModelHubConfig();
+  const { activeTab: localTab, setActiveTab: setLocalTab, autoOpenGlobalConfig } = useModelHubConfig();
+  const routeTab = userRole === 'admin' ? routeToTab(currentRoute) : null;
+  const activeTab = routeTab || localTab;
+  const handleSelectTab = React.useCallback((tab: ModelsTab) => {
+    setLocalTab(tab);
+    if (userRole === 'admin' && onNavigateRoute) {
+      onNavigateRoute(TAB_TO_ROUTE[tab]);
+    }
+  }, [onNavigateRoute, setLocalTab, userRole]);
   const isJobRunning = activeJob?.status === 'running';
+  const topo = React.useMemo(() => detectBrowserTopology(), []);
   const [originFilter, setOriginFilter] = React.useState<'all' | ModelOrigin>('all');
   const filteredInstalled = React.useMemo(
-    () => installed.filter((m) => originFilter === 'all' || inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin) === originFilter),
-    [installed, originFilter]
+    () => installed.filter((m) => originFilter === 'all' || inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin, topo.hostModelOrigin) === originFilter),
+    [installed, originFilter, topo.hostModelOrigin],
   );
+  const originCounts = React.useMemo(() => {
+    let local = 0;
+    let vps = 0;
+    let cloud = 0;
+    for (const m of installed) {
+      const origin = inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin, topo.hostModelOrigin);
+      if (origin === 'local') local += 1;
+      else if (origin === 'vps') vps += 1;
+      else cloud += 1;
+    }
+    return { local, vps, cloud };
+  }, [installed, topo.hostModelOrigin]);
 
   return (
-    <main className="flex-1 overflow-y-auto bg-canvas p-3 sm:p-8 font-sans pb-20 sm:pb-8">
-      <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <main className="flex-1 overflow-y-auto bg-relic-bg p-4 sm:p-6 font-sans pb-20 sm:pb-8">
+      <div className="max-w-6xl mx-auto space-y-6">
         <ModelsHubHeader
           onBackToChat={onBackToChat}
           activeModel={activeModel}
@@ -123,7 +158,7 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
 
         <ModelsHubTabBar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           installedCount={installed.length}
           recommendedCount={recommended.length}
           staging={staging}
@@ -131,73 +166,75 @@ export const ModelsHubView: React.FC<ModelsHubViewProps> = ({
         />
 
         {actionError && (
-          <div className="p-4 rounded-2xl bg-accent-muted/15 border border-accent/40 flex items-center justify-between gap-3 text-xs text-danger-soft">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-accent-soft shrink-0" />
+          <div
+            role="alert"
+            className="p-4 rounded-card bg-relic-danger-subtle border border-relic-danger/40 flex items-center justify-between gap-3 text-sm text-relic-danger"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="select-text">{actionError}</span>
             </div>
-            <button
-              type="button"
-              onClick={onClearError}
-              className="px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 cursor-pointer"
-            >
+            <Button variant="ghost" size="sm" onClick={onClearError}>
               Cerrar
-            </button>
+            </Button>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <ModelOriginFilterBar selected={originFilter} onSelect={setOriginFilter} />
-          {filteredInstalled.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {filteredInstalled.slice(0, 4).map((m) => (
-                <ModelOriginBadge
-                  key={m.id}
-                  origin={inferModelOrigin(m.id, (m as { origin?: ModelOrigin }).origin)}
-                  blockedReason={(m as { blockedReason?: string | null }).blockedReason}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        {activeTab === 'installed' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ModelOriginFilterBar selected={originFilter} onSelect={setOriginFilter} />
+            {installed.length > 0 && (
+              <span className="text-xs text-relic-muted">
+                {topo.isRemoteWebClient ? `Servidor (${topo.host}): ${originCounts.vps}` : `${originCounts.local} en local`} · {originCounts.cloud} en la nube
+              </span>
+            )}
+          </div>
+        )}
 
-        <ModelsHubTabsContent
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          userRole={userRole}
-          installed={filteredInstalled}
-          staging={staging}
-          recommended={recommended}
-          activeModelId={activeModelId}
-          activeDraftModelId={activeDraftModelId}
-          isSwitching={isSwitching}
-          isWarmingUp={isWarmingUp}
-          activeJob={activeJob}
-          isJobRunning={Boolean(isJobRunning)}
-          onWarmup={onWarmup}
-          onDownload={onDownload}
-          onConvert={onConvert}
-          onActivateModel={onActivateModel}
-          onDeleteInstalledModel={onDeleteInstalledModel}
-          onDeleteStaging={onDeleteStaging}
-          onCancelJob={onCancelJob}
-          autoOpenGlobalConfig={autoOpenGlobalConfig}
-          modelsPolicy={modelsPolicy}
-          onTogglePublishModel={onTogglePublishModel}
-          onToggleRecommendModel={onToggleRecommendModel}
-          onToggleUserRecommendModel={onToggleUserRecommendModel}
-          togglingPublishModelId={togglingPublishModelId}
-          togglingRecommendModelId={togglingRecommendModelId}
-          togglingUserModelKey={togglingUserModelKey}
-        />
-
-        {userRole === 'admin' && (
-          <>
-            <FormatPolicyAndLimitsCard />
-            <StorageBreakdownCard />
-            <HardwareTierEstimatorCard />
-            <AdminCloudProvidersSection />
-          </>
+        {activeTab === 'installed' && isLoading && installed.length === 0 ? (
+          <div className="space-y-3" aria-label="Cargando modelos instalados">
+            <Card surface={2} padding="md" className="space-y-4">
+              <Skeleton className="h-6 w-56" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            </Card>
+            <Card surface={1} padding="sm"><Skeleton className="h-12 w-full" /></Card>
+            <Card surface={1} padding="sm"><Skeleton className="h-12 w-full" /></Card>
+          </div>
+        ) : (
+          <ModelsHubTabsContent
+            activeTab={activeTab}
+            initialAddSource={currentRoute?.startsWith('/admin/models/explorer') ? 'server' : 'catalog'}
+            onSelectTab={handleSelectTab}
+            userRole={userRole}
+            installed={filteredInstalled}
+            staging={staging}
+            recommended={recommended}
+            activeModelId={activeModelId}
+            activeDraftModelId={activeDraftModelId}
+            isSwitching={isSwitching}
+            isWarmingUp={isWarmingUp}
+            activeJob={activeJob}
+            isJobRunning={Boolean(isJobRunning)}
+            onWarmup={onWarmup}
+            onDownload={onDownload}
+            onConvert={onConvert}
+            onActivateModel={onActivateModel}
+            onDeleteInstalledModel={onDeleteInstalledModel}
+            onDeleteStaging={onDeleteStaging}
+            onCancelJob={onCancelJob}
+            autoOpenGlobalConfig={autoOpenGlobalConfig}
+            modelsPolicy={modelsPolicy}
+            onTogglePublishModel={onTogglePublishModel}
+            onToggleRecommendModel={onToggleRecommendModel}
+            onToggleUserRecommendModel={onToggleUserRecommendModel}
+            togglingPublishModelId={togglingPublishModelId}
+            togglingRecommendModelId={togglingRecommendModelId}
+            togglingUserModelKey={togglingUserModelKey}
+          />
         )}
       </div>
     </main>

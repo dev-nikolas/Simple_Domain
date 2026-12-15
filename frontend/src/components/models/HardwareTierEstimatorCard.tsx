@@ -41,10 +41,10 @@ export const HardwareTierEstimatorCard: React.FC = () => {
     <section className="rounded-2xl bg-surface border border-white/10 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <Gauge className="w-4 h-4 text-accent-soft" />
+          <Gauge className="w-4 h-4 text-relic-muted" />
           <h3 className="text-sm font-semibold text-white">Estimador de Consumo por Gama de Equipo</h3>
         </div>
-        <span className="text-[11px] font-mono text-gray-400">{tier.ramRange}</span>
+        <span className="text-xs font-mono text-gray-400">{tier.ramRange}</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -55,7 +55,7 @@ export const HardwareTierEstimatorCard: React.FC = () => {
             onClick={() => setTierId(t.id)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
               tierId === t.id
-                ? 'bg-accent-muted/25 border-accent-muted text-white'
+                ? 'bg-relic-surface-2 border-relic-border text-white'
                 : 'bg-canvas border-white/10 text-gray-400 hover:text-white'
             }`}
           >

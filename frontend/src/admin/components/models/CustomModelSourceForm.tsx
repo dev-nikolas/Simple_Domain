@@ -3,7 +3,7 @@
  */
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, GitBranch, Info, KeyRound, Loader2, Search } from 'lucide-react';
+import { GitBranch, Info, Loader2, Search } from 'lucide-react';
 import { HfModelPreview, inspectHuggingFaceSource } from '../../../services/modelsApi';
 import { ModelJobSnapshot } from '../../../types/models';
 import { ModelJobInlineProgress } from './ModelJobInlineProgress';
@@ -16,6 +16,9 @@ interface CustomModelSourceFormProps {
   onCancelJob?: () => void;
 }
 
+const IMPORT_STEPS = ['Consultar', 'Revisar', 'Descargar', 'Convertir a .relic', 'Listo'];
+const COMPATIBLE_FORMATS = ['Safetensors', 'GGUF', '.relic', 'PyTorch'];
+
 export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   isBusy,
   onSubmitSource,
@@ -23,11 +26,13 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   onCancelJob,
 }) => {
   const [source, setSource] = useState<string>('');
-  const [hfToken, setHfToken] = useState<string>('');
-  const [showToken, setShowToken] = useState<boolean>(false);
   const [isInspecting, setIsInspecting] = useState<boolean>(false);
   const [preview, setPreview] = useState<HfModelPreview | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
+
+  const activeStepIdx = activeJob?.status === 'running'
+    ? activeJob.type === 'convert' ? 3 : 2
+    : preview ? 1 : 0;
 
   const handleInspect = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +42,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
     setInspectError(null);
     setPreview(null);
     try {
-      const info = await inspectHuggingFaceSource(trimmed, hfToken.trim() || undefined);
+      const info = await inspectHuggingFaceSource(trimmed);
       setPreview(info);
     } catch (err: unknown) {
       setInspectError(err instanceof Error ? err.message : 'No se pudo consultar el enlace');
@@ -49,7 +54,7 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
   const handleConfirmDownload = () => {
     const trimmed = source.trim();
     if (!trimmed || isBusy) return;
-    onSubmitSource(trimmed, hfToken.trim() || undefined);
+    onSubmitSource(trimmed);
     setPreview(null);
     setSource('');
   };
@@ -61,13 +66,34 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
     >
       <div>
         <h2 id="custom-download-heading" className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
-          <GitBranch className="w-4 h-4 text-accent-soft" />
+          <GitBranch className="w-4 h-4 text-relic-muted" />
           <span>Importar Modelo Propio (Hugging Face / Git Clone)</span>
         </h2>
         <p className="text-xs text-gray-400 mt-1">
           Consulta primero los detalles del modelo en Hugging Face antes de confirmar la descarga a{' '}
           <code className="font-mono text-gray-300">models/&lt;id&gt;/source/</code>.
         </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        {IMPORT_STEPS.map((step, idx) => {
+          const done = idx < activeStepIdx;
+          const current = idx === activeStepIdx;
+          return (
+            <div key={step} className="flex items-center gap-2 text-xs">
+              <span className={`px-2.5 py-1 rounded-full border font-medium ${
+                current
+                  ? 'bg-relic-surface-2 border-relic-border text-ink-primary'
+                  : done
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-canvas border-line-subtle text-ink-muted'
+              }`}>
+                <span className="font-mono mr-1">{idx + 1}.</span>{step}
+              </span>
+              {idx < IMPORT_STEPS.length - 1 && <span className="text-ink-muted">→</span>}
+            </div>
+          );
+        })}
       </div>
 
       <form onSubmit={handleInspect} className="flex flex-col sm:flex-row gap-2.5">
@@ -82,48 +108,20 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
             if (inspectError) setInspectError(null);
           }}
           placeholder="Ej: Qwen/Qwen2.5-1.5B-Instruct o https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct"
-          className="flex-1 bg-canvas border border-white/10 focus:border-accent rounded-xl px-3.5 py-2.5 text-xs font-mono text-white placeholder-gray-500 focus:outline-none transition-colors select-text"
+          className="flex-1 bg-canvas border border-line-subtle focus:border-relic-accent rounded-xl px-3.5 py-2.5 text-xs font-mono text-ink-primary placeholder-ink-muted focus:outline-none select-text"
         />
         <button
           type="submit"
           disabled={!source.trim() || isBusy || isInspecting}
-          className="px-5 py-2.5 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer inline-flex items-center justify-center gap-2 shrink-0"
+          className="px-5 py-2.5 rounded-full bg-ink-primary hover:bg-white text-canvas font-semibold disabled:bg-white/5 disabled:text-ink-muted disabled:border disabled:border-line-subtle disabled:cursor-not-allowed text-xs cursor-pointer inline-flex items-center justify-center gap-2 shrink-0"
         >
           {isInspecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           <span>{isInspecting ? 'Consultando...' : 'Consultar'}</span>
         </button>
       </form>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-        <label htmlFor="custom-model-hf-token" className="text-xs text-gray-400 flex items-center gap-1.5 shrink-0">
-          <KeyRound className="w-3.5 h-3.5 text-amber-400" />
-          <span>Token HF (opcional):</span>
-        </label>
-        <div className="relative flex-1">
-          <input
-            id="custom-model-hf-token"
-            type={showToken ? 'text' : 'password'}
-            value={hfToken}
-            onChange={(e) => {
-              setHfToken(e.target.value);
-              if (inspectError) setInspectError(null);
-            }}
-            placeholder="hf_... (necesario si el repositorio es privado o gated)"
-            className="w-full bg-canvas border border-white/10 focus:border-accent rounded-xl pl-3.5 pr-9 py-2 text-xs font-mono text-white placeholder-gray-500 focus:outline-none transition-colors select-text"
-          />
-          <button
-            type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white cursor-pointer"
-            title={showToken ? 'Ocultar token' : 'Mostrar token'}
-          >
-            {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      </div>
-
       {activeJob && activeJob.status === 'running' && <ModelJobInlineProgress job={activeJob} onCancel={onCancelJob} />}
-      {inspectError && <div className="p-3 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft">{inspectError}</div>}
+      {inspectError && <div className="p-3 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft">{inspectError}</div>}
       {preview && (
         <CustomModelPreviewCard
           preview={preview}
@@ -133,15 +131,14 @@ export const CustomModelSourceForm: React.FC<CustomModelSourceFormProps> = ({
         />
       )}
 
-      <div className="flex items-start gap-2.5 text-xs text-gray-400 bg-canvas border border-white/10 rounded-xl p-3">
-        <Info className="w-4 h-4 text-accent-soft shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-gray-200">Compatibilidad verificada:</strong> Pesos{' '}
-          <code className="font-mono text-gray-200">Safetensors</code>, PyTorch{' '}
-          <code className="font-mono text-gray-200">pytorch_model.bin</code>, contenedores{' '}
-          <code className="font-mono text-gray-200">.gguf</code> y archivos{' '}
-          <code className="font-mono text-gray-200">.relic</code> para arquitecturas Qwen2, Llama y Mistral.
-        </p>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary bg-canvas border border-line-subtle rounded-xl p-3">
+        <Info className="w-4 h-4 text-relic-muted shrink-0" />
+        <span className="text-ink-primary font-medium">Compatible con:</span>
+        {COMPATIBLE_FORMATS.map((fmt) => (
+          <span key={fmt} className="px-2.5 py-0.5 rounded-full bg-surface border border-line-subtle font-mono text-[11px] text-ink-primary">
+            {fmt}
+          </span>
+        ))}
       </div>
     </section>
   );

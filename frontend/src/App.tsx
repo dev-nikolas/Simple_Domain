@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { useRouter } from './hooks/useRouter';
 import { useIsMobile } from './hooks/useIsMobile';
-import { getDefaultRouteForRole, isRouteAllowedForRole, normalizeRole } from './config/routeConfig';
+import { isRouteAllowedForRole, mapEquivalentRouteForRole, normalizeRole } from './config/routeConfig';
 import { useAppSessionController, LOCAL_USER } from './hooks/useAppSessionController';
 
 const AdminModule = lazy(() => import('./admin/AdminModule').then((m) => ({ default: m.AdminModule })));
@@ -36,7 +36,7 @@ export const App: React.FC = () => {
     }
     const role = normalizeRole(currentUser.role);
     if (currentRoute === '/home' || currentRoute === '/login' || currentRoute === '/register' || currentRoute === '/setup' || !isRouteAllowedForRole(currentRoute, role)) {
-      navigate(getDefaultRouteForRole(role), true);
+      navigate(mapEquivalentRouteForRole(currentRoute, role), true);
     }
   }, [isCheckingAuth, isLocalMode, currentUser, currentRoute, navigate]);
 

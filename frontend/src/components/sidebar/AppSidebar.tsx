@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Settings } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { MobileOffcanvasDrawer } from './MobileOffcanvasDrawer';
 import { SidebarCollapsedRail } from './SidebarCollapsedRail';
@@ -59,12 +60,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const initials = identity.initials || getInitials(identity.name, identity.isAdmin ? 'admin' : 'user');
 
   const footerButton = (
-    <div className="p-3 border-t border-white/10 bg-surface-alt shrink-0">
+    <div className="p-2.5 border-t border-relic-border bg-relic-surface-1 shrink-0">
       <button
         type="button"
         onClick={() => setIsMenuOpen((v) => !v)}
-        className={`w-full flex items-center gap-3 px-2 py-2.5 rounded-xl transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-alt ${
-          isMenuOpen ? 'bg-surface-elevated text-white' : 'hover:bg-white/[0.05] text-gray-300 hover:text-white'
+        className={`w-full flex items-center gap-3 px-2 py-2 rounded-control transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${
+          isMenuOpen ? 'bg-relic-surface-2 text-relic-text' : 'hover:bg-relic-surface-2 text-relic-text'
         }`}
         title="Cuenta y ajustes"
         aria-label="Abrir menú de usuario"
@@ -72,13 +73,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         aria-haspopup="dialog"
         aria-controls="user-menu-popover"
       >
-        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 border ${identity.isAdmin ? 'bg-accent-muted/30 text-accent-hover border-accent/30' : 'bg-surface-elevated text-gray-200 border-white/10'}`}>
+        <div className={`w-8 h-8 rounded-control flex items-center justify-center text-xs font-semibold shrink-0 border ${identity.isAdmin ? 'bg-relic-surface-2 text-relic-muted border-relic-border' : 'bg-relic-surface-2 text-relic-text border-relic-border'}`}>
           {initials}
         </div>
         <div className="flex-1 min-w-0 text-left">
-          <p className="text-[13px] font-medium truncate">{identity.name}</p>
-          <p className="text-[11px] text-gray-400 truncate">{identity.email || ''}</p>
+          <p className="text-sm font-medium truncate">{identity.name}</p>
+          <p className="text-xs text-relic-muted truncate">{identity.email || identity.roleLabel || ''}</p>
         </div>
+        <Settings className="h-4 w-4 text-relic-muted shrink-0" aria-hidden="true" />
       </button>
     </div>
   );
@@ -116,7 +118,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     return (
       <>
         <MobileOffcanvasDrawer open={isOpen} onClose={onClose} routeKey={activeConversationId ?? '__home__'} ariaLabel={drawerAriaLabel}>
-          <div className="h-full bg-surface-alt flex flex-col relative">
+          <div className="h-full bg-relic-surface-1 flex flex-col relative">
             {drawerContent}
             {menu}
           </div>
@@ -134,12 +136,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             onNewConversation={onNewConversation}
             navItems={navItems}
             newConversationLabel={newConversationLabel}
+            identity={identity}
+            isUserMenuOpen={isMenuOpen}
+            onToggleUserMenu={() => setIsMenuOpen((v) => !v)}
           />
           {menu}
         </div>
       )}
       {isOpen && (
-        <aside className="hidden md:flex relative flex-col shrink-0 w-72 border-r border-white/10 bg-surface-alt h-full overflow-visible z-30">
+        <aside className="hidden md:flex relative flex-col shrink-0 w-72 border-r border-relic-border bg-relic-surface-1 h-full overflow-visible z-30">
           {drawerContent}
           {menu}
         </aside>

@@ -43,7 +43,7 @@ export const ModelSettingsPathsSection: React.FC<ModelSettingsPathsSectionProps>
       <div className="pt-3 border-t border-white/10 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="block text-xs text-gray-200 font-semibold">Carpetas donde actúa el modelo</span>
-          <span className="text-[11px] text-emerald-400">
+          <span className="text-xs text-emerald-400">
             {pathsSavedBadge ? 'Guardado automáticamente ✓' : 'Se guarda al instante · puedes agregar varias'}
           </span>
         </div>
@@ -51,7 +51,7 @@ export const ModelSettingsPathsSection: React.FC<ModelSettingsPathsSectionProps>
           <button
             type="button"
             onClick={() => setIsExplorerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium transition-all duration-200 cursor-pointer"
           >
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Seleccionar carpeta…</span>
@@ -67,14 +67,14 @@ export const ModelSettingsPathsSection: React.FC<ModelSettingsPathsSectionProps>
               }
             }}
             placeholder="O escribe una ruta de ejemplo: C:\Proyectos\mi-carpeta"
-            className="flex-1 min-w-[200px] bg-canvas border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-accent transition-colors"
+            className="flex-1 min-w-[200px] bg-canvas border border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 focus:outline-none focus:border-relic-accent transition-colors"
           />
           <button
             type="button"
             onClick={() => handleAddFolder()}
             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-all duration-200 cursor-pointer"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-accent-soft" />
+            <FolderPlus className="w-3.5 h-3.5 text-relic-muted" />
             <span>Agregar</span>
           </button>
         </div>

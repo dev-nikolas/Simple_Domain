@@ -1,49 +1,7 @@
+@import "./styles/tokens.css";
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
-
-:root {
-  color-scheme: dark;
-
-  /* Fondos */
-  --bg-canvas: #0d0e11;
-  --bg-canvas-deep: #050508;
-  --bg-surface: #14161c;
-  --bg-elevated: #1a1d24;
-
-  /* Bordes */
-  --border-subtle: #242731;
-  --border-strong: #b83244;
-
-  /* Texto */
-  --text-primary: #e8eaed;
-  --text-secondary: #9aa0a6;
-  --text-muted: #6b7280;
-
-  /* Acento y estados */
-  --accent: #b83244;
-  --accent-hover: #cf475a;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #e06c7a;
-  --focus-ring: #b83244;
-
-  /* Radios */
-  --radius-sm: 0.75rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.25rem;
-  --radius-pill: 9999px;
-
-  /* Motion */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --m3-ease: var(--ease-standard);
-
-  /* Compatibilidad (aliases usados por código existente) */
-  --surface-canvas: var(--bg-canvas);
-  --surface-elevated: var(--bg-surface);
-  --accent-crimson: var(--accent);
-  --accent-crimson-soft: rgba(158, 42, 59, 0.14);
-}
 
 html,
 body,
@@ -68,39 +26,41 @@ body {
   overflow-x: hidden;
 }
 
-/* Fondo con difuminado sutil de acento */
+/* Fondo limpio sin gradientes decorativos */
 .cyber-grid-bg {
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(ellipse 65% 38% at 50% -8%, rgba(158, 42, 59, 0.14), transparent 72%),
-    radial-gradient(ellipse 40% 30% at 85% 15%, rgba(125, 32, 46, 0.08), transparent 70%);
+  background-color: var(--bg);
 }
 
-/* Superficies redondeadas (Material 3) */
+/* Compatibilidad con clases de radio existentes */
 .cut-corner-xs {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
 }
 
 .cut-corner-sm {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 .cut-corner-lg {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
 }
 
-/* Transiciones suaves en controles interactivos */
+/* Transiciones rápidas y consistentes (120–180 ms) */
 button,
 a,
 input,
 select,
 textarea {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--transition-base);
   transition-timing-function: var(--ease-standard);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -110,15 +70,18 @@ textarea {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  border-radius: var(--radius-badge);
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(184, 50, 68, 0.55);
+  background: var(--text-muted);
 }
 
 /* Contención de desborde en chat (código/tablas/KaTeX/media) */
@@ -149,10 +112,38 @@ textarea {
 @keyframes relicMenuIn {
   from {
     opacity: 0;
-    transform: translateX(-8px) scale(0.96);
+    transform: translateX(-6px) scale(0.98);
   }
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
+  }
+}
+
+.m3-stagger-1 { animation-delay: 40ms; }
+.m3-stagger-2 { animation-delay: 80ms; }
+.m3-stagger-3 { animation-delay: 120ms; }
+.m3-stagger-4 { animation-delay: 160ms; }
+.m3-stagger-5 { animation-delay: 200ms; }
+.m3-stagger-6 { animation-delay: 240ms; }
+
+.m3-card-interactive {
+  transition:
+    border-color var(--transition-base) var(--ease-standard),
+    background-color var(--transition-base) var(--ease-standard);
+}
+
+details.m3-accordion > summary ~ * {
+  animation: relicAccordionIn var(--transition-slow) var(--ease-standard) both;
+}
+
+@keyframes relicAccordionIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

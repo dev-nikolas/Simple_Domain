@@ -47,22 +47,22 @@ export const ModelMetaCard: React.FC<ModelMetaCardProps> = ({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <Cpu className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400' : 'text-cyber-red'}`} />
+            <Cpu className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400' : 'text-relic-accent'}`} />
             <span className="text-sm font-semibold text-white truncate">{model.displayName || model.id}</span>
           </div>
           {!compact && (
-            <div className="mt-1 text-[11px] text-gray-500 font-mono truncate">{model.id}</div>
+            <div className="mt-1 text-xs text-gray-500 font-mono truncate">{model.id}</div>
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
           {recommended && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] bg-amber-500/20 border border-amber-500/40 text-amber-200 uppercase font-mono">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-amber-500/20 border border-amber-500/40 text-amber-200 uppercase font-mono">
               <Star className="w-3 h-3" />
               Recomendado
             </span>
           )}
           <span
-            className={`px-2 py-0.5 text-[10px] uppercase font-mono border ${
+            className={`px-2 py-0.5 text-xs uppercase font-mono border ${
               isActive
                 ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
                 : 'bg-surface-alt border-line-muted text-gray-300'
@@ -73,7 +73,7 @@ export const ModelMetaCard: React.FC<ModelMetaCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+      <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
         <div className="bg-canvas-deep border border-line-muted rounded-lg px-2.5 py-2">
           <div className="flex items-center gap-1.5 text-gray-500 mb-0.5">
             <MemoryStick className="w-3 h-3" />
@@ -101,7 +101,7 @@ export const ModelMetaCard: React.FC<ModelMetaCardProps> = ({
         <button
           type="button"
           onClick={() => onSelect(model.id)}
-          className="mt-3 w-full px-3 py-2 rounded-lg bg-surface-alt hover:bg-surface-hover border border-line-muted hover:border-cyber-red text-gray-200 text-xs font-bold cursor-pointer transition-colors"
+          className="mt-3 w-full px-3 py-2 rounded-lg bg-surface-alt hover:bg-surface-hover border border-line-muted hover:border-relic-accent text-gray-200 text-xs font-bold cursor-pointer transition-colors"
         >
           Cargar este modelo
         </button>

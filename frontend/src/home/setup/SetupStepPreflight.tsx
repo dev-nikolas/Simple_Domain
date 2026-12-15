@@ -39,11 +39,11 @@ export const SetupStepPreflight: React.FC<SetupStepPreflightProps> = ({
     : [];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-white">4. Verificación de Infraestructura</h2>
-          <p className="text-xs text-gray-400">
+          <h2 className="text-base font-semibold text-relic-text">4. Verificación de Infraestructura</h2>
+          <p className="text-xs text-relic-muted">
             Estado de servicios base y perfil de hardware detectado antes de entrar a la consola.
           </p>
         </div>
@@ -51,7 +51,7 @@ export const SetupStepPreflight: React.FC<SetupStepPreflightProps> = ({
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="px-3 py-1.5 rounded-full bg-surface-elevated border border-white/10 text-xs text-gray-200 hover:text-white flex items-center gap-1.5 cursor-pointer"
+          className="px-3 py-1.5 rounded-control bg-relic-surface-2 text-xs text-relic-text hover:text-relic-text flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Reverificar</span>
@@ -59,13 +59,13 @@ export const SetupStepPreflight: React.FC<SetupStepPreflightProps> = ({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+        <div className="rounded-control border border-transparent bg-relic-warn-subtle p-3 text-xs text-relic-warn">
           {error}
         </div>
       )}
 
       {loading && !report && (
-        <div className="text-xs text-gray-400 font-mono py-6 text-center">Ejecutando preflight…</div>
+        <div className="text-xs text-relic-muted font-mono py-6 text-center">Ejecutando preflight…</div>
       )}
 
       {report && (
@@ -75,31 +75,31 @@ export const SetupStepPreflight: React.FC<SetupStepPreflightProps> = ({
             return (
               <div
                 key={c.label}
-                className="flex items-center justify-between gap-3 rounded-xl bg-canvas border border-white/10 p-3.5"
+                className="flex items-center justify-between gap-3 rounded-control bg-relic-bg p-4"
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 text-accent-soft" />
+                  <Icon className="w-4 h-4 text-relic-muted" />
                   <div>
-                    <div className="text-xs font-medium text-white">{c.label}</div>
-                    <div className="text-[11px] text-gray-400">{c.detail}</div>
+                    <div className="text-xs font-medium text-relic-text">{c.label}</div>
+                    <div className="text-xs text-relic-muted">{c.detail}</div>
                   </div>
                 </div>
                 {c.ok ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-relic-ok shrink-0" />
                 ) : (
-                  <XCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <XCircle className="w-4 h-4 text-relic-warn shrink-0" />
                 )}
               </div>
             );
           })}
 
           {report.hardware?.profile && (
-            <div className="rounded-xl bg-surface-elevated/60 border border-white/10 p-3.5 text-xs text-gray-300 space-y-1">
-              <div className="font-medium text-white">Hardware detectado</div>
+            <div className="rounded-control bg-relic-surface-2/60 p-4 text-xs text-relic-text space-y-1">
+              <div className="font-medium text-relic-text">Hardware detectado</div>
               <div>
                 RAM total: <span className="font-mono">{report.hardware.profile.totalRamGB ?? '?'} GB</span> ·
                 AVX2: <span className="font-mono">{report.hardware.profile.avx2 ? 'Sí' : 'No'}</span> ·
-                Modelo sugerido: <span className="font-mono text-emerald-300">{report.hardware.profile.recommendedModelSlug || 'qwen2.5-1.5b-instruct'}</span>
+                Modelo sugerido: <span className="font-mono text-relic-ok">{report.hardware.profile.recommendedModelSlug || 'qwen2.5-1.5b-instruct'}</span>
               </div>
             </div>
           )}

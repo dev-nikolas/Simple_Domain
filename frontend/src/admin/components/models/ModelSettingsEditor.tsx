@@ -46,7 +46,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           value={draftSettings.systemPrompt}
           onChange={(e) => setDraftSettings({ ...draftSettings, systemPrompt: e.target.value })}
           placeholder="Ej: Eres un asistente técnico claro y directo..."
-          className="w-full bg-canvas border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 focus:outline-none focus:border-accent transition-colors"
+          className="w-full bg-canvas border border-white/10 rounded-xl p-2.5 text-xs text-gray-200 focus:outline-none focus:border-relic-accent transition-colors"
         />
       </div>
       <div className="flex flex-wrap items-center gap-4">
@@ -59,7 +59,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
             max="2"
             value={draftSettings.temperature}
             onChange={(e) => setDraftSettings({ ...draftSettings, temperature: Number(e.target.value) })}
-            className="w-16 bg-canvas border border-white/10 focus:border-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
+            className="w-16 bg-canvas border border-white/10 focus:border-relic-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
           />
         </label>
         <label className="inline-flex items-center gap-2 text-gray-300">
@@ -71,7 +71,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
             max="4096"
             value={draftSettings.maxTokens}
             onChange={(e) => setDraftSettings({ ...draftSettings, maxTokens: Number(e.target.value) })}
-            className="w-20 bg-canvas border border-white/10 focus:border-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
+            className="w-20 bg-canvas border border-white/10 focus:border-relic-accent rounded-xl px-2 py-1.5 font-mono text-gray-200 outline-none"
           />
         </label>
         <label className="inline-flex items-center gap-1.5 text-gray-300 cursor-pointer">
@@ -87,7 +87,7 @@ export const ModelSettingsEditor: React.FC<ModelSettingsEditorProps> = ({
           type="button"
           disabled={savingSettings}
           onClick={onSave}
-          className="ml-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white font-medium transition-all duration-200 cursor-pointer"
+          className="ml-auto inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg font-medium transition-all duration-200 cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span>{savingSettings ? 'Guardando...' : 'Guardar'}</span>

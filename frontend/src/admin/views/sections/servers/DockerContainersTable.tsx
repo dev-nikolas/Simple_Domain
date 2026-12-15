@@ -58,7 +58,7 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
     <section className="rounded-2xl bg-surface border border-white/10 overflow-hidden font-sans transition-all duration-200">
       <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
         <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-          <Box className="w-4 h-4 text-accent-soft" />
+          <Box className="w-4 h-4 text-relic-muted" />
           <span>Contenedores Docker <span className="font-mono text-gray-400">({containers.length})</span></span>
         </h2>
         <span className="text-xs text-gray-400">Docker Engine · Recursos por servicio</span>
@@ -66,7 +66,7 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-canvas text-gray-400 uppercase text-[10px] tracking-wider border-b border-white/10">
+          <thead className="bg-canvas text-gray-400 uppercase text-xs tracking-wider border-b border-white/10">
             <tr>
               <th className="px-5 py-3 font-medium">Contenedor</th>
               <th className="px-5 py-3 font-medium">Estado</th>
@@ -92,12 +92,12 @@ export const DockerContainersTable: React.FC<DockerContainersTableProps> = ({ co
                     <td className="px-5 py-3.5">
                       <div className="font-semibold font-mono text-white">{displayName}</div>
                       {c.id && (
-                        <div className="text-[10px] font-mono text-gray-500">{c.id.slice(0, 12)}</div>
+                        <div className="text-xs font-mono text-gray-500">{c.id.slice(0, 12)}</div>
                       )}
                     </td>
                     <td className="px-5 py-3.5">
                       <span
-                        className={`text-[10px] px-2.5 py-0.5 rounded-full border uppercase font-medium ${getContainerBadgeClass(c.status)}`}
+                        className={`text-xs px-2.5 py-0.5 rounded-full border uppercase font-medium ${getContainerBadgeClass(c.status)}`}
                       >
                         {c.status || 'unknown'}
                       </span>

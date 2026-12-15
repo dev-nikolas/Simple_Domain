@@ -77,10 +77,10 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
     <section className="rounded-2xl bg-surface border border-white/10 p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <FolderLock className="w-4 h-4 text-accent-soft" />
+          <FolderLock className="w-4 h-4 text-relic-muted" />
           <div>
             <h2 className="text-sm font-semibold text-white">Sandboxing de Workspaces y Backup/Restore Cifrado</h2>
-            <p className="text-[11px] text-gray-400">Raíces permitidas, exclusiones sensibles y respaldos AES-256-GCM (enc:v2).</p>
+            <p className="text-xs text-gray-400">Raíces permitidas, exclusiones sensibles y respaldos AES-256-GCM (enc:v2).</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -88,7 +88,7 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             <span>Exportar Backup</span>
           </button>
-          <label className="px-3.5 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+          <label className="px-3.5 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 cursor-pointer">
             <Upload className="w-3.5 h-3.5" />
             <span>Restaurar Backup</span>
             <input type="file" accept="application/json" onChange={(e) => void handleRestoreFile(e)} className="hidden" />
@@ -99,11 +99,11 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
       <form onSubmit={handleSaveWorkspace} className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="block text-[11px] text-gray-300">Raíces autorizadas (una por línea)</label>
+            <label className="block text-xs text-gray-300">Raíces autorizadas (una por línea)</label>
             <textarea rows={3} value={rootsText} onChange={(e) => setRootsText(e.target.value)} placeholder="/app/workspaces" className="w-full rounded-xl bg-canvas border border-white/10 p-2.5 text-xs font-mono text-gray-100" />
           </div>
           <div className="space-y-1">
-            <label className="block text-[11px] text-gray-300">Patrones bloqueados (separados por coma)</label>
+            <label className="block text-xs text-gray-300">Patrones bloqueados (separados por coma)</label>
             <textarea rows={3} value={blockedText} onChange={(e) => setBlockedText(e.target.value)} className="w-full rounded-xl bg-canvas border border-white/10 p-2.5 text-xs font-mono text-gray-100" />
           </div>
         </div>
@@ -113,7 +113,7 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
             <input type="checkbox" checked={requireWorktree} onChange={(e) => setRequireWorktree(e.target.checked)} className="accent-accent-muted" />
             <span>Exigir git worktree temporal para ediciones de código</span>
           </label>
-          <button type="submit" className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+          <button type="submit" className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 cursor-pointer">
             <Save className="w-3.5 h-3.5" />
             <span>Guardar workspace</span>
           </button>

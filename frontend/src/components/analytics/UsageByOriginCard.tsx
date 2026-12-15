@@ -32,12 +32,12 @@ export const UsageByOriginCard: React.FC<UsageByOriginCardProps> = ({
             <div key={item.key} className="rounded-xl bg-canvas border border-white/10 p-3.5 space-y-1">
               <div className="flex items-center justify-between text-xs text-gray-300">
                 <span className="font-medium">{meta.label}</span>
-                <Icon className="w-3.5 h-3.5 text-accent-soft" />
+                <Icon className="w-3.5 h-3.5 text-relic-muted" />
               </div>
               <div className="text-lg font-mono font-semibold text-white">
-                {item.totalTokens.toLocaleString()} <span className="text-[11px] font-sans text-gray-400">tokens</span>
+                {item.totalTokens.toLocaleString()} <span className="text-xs font-sans text-gray-400">tokens</span>
               </div>
-              <div className="text-[11px] text-gray-400">{item.totalRequests} peticiones</div>
+              <div className="text-xs text-gray-400">{item.totalRequests} peticiones</div>
             </div>
           );
         })}

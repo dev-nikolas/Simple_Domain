@@ -1,6 +1,8 @@
 import React from 'react';
-import { AlertTriangle, ArrowLeft, Plus, RefreshCw, Server, Wifi, WifiOff } from 'lucide-react';
+import { AlertTriangle, Plus, RefreshCw, Server, Wifi, WifiOff } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { ServerHealthGrid } from './sections/servers/ServerHealthGrid';
+import { ServerTelemetryCharts } from './sections/servers/ServerTelemetryCharts';
 import { InterServiceLatencyMatrix } from './sections/servers/InterServiceLatencyMatrix';
 import { ServiceConsumptionBreakdown } from './sections/servers/ServiceConsumptionBreakdown';
 import { ServerNodesTable } from './sections/servers/ServerNodesTable';
@@ -38,74 +40,45 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
   const snapshotTimeLabel = formatTimestampTime(lastValidSnapshotAt);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-canvas text-gray-200 font-sans p-6 space-y-6">
+    <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-canvas text-ink-primary font-sans p-4 sm:p-6 space-y-6">
       <div className="max-w-6xl w-full mx-auto space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onBackToChat}
-              className="p-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-300 hover:text-white transition-all duration-200 cursor-pointer"
-              title="Volver al chat"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <h1 className="font-semibold text-lg text-white tracking-tight flex items-center gap-2">
-                <Server className="w-5 h-5 text-accent-soft" />
-                <span>Servidores &amp; Salud de Infraestructura</span>
-              </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400 mt-0.5">
-                <span className={`inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${wsBadge.className}`}>
-                  {isStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
-                  <span>{wsBadge.label}</span>
-                </span>
-                {isStale ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300 uppercase font-medium">
-                      stale
-                    </span>
-                    <span title={lastValidSnapshotAt || undefined}>
-                      Último snapshot válido: <span className="font-mono">{snapshotTimeLabel}</span>
-                    </span>
-                  </span>
-                ) : (
-                  <span title={lastValidSnapshotAt || undefined}>
-                    {wsState === 'connected' ? 'Stream WebSocket en tiempo real' : 'Conectando stream WebSocket...'}
-                    {lastValidSnapshotAt ? (
-                      <>
-                        {' · Última lectura: '}
-                        <span className="font-mono">{snapshotTimeLabel}</span>
-                      </>
-                    ) : (
-                      ''
-                    )}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleManualRefresh}
-              disabled={isLoading}
-              className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Actualizar</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Conectar nuevo servidor</span>
-            </button>
-          </div>
-        </div>
+        <PageHeader
+          title="Servidores & Salud"
+          subtitle={
+            isStale
+              ? `Último snapshot válido: ${snapshotTimeLabel}`
+              : `${wsState === 'connected' ? 'Stream WebSocket en tiempo real' : 'Conectando stream...'}${lastValidSnapshotAt ? ` · ${snapshotTimeLabel}` : ''}`
+          }
+          icon={<Server className="w-5 h-5 text-relic-muted" />}
+          badge={
+            <span className={`inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full border font-medium ${wsBadge.className}`}>
+              {isStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
+              <span>{wsBadge.label}</span>
+            </span>
+          }
+          onBack={onBackToChat}
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={isLoading}
+                className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-line-subtle text-xs text-ink-primary font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>Actualizar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(true)}
+                className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Conectar servidor</span>
+              </button>
+            </>
+          }
+        />
 
         {isStale && (
           <div
@@ -130,7 +103,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
         )}
 
         {error && (
-          <div role="alert" className="p-3.5 rounded-2xl bg-accent-muted/15 border border-accent/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
+          <div role="alert" className="p-3.5 rounded-2xl bg-relic-danger-subtle border border-relic-danger/40 text-xs text-danger-soft flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>
             <button
               type="button"
@@ -144,6 +117,7 @@ export const AdminServersView: React.FC<AdminServersViewProps> = ({ onBackToChat
         )}
 
         <ServerHealthGrid services={overview?.services} />
+        <ServerTelemetryCharts overview={overview} />
         <InterServiceLatencyMatrix latencies={overview?.interServiceLatencies} />
         <ServiceConsumptionBreakdown breakdown={overview?.serviceBreakdown} services={overview?.services} />
         <DockerContainersTable containers={overview?.dockerContainers ?? []} />

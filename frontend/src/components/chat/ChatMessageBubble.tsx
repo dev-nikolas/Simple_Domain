@@ -44,17 +44,17 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
     return (
       <article className={`w-full flex ${isUser ? 'justify-end' : 'justify-start'} group`} aria-live={isStreaming ? 'polite' : 'off'}>
         {!isUser && (
-          <div className="w-8 h-8 mr-3 mt-1 shrink-0 rounded-xl border border-accent/30 bg-surface-elevated flex items-center justify-center" aria-hidden="true">
+          <div className="w-8 h-8 mr-3 mt-1 shrink-0 rounded-control border border-relic-border bg-relic-surface-2 flex items-center justify-center" aria-hidden="true">
             <img src="/relic_mark.svg" alt="" className="w-4 h-4 object-contain" />
           </div>
         )}
-        <div className={`relative min-w-0 text-[15px] leading-[1.7] ${isUser ? 'max-w-[85%] sm:max-w-[75%] rounded-2xl bg-surface-alt2 border border-white/10 text-ink-primary px-4 py-3 shadow-sm' : 'flex-1 bg-transparent text-gray-100 pr-1'}`}>
+        <div className={`relative min-w-0 text-sm leading-[1.7] ${isUser ? 'max-w-[85%] sm:max-w-[75%] rounded-card bg-relic-surface-1 border border-relic-border text-relic-text px-4 py-3 shadow-sm' : 'flex-1 bg-transparent text-relic-text pr-1'}`}>
           <MessageHeader isUser={isUser} content={message.content} isLastAssistantMessage={isLastAssistantMessage} isGenerating={isGenerating} onRegenerate={onRegenerate} showRaw={effectiveShowRaw} onToggleRaw={() => setShowRaw((v) => !v)} canToggleRaw={hasContent && !isUser} />
 
           {isUser ? (
             <p className="whitespace-pre-wrap break-words">{message.content}</p>
           ) : effectiveShowRaw ? (
-            <pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-gray-200 bg-canvas border border-white/10 rounded-xl p-3 overflow-x-auto">{message.content || ''}</pre>
+            <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-relic-text bg-relic-bg border border-relic-border rounded-control p-3 overflow-x-auto">{message.content || ''}</pre>
           ) : rawParts.length > 0 ? (
             <div className="space-y-2.5">
               <AssistantMessageParts rawParts={rawParts} isStreaming={isStreaming} approvedOverrides={approvedOverrides} onApprove={handleApproveTool} />
@@ -76,23 +76,23 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
               )}
 
               {thinkingContent && !showRaw && (
-                <details className="mb-3 rounded-2xl border border-white/10 bg-surface text-xs font-sans group overflow-hidden" open={isOnlyThinking}>
-                  <summary className="px-3.5 py-2 cursor-pointer text-gray-400 hover:text-gray-200 flex items-center justify-between select-none">
-                    <span className="flex items-center gap-2 text-gray-300 font-medium">
-                      <Brain className="w-3.5 h-3.5 text-accent-hover" />
+                <details className="mb-3 rounded-card border border-relic-border bg-relic-surface-1 text-xs font-sans group overflow-hidden" open={isOnlyThinking}>
+                  <summary className="px-4 py-2 cursor-pointer text-relic-muted hover:text-relic-text flex items-center justify-between select-none">
+                    <span className="flex items-center gap-2 text-relic-text font-medium">
+                      <Brain className="w-3.5 h-3.5 text-relic-muted" />
                       <span>{isOnlyThinking && isGenerating ? 'Razonando…' : 'Razonamiento'}</span>
                     </span>
-                    <span className="text-[10px] text-gray-500 group-open:rotate-180 transition-transform">▼</span>
+                    <span className="text-xs text-relic-muted group-open:rotate-180 transition-transform">▼</span>
                   </summary>
-                  <div className="px-3.5 py-3 border-t border-white/10 text-gray-400 text-xs leading-relaxed bg-surface-alt select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  <div className="px-4 py-3 border-t border-relic-border text-relic-muted text-xs leading-relaxed bg-relic-surface-1 select-text cursor-text whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {thinkingContent}
                   </div>
                 </details>
               )}
 
               {isThinking ? (
-                <div className="flex items-center gap-2 py-2 text-gray-400 text-xs font-sans">
-                  <span className="w-2 h-2 rounded-full bg-accent-hover animate-pulse" />
+                <div className="flex items-center gap-2 py-2 text-relic-muted text-xs font-sans">
+                  <span className="w-2 h-2 rounded-full bg-relic-accent animate-pulse" />
                   <span>Generando respuesta…</span>
                 </div>
               ) : parsedError ? (
@@ -100,7 +100,7 @@ export const ChatMessageBubble: React.FC<ChatMessageBubbleProps> = React.memo(
               ) : sanitizedContent ? (
                 <ChatMarkdownRenderer content={sanitizedContent} />
               ) : isOnlyThinking ? null : (
-                <div className="text-gray-500 text-xs italic">Sin contenido de respuesta.</div>
+                <div className="text-relic-muted text-xs italic">Sin contenido de respuesta.</div>
               )}
             </>
           )}

@@ -56,7 +56,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
   }, [messages, isGenerating, isAtBottom]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-canvas font-sans">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 max-w-full overflow-x-hidden relative bg-relic-bg font-sans">
       <ActiveProcessBar streamState={streamState} />
       <div
         ref={chatScrollRef}
@@ -79,12 +79,12 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           })}
           {isGenerating && messages[messages.length - 1]?.role === 'user' && (
             <div className="w-full flex justify-start" aria-live="polite">
-              <div className="w-8 h-8 mr-3 mt-1 shrink-0 rounded-xl border border-accent/30 bg-surface-elevated flex items-center justify-center" aria-hidden="true">
+              <div className="w-8 h-8 mr-3 mt-1 shrink-0 rounded-control border border-relic-border bg-relic-surface-2 flex items-center justify-center" aria-hidden="true">
                 <img src="/relic_mark.svg" alt="" className="w-4 h-4 object-contain" />
               </div>
-              <div className="flex-1 bg-transparent text-gray-100 pr-1">
-                <div className="flex items-center gap-2 py-2 text-gray-400 text-xs font-sans">
-                  <span className="w-2 h-2 rounded-full bg-accent-hover animate-pulse" />
+              <div className="flex-1 bg-transparent text-relic-text pr-1">
+                <div className="flex items-center gap-2 py-2 text-relic-muted text-xs font-sans">
+                  <span className="w-2 h-2 rounded-full bg-relic-accent animate-pulse" />
                   <span>Generando respuesta…</span>
                 </div>
               </div>
@@ -98,7 +98,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           <button
             type="button"
             onClick={() => scrollToBottom(true)}
-            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-surface/95 hover:bg-accent-muted border border-white/15 hover:border-accent text-gray-100 hover:text-white rounded-full text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-relic-surface-1/95 hover:bg-relic-surface-hover border border-relic-border border-relic-border text-relic-text hover:text-relic-text rounded-control text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
             title="Ir al final del chat"
           >
             <ArrowDown className="w-3.5 h-3.5 shrink-0" />

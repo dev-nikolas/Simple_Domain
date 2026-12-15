@@ -1,8 +1,15 @@
 import React from 'react';
-import { Cpu } from 'lucide-react';
+import { Code2, Cpu, FileSearch, FolderGit2, ShieldCheck, Sparkles } from 'lucide-react';
 import { CommandInput } from '../../components/chat/CommandInput';
 import { QuickStartOnboarding } from '../../components/onboarding/QuickStartOnboarding';
 import { InstalledRelicModel } from '../../types/models';
+
+const STARTER_PROMPTS = [
+  { label: 'Crea un script en Python', prompt: 'Crea un script en Python limpio y bien documentado para procesar un archivo CSV.', Icon: Code2 },
+  { label: 'Resume un documento', prompt: 'Ayúdame a resumir los puntos clave de un documento técnico.', Icon: FileSearch },
+  { label: 'Explora una carpeta', prompt: 'Analiza la estructura de archivos de mi carpeta de trabajo.', Icon: FolderGit2 },
+  { label: 'Revisa errores de código', prompt: 'Revisa este fragmento de código y detecta posibles fallos o mejoras.', Icon: Sparkles },
+];
 
 interface HomeEmptyHeroSectionProps {
   isGenerating: boolean;
@@ -50,13 +57,14 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
   return (
     <div className={`flex-1 flex flex-col items-center px-4 py-8 relative z-10 overflow-y-auto font-sans ${showOnboarding ? 'justify-start' : 'justify-center pb-24'}`}>
       <div className="w-full max-w-3xl mx-auto flex flex-col items-center">
-        <div className="w-full pt-2 sm:pt-4">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-white tracking-tight mb-2 text-center">
+        <div className="w-full pt-2 sm:pt-4 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-control bg-relic-ok-subtle border border-transparent text-xs font-medium text-relic-ok mb-4 animate-m3-enter">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span>Privacidad total · Sin telemetría externa</span>
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-relic-text tracking-tight mb-6 text-center animate-m3-enter">
             ¿En qué puedo ayudarte?
           </h1>
-          <p className="text-xs sm:text-sm text-gray-400 text-center mb-6">
-            Asistente técnico local y verificable. Sin telemetría externa.
-          </p>
         </div>
 
         {(!engineOnline || models.length === 0) && !showOnboarding && (
@@ -65,7 +73,7 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
               <button
                 type="button"
                 onClick={onRetryEngine}
-                className="px-4 py-2 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-200 hover:bg-amber-500/25 transition-all duration-200 cursor-pointer text-xs font-medium"
+                className="px-4 py-2 rounded-control bg-relic-warn-subtle border border-transparent text-relic-warn hover:bg-relic-warn-subtle transition-all duration-200 cursor-pointer text-xs font-medium"
               >
                 Motor local desconectado — reintentar
               </button>
@@ -74,9 +82,9 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
               <button
                 type="button"
                 onClick={onQuickDownloadRecommended || onOpenModelsHub}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 hover:text-white transition-all duration-200 cursor-pointer text-xs font-medium"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text hover:text-relic-text transition-all duration-200 cursor-pointer text-xs font-medium"
               >
-                <Cpu className="w-3.5 h-3.5 text-accent-soft" />
+                <Cpu className="w-3.5 h-3.5 text-relic-muted" />
                 <span>Instalar modelo recomendado</span>
               </button>
             )}
@@ -125,7 +133,23 @@ export const HomeEmptyHeroSection: React.FC<HomeEmptyHeroSectionProps> = ({
         )}
 
         {!showOnboarding && (
-          <p className="text-xs text-gray-500 mt-4">Modelo listo. Escribe tu consulta en el chat.</p>
+          <div className="w-full mt-6 flex flex-wrap items-center justify-center gap-2 animate-m3-fade-up">
+            {STARTER_PROMPTS.map((item) => {
+              const Icon = item.Icon;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={Boolean(chatDisabledReason) || isGenerating}
+                  onClick={() => onSendMessage(item.prompt)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-control bg-relic-surface-1 hover:bg-relic-surface-2 border border-relic-border hover:border-relic-border-strong text-xs font-medium text-relic-muted hover:text-relic-text transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Icon className="w-3.5 h-3.5 text-relic-muted shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

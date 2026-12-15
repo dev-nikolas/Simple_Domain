@@ -42,7 +42,7 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = React.m
 
           return (
             <code
-              className="bg-white/[0.06] text-danger-soft px-1.5 py-0.5 rounded-md text-[12px] font-mono border border-white/10 break-words [overflow-wrap:anywhere]"
+              className="bg-relic-surface-2 text-relic-text px-1.5 py-0.5 rounded-control text-xs font-mono border border-relic-border break-words [overflow-wrap:anywhere]"
               {...props}
             >
               {children}
@@ -59,7 +59,7 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = React.m
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-red-400 underline hover:text-red-300 font-medium break-all"
+              className="text-relic-text underline decoration-relic-muted underline-offset-2 hover:decoration-relic-text font-medium break-all"
               {...props}
             >
               {children}
@@ -69,19 +69,19 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = React.m
         table({ children }: any) {
           return (
             <div className="overflow-x-auto max-w-full min-w-0 my-4">
-              <table className="w-full min-w-[320px] border-collapse text-left font-sans text-[13px] tabular-nums">{children}</table>
+              <table className="w-full min-w-[320px] border-collapse text-left font-sans text-sm tabular-nums">{children}</table>
             </div>
           );
         },
         th({ children }: any) {
-          return <th className="py-2.5 pr-6 pl-1 font-semibold text-white border-b border-white/20">{children}</th>;
+          return <th className="py-2.5 pr-6 pl-1 font-semibold text-relic-text border-b border-relic-border">{children}</th>;
         },
         td({ children }: any) {
-          return <td className="py-2.5 pr-6 pl-1 border-b border-white/10 text-gray-200 break-words [overflow-wrap:anywhere]">{children}</td>;
+          return <td className="py-2.5 pr-6 pl-1 border-b border-relic-border text-relic-text break-words [overflow-wrap:anywhere]">{children}</td>;
         },
         blockquote({ children }: any) {
           return (
-            <blockquote className="border-l-2 border-accent/70 pl-3 my-2 text-gray-300 italic text-[13px] bg-accent-muted/10 py-1.5 rounded-r-lg min-w-0">
+            <blockquote className="border-l-2 border-relic-border pl-3 my-2 text-relic-text italic text-sm bg-relic-surface-2 py-1.5 rounded-r-lg min-w-0">
               {children}
             </blockquote>
           );
@@ -90,19 +90,19 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = React.m
           return <p className="mb-2.5 last:mb-0 break-words [overflow-wrap:anywhere]">{children}</p>;
         },
         ul({ children }: any) {
-          return <ul className="list-disc pl-5 mb-2.5 space-y-1 min-w-0">{children}</ul>;
+          return <ul className="list-disc pl-6 mb-2.5 space-y-1 min-w-0">{children}</ul>;
         },
         ol({ children }: any) {
-          return <ol className="list-decimal pl-5 mb-2.5 space-y-1 min-w-0">{children}</ol>;
+          return <ol className="list-decimal pl-6 mb-2.5 space-y-1 min-w-0">{children}</ol>;
         },
         li({ children }: any) {
           return <li className="break-words [overflow-wrap:anywhere] min-w-0">{children}</li>;
         },
         img({ src, alt, ...props }: any) {
-          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded-xl border border-white/10" loading="lazy" {...props} />;
+          return <img src={src} alt={alt || ''} className="max-w-full h-auto rounded-control border border-relic-border" loading="lazy" {...props} />;
         },
         hr() {
-          return <hr className="my-3 border-white/10" />;
+          return <hr className="my-3 border-relic-border" />;
         },
   }) as Components, [artifactSource]);
 

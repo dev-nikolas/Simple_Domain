@@ -32,24 +32,24 @@ function resolveStatus(props: Pick<SandboxFeedbackProps, 'status' | 'verified' |
 const STATUS_META: Record<SandboxStatus, { label: string; tone: string; border: string; icon: React.ReactNode; badge: string }> = {
   passed: {
     label: 'Pasó',
-    tone: 'text-emerald-300',
-    border: 'bg-surface border-emerald-500/35 text-gray-200',
-    icon: <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />,
-    badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+    tone: 'text-relic-ok',
+    border: 'bg-relic-surface-1 border-transparent text-relic-text',
+    icon: <ShieldCheck className="w-4 h-4 text-relic-ok shrink-0" />,
+    badge: 'bg-relic-ok-subtle border-transparent text-relic-ok',
   },
   failed: {
     label: 'Falló',
-    tone: 'text-danger-soft',
-    border: 'bg-danger-bg border-accent/50 text-red-100',
-    icon: <ShieldAlert className="w-4 h-4 text-danger shrink-0" />,
-    badge: 'bg-accent-muted/20 border-accent/45 text-red-200',
+    tone: 'text-relic-danger',
+    border: 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger',
+    icon: <ShieldAlert className="w-4 h-4 text-relic-danger shrink-0" />,
+    badge: 'bg-relic-danger-subtle border-relic-danger/40 text-relic-danger',
   },
   pending: {
     label: 'Pendiente',
-    tone: 'text-amber-300',
-    border: 'bg-surface border-amber-500/35 text-gray-200',
-    icon: <Loader2 className="w-4 h-4 text-amber-400 shrink-0 animate-spin" />,
-    badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+    tone: 'text-relic-warn',
+    border: 'bg-relic-surface-1 border-transparent text-relic-text',
+    icon: <Loader2 className="w-4 h-4 text-relic-warn shrink-0 animate-spin" />,
+    badge: 'bg-relic-warn-subtle border-transparent text-relic-warn',
   },
 };
 
@@ -70,23 +70,23 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
   const hasDetail = Boolean(detailText || stderr);
 
   return (
-    <div className={`my-3 rounded-2xl border transition-colors overflow-hidden font-sans min-w-0 max-w-full ${meta.border}`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 select-none bg-white/[0.02]">
+    <div className={`my-3 rounded-card border transition-colors overflow-hidden font-sans min-w-0 max-w-full ${meta.border}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 select-none bg-relic-surface-2">
         <div className="flex items-start sm:items-center gap-2.5 min-w-0">
           <div className="mt-0.5 sm:mt-0">{meta.icon}</div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-semibold text-gray-100">
+              <span className="text-xs font-semibold text-relic-text">
                 Verificado en sandbox: <span className={meta.tone}>{meta.label}</span>
               </span>
-              <span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-mono ${meta.badge}`}>
+              <span className={`text-xs px-2.5 py-0.5 rounded-badge border font-mono ${meta.badge}`}>
                 {resolved === 'pending' ? 'en curso' : `exit ${exitCode}`}
               </span>
               {typeof executionTimeMs === 'number' && (
-                <span className="text-[11px] text-gray-400 font-mono">{executionTimeMs} ms</span>
+                <span className="text-xs text-relic-muted font-mono">{executionTimeMs} ms</span>
               )}
             </div>
-            <p className="text-xs text-gray-400 mt-0.5">
+            <p className="text-xs text-relic-muted mt-0.5">
               {resolved === 'passed'
                 ? 'La ejecución se validó en un entorno aislado.'
                 : resolved === 'failed'
@@ -101,7 +101,7 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
             <button
               type="button"
               onClick={onReverify}
-              className="flex-1 sm:flex-none px-3.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[32px] text-xs font-medium rounded-full bg-white/5 hover:bg-white/10 border border-white/15 hover:border-white/25 text-gray-100 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none px-4 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[32px] text-xs font-medium rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover border border-relic-border hover:border-relic-border-strong text-relic-text transition-colors cursor-pointer"
               title="Re-ejecutar en sandbox"
             >
               Re-test
@@ -111,7 +111,7 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[32px] text-xs font-medium rounded-full bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-gray-200 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-1.5 sm:py-1 min-h-[44px] sm:min-h-[32px] text-xs font-medium rounded-control bg-relic-surface-2 hover:bg-relic-surface-hover border border-relic-border hover:border-relic-border-strong text-relic-text transition-colors cursor-pointer"
               title={isExpanded ? 'Ocultar detalle' : 'Ver detalle'}
               aria-expanded={isExpanded}
             >
@@ -123,25 +123,25 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
       </div>
 
       {isExpanded && hasDetail && (
-        <div className="p-3.5 bg-canvas/85 border-t border-white/10 space-y-2.5 min-w-0">
+        <div className="p-4 bg-relic-bg/85 border-t border-relic-border space-y-2.5 min-w-0">
           {detailText && (
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-gray-400 text-[11px] font-medium mb-1">
-                <Terminal className="w-3.5 h-3.5 text-danger shrink-0" />
+              <div className="flex items-center gap-1.5 text-relic-muted text-xs font-medium mb-1">
+                <Terminal className="w-3.5 h-3.5 text-relic-muted shrink-0" />
                 <span>Detalle</span>
               </div>
-              <pre className="text-gray-300 bg-canvas p-3 rounded-xl border border-white/10 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
+              <pre className="text-relic-text bg-relic-bg p-3 rounded-control border border-relic-border font-mono text-xs overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
                 {detailText}
               </pre>
             </div>
           )}
           {stderr && (
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-danger-soft text-[11px] font-medium mb-1">
-                <Terminal className="w-3.5 h-3.5 text-danger shrink-0" />
+              <div className="flex items-center gap-1.5 text-relic-danger text-xs font-medium mb-1">
+                <Terminal className="w-3.5 h-3.5 text-relic-danger shrink-0" />
                 <span>Error</span>
               </div>
-              <pre className="text-red-200 bg-danger-bg p-3 rounded-xl border border-accent/40 font-mono text-[11px] overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
+              <pre className="text-relic-danger bg-relic-danger-subtle p-3 rounded-control border border-relic-danger/40 font-mono text-xs overflow-x-auto whitespace-pre-wrap break-words max-h-56 overflow-y-auto">
                 {stderr}
               </pre>
             </div>

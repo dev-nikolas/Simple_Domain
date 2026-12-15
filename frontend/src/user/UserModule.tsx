@@ -3,7 +3,7 @@
  * Namespace /user/* aislado, mismo diseño RELIC HUD y sesiones separadas por usuario.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { TopBar } from '../components/layout/TopBar';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
 import { AppRoute } from '../hooks/useRouter';
@@ -49,7 +49,25 @@ export const UserModule: React.FC<UserModuleProps> = ({
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const chat = useChat({ sessions: { deferInitialLoad: true } });
   const modelsManager = useModels({ enableAutoWarmup: isLocalMode, deferInitialLoad: true });
-  const enabledModels = useUserBootstrap({ isLocalMode, hydrateChat: chat.hydrateInitial, hydrateModels: modelsManager.hydrateInitial });
+  const { enabledModels, managedCloudModels, personalCloudModels, airgapped, refreshAvailableModels } = useUserBootstrap({
+    isLocalMode,
+    hydrateChat: chat.hydrateInitial,
+    hydrateModels: modelsManager.hydrateInitial,
+  });
+  const [selectedChatModelId, setSelectedChatModelId] = useState<string | null>(() => {
+    try {
+      const raw = localStorage.getItem('relic_selected_chat_model');
+      if (!raw) return null;
+      return raw.startsWith('{') ? (JSON.parse(raw) as { modelId?: string }).modelId || null : raw;
+    } catch { return null; }
+  });
+  const handleSelectChatModel = useCallback((modelId: string, credentialId: string | null = null) => {
+    setSelectedChatModelId(modelId);
+    try {
+      localStorage.setItem('relic_selected_chat_model', JSON.stringify({ modelId, credentialId }));
+    } catch { /* ignore storage error */ }
+  }, []);
+  const cloudCount = airgapped ? 0 : (managedCloudModels.length + personalCloudModels.length);
   const { activeError, handleDismissError } = useDismissibleError({
     chatError: chat.error, modelsActionError: modelsManager.actionError,
     clearChatError: chat.clearError, clearModelsActionError: modelsManager.clearActionError,
@@ -62,11 +80,15 @@ export const UserModule: React.FC<UserModuleProps> = ({
   });
 
   const hasAvailableModel = isLocalMode
-    ? Boolean(modelsManager.activeModel)
-    : enabledModels.length > 0 && Boolean(modelsManager.activeModel) && modelsManager.engineOnline;
+    ? Boolean(modelsManager.activeModel) || cloudCount > 0
+    : (enabledModels.length > 0 && Boolean(modelsManager.activeModel) && modelsManager.engineOnline) || cloudCount > 0;
   const chatDisabledReason = !hasAvailableModel
-    ? 'No hay modelos activos o habilitados por el administrador en este momento.'
+    ? 'No hay modelos activos en la VPS ni credenciales Cloud configuradas.'
     : null;
+  const activeDisplayModelName = useMemo(() => {
+    if (selectedChatModelId) return selectedChatModelId;
+    return modelsManager.activeModel?.displayName || null;
+  }, [modelsManager.activeModel?.displayName, selectedChatModelId]);
 
   const navItems = [
     { id: 'models' as const, label: 'Modelos', onClick: () => navigate('/user/models'), badge: modelsManager.installed.length },
@@ -116,7 +138,7 @@ export const UserModule: React.FC<UserModuleProps> = ({
           activeSessionTitle={chat.activeSession?.title}
           onBackToActiveChat={handleBackToActiveChat}
           showBackToChat={!isChatRoute}
-          activeModelName={modelsManager.activeModel?.displayName || null}
+          activeModelName={activeDisplayModelName}
           engineWarmedUp={true}
           isWarmingUp={false}
           showWarmupStatus={false}
@@ -131,6 +153,10 @@ export const UserModule: React.FC<UserModuleProps> = ({
           currentRoute={currentRoute}
           currentUser={currentUser}
           isLocalMode={isLocalMode}
+          selectedChatModelId={selectedChatModelId}
+          onSelectChatModel={handleSelectChatModel}
+          cloudModels={[...managedCloudModels, ...personalCloudModels]}
+          onRefreshAvailableModels={() => void refreshAvailableModels()}
           onUpdateUser={onUpdateUser}
           onOpenCloudLogin={onOpenCloudLogin}
           onLogout={onLogout}

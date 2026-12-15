@@ -1,4 +1,5 @@
 import { useModels } from '../hooks/useModels';
+import type { CloudAvailableModelItem } from '../services/controlPlaneService';
 
 type ModelsManager = ReturnType<typeof useModels>;
 
@@ -8,11 +9,32 @@ export function buildHomeViewModelProps(modelsManager: ModelsManager, opts: {
   modelsRoute: string;
   navigate: (path: string, replace?: boolean) => void;
   chatDisabledReason?: string | null;
+  selectedChatModelId?: string | null;
+  onSelectChatModel?: (modelId: string, credentialId?: string | null) => void;
+  cloudModels?: CloudAvailableModelItem[];
 }) {
   const local = opts.isLocalMode ?? true;
+  const extraCloud = (opts.cloudModels || []).map((c) => ({
+    id: c.id,
+    slug: c.id,
+    displayName: c.label,
+    origin: 'cloud' as const,
+    provider: c.provider,
+    path: c.id,
+    sizeBytes: 0,
+    quant: 'cloud',
+    family: c.provider,
+    installed: true,
+    active: opts.selectedChatModelId === c.id,
+  }));
+  const combinedModels = [...modelsManager.installed, ...(extraCloud as unknown as typeof modelsManager.installed)];
+  const selectedMatch = opts.selectedChatModelId
+    ? combinedModels.find((m) => m.id === opts.selectedChatModelId) || modelsManager.activeModel
+    : modelsManager.activeModel;
+
   return {
-    models: modelsManager.installed,
-    activeModel: modelsManager.activeModel,
+    models: combinedModels,
+    activeModel: selectedMatch,
     activeDraftModelId: modelsManager.activeDraftModelId,
     engineOnline: modelsManager.engineOnline,
     engineWarmedUp: local ? modelsManager.engineWarmedUp : true,
@@ -20,7 +42,14 @@ export function buildHomeViewModelProps(modelsManager: ModelsManager, opts: {
     onWarmupModel: local ? modelsManager.warmupActiveModel : undefined,
     isAdminMode: opts.isAdminMode,
     isSwitchingModel: modelsManager.isSwitching,
-    onSelectModel: modelsManager.selectModel,
+    onSelectModel: (id: string, draftId?: string | null) => {
+      if (!opts.isAdminMode && opts.onSelectChatModel) {
+        const cloudMatch = (opts.cloudModels || []).find((c) => c.id === id);
+        opts.onSelectChatModel(id, cloudMatch?.credentialId || null);
+        return;
+      }
+      void modelsManager.selectModel(id, draftId ?? null);
+    },
     onOpenModelsHub: () => opts.navigate(opts.modelsRoute),
     onQuickDownloadRecommended: () => {
       opts.navigate(opts.modelsRoute);

@@ -2,15 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { Cloud, Key, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   createExternalCredential,
+  createLocalExternalCredential,
   deleteExternalCredential,
+  deleteLocalExternalCredential,
   listExternalCredentials,
+  listLocalExternalCredentials,
 } from '../../services/externalCredentialsApi';
 import type { ExternalCredentialItem, ExternalProviderId } from '../../types/externalProviders';
 
 interface ExternalCredentialsPanelProps {
   isLocalMode: boolean;
   hasToken: boolean;
+  onChanged?: () => void;
 }
+
+const DEFAULT_MODEL_HINT: Record<ExternalProviderId, string> = {
+  gemini: 'Modelo (ej. gemini-2.5-flash)',
+  qwen: 'Modelo (ej. qwen-plus)',
+  openai_compatible: 'Modelo (ej. gpt-4o-mini, deepseek-chat)',
+  aws_bedrock: 'Modelo Bedrock (ej. anthropic.claude-3-5-sonnet-20240620-v1:0)',
+  azure_openai: 'Deployment (ej. gpt-4o)',
+};
 
 const PROVIDERS: Array<{ id: ExternalProviderId; label: string }> = [
   { id: 'gemini', label: 'Google Gemini (BYOK)' },
@@ -21,11 +33,12 @@ const PROVIDERS: Array<{ id: ExternalProviderId; label: string }> = [
 ];
 
 const INPUT_CLS =
-  'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2 text-xs text-gray-100';
+  'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none px-3.5 py-2 text-xs text-gray-100';
 
 export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> = ({
   isLocalMode,
   hasToken,
+  onChanged,
 }) => {
   const [items, setItems] = useState<ExternalCredentialItem[]>([]);
   const [provider, setProvider] = useState<ExternalProviderId>('gemini');
@@ -38,11 +51,16 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const canManage = isLocalMode || hasToken;
+
   const loadItems = async () => {
-    if (isLocalMode || !hasToken) return;
+    if (!canManage) return;
     setLoading(true);
     try {
-      setItems(await listExternalCredentials());
+      const list = isLocalMode && !hasToken
+        ? await listLocalExternalCredentials()
+        : await listExternalCredentials();
+      setItems(list);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar credenciales externas');
     } finally {
@@ -58,7 +76,7 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
     e.preventDefault();
     setError(null);
     try {
-      await createExternalCredential({
+      const payload = {
         provider,
         label: label.trim() || provider,
         secret,
@@ -66,10 +84,14 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
         endpoint: endpoint.trim(),
         deployment: deployment.trim(),
         timeoutMs,
-      });
+      };
+      if (isLocalMode && !hasToken) await createLocalExternalCredential(payload);
+      else await createExternalCredential(payload);
       setSecret('');
       setLabel('');
+      setDeployment('');
       await loadItems();
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error guardando credencial externa');
     }
@@ -79,8 +101,10 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
     if (!window.confirm('¿Eliminar esta credencial externa?')) return;
     setError(null);
     try {
-      await deleteExternalCredential(id);
+      if (isLocalMode && !hasToken) await deleteLocalExternalCredential(id);
+      else await deleteExternalCredential(id);
       await loadItems();
+      onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo eliminar');
     }
@@ -93,7 +117,7 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
           <Cloud className="w-4 h-4 text-purple-400" />
           <div>
             <h2 className="text-sm font-semibold text-white">Credenciales de Proveedores Externos (BYOK / Cloud)</h2>
-            <p className="text-[11px] text-gray-400">
+            <p className="text-xs text-gray-400">
               Cifradas con AES-256-GCM (enc:v2). Totalmente independientes de tus Llaves de acceso al Gateway (rlk_gw_*).
             </p>
           </div>
@@ -101,9 +125,9 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
         {loading && <span className="text-xs text-gray-400">Cargando…</span>}
       </div>
 
-      {isLocalMode || !hasToken ? (
+      {!canManage ? (
         <p className="text-xs text-gray-400">
-          Inicia sesión en la nube para configurar credenciales personales BYOK o Cloud.
+          Inicia sesión para guardar y cifrar tus credenciales personales BYOK o Cloud.
         </p>
       ) : (
         <>
@@ -179,6 +203,16 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
               </div>
             )}
 
+            {provider !== 'azure_openai' && (
+              <input
+                type="text"
+                value={deployment}
+                onChange={(e) => setDeployment(e.target.value)}
+                placeholder={DEFAULT_MODEL_HINT[provider]}
+                className={INPUT_CLS}
+              />
+            )}
+
             {provider === 'openai_compatible' && (
               <input
                 type="text"
@@ -198,7 +232,7 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Guardar credencial cifrada</span>
@@ -219,12 +253,12 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
                     <div className="font-medium text-white flex items-center gap-2">
                       <Key className="w-3.5 h-3.5 text-purple-300" />
                       <span>{item.label}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-white/5 text-[10px] font-mono text-gray-300">
+                      <span className="px-2 py-0.5 rounded-full bg-white/5 text-xs font-mono text-gray-300">
                         {item.provider}
                       </span>
-                      <code className="text-[11px] font-mono text-emerald-300">{item.maskedHint}</code>
+                      <code className="text-xs font-mono text-emerald-300">{item.maskedHint}</code>
                     </div>
-                    <div className="text-[11px] text-gray-400 flex items-center gap-2">
+                    <div className="text-xs text-gray-400 flex items-center gap-2">
                       <ShieldCheck className="w-3 h-3 text-emerald-400" />
                       <span>Cifrada enc:v2 · Timeout {item.timeoutMs} ms</span>
                       {item.region && <span>· {item.region}</span>}
@@ -234,7 +268,7 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
                   <button
                     type="button"
                     onClick={() => void handleDelete(item.id)}
-                    className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-red-950/50 border border-white/10 text-red-300 text-[11px] flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-surface-elevated hover:bg-red-950/50 border border-white/10 text-red-300 text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>Eliminar</span>

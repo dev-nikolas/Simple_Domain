@@ -46,7 +46,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
       <div className="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
-            <Server className="w-4 h-4 text-accent-soft" />
+            <Server className="w-4 h-4 text-relic-muted" />
             <span>Conectar nuevo servidor</span>
           </h3>
           <button
@@ -67,46 +67,46 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
         ) : (
           <form onSubmit={(e) => void handleFormSubmit(e)} className="space-y-3.5">
             <div>
-              <label className="block text-[11px] font-medium text-gray-300 mb-1">Nombre del nodo</label>
+              <label className="block text-xs font-medium text-gray-300 mb-1">Nombre del nodo</label>
               <input
                 type="text"
                 required
                 value={nodeName}
                 onChange={(e) => setNodeName(e.target.value)}
                 placeholder="ej: gpu-worker-02"
-                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-accent transition-colors"
+                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-relic-accent transition-colors"
               />
             </div>
             <div className="grid grid-cols-3 gap-2.5">
               <div className="col-span-2">
-                <label className="block text-[11px] font-medium text-gray-300 mb-1">Host / IP</label>
+                <label className="block text-xs font-medium text-gray-300 mb-1">Host / IP</label>
                 <input
                   type="text"
                   required
                   value={nodeHost}
                   onChange={(e) => setNodeHost(e.target.value)}
                   placeholder="10.0.1.24"
-                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
+                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-relic-accent transition-colors"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-gray-300 mb-1">Puerto</label>
+                <label className="block text-xs font-medium text-gray-300 mb-1">Puerto</label>
                 <input
                   type="number"
                   min={1}
                   max={65535}
                   value={nodePort}
                   onChange={(e) => setNodePort(e.target.value)}
-                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-accent transition-colors"
+                  className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none focus:border-relic-accent transition-colors"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-gray-300 mb-1">Rol</label>
+              <label className="block text-xs font-medium text-gray-300 mb-1">Rol</label>
               <select
                 value={nodeRole}
                 onChange={(e) => setNodeRole(e.target.value)}
-                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-accent transition-colors"
+                className="w-full bg-canvas border border-white/10 rounded-xl px-3 py-2 text-xs text-gray-200 outline-none focus:border-relic-accent transition-colors"
               >
                 <option value="worker">worker (Inferencia)</option>
                 <option value="gateway">gateway (Proxy)</option>
@@ -125,7 +125,7 @@ export const RegisterServerModal: React.FC<RegisterServerModalProps> = ({
               <button
                 type="submit"
                 disabled={isRegistering}
-                className="px-5 py-2 rounded-full bg-accent-muted hover:bg-accent disabled:opacity-50 text-white text-xs font-medium transition-all duration-200 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-relic-accent-fg text-xs font-medium transition-all duration-200 cursor-pointer"
               >
                 {isRegistering ? 'Registrando...' : 'Registrar nodo'}
               </button>

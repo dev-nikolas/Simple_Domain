@@ -13,9 +13,24 @@ export interface ToggleModelPolicyPayload {
   userId?: string;
 }
 
+export interface CloudAvailableModelItem {
+  id: string;
+  credentialId?: string;
+  provider: string;
+  label: string;
+  deployment?: string;
+  endpoint?: string;
+  region?: string;
+  maskedHint?: string;
+  cloudScope: 'org_managed' | 'personal_byok';
+}
+
 export interface AvailableModelsResponse {
   enabledModels: string[];
   recommended: string[];
+  managedCloudModels?: CloudAvailableModelItem[];
+  personalCloudModels?: CloudAvailableModelItem[];
+  airgapped?: boolean;
 }
 
 export interface HfSearchItem {

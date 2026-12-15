@@ -1,11 +1,12 @@
 import { ControlPlaneUser, JwtPayload } from './controlPlaneTypes';
+import { resolveDynamicControlPlaneUrl } from '../utils/connectionTopology';
 
 export const TOKEN_KEY = 'sd_cp_token';
 export const USER_KEY = 'sd_cp_user';
 
 export const getControlPlaneUrl = (): string => {
   const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_CONTROL_PLANE_URL;
-  return (envUrl && envUrl.trim()) || 'http://127.0.0.1:4100';
+  return resolveDynamicControlPlaneUrl(envUrl);
 };
 
 export function parseJwtPayload(token: string): JwtPayload | null {

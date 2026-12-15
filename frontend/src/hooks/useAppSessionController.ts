@@ -3,6 +3,7 @@ import { ControlPlaneUser, clearSession, controlPlaneService, getStoredToken, ge
 import { consumePendingConversationId } from './useRouter';
 import { getDefaultRouteForRole, normalizeRole } from '../config/routeConfig';
 import { resolveConversationRouteForRole } from '../utils/routerPaths';
+import { detectBrowserTopology } from '../utils/connectionTopology';
 
 const LOCAL_MODE_KEY = 'relic_local_mode';
 export const LOCAL_USER: ControlPlaneUser = {
@@ -20,7 +21,10 @@ export function useAppSessionController(navigate: (route: string, replace?: bool
     try { return getStoredUser(); } catch { return null; }
   });
   const [isLocalMode, setIsLocalMode] = useState<boolean>(() => {
-    try { return localStorage.getItem(LOCAL_MODE_KEY) === 'true' && !getStoredToken(); } catch { return false; }
+    try {
+      const isLoopback = detectBrowserTopology().topology === 'local_loopback';
+      return isLoopback && localStorage.getItem(LOCAL_MODE_KEY) === 'true' && !getStoredToken();
+    } catch { return false; }
   });
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() => {
     try { return Boolean(getStoredToken()) && !getStoredUser(); } catch { return false; }

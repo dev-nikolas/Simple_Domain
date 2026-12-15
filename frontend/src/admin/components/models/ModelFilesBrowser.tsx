@@ -34,13 +34,13 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="files-browser-heading" className="text-base sm:text-lg font-semibold text-white tracking-tight flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-accent-soft" />
-            <span>Explorador de Modelos Locales</span>
+            <HardDrive className="w-4 h-4 text-relic-muted" />
+            <span>Carpetas del servidor</span>
           </h2>
-          <p className="text-xs text-gray-400 mt-0.5">Selecciona una carpeta de tu computador para revisar y agregar modelos de IA locales.</p>
+          <p className="text-xs text-gray-400 mt-0.5">Explora carpetas del servidor para analizar modelos locales y convertirlos a .relic.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setIsExplorerOpen(true)} disabled={isLoading} className="px-4 py-2 rounded-full bg-accent-muted hover:bg-accent text-white text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50">
+          <button type="button" onClick={() => setIsExplorerOpen(true)} disabled={isLoading} className="px-4 py-2 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg text-xs font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer disabled:opacity-50">
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Seleccionar carpeta…</span>
           </button>
@@ -51,14 +51,14 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
             </button>
           )}
           <button type="button" onClick={() => loadDir(currentPath)} disabled={isLoading} className="px-4 py-2 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-xs text-gray-200 font-medium inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer">
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-accent-soft' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-relic-muted' : ''}`} />
             <span>Actualizar</span>
           </button>
         </div>
       </div>
 
       <nav aria-label="Ruta actual" className="flex flex-wrap items-center gap-1 text-xs font-mono bg-canvas border border-white/10 rounded-xl px-3.5 py-2.5">
-        <button type="button" onClick={() => loadDir('')} className="text-accent-soft hover:underline font-semibold cursor-pointer">
+        <button type="button" onClick={() => loadDir('')} className="text-relic-muted hover:underline font-semibold cursor-pointer">
           {customRoot || 'models'}
         </button>
         {parts.map((p, idx) => {
@@ -71,7 +71,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
           );
         })}
         {currentPath && (
-          <button type="button" onClick={() => analyzeTarget(currentPath)} className="ml-auto px-3 py-1 rounded-full bg-accent-muted hover:bg-accent text-white font-sans text-[11px] font-medium transition-all duration-200 cursor-pointer">
+          <button type="button" onClick={() => analyzeTarget(currentPath)} className="ml-auto px-3 py-1 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg font-sans text-xs font-medium transition-all duration-200 cursor-pointer">
             Analizar esta carpeta
           </button>
         )}
@@ -87,7 +87,7 @@ export const ModelFilesBrowser: React.FC<ModelFilesBrowserProps> = ({
         />
       )}
       {browseData?.truncated && (
-        <p className="text-[11px] text-gray-400">Mostrando las primeras {browseData.maxEntries} entradas de {browseData.totalEntries} (priorizando subcarpetas y pesos).</p>
+        <p className="text-xs text-gray-400">Mostrando las primeras {browseData.maxEntries} entradas de {browseData.totalEntries} (priorizando subcarpetas y pesos).</p>
       )}
       {analysis && (
         <ModelAnalysisCard analysis={analysis} isBusy={isBusy} onConvertTarget={onConvertTarget} onOpenRoot={() => loadDir('')} onJumpToRecommended={onJumpToRecommended} />

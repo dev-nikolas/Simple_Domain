@@ -25,6 +25,8 @@ export interface InstalledRelicModel {
   fwhtRotated: boolean;
   loraCompatible1536: boolean;
   sourceRepo: string | null;
+  origin?: 'local' | 'vps' | 'cloud';
+  provider?: string;
   updatedAt: string;
 }
 

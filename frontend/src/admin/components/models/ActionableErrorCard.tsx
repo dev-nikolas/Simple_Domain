@@ -40,15 +40,15 @@ export const ActionableErrorCard: React.FC<ActionableErrorCardProps> = ({
   return (
     <div
       role="alert"
-      className="bg-accent-muted/15 border border-accent/40 rounded-2xl p-4 space-y-3 font-sans text-xs"
+      className="bg-relic-surface-2 border border-relic-border rounded-2xl p-4 space-y-3 font-sans text-xs"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-accent-soft shrink-0 mt-0.5" />
+          <AlertTriangle className="w-4 h-4 text-relic-muted shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold text-white text-sm">{error.title}</h3>
-              <span className="px-2 py-0.5 rounded-full bg-black/40 border border-white/10 text-danger-soft font-mono text-[10px]">
+              <span className="px-2 py-0.5 rounded-full bg-black/40 border border-white/10 text-danger-soft font-mono text-xs">
                 {error.code}
               </span>
             </div>
@@ -62,7 +62,7 @@ export const ActionableErrorCard: React.FC<ActionableErrorCardProps> = ({
           <button
             type="button"
             onClick={() => onRecoveryAction(error.recoveryAction)}
-            className="px-4 py-1.5 rounded-full bg-accent-muted hover:bg-accent text-white font-medium text-xs transition-all duration-200 cursor-pointer"
+            className="px-4 py-1.5 rounded-full bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg font-medium text-xs transition-all duration-200 cursor-pointer"
           >
             {error.recoveryAction.label}
           </button>
@@ -73,7 +73,7 @@ export const ActionableErrorCard: React.FC<ActionableErrorCardProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-[11px] font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-colors cursor-pointer"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
               <span>{copied ? 'Copiado' : 'Copiar reporte'}</span>
@@ -81,7 +81,7 @@ export const ActionableErrorCard: React.FC<ActionableErrorCardProps> = ({
             <button
               type="button"
               onClick={() => setShowTech((p) => !p)}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-[11px] font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-elevated hover:bg-surface-hover border border-white/10 text-gray-200 text-xs font-medium transition-colors cursor-pointer"
             >
               <span>Detalles técnicos</span>
               {showTech ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -91,7 +91,7 @@ export const ActionableErrorCard: React.FC<ActionableErrorCardProps> = ({
       </div>
 
       {showTech && error.technicalDetails && (
-        <pre className="p-3 rounded-xl bg-canvas border border-white/10 font-mono text-[10px] text-gray-300 overflow-x-auto whitespace-pre-wrap select-text">
+        <pre className="p-3 rounded-xl bg-canvas border border-white/10 font-mono text-xs text-gray-300 overflow-x-auto whitespace-pre-wrap select-text">
           {error.technicalDetails}
         </pre>
       )}

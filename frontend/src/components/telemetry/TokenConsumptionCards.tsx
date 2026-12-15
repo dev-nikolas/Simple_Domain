@@ -31,7 +31,7 @@ export const UserTokenConsumptionView: React.FC<{
         id="consumption-heading"
         className="text-base sm:text-lg font-semibold text-white flex items-center gap-2"
       >
-        <Activity className="w-4 h-4 text-accent-soft" />
+        <Activity className="w-4 h-4 text-relic-muted" />
         <span>Mi Consumo de Tokens</span>
       </h2>
       <button
@@ -107,7 +107,7 @@ export const ServicesStatusCards: React.FC<{
 
     <div className="rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-4 sm:p-5 space-y-3 font-sans">
       <div className="text-xs font-semibold text-gray-300 flex items-center gap-2">
-        <Server className="w-4 h-4 text-accent-soft" />
+        <Server className="w-4 h-4 text-relic-muted" />
         <span>Estado de Servidores</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -124,7 +124,7 @@ export const ServicesStatusCards: React.FC<{
                     : 'Frío'}
             </span>
           </div>
-          <div className="text-gray-400 font-mono text-[11px] truncate">
+          <div className="text-gray-400 font-mono text-xs truncate">
             {services.relicEngine.online
               ? `${services.relicEngine.latencyMs ?? 0} ms · ${services.relicEngine.lastWarmupMs > 0 ? `warmup ${services.relicEngine.lastWarmupMs}ms` : 'sin warmup'}`
               : 'Puerto inalcanzable'}
@@ -136,7 +136,7 @@ export const ServicesStatusCards: React.FC<{
             <span className="font-semibold text-white">Agentic Gateway</span>
             <span className="text-emerald-400 font-medium">Online</span>
           </div>
-          <div className="text-gray-400 font-mono text-[11px] truncate">
+          <div className="text-gray-400 font-mono text-xs truncate">
             uptime {services.gateway.uptimeSec}s · {services.gateway.sessionsCount} sesiones
           </div>
         </div>
@@ -148,7 +148,7 @@ export const ServicesStatusCards: React.FC<{
               {services.relicMcp.online ? 'Online' : 'Offline'}
             </span>
           </div>
-          <div className="text-gray-400 font-mono text-[11px] truncate">
+          <div className="text-gray-400 font-mono text-xs truncate">
             {services.relicMcp.toolsCount} herramientas · {services.relicMcp.latencyMs !== null ? `${services.relicMcp.latencyMs} ms` : 'standby'}
           </div>
         </div>

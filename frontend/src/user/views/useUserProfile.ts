@@ -3,7 +3,7 @@ import { ActiveSessionDevice, ControlPlaneUser, controlPlaneService, getStoredTo
 
 export const LOCAL_PROFILE_KEY = 'relic_local_profile';
 export const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
-export const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-accent-muted outline-none px-3.5 py-2.5 text-sm text-gray-100 placeholder-gray-500 transition-colors';
+export const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none px-3.5 py-2.5 text-sm text-gray-100 placeholder-gray-500 transition-colors';
 
 export interface UserProfileViewProps {
   currentUser: ControlPlaneUser;
