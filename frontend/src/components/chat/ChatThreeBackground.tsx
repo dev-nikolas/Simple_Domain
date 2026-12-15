@@ -67,7 +67,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
     const accent = toColor(readToken('--accent'), FALLBACK.accent);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(bg.getHex(), 16, 42);
+    scene.fog = new THREE.Fog(bg.getHex(), 14, 38);
 
     const w = mount.clientWidth || 1;
     const h = mount.clientHeight || 1;
@@ -93,15 +93,15 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
     renderer.toneMappingExposure = 1.15;
     mount.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(FALLBACK.white, 0.95));
-    const key = new THREE.DirectionalLight(FALLBACK.white, 1.35);
+    scene.add(new THREE.AmbientLight(FALLBACK.white, 0.8));
+    const key = new THREE.DirectionalLight(FALLBACK.white, 1.1);
     key.position.set(6, 12, 4);
     scene.add(key);
     const fill = new THREE.DirectionalLight(accent.clone().lerp(new THREE.Color(FALLBACK.white), 0.65).getHex(), 0.45);
     fill.position.set(-8, 6, -6);
     scene.add(fill);
-    const accentLight = new THREE.PointLight(accent.getHex(), 5.5, 22, 1.6);
-    accentLight.position.set(0, 2.0, 0);
+    const accentLight = new THREE.PointLight(accent.getHex(), 3.8, 18, 1.5);
+    accentLight.position.set(0, 2.4, 0);
     scene.add(accentLight);
 
     // Floor grid of tiles
@@ -126,7 +126,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         tiles.setMatrixAt(idx, dummy.matrix);
-        const mix = surface2.clone().lerp(surface1, (gx + gz) % 2 === 0 ? 0.45 : 0.15);
+        const mix = surface2.clone().lerp(surface1, (gx + gz) % 2 === 0 ? 0.6 : 0.35);
         tiles.setColorAt(idx, mix);
         positions.push({ x, z, dist, idx });
         idx++;
@@ -140,7 +140,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
     const coreMat = new THREE.MeshPhysicalMaterial({
       color: accent.clone().multiplyScalar(0.4),
       emissive: accent,
-      emissiveIntensity: 1.1,
+      emissiveIntensity: 1.3,
       roughness: 0.16,
       metalness: 0.3,
       transparent: true,
@@ -148,7 +148,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
       clearcoat: 0.7,
     });
     const core = new THREE.Mesh(coreGeo, coreMat);
-    core.position.set(0, 1.15, 0);
+    core.position.set(0, 1.55, 0);
     scene.add(core);
 
     const capGeo = new THREE.BoxGeometry(1.42, 0.2, 1.42);
@@ -160,7 +160,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
       opacity: 0.35,
     });
     const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.set(0, 1.95, 0);
+    cap.position.set(0, 2.35, 0);
     scene.add(cap);
 
     const glowGeo = new THREE.PlaneGeometry(3.2, 3.2);
@@ -178,13 +178,13 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({ isGene
       const pulse = generatingRef.current ? 1 : 0;
       const breathe = Math.sin(t * 0.9) * 0.07;
       const genBoost = pulse ? Math.sin(t * 2.4) * 0.09 + 0.09 : 0;
-      core.position.y = 1.15 + breathe + genBoost;
-      cap.position.y = 1.95 + breathe + genBoost;
+      core.position.y = 1.55 + breathe + genBoost;
+      cap.position.y = 2.35 + breathe + genBoost;
       core.rotation.y = t * 0.18;
       cap.rotation.y = t * 0.18;
-      coreMat.emissiveIntensity = 1.0 + (pulse ? 0.55 + Math.sin(t * 3.0) * 0.25 : Math.sin(t * 1.2) * 0.12);
-      accentLight.intensity = 5.0 + (pulse ? 2.0 + Math.sin(t * 3.0) * 0.6 : Math.sin(t * 1.0) * 0.4);
-      glowMat.opacity = 0.16 + (pulse ? 0.1 : 0.04) + Math.sin(t * 1.5) * 0.025;
+      coreMat.emissiveIntensity = 1.25 + (pulse ? 0.55 + Math.sin(t * 3.0) * 0.25 : Math.sin(t * 1.2) * 0.12);
+      accentLight.intensity = 3.4 + (pulse ? 1.8 + Math.sin(t * 3.0) * 0.5 : Math.sin(t * 1.0) * 0.35);
+      glowMat.opacity = 0.12 + (pulse ? 0.09 : 0.035) + Math.sin(t * 1.5) * 0.02;
 
       for (const p of positions) {
         const wave = Math.sin(t * 1.2 - p.dist * 0.9) * (pulse ? 0.075 : 0.04);
