@@ -40,6 +40,20 @@
   --danger-subtle: rgba(240, 80, 110, 0.12);
   --danger-fg: #1A0F07;
 
+  /* 4b. Canales RGB para utilidades con opacidad (bg-x/40, border-x/40) */
+  --bg-rgb: 11 11 15;
+  --surface-1-rgb: 18 18 24;
+  --surface-2-rgb: 24 24 33;
+  --surface-hover-rgb: 32 32 44;
+  --text-rgb: 236 236 241;
+  --text-muted-rgb: 160 160 174;
+  --accent-rgb: 209 122 63;
+  --accent-hover-rgb: 224 138 78;
+  --accent-fg-rgb: 26 15 7;
+  --ok-rgb: 61 214 140;
+  --warn-rgb: 229 193 75;
+  --danger-rgb: 240 80 110;
+
   /* 5. Radios */
   --radius-control: 8px;
   --radius-card: 12px;
@@ -97,13 +111,14 @@
   --legacy-ink-secondary: #9AA0A6;
   --legacy-ink-muted: #6B7280;
   --legacy-ink-inverse: #FFFFFF;
-  --legacy-accent: #B83244;
-  --legacy-accent-hover: #CF475A;
-  --legacy-accent-muted: #9E2A3B;
-  --legacy-accent-soft: #E05264;
-  --legacy-accent-crimson: #A82D3E;
-  --legacy-accent-dark: #5E1722;
-  --legacy-border-red: #4D1D26;
+  /* Alias históricos: apuntan al acento cobre actual (sin carmesí residual) */
+  --legacy-accent: var(--accent);
+  --legacy-accent-hover: var(--accent-hover);
+  --legacy-accent-muted: color-mix(in srgb, var(--accent) 78%, #000);
+  --legacy-accent-soft: color-mix(in srgb, var(--accent) 62%, #fff);
+  --legacy-accent-crimson: var(--accent);
+  --legacy-accent-dark: color-mix(in srgb, var(--accent) 46%, #000);
+  --legacy-border-red: var(--border);
   --legacy-info: #8AB4F8;
   --legacy-danger: #DC2626;
   --legacy-danger-soft: #F87171;
@@ -112,8 +127,8 @@
   --legacy-warning-soft: #F59E0B;
   --legacy-warning-bg: #181510;
   --legacy-success: #34D399;
-  --legacy-red-glow: rgba(184, 50, 68, 0.22);
-  --legacy-red-glow-subtle: rgba(184, 50, 68, 0.10);
+  --legacy-red-glow: var(--accent-subtle);
+  --legacy-red-glow-subtle: color-mix(in srgb, var(--accent) 8%, transparent);
 
   /* Aliases CSS existentes */
   --bg-canvas: var(--legacy-canvas);
@@ -132,6 +147,6 @@
   --m3-ease: var(--ease-emphasized);
   --surface-canvas: var(--bg-canvas);
   --surface-elevated: var(--bg-surface);
-  --accent-crimson: var(--legacy-accent);
-  --accent-crimson-soft: rgba(158, 42, 59, 0.14);
+  --accent-crimson: var(--accent);
+  --accent-crimson-soft: var(--accent-subtle);
 }
