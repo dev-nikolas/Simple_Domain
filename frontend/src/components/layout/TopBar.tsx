@@ -66,7 +66,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="Modelo activo (clic para abrir Modelos de IA)"
         >
           {activeModelName ? (
-            <ModelFamilyLogo modelIdOrName={activeModelName} size={20} className="border-0 p-0" />
+            <ModelFamilyLogo modelIdOrName={activeModelName} size={22} padding={0} className="border-0" />
           ) : (
             <Cpu className="w-3.5 h-3.5 text-relic-muted shrink-0" />
           )}

@@ -103,6 +103,17 @@ export const UserModule: React.FC<UserModuleProps> = ({
     { id: 'analytics' as const, label: 'Consumo de tokens', onClick: () => navigate('/user/analytics') },
     { id: 'logout' as const, label: 'Cerrar sesión', onClick: onLogout, tone: 'danger' as const },
   ];
+  const activeNavId = currentRoute.startsWith('/user/models')
+    ? 'models'
+    : currentRoute.startsWith('/user/skills')
+      ? 'skills'
+      : currentRoute.startsWith('/user/analytics')
+        ? 'analytics'
+        : currentRoute.startsWith('/user/config')
+          ? 'config'
+          : currentRoute.startsWith('/user/profile')
+            ? 'profile'
+            : null;
   const identity = {
     name: currentUser.name || 'Usuario',
     email: currentUser.email,
@@ -127,6 +138,7 @@ export const UserModule: React.FC<UserModuleProps> = ({
         navAriaLabel="Navegación de usuario"
         brandSubtitle="Espacio de trabajo"
         drawerAriaLabel="Menú de usuario"
+        activeNavId={activeNavId}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">

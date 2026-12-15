@@ -6,6 +6,7 @@ import {
 import { Conversation } from '../../types/conversations';
 import { SidebarNavItem } from './sidebarUtils';
 import { SidebarSessions } from './SidebarSessions';
+import { useIsMobile } from '../../hooks/useIsMobile';
 
 interface SidebarDrawerProps {
   onClose: () => void;
@@ -20,10 +21,11 @@ interface SidebarDrawerProps {
   newConversationLabel?: string;
   navAriaLabel?: string;
   closeLabel?: string;
+  activeNavId?: string | null;
 }
 
 const navBtnCls =
-  'w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-sm font-medium text-relic-muted hover:text-relic-text hover:bg-relic-surface-2 transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg';
+  'w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-sm font-medium transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg';
 
 const iconById: Record<string, React.ComponentType<{ className?: string }>> = {
   models: Cpu,
@@ -44,8 +46,11 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   onClose, navItems, conversations, activeConversationId, onSelectConversation, onNewConversation,
   onDeleteConversation, onRenameConversation, brandSubtitle = 'Asistente local',
   newConversationLabel = 'Nueva conversación', navAriaLabel = 'Navegación principal', closeLabel = 'Colapsar panel',
+  activeNavId = null,
 }) => {
   void brandSubtitle;
+  const isMobile = useIsMobile();
+  const closeAfterNav = () => { if (isMobile) onClose(); };
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -59,10 +64,19 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
 
   const renderNavItem = (item: SidebarNavItem) => {
     const Icon = iconById[item.id] || Cpu;
+    const isActive = item.id === activeNavId;
     return (
-      <button key={item.id} type="button" onClick={() => { item.onClick?.(); onClose(); }} className={`${navBtnCls}${item.badge !== undefined ? ' justify-between' : ''}`} title={item.label} aria-label={item.label}>
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => { item.onClick?.(); closeAfterNav(); }}
+        className={`${navBtnCls}${item.badge !== undefined ? ' justify-between' : ''} ${isActive ? 'bg-relic-surface-2 text-relic-text' : 'text-relic-muted hover:text-relic-text hover:bg-relic-surface-2'}`}
+        title={item.label}
+        aria-label={item.label}
+        aria-current={isActive ? 'page' : undefined}
+      >
         <span className="flex items-center gap-2.5">
-          <Icon className="h-4 w-4 text-relic-muted" />
+          <Icon className={`h-4 w-4 ${isActive ? 'text-relic-accent' : 'text-relic-muted'}`} />
           <span>{item.label}</span>
         </span>
         {item.badge !== undefined && (
@@ -112,7 +126,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
 
       {onNewConversation && (
         <div className="mb-2 shrink-0">
-          <button type="button" onClick={() => { onNewConversation(); onClose(); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-control text-sm font-medium text-relic-text hover:bg-relic-surface-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg" title={`Iniciar ${newConversationLabel.toLowerCase()}`} aria-label={newConversationLabel}>
+          <button type="button" onClick={() => { onNewConversation(); closeAfterNav(); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-control text-sm font-medium text-relic-text hover:bg-relic-surface-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg" title={`Iniciar ${newConversationLabel.toLowerCase()}`} aria-label={newConversationLabel}>
             <SquarePen className="h-4 w-4 text-relic-muted" />
             <span>{newConversationLabel}</span>
           </button>
@@ -153,7 +167,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
           conversations={conversations}
           activeId={activeConversationId}
           searchQuery={searchQuery}
-          onSelect={(c) => { onSelectConversation?.(c); onClose(); }}
+          onSelect={(c) => { onSelectConversation?.(c); closeAfterNav(); }}
           onDelete={onDeleteConversation}
           onRename={onRenameConversation}
         />

@@ -41,7 +41,7 @@ export const ActiveModelHeroCard: React.FC<ActiveModelHeroCardProps> = ({
     <Card surface={2} padding="md" className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <ModelFamilyLogo modelIdOrName={`${model.id} ${model.displayName}`} size={44} />
+          <ModelFamilyLogo modelIdOrName={`${model.id} ${model.displayName}`} size={40} />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-relic-muted">Modelo activo</span>

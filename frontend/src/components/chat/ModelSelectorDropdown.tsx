@@ -40,7 +40,7 @@ export const ModelSelectorDropdown: React.FC<Props> = ({
         const isSelected = activeModel?.id === m.id;
         return (
           <button key={m.id} type="button" role="option" aria-selected={isSelected} onClick={() => { onClose(); if (!isSelected) onSelectModel(m.id, null); }} className={`w-full text-left px-2.5 py-2 rounded-control transition-colors cursor-pointer flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${isSelected ? 'bg-relic-surface-2 border border-relic-border text-relic-text' : 'hover:bg-relic-surface-2 border border-transparent text-relic-text'}`}>
-            <ModelFamilyLogo modelIdOrName={m.displayName || m.id} size={22} className="!rounded-control !p-0.5" />
+            <ModelFamilyLogo modelIdOrName={m.displayName || m.id} size={22} padding={2} className="!rounded-control" />
             <span className="text-xs font-medium truncate flex-1">{formatCompactName(m.displayName)}</span>
             <span className="text-xs font-mono text-relic-muted shrink-0">{(m.sizeMB / 1024).toFixed(1)}G</span>
             {isSelected && <Check className="w-3.5 h-3.5 text-relic-text shrink-0" />}

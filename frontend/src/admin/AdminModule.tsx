@@ -39,6 +39,23 @@ export const AdminModule: React.FC<AdminModuleProps> = ({ currentUser, onLogout,
   });
   const isAdmin = currentUser.role === 'admin';
   const isAnalyst = currentUser.role === 'analyst';
+  const activeNavId = currentRoute.startsWith('/admin/models')
+    ? 'models'
+    : currentRoute.startsWith('/admin/connectors')
+      ? 'connectors'
+      : currentRoute.startsWith('/admin/skills')
+        ? 'skills'
+        : currentRoute.startsWith('/admin/users')
+          ? 'users'
+          : currentRoute.startsWith('/admin/config')
+            ? 'config'
+            : currentRoute.startsWith('/admin/servers')
+              ? 'servers'
+              : currentRoute.startsWith('/admin/audit')
+                ? 'audit'
+                : currentRoute.startsWith('/admin/analytics')
+                  ? 'analytics'
+                  : null;
   const {
     isChatRoute, conversations, activeConversation, handleSelectConversation,
     handleNewConversation, handleSendMessage, handleDeleteConversation,
@@ -97,6 +114,7 @@ export const AdminModule: React.FC<AdminModuleProps> = ({ currentUser, onLogout,
         navItems={navItems}
         identity={identity}
         menuActions={menuActions}
+        activeNavId={activeNavId}
       />
 
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">

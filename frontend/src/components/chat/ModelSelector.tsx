@@ -59,7 +59,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   return (
     <div className="relative font-sans select-none min-w-0" ref={containerRef}>
       <button type="button" onClick={() => setIsOpen((prev) => !prev)} disabled={isSwitching} aria-haspopup="listbox" aria-expanded={isOpen} aria-controls="model-selector-dropdown" aria-label="Cambiar modelo activo" title="Cambiar modelo activo" className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[36px] rounded-control bg-relic-surface-1 hover:bg-relic-surface-2 border border-relic-border hover:border-relic-border-strong text-relic-text text-xs font-medium transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg active:scale-[0.98] max-w-[180px] sm:max-w-[240px] min-w-0">
-        {isSwitching ? <Loader2 className="w-4 h-4 text-relic-muted animate-spin shrink-0" /> : activeModel ? <ModelFamilyLogo modelIdOrName={activeModel.displayName || activeModel.id} size={22} className="!rounded-control !p-0.5" /> : <Cpu className="w-4 h-4 text-relic-muted shrink-0" />}
+        {isSwitching ? <Loader2 className="w-4 h-4 text-relic-muted animate-spin shrink-0" /> : activeModel ? <ModelFamilyLogo modelIdOrName={activeModel.displayName || activeModel.id} size={22} padding={2} className="!rounded-control" /> : <Cpu className="w-4 h-4 text-relic-muted shrink-0" />}
         <span className="truncate font-medium tracking-tight">{shortLabel}</span>
         <ChevronDown className={`w-3.5 h-3.5 text-relic-muted transition-transform duration-150 shrink-0 ${isOpen ? 'rotate-180 text-relic-text' : ''}`} />
       </button>

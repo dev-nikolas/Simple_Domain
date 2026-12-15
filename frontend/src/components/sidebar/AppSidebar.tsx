@@ -25,6 +25,7 @@ export interface AppSidebarProps {
   navAriaLabel?: string;
   brandSubtitle?: string;
   drawerAriaLabel?: string;
+  activeNavId?: string | null;
 }
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({
@@ -32,7 +33,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onSelectConversation, onNewConversation, onDeleteConversation, onRenameConversation,
   navItems, identity, menuActions, newConversationLabel = 'Nueva conversación',
   navAriaLabel = 'Navegación principal', brandSubtitle = 'Asistente local',
-  drawerAriaLabel = 'Menú principal',
+  drawerAriaLabel = 'Menú principal', activeNavId = null,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isMobile = useIsMobile();
@@ -99,6 +100,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         brandSubtitle={brandSubtitle}
         newConversationLabel={newConversationLabel}
         navAriaLabel={navAriaLabel}
+        activeNavId={activeNavId}
       />
       {footerButton}
     </>
@@ -139,6 +141,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             identity={identity}
             isUserMenuOpen={isMenuOpen}
             onToggleUserMenu={() => setIsMenuOpen((v) => !v)}
+            activeNavId={activeNavId}
           />
           {menu}
         </div>

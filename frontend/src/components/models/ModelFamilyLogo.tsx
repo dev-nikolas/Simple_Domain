@@ -15,6 +15,8 @@ export type ModelFamily =
 interface ModelFamilyLogoProps {
   modelIdOrName: string;
   size?: number;
+  /** Inner padding in px. Use 0 for compact contexts (top bar). */
+  padding?: number;
   className?: string;
 }
 
@@ -85,11 +87,12 @@ function renderFallbackSvg(family: ModelFamily, px: number): React.ReactNode {
 export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
   modelIdOrName,
   size = 40,
+  padding = 6,
   className = '',
 }) => {
   const family = detectModelFamily(modelIdOrName);
   const meta = FAMILY_META[family];
-  const innerPx = Math.max(18, Math.round(size * 0.72));
+  const innerPx = Math.max(12, size - padding * 2);
 
   return (
     <div
@@ -97,9 +100,10 @@ export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
       style={{
         width: size,
         height: size,
+        padding,
         borderColor: meta.borderColor || 'var(--border)',
       }}
-      className={`rounded-control border bg-transparent flex items-center justify-center shrink-0 overflow-hidden p-1.5 ${className}`}
+      className={`rounded-control border bg-transparent flex items-center justify-center shrink-0 overflow-hidden ${className}`}
     >
       {meta.imgSrc ? (
         <img
@@ -107,7 +111,8 @@ export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
           alt={meta.label}
           width={innerPx}
           height={innerPx}
-          className="w-full h-full object-contain"
+          style={{ width: innerPx, height: innerPx }}
+          className="object-contain"
           decoding="async"
         />
       ) : (

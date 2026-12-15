@@ -34,9 +34,16 @@ export function useMobileOffcanvasDrawer(open: boolean, onClose: () => void, rou
   // Cierre por navegación (popstate/hashchange + pushState/replaceState del router custom).
   useEffect(() => {
     if (!open) return;
-    const handleNav = () => onClose();
-    window.addEventListener('popstate', handleNav);
-    window.addEventListener('hashchange', handleNav);
+    let lastPath = window.location.pathname;
+    const handleNav = () => {
+      const nextPath = window.location.pathname;
+      if (nextPath === lastPath) return;
+      lastPath = nextPath;
+      onClose();
+    };
+    const handlePop = () => { lastPath = window.location.pathname; onClose(); };
+    window.addEventListener('popstate', handlePop);
+    window.addEventListener('hashchange', handlePop);
     const origPush = window.history.pushState.bind(window.history);
     const origReplace = window.history.replaceState.bind(window.history);
     const patchedPush: History['pushState'] = (...args) => { origPush(...args); handleNav(); };
@@ -44,8 +51,8 @@ export function useMobileOffcanvasDrawer(open: boolean, onClose: () => void, rou
     window.history.pushState = patchedPush;
     window.history.replaceState = patchedReplace;
     return () => {
-      window.removeEventListener('popstate', handleNav);
-      window.removeEventListener('hashchange', handleNav);
+      window.removeEventListener('popstate', handlePop);
+      window.removeEventListener('hashchange', handlePop);
       if (window.history.pushState === patchedPush) window.history.pushState = origPush;
       if (window.history.replaceState === patchedReplace) window.history.replaceState = origReplace;
     };
