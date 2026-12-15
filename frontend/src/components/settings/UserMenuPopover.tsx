@@ -74,8 +74,10 @@ export const UserMenuPopover: React.FC<UserMenuPopoverProps> = ({
       id="user-menu-popover"
       role="dialog"
       aria-label="Menú de usuario"
-      className={`absolute z-50 w-64 bg-relic-surface-1 border border-relic-border rounded-card shadow-cyber-panel font-sans overflow-hidden transition-colors duration-base ease-out origin-bottom-left ${
-        isCollapsedRail ? 'left-[calc(100%+8px)] bottom-2' : 'left-[calc(100%+8px)] bottom-3'
+      className={`absolute z-50 bg-relic-surface-1 border border-relic-border rounded-card shadow-cyber-panel font-sans overflow-hidden transition-colors duration-base ease-out ${
+        isCollapsedRail
+          ? 'left-[calc(100%+8px)] bottom-2 w-64 origin-bottom-left'
+          : 'left-2 right-2 bottom-[72px] w-auto origin-bottom'
       }`}
       style={{ animation: 'relicMenuIn 180ms cubic-bezier(0.2,0.8,0.2,1)' }}
     >

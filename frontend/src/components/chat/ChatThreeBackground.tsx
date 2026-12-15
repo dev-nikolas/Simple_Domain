@@ -176,7 +176,8 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
 
     let frame = 0;
     let running = true;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
+    timer.connect(document);
 
     const renderFrame = (t: number) => {
       const pulse = generatingRef.current ? 1 : 0;
@@ -203,10 +204,11 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
       renderer.render(scene, camera);
     };
 
-    const animate = () => {
+    const animate = (timestamp?: number) => {
       if (!running) return;
       frame = requestAnimationFrame(animate);
-      renderFrame(clock.getElapsedTime());
+      timer.update(timestamp);
+      renderFrame(timer.getElapsed());
     };
 
     const onVisibility = () => {
@@ -215,7 +217,6 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
         cancelAnimationFrame(frame);
       } else if (!reduced) {
         running = true;
-        clock.getDelta();
         animate();
       }
     };
@@ -246,6 +247,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', onVisibility);
       ro.disconnect();
+      timer.dispose();
       tileGeo.dispose();
       tileMat.dispose();
       coreGeo.dispose();

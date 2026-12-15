@@ -98,7 +98,7 @@ export class RelicEngineClient {
       const res = await this.fetchImpl(`${this.getBaseUrl()}/v1/models/warmup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...this.getAuthHeaders() },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(120000),
       });
       if (res.ok) {
         const data = await res.json().catch(() => ({ status: 'ok', warmed: true }));
