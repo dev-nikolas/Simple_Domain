@@ -2,6 +2,8 @@
 
 import { CartridgeService } from '../cartridges/cartridgeService.mjs';
 import { getEnabledChatTools } from '../../tools/index.mjs';
+import { config } from '../../config.mjs';
+import { buildEnvironmentGrounding } from './environmentGrounding.mjs';
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
   'You are a clear, precise, and honest technical assistant. Answer directly and usefully. If you do not know something or lack tool-verified evidence, say so explicitly. Never invent files, commands, names, or numbers. Always reply to the user in Spanish.';
@@ -65,6 +67,11 @@ export function buildImmutableSystemPrompt({
   activeModelId = '',
   toolProfile = TOOL_PROFILE.AGENT_TOOLS,
   enabledToolsCount = 0,
+  enabledToolNames = [],
+  allowedPaths = [],
+  activeWorkspaceRoot = '',
+  userRole = 'user',
+  engineUrl = '',
 } = {}) {
   const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
   const prefixParts = [];
@@ -81,7 +88,8 @@ export function buildImmutableSystemPrompt({
     prefixParts.push(String(harnessImmutable.skillsBlock).trim());
   }
 
-  const hasTools = toolProfile === TOOL_PROFILE.AGENT_TOOLS && Number(enabledToolsCount) > 0;
+  const toolNames = Array.isArray(enabledToolNames) ? enabledToolNames.filter(Boolean) : [];
+  const hasTools = toolProfile === TOOL_PROFILE.AGENT_TOOLS && (Number(enabledToolsCount) > 0 || toolNames.length > 0);
   const modelIdLower = String(activeModelId || '').toLowerCase();
   const isSmallLocalModel = /(^|[^a-z0-9])(0\.5b|1\.5b|3b|7b|small|mini)([^a-z0-9]|$)/i.test(modelIdLower);
   const codeWorkflowGuard = hasTools
@@ -94,7 +102,17 @@ export function buildImmutableSystemPrompt({
     ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
     : '';
 
-  return [prefixParts.filter(Boolean).join('\n\n').trim(), minimalToolHint.trim()]
+  const environmentBlock = buildEnvironmentGrounding({
+    allowedPaths,
+    activeWorkspaceRoot,
+    toolNames: hasTools ? toolNames : [],
+    toolProfile: hasTools ? TOOL_PROFILE.AGENT_TOOLS : TOOL_PROFILE.CHAT_NO_TOOLS,
+    engineUrl,
+    activeModelId,
+    userRole,
+  });
+
+  return [prefixParts.filter(Boolean).join('\n\n').trim(), environmentBlock, minimalToolHint.trim()]
     .filter(Boolean)
     .join('\n\n') + SECURITY_POLICY + codeWorkflowGuard + smallModelGuard;
 }
@@ -161,6 +179,11 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     activeModelId: activeModelId || payload?.model || '',
     toolProfile: resolvedToolProfile,
     enabledToolsCount: enabledTools.length,
+    enabledToolNames: enabledTools.map((t) => (t.function || t).name).filter(Boolean),
+    allowedPaths,
+    activeWorkspaceRoot,
+    userRole,
+    engineUrl: config.RELIC_ENGINE_BASE_URL,
   });
 
   // 3) SUFIJO DINÁMICO (no muta prefijo): cartuchos BM25 por query, memoria, skills de usuario, overrides.
@@ -306,12 +329,20 @@ export function buildPrefixWarmupRequest({
       if (fallback.length > 0) enabledTools = fallback;
     }
   }
+  const allowedPaths = Array.isArray(modelSettings.allowedPaths)
+    ? modelSettings.allowedPaths.map(String).filter(Boolean)
+    : [];
   const stableSystem = buildImmutableSystemPrompt({
     modelSettings,
     harnessPack,
     activeModelId: activeModelId || 'relic_core',
     toolProfile,
     enabledToolsCount: enabledTools.length,
+    enabledToolNames: enabledTools.map((t) => (t.function || t).name).filter(Boolean),
+    allowedPaths,
+    activeWorkspaceRoot: allowedPaths[0] || process.cwd(),
+    userRole,
+    engineUrl: config.RELIC_ENGINE_BASE_URL,
   });
   return {
     model: activeModelId || 'relic_core',

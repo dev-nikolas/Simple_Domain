@@ -227,6 +227,9 @@ services:
       - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
       - DATABASE_URL=postgres://relic:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/relic_db
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
+      - RELIC_HOST_IP=${RELIC_HOST_IP:-}
+      - RELIC_HOST_LAN_IP=${RELIC_HOST_LAN_IP:-}
+      - RELIC_PUBLIC_URL=${RELIC_PUBLIC_URL:-}
       - HARNESS_PACKS_ENABLED=${HARNESS_PACKS_ENABLED:-false}
       - HARNESS_PACKS_DIR=${HARNESS_PACKS_DIR:-/app/harness_packs}
       - HARNESS_PACK_ACTIVE_POINTER=${HARNESS_PACK_ACTIVE_POINTER:-active.json}
