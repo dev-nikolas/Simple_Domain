@@ -20,6 +20,7 @@ import {
   isRlhfRefusal,
   createToolTagStreamFilter,
   appendTextPart,
+  detectUnverifiedExecutionClaim,
 } from './toolCallHelpers.mjs';
 import { filterToolsByHarnessPack } from '../harness/HarnessPackLoader.mjs';
 import { handleDeterministicFallback, recoverFromRlhfRefusal } from './deterministicFallback.mjs';
@@ -533,6 +534,15 @@ export class ToolLoopRunner {
         sse.text(fallbackMsg);
         appendTextPart(parts, fallbackMsg);
         fullText += fallbackMsg;
+      }
+
+      // Guard de verificación: si el modelo afirma haber ejecutado/creado algo pero
+      // no hubo ninguna herramienta real en el turno, se corrige de forma honesta.
+      if (!clientAbortedRef.value && detectUnverifiedExecutionClaim(fullText, parts)) {
+        const notice = '\n\n⚠️ Nota de verificación: en este turno no se ejecutó ninguna herramienta. Lo anterior es una propuesta, no un resultado real. Puedo ejecutarlo cuando las herramientas estén habilitadas y me confirmes el objetivo.';
+        sse.text(notice);
+        appendTextPart(parts, notice);
+        fullText += notice;
       }
 
       if (!clientAbortedRef.value) {

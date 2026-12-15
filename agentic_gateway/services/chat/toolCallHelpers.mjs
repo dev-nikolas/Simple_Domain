@@ -8,6 +8,10 @@ const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
 const RELIC_AGENT_SYSTEM_PROMPT =
   'You are a helpful, precise technical assistant. Answer clearly and directly. Always reply to the user in Spanish.';
 
+const SECURITY_POLICY = '\n\nSECURITY POLICY: You may help with defensive security, hardening, auditing and authorized lab testing. Refuse requests to build denial-of-service tooling, malware, credential theft, or attacks against systems without explicit authorization; offer a safe alternative instead.';
+
+const NO_TOOLS_RULE = '\n\nNO TOOL ACCESS (this turn): You have no filesystem, shell, network or execution tools available right now. Never claim to have created files, run commands, scanned ports or verified results. If the task needs execution, give the exact code or steps and state clearly that it was NOT executed. Never invent command output. Always reply in Spanish.';
+
 export const TOOL_PROFILE = Object.freeze({
   CHAT_NO_TOOLS: 'CHAT_NO_TOOLS',
   AGENT_TOOLS: 'AGENT_TOOLS',
@@ -83,16 +87,36 @@ export function buildImmutableSystemPrompt({
   const codeWorkflowGuard = hasTools
     ? '\n\nCODE & FILE WORKFLOW: When asked for a program, script, or file: (1) if file/execution tools are available, write the complete file in the workspace and run quick verification tests before answering; (2) never truncate code or leave incomplete stubs; (3) deliver the complete verified code in a fenced block with language tag so the user can download it, plus a concise summary of what was tested. Always reply in Spanish.'
     : '';
-  const smallModelGuard = (isSmallLocalModel && hasTools)
-    ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.'
-    : '';
+  const smallModelGuard = hasTools
+    ? `${isSmallLocalModel ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): ' : '\n\nSTRICT RULE: '}Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.`
+    : NO_TOOLS_RULE;
   const minimalToolHint = hasTools
     ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
     : '';
 
   return [prefixParts.filter(Boolean).join('\n\n').trim(), minimalToolHint.trim()]
     .filter(Boolean)
-    .join('\n\n') + codeWorkflowGuard + smallModelGuard;
+    .join('\n\n') + SECURITY_POLICY + codeWorkflowGuard + smallModelGuard;
+}
+
+const EXECUTION_CLAIM_PATTERNS = [
+  /\b(he|ya)\s+(ejecutado|creado|escrito|guardado|escaneado|analizado|verificado|instalado|desplegado|corrido)\b/i,
+  /\b(ejecut[eé]|cre[eé]|escrib[ií]|guard[eé]|escane[eé]|verifiqu[eé])\b/i,
+  /\b(no\s+se\s+(encontr|hall)[oa]ron?\s+puertos|los\s+puertos\s+abiertos\s+son|puertos\s+abiertos\s*:)/i,
+  /\b(salida|resultado)\s+(del|de\s+la)\s+(comando|escaneo|script|ejecuci[oó]n|herramienta)\b/i,
+  /\b(comando|script|escaneo)\s+(ejecutado|completado|finalizado)\b/i,
+];
+
+/**
+ * Detecta afirmaciones de ejecución (comando, archivo, escaneo) que no están
+ * respaldadas por ninguna herramienta real en el turno. Evita que un modelo
+ * pequeño "invente" resultados.
+ */
+export function detectUnverifiedExecutionClaim(text, parts = []) {
+  const body = String(text || '');
+  if (!body.trim()) return false;
+  if (Array.isArray(parts) && parts.some((p) => p && p.type === 'tool')) return false;
+  return EXECUTION_CLAIM_PATTERNS.some((re) => re.test(body));
 }
 
 export async function buildRequestContext({ prompt, payload, activeModelId, modelSettings, memoryStore, allTools, userRole = 'user', harnessPack = null, toolProfile = null }) {
