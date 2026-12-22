@@ -1,0 +1,201 @@
+services:
+  relic_ai:
+    profiles: ["local-cpu"]
+    image: ab1deveolper/relic-engine:latest
+    container_name: relic_engine_local
+    ports:
+      - "8086:8080"
+    volumes:
+      - ../models:/app/models
+      - ../tools:/app/relic_project/tools:ro
+      - ../relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+    environment:
+      - PORT=8080
+      - MODEL_PATH=${MODEL_PATH:-}
+      - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
+      - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
+      - RELIC_THREADS=${RELIC_THREADS:-2}
+      - RELIC_SPIN_US=${RELIC_SPIN_US:-200}
+      - RELIC_PREFIX_CACHE=${RELIC_PREFIX_CACHE:-1}
+      - RELIC_RADIX_MMAP=${RELIC_RADIX_MMAP:-0}
+      - RELIC_KV_QUANT=${RELIC_KV_QUANT:-q8_0}
+      - RELIC_SPEC_K=${RELIC_SPEC_K:-4}
+      - RELIC_SAM_ENABLED=${RELIC_SAM_ENABLED:-1}
+      - RELIC_DETERMINISTIC_STRICT=${RELIC_DETERMINISTIC_STRICT:-0}
+      - RELIC_SANDBOX_TIER=${RELIC_SANDBOX_TIER:-kernel-t2}
+      - RELIC_FABRIC_MODE=${RELIC_FABRIC_MODE:-standalone}
+      - RELIC_FABRIC_TRANSPORT=${RELIC_FABRIC_TRANSPORT:-http}
+      - RELIC_TOOLBOX_DIR=${RELIC_TOOLBOX_DIR:-tools/sandbox_pack}
+    command: >
+      sh -c '
+        resolve_model() {
+          CANDIDATE="$${1}";
+          [ -n "$$CANDIDATE" ] || return 1;
+          case "$$CANDIDATE" in
+            /*) ;;
+            models/*) CANDIDATE="/app/$$CANDIDATE" ;;
+            *) CANDIDATE="/app/models/$$CANDIDATE" ;;
+          esac
+          case "$$CANDIDATE" in
+            *.lora.relic|*/episodic_log.relic) return 1 ;;
+          esac
+          [ -f "$$CANDIDATE" ] || return 1;
+          printf "%s" "$$CANDIDATE";
+          return 0;
+        }
+
+        M="$$(resolve_model "$${MODEL_PATH:-}" || true)";
+        if [ -z "$$M" ] && [ -f /app/models/registry.json ]; then
+          REG=$$(sed -n "s/.*\"activeModelId\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" /app/models/registry.json | head -n 1);
+          M="$$(resolve_model "$$REG" || true)";
+        fi;
+        if [ -z "$$M" ]; then
+          M="$$(resolve_model "qwen-qwen2.5-coder-0.5b-instruct/qwen-qwen2.5-coder-0.5b-instruct.relic" || true)";
+        fi;
+        while [ -z "$$M" ]; do
+          echo "[RELIC] Esperando modelo .relic valido (MODEL_PATH o models/registry.json)...";
+          sleep 5;
+          REG="";
+          if [ -f /app/models/registry.json ]; then
+            REG=$$(sed -n "s/.*\"activeModelId\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" /app/models/registry.json | head -n 1);
+          fi;
+          M="$$(resolve_model "$${MODEL_PATH:-}" || true)";
+          if [ -z "$$M" ]; then M="$$(resolve_model "$$REG" || true)"; fi;
+          if [ -z "$$M" ]; then M="$$(resolve_model "qwen-qwen2.5-coder-0.5b-instruct/qwen-qwen2.5-coder-0.5b-instruct.relic" || true)"; fi;
+        done;
+        TH="$${RELIC_THREADS:-2}";
+        echo "[RELIC] Modelo seleccionado: $$M";
+        exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT} --threads "$${TH}"
+      '
+    restart: unless-stopped
+
+  postgres:
+    build:
+      context: ../database
+      dockerfile: Dockerfile
+    container_name: relic_postgres
+    environment:
+      - POSTGRES_DB=relic_db
+      - POSTGRES_USER=relic
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relic -d relic_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: relic_redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  docker_proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: relic_docker_proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      - CONTAINERS=1
+      - INFO=1
+      - POST=0
+      - IMAGES=0
+      - NETWORKS=0
+      - VOLUMES=0
+      - EXEC=0
+      - AUTH=0
+      - SECRETS=0
+    restart: unless-stopped
+
+  control_plane:
+    build:
+      context: ../control_plane
+      dockerfile: Dockerfile
+    container_name: relic_control_plane
+    ports:
+      - "4100:4100"
+    environment:
+      - PORT=4100
+      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://user.tailad6e80.ts.net}
+      - DOCKER_PROXY_URL=http://docker_proxy:2375
+      - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      docker_proxy:
+        condition: service_started
+    restart: unless-stopped
+
+  agentic_gateway:
+    build:
+      context: ../agentic_gateway
+      dockerfile: Dockerfile
+    container_name: agentic_gateway
+    ports:
+      - "3001:3000"
+    volumes:
+      - ../models:/app/relic_project/models
+      - ../relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
+      - ../tools:/app/relic_project/tools:ro
+      - ../agentic_gateway/harness_packs:/app/harness_packs:ro
+    environment:
+      - PORT=3000
+      - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
+      - CONTROL_PLANE_URL=http://control_plane:4100
+      - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
+      - RELIC_MODELS_DIR=/app/relic_project/models
+      - RELIC_PROJECT_ROOT=/app/relic_project
+      - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
+      - RELIC_ALLOW_KQUANT=${RELIC_ALLOW_KQUANT:-0}
+      - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+      - DATABASE_URL=postgres://relic:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/relic_db
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://user.tailad6e80.ts.net}
+      - RELIC_HOST_IP=${RELIC_HOST_IP:-}
+      - RELIC_HOST_LAN_IP=${RELIC_HOST_LAN_IP:-}
+      - RELIC_PUBLIC_URL=${RELIC_PUBLIC_URL:-}
+      - HARNESS_PACKS_ENABLED=${HARNESS_PACKS_ENABLED:-false}
+      - HARNESS_PACKS_DIR=${HARNESS_PACKS_DIR:-/app/harness_packs}
+      - HARNESS_PACK_ACTIVE_POINTER=${HARNESS_PACK_ACTIVE_POINTER:-active.json}
+      - HARNESS_PACK_MAX_TOKENS=${HARNESS_PACK_MAX_TOKENS:-1500}
+      - HARNESS_PACK_RELOAD_MS=${HARNESS_PACK_RELOAD_MS:-15000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      control_plane:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-https://user.tailad6e80.ts.net/gw}
+        VITE_CONTROL_PLANE_URL: ${VITE_CONTROL_PLANE_URL:-https://user.tailad6e80.ts.net/cp}
+    container_name: relic_frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - agentic_gateway
+    restart: unless-stopped
+
+volumes:
+  pg_data: {}
+  redis_data: {}

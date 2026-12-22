@@ -1,15 +1,13 @@
 services:
   relic_ai:
     profiles: ["local-cpu"]
-    build:
-      context: ../RELIC-project
-      dockerfile: Dockerfile
+    image: ab1deveolper/relic-engine:latest
     container_name: relic_engine_local
     ports:
       - "8086:8080"
     volumes:
-      - ../RELIC-project/models:/app/models
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./models:/app/models
+      - ./tools:/app/relic_project/tools:ro
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
     environment:
       - PORT=8080
@@ -81,9 +79,9 @@ services:
     ports:
       - "8082:8080"
     volumes:
-      - ../RELIC-project/models:/app/relic_project/models
+      - ./models:/app/relic_project/models
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
       - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
@@ -113,9 +111,9 @@ services:
     devices:
       - /dev/kvm:/dev/kvm
     volumes:
-      - ../RELIC-project/models:/app/models
+      - ./models:/app/models
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./tools:/app/relic_project/tools:ro
     environment:
       - PORT=8080
       - MODEL_PATH=${CLOUD_MODEL_PATH:-/app/models/relic/relic_core.relic}
@@ -163,23 +161,6 @@ services:
       retries: 10
     restart: unless-stopped
 
-  docker_proxy:
-    image: tecnativa/docker-socket-proxy:latest
-    container_name: relic_docker_proxy
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    environment:
-      - CONTAINERS=1
-      - INFO=1
-      - POST=0
-      - IMAGES=0
-      - NETWORKS=0
-      - VOLUMES=0
-      - EXEC=0
-      - AUTH=0
-      - SECRETS=0
-    restart: unless-stopped
-
   control_plane:
     build:
       context: ./control_plane
@@ -192,15 +173,13 @@ services:
       - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
-      - DOCKER_PROXY_URL=http://docker_proxy:2375
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-      docker_proxy:
-        condition: service_started
     restart: unless-stopped
 
   agentic_gateway:
@@ -211,9 +190,9 @@ services:
     ports:
       - "3001:3000"
     volumes:
-      - ../RELIC-project/models:/app/relic_project/models
+      - ./models:/app/relic_project/models
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ../RELIC-project/tools:/app/relic_project/tools:ro
+      - ./tools:/app/relic_project/tools:ro
       - ./agentic_gateway/harness_packs:/app/harness_packs:ro
     environment:
       - PORT=3000
@@ -226,7 +205,7 @@ services:
       - RELIC_ALLOW_KQUANT=${RELIC_ALLOW_KQUANT:-0}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
       - DATABASE_URL=postgres://relic:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/relic_db
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,https://user.tailad6e80.ts.net}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       - RELIC_HOST_IP=${RELIC_HOST_IP:-}
       - RELIC_HOST_LAN_IP=${RELIC_HOST_LAN_IP:-}
       - RELIC_PUBLIC_URL=${RELIC_PUBLIC_URL:-}
@@ -248,12 +227,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://127.0.0.1:3001}
+        VITE_CONTROL_PLANE_URL: ${VITE_CONTROL_PLANE_URL:-http://127.0.0.1:4100}
     container_name: relic_frontend
     ports:
       - "5173:5173"
-    environment:
-      - VITE_GATEWAY_URL=https://user.tailad6e80.ts.net/gw
-      - VITE_CONTROL_PLANE_URL=https://user.tailad6e80.ts.net/cp
     depends_on:
       - agentic_gateway
     restart: unless-stopped
