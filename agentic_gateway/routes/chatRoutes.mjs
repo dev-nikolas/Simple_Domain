@@ -34,11 +34,13 @@ export async function handleChatRoutes({
   relicMemoryStore,
   slotPersistence,
   modelsService,
+  chatOrchestrator = null,
   mcpClient,
   allTools,
   defaultSystemPrompt,
   activeRuntimeManager,
   harnessPackLoader = null,
+  activeSseResponses = null,
 }) {
   // Bootstrap consolidado post-login
   if (pathname === '/v1/bootstrap' && req.method === 'GET') {
@@ -87,7 +89,7 @@ export async function handleChatRoutes({
 
   // Memoria Episódica
   if (pathname === '/v1/relic/memory' && req.method === 'GET') {
-    await handleListMemories(relicMemoryStore, res);
+    await handleListMemories(relicMemoryStore, res, req);
     return true;
   }
   if (pathname === '/v1/relic/memory' && req.method === 'POST') {
@@ -96,7 +98,7 @@ export async function handleChatRoutes({
   }
   const memMatch = pathname.match(/^\/v1\/relic\/memory\/([^/]+)$/);
   if (memMatch && req.method === 'DELETE') {
-    await handleDeleteMemory(relicMemoryStore, memMatch[1], res);
+    await handleDeleteMemory(relicMemoryStore, memMatch[1], res, req);
     return true;
   }
 
@@ -105,7 +107,10 @@ export async function handleChatRoutes({
     await parseJsonBody(req, res, 16 * 1024, async (body) => {
       if (!body || !body.rating) return sendError(res, 400, 'Campo rating requerido');
       if (relicMemoryStore && body.note) {
-        await relicMemoryStore.add(`Feedback:${body.rating}`, String(body.note).slice(0, 300)).catch(() => {});
+        const entry = await relicMemoryStore.add(`Feedback:${body.rating}`, String(body.note).slice(0, 300)).catch(() => null);
+        if (entry && req?.gatewayUser?.userId) {
+          entry.userId = String(req.gatewayUser.userId);
+        }
       }
       sendJson(res, 200, { ok: true, rating: body.rating });
     });
@@ -126,6 +131,14 @@ export async function handleChatRoutes({
       );
       return true;
     }
+    const releaseTracked = () => {
+      activeSseResponses?.delete(res);
+    };
+    if (activeSseResponses) {
+      activeSseResponses.add(res);
+      res?.once?.('close', releaseTracked);
+      res?.once?.('finish', releaseTracked);
+    }
     try {
       await handleChatCompletion({
         req,
@@ -134,6 +147,7 @@ export async function handleChatRoutes({
         slotPersistence,
         sessionStore,
         modelsService,
+        chatOrchestrator,
         mcpClient,
         allTools,
         defaultSystemPrompt,
@@ -143,6 +157,9 @@ export async function handleChatRoutes({
         harnessPackLoader,
       });
     } finally {
+      releaseTracked();
+      res?.off?.('close', releaseTracked);
+      res?.off?.('finish', releaseTracked);
       await releaseStreamSlot(streamUserKey);
     }
     return true;

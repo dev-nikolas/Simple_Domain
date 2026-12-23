@@ -10,6 +10,26 @@ namespace ControlPlane.Endpoints;
 
 public static partial class ServersEndpoints
 {
+    private const string ClusterSnapshotCacheKey = "cluster:snapshot";
+    private static readonly TimeSpan ClusterSnapshotCacheTtl = TimeSpan.FromSeconds(3);
+
+    public static async Task<object> GetOrBuildServersSnapshotAsync(
+        NpgsqlDataSource pgDataSource,
+        IServerNodeRepository nodesRepo,
+        RedisCacheService redis,
+        CancellationToken ct = default)
+    {
+        var cached = await redis.GetJsonAsync<JsonElement?>(ClusterSnapshotCacheKey);
+        if (cached is { ValueKind: JsonValueKind.Object } cachedObj)
+        {
+            return cachedObj;
+        }
+
+        var snapshot = await BuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ct);
+        await redis.SetJsonAsync(ClusterSnapshotCacheKey, snapshot, ClusterSnapshotCacheTtl);
+        return snapshot;
+    }
+
     public static async Task<object> BuildServersSnapshotAsync(
         NpgsqlDataSource pgDataSource,
         IServerNodeRepository nodesRepo,
@@ -84,6 +104,7 @@ public static partial class ServersEndpoints
 
         return new
         {
+            timestamp = nowIso,
             services = new
             {
                 controlPlane = new
@@ -262,11 +283,14 @@ public static partial class ServersEndpoints
             obj["slotsBusy"] = ToJsonInt(local.SlotsBusy ?? gwEngine.SlotsBusy);
             obj["slotsTotal"] = ToJsonInt(local.SlotsTotal ?? gwEngine.SlotsTotal);
             obj["tokPerSec"] = ToJsonNum(local.TokPerSec ?? gwEngine.TokPerSec);
+            EnsureMetricAliases(obj, metricEl, n.LastSeenAt);
             nodeMetrics = obj;
         }
         else if (hasMetrics)
         {
-            nodeMetrics = metricEl;
+            var obj = JsonNode.Parse(metricEl.GetRawText())?.AsObject() ?? new JsonObject();
+            EnsureMetricAliases(obj, metricEl, n.LastSeenAt);
+            nodeMetrics = obj;
         }
         else if (hasGatewayMetric &&
                  (string.Equals(n.Role, "engine", StringComparison.OrdinalIgnoreCase) ||
@@ -278,9 +302,19 @@ public static partial class ServersEndpoints
                 ["queueDepth"] = ToJsonInt(gwEngine.QueueDepth),
                 ["slotsBusy"] = ToJsonInt(gwEngine.SlotsBusy),
                 ["slotsTotal"] = ToJsonInt(gwEngine.SlotsTotal),
-                ["tokPerSec"] = ToJsonNum(gwEngine.TokPerSec)
+                ["tokPerSec"] = ToJsonNum(gwEngine.TokPerSec),
+                ["recordedAt"] = n.LastSeenAt?.UtcDateTime.ToString("O")
             };
         }
+
+        double? diskUsedGb = hasMetrics ? ResolveDiskUsedGb(metricEl) : null;
+        string? recordedAt = hasMetrics
+            ? (GetOptionalString(metricEl, "recordedAt")
+               ?? GetOptionalString(metricEl, "collectedAt")
+               ?? GetOptionalString(metricEl, "timestamp")
+               ?? n.LastSeenAt?.UtcDateTime.ToString("O"))
+            : n.LastSeenAt?.UtcDateTime.ToString("O");
+        double? latencyMs = hasMetrics ? ResolveNodeLatencyMs(metricEl) : null;
 
         return new
         {
@@ -293,7 +327,52 @@ public static partial class ServersEndpoints
             status = effectiveStatus,
             lastSeenAt = n.LastSeenAt,
             createdAt = n.CreatedAt,
+            diskUsedGb,
+            recordedAt,
+            latencyMs,
             metrics = nodeMetrics
         };
     }
+
+    private static void EnsureMetricAliases(JsonObject obj, JsonElement metricEl, DateTimeOffset? lastSeenAt)
+    {
+        if (obj["diskUsedGb"] is null)
+        {
+            var diskUsedGb = ResolveDiskUsedGb(metricEl);
+            if (diskUsedGb.HasValue) obj["diskUsedGb"] = JsonValue.Create(diskUsedGb.Value);
+        }
+
+        if (obj["recordedAt"] is null)
+        {
+            var recorded = GetOptionalString(metricEl, "collectedAt")
+                ?? GetOptionalString(metricEl, "timestamp")
+                ?? lastSeenAt?.UtcDateTime.ToString("O");
+            if (recorded is not null) obj["recordedAt"] = JsonValue.Create(recorded);
+        }
+
+        if (obj["latencyMs"] is null)
+        {
+            var latency = ResolveNodeLatencyMs(metricEl);
+            if (latency.HasValue) obj["latencyMs"] = JsonValue.Create(latency.Value);
+        }
+    }
+
+    private static double? ResolveDiskUsedGb(JsonElement metricEl)
+    {
+        var explicitUsed = ExtractDouble(metricEl, "diskUsedGb");
+        if (explicitUsed.HasValue) return explicitUsed.Value;
+
+        var total = ExtractDouble(metricEl, "diskTotalGb");
+        var free = ExtractDouble(metricEl, "diskFreeGb");
+        if (total.HasValue && free.HasValue)
+            return Math.Round(Math.Max(0, total.Value - free.Value), 2);
+
+        return null;
+    }
+
+    private static double? ResolveNodeLatencyMs(JsonElement metricEl) =>
+        ExtractDouble(metricEl, "latencyMs")
+        ?? ExtractLatencyMs(metricEl, "gatewayToControlPlaneMs")
+        ?? ExtractDouble(metricEl, "postgresLatencyMs")
+        ?? ExtractDouble(metricEl, "redisLatencyMs");
 }

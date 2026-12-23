@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     email          TEXT NOT NULL UNIQUE,
     name           TEXT NOT NULL DEFAULT '',
     password_hash  TEXT NOT NULL,
-    role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'user')),
+    role           TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'operator', 'user')),
     cloud_access             BOOLEAN NOT NULL DEFAULT FALSE,
     token_limit              BIGINT NULL CHECK (token_limit IS NULL OR token_limit >= 0),
     active_account           BOOLEAN NOT NULL DEFAULT FALSE,
@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_active_email
     ON users (email)
     WHERE active_account = TRUE;
+CREATE INDEX IF NOT EXISTS idx_users_lower_email
+    ON users (LOWER(email));
+CREATE INDEX IF NOT EXISTS idx_users_lower_name
+    ON users (LOWER(name));
+CREATE INDEX IF NOT EXISTS idx_users_email_verification_token
+    ON users (email_verification_token)
+    WHERE email_verification_token IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS user_configs (
     user_id            TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -121,8 +128,6 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     success    BOOLEAN NOT NULL,
     detail     TEXT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_audit_created
-    ON audit_logs (timestamp DESC);
 
 CREATE TABLE IF NOT EXISTS server_nodes (
     id              TEXT PRIMARY KEY,
@@ -139,6 +144,9 @@ CREATE TABLE IF NOT EXISTS server_nodes (
 CREATE INDEX IF NOT EXISTS idx_server_nodes_online
     ON server_nodes (status)
     WHERE status = 'online';
+CREATE INDEX IF NOT EXISTS idx_server_nodes_token_hash
+    ON server_nodes (token_hash)
+    WHERE token_hash <> '';
 
 CREATE TABLE IF NOT EXISTS connectors_state (
     connector_id TEXT PRIMARY KEY,
@@ -264,7 +272,6 @@ CREATE TABLE IF NOT EXISTS user_invitations (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_user_invitations_email ON user_invitations (email);
-CREATE INDEX IF NOT EXISTS idx_user_invitations_token_hash ON user_invitations (token_hash);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs (timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_ts ON audit_logs (actor_id, timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action_ts ON audit_logs (action, timestamp DESC);

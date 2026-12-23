@@ -14,20 +14,46 @@ public static partial class ServersEndpoints
     public static void MapServersEndpoints(this WebApplication app, NpgsqlDataSource pgDataSource, string hmacSecret)
     {
         app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "control_plane" }));
+        app.MapGet("/health/live", () => Results.Ok(new { status = "ok", service = "control_plane" }));
 
-        app.MapGet("/ready", async (RedisCacheService redis) =>
+        static async Task<IResult> CheckReadinessAsync(NpgsqlDataSource ds, RedisCacheService redis, CancellationToken requestAborted)
         {
-            var (pgStatus, _) = await CheckPostgresAsync(pgDataSource, CancellationToken.None);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(requestAborted);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(2));
+            var ct = timeoutCts.Token;
+
+            var (pgStatus, _) = await CheckPostgresAsync(ds, ct);
             var pgOk = pgStatus == "ok";
-            var redisLatencyMs = await redis.PingLatencyMsAsync();
-            var redisOk = !redis.IsConfigured || redisLatencyMs.HasValue;
+            bool redisOk;
+            if (!redis.IsConfigured)
+            {
+                redisOk = true;
+            }
+            else
+            {
+                try
+                {
+                    var redisLatencyMs = await redis.PingLatencyMsAsync().WaitAsync(ct);
+                    redisOk = redisLatencyMs.HasValue;
+                }
+                catch
+                {
+                    redisOk = false;
+                }
+            }
+
             var ready = pgOk && redisOk;
             var body = new { status = ready ? "ready" : "not_ready" };
 
             return ready
                 ? Results.Ok(body)
                 : Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable);
-        });
+        }
+
+        app.MapGet("/ready", (HttpContext ctx, RedisCacheService redis) =>
+            CheckReadinessAsync(pgDataSource, redis, ctx.RequestAborted));
+        app.MapGet("/health/ready", (HttpContext ctx, RedisCacheService redis) =>
+            CheckReadinessAsync(pgDataSource, redis, ctx.RequestAborted));
 
         app.MapGet("/api/admin/servers", async (
             HttpContext ctx,
@@ -39,7 +65,7 @@ public static partial class ServersEndpoints
             if (caller is null) return Results.Unauthorized();
             if (!AdminService.IsAdmin(caller)) return Results.Json(new { error = "Forbidden." }, statusCode: 403);
 
-            var snapshot = await BuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ctx.RequestAborted);
+            var snapshot = await GetOrBuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ctx.RequestAborted);
             return Results.Ok(snapshot);
         });
 
@@ -77,19 +103,71 @@ public static partial class ServersEndpoints
             if (caller is null) return Results.Unauthorized();
             if (!AdminService.IsAdmin(caller)) return Results.Json(new { error = "Forbidden." }, statusCode: 403);
 
-            var body = await ctx.Request.ReadFromJsonAsync<RegisterServerNodeRequest>();
-            if (body is null || string.IsNullOrWhiteSpace(body.Name) || string.IsNullOrWhiteSpace(body.Role))
+            JsonElement body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid JSON payload." });
+            }
+
+            var name = GetOptionalString(body, "name");
+            var role = GetOptionalString(body, "role");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(role))
                 return Results.BadRequest(new { error = "name and role are required." });
+
+            var baseUrl = GetOptionalString(body, "baseUrl") ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(baseUrl))
+            {
+                var host = GetOptionalString(body, "host");
+                int? portVal = null;
+                if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("port", out var portEl))
+                {
+                    if (portEl.ValueKind == JsonValueKind.Number && portEl.TryGetInt32(out var pNum))
+                        portVal = pNum;
+                    else if (portEl.ValueKind == JsonValueKind.String && int.TryParse(portEl.GetString(), out var pStr))
+                        portVal = pStr;
+                }
+
+                if (!string.IsNullOrWhiteSpace(host))
+                {
+                    if (portVal.HasValue && (portVal.Value < 1 || portVal.Value > 65535))
+                        return Results.BadRequest(new { error = "port must be between 1 and 65535." });
+
+                    var trimmedHost = host.Trim().TrimEnd('/');
+                    if (trimmedHost.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                        trimmedHost.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        baseUrl = portVal.HasValue ? $"{trimmedHost}:{portVal.Value}" : trimmedHost;
+                    }
+                    else
+                    {
+                        baseUrl = portVal.HasValue ? $"http://{trimmedHost}:{portVal.Value}" : $"http://{trimmedHost}";
+                    }
+                }
+            }
+
+            var region = GetOptionalString(body, "region") ?? "local";
+            var maxConcurrency = 4;
+            if (body.ValueKind == JsonValueKind.Object &&
+                body.TryGetProperty("maxConcurrency", out var mcEl) &&
+                mcEl.ValueKind == JsonValueKind.Number &&
+                mcEl.TryGetInt32(out var mcParsed))
+            {
+                maxConcurrency = mcParsed;
+            }
 
             var nodeToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
             var node = new ServerNode
             {
                 Id = $"node_{Guid.NewGuid():N}"[..16],
-                Name = body.Name.Trim(),
-                Role = body.Role.Trim().ToLowerInvariant(),
-                BaseUrl = body.BaseUrl?.Trim() ?? string.Empty,
-                Region = string.IsNullOrWhiteSpace(body.Region) ? "local" : body.Region.Trim(),
-                MaxConcurrency = Math.Clamp(body.MaxConcurrency ?? 4, 1, 1024),
+                Name = name.Trim(),
+                Role = role.Trim().ToLowerInvariant(),
+                BaseUrl = baseUrl,
+                Region = region,
+                MaxConcurrency = Math.Clamp(maxConcurrency, 1, 1024),
                 TokenHash = Sha256Hex(nodeToken),
                 Status = "offline",
                 CreatedAt = DateTimeOffset.UtcNow

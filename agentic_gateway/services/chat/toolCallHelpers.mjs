@@ -3,7 +3,7 @@
 import { CartridgeService } from '../cartridges/cartridgeService.mjs';
 import { getEnabledChatTools } from '../../tools/index.mjs';
 import { config } from '../../config.mjs';
-import { buildEnvironmentGrounding } from './environmentGrounding.mjs';
+import { buildEnvironmentGrounding, buildDynamicTurnContext } from './environmentGrounding.mjs';
 
 const DEFAULT_NEUTRAL_SYSTEM_PROMPT =
   'You are a clear, precise, and honest technical assistant. Answer directly and usefully. If you do not know something or lack tool-verified evidence, say so explicitly. Never invent files, commands, names, or numbers. Always reply to the user in Spanish.';
@@ -28,23 +28,32 @@ export function resolveToolProfile({ prompt = '', messages = null, forceProfile 
   if (forceProfile === TOOL_PROFILE.CHAT_NO_TOOLS || forceProfile === TOOL_PROFILE.AGENT_TOOLS) {
     return forceProfile;
   }
+  const hasHistory = Array.isArray(messages) && messages.some((m) => m && (m.role === 'assistant' || m.role === 'tool'));
   const texts = [];
-  if (typeof prompt === 'string' && prompt.trim()) texts.push(prompt.trim());
   if (Array.isArray(messages)) {
-    // incluir ultimo user y cualquier mensaje tool (indica sesion con herramientas)
-    for (let i = messages.length - 1; i >= 0 && texts.length < 6; i--) {
+    // Si ya hay uso de herramientas en la sesión, mantener AGENT_TOOLS de forma estable.
+    for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
       if (!m) continue;
-      if (m.role === 'tool' || m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+      if (m.role === 'tool' || (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0)) {
         return TOOL_PROFILE.AGENT_TOOLS;
       }
-      if (m.role !== 'user') continue;
-      const c = typeof m.content === 'string' ? m.content : '';
-      if (c.trim()) texts.push(c.trim().slice(0, 1200));
+      if (m.role === 'user' && typeof m.content === 'string' && m.content.trim()) {
+        texts.push(m.content.trim().slice(0, 1200));
+      }
     }
   }
+  if (!hasHistory && typeof prompt === 'string' && prompt.trim()) {
+    texts.push(prompt.trim());
+  }
+  // En una conversación activa (con historial previo), mantener el perfil determinado
+  // por el historial completo para no alternar prefijos KV a mitad de la sesión.
   const haystack = texts.join('\n').trim();
-  if (!haystack) return TOOL_PROFILE.CHAT_NO_TOOLS;
+  if (!haystack) {
+    const fallbackPrompt = typeof prompt === 'string' ? prompt.trim() : '';
+    if (!fallbackPrompt) return TOOL_PROFILE.CHAT_NO_TOOLS;
+    return TOOL_INTENT_REGEX.test(fallbackPrompt) ? TOOL_PROFILE.AGENT_TOOLS : TOOL_PROFILE.CHAT_NO_TOOLS;
+  }
 
   // Señales fuertes directas (rutas/URLs/comandos concretos/ping/memoria/conectores)
   if (TOOL_INTENT_REGEX.test(haystack)) return TOOL_PROFILE.AGENT_TOOLS;
@@ -99,17 +108,13 @@ export function buildImmutableSystemPrompt({
     ? `${isSmallLocalModel ? '\n\nSTRICT RULE (SMALL LOCAL MODEL): ' : '\n\nSTRICT RULE: '}Never simulate terminal output, stdout/stderr, file results, or executions. If you need to read/list/execute something, you MUST call a real tool with <tool_call>. If no tool was called, answer with honest text only and never invent results. Always reply to the user in Spanish.`
     : NO_TOOLS_RULE;
   const minimalToolHint = hasTools
-    ? '\n\nTOOLS: Native tool schemas are provided. Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool use <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
+    ? '\n\nTOOLS: Use a tool only for real actions (files/terminal/web/verification). For conceptual questions answer directly. If you call a tool, use this exact format: <tool_call>{"name":"tool_name","arguments":{...}}</tool_call> and never invent tool results. Reply in Spanish.'
     : '';
 
   const environmentBlock = buildEnvironmentGrounding({
-    allowedPaths,
-    activeWorkspaceRoot,
-    toolNames: hasTools ? toolNames : [],
     toolProfile: hasTools ? TOOL_PROFILE.AGENT_TOOLS : TOOL_PROFILE.CHAT_NO_TOOLS,
     engineUrl,
     activeModelId,
-    userRole,
   });
 
   return [prefixParts.filter(Boolean).join('\n\n').trim(), environmentBlock, minimalToolHint.trim()]
@@ -141,7 +146,10 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
   const rawMessages = Array.isArray(payload.messages) && payload.messages.length > 0
     ? payload.messages
     : [{ role: 'user', content: prompt }];
-  const hasSystem = rawMessages.some((m) => m.role === 'system' && String(m.content || '').trim().length > 0);
+  const clientSystemMsgs = rawMessages
+    .filter((m) => m && m.role === 'system' && String(m.content || '').trim().length > 0)
+    .map((m) => String(m.content).trim());
+  const nonSystemRawMessages = rawMessages.filter((m) => m && m.role !== 'system');
 
   const harnessImmutable = harnessPack?.immutableBlock || modelSettings?.harnessPackImmutable || null;
   const harnessMemoryPolicy = harnessPack?.memoryPolicy || modelSettings?.harnessPackMemoryPolicy || null;
@@ -186,9 +194,21 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
     engineUrl: config.RELIC_ENGINE_BASE_URL,
   });
 
-  // 3) SUFIJO DINÁMICO (no muta prefijo): cartuchos BM25 por query, memoria, skills de usuario, overrides.
-  //    Va en un segundo system message para no invalidar binding_hash/prefix del primero.
+  // 3) SUFIJO DINÁMICO (no muta prefijo): contexto de turno, mensajes system del cliente,
+  //    cartuchos BM25 por query, memoria, skills de usuario y overrides.
+  //    Va en un mensaje user dinámico para no invalidar binding_hash/prefix del sistema inmutable.
   const dynamicParts = [];
+  const dynamicTurnCtx = buildDynamicTurnContext({
+    allowedPaths,
+    activeWorkspaceRoot,
+    toolNames: enabledTools.map((t) => (t.function || t).name).filter(Boolean),
+    toolProfile: resolvedToolProfile,
+    userRole,
+  });
+  if (dynamicTurnCtx) dynamicParts.push(dynamicTurnCtx);
+  if (clientSystemMsgs.length > 0) {
+    dynamicParts.push(`## Client system context\n${clientSystemMsgs.join('\n\n')}`);
+  }
   if (Array.isArray(modelSettings.cartridges) && modelSettings.cartridges.length > 0) {
     try {
       const cartSvc = new CartridgeService();
@@ -218,12 +238,8 @@ export async function buildRequestContext({ prompt, payload, activeModelId, mode
 
   const dynamicSystem = dynamicParts.filter(Boolean).join('\n\n').trim();
 
-  const firstSystemIdx = hasSystem
-    ? rawMessages.findIndex((m) => m.role === 'system' && String(m.content || '').trim().length > 0)
-    : -1;
-  const baseMessages = hasSystem
-    ? rawMessages.map((m, idx) => (idx === firstSystemIdx ? { ...m, content: [stableSystem, String(m.content || '').trim()].filter(Boolean).join('\n\n') } : m))
-    : [{ role: 'system', content: stableSystem }, ...rawMessages];
+  // El mensaje system 0 es estrictamente el prefijo inmutable (sin concatenar system del cliente).
+  const baseMessages = [{ role: 'system', content: stableSystem }, ...nonSystemRawMessages];
 
   // Dynamic context goes as a separate user message (not system) so the C parser keeps
   // the stable system_prompt/binding_hash unchanged. Placed right before the last user turn.

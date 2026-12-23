@@ -32,7 +32,7 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
     }
   }
 
-  let raw = '';
+  const chunks = [];
   let bytesReceived = 0;
   let aborted = false;
 
@@ -48,6 +48,12 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
     if (readTimer) {
       clearTimeout(readTimer);
       readTimer = null;
+    }
+  };
+
+  const safeSendError = (status, msg) => {
+    if (!res?.headersSent && !res?.writableEnded) {
+      sendError(res, status, msg, req);
     }
   };
 
@@ -70,25 +76,30 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
       if (aborted) return;
       aborted = true;
       if (typeof req.destroy === 'function') req.destroy();
-      sendError(res, 408, 'Tiempo de espera de lectura de petición agotado', req);
+      safeSendError(408, 'Tiempo de espera de lectura de petición agotado');
       finish(null);
     }, timeoutMs);
+    readTimer.unref?.();
   }
 
   req.on('data', (chunk) => {
     if (aborted) return;
-    bytesReceived += (chunk?.length || 0);
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk ?? ''), 'utf8');
+    bytesReceived += buf.length;
     if (bytesReceived > maxBytes) {
       aborted = true;
+      chunks.length = 0;
       if (typeof req.destroy === 'function') req.destroy();
-      sendError(res, 413, `Payload demasiado grande (límite: ${maxBytes} bytes)`, req);
+      safeSendError(413, `Payload demasiado grande (límite: ${maxBytes} bytes)`);
       return finish(null);
     }
-    raw += chunk;
+    chunks.push(buf);
   });
 
   req.on('end', () => {
     if (aborted) return;
+    const raw = chunks.length > 0 ? Buffer.concat(chunks, bytesReceived).toString('utf8') : '';
+    chunks.length = 0;
     if (!raw.trim()) {
       return finish({});
     }
@@ -96,7 +107,7 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
       const parsed = JSON.parse(raw);
       finish(parsed);
     } catch {
-      sendError(res, 400, 'JSON malformado', req);
+      safeSendError(400, 'JSON malformado');
       finish(null);
     }
   });
@@ -105,7 +116,8 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
     req.on('error', (err) => {
       if (aborted) return;
       aborted = true;
-      sendError(res, 400, `Error en la recepción de datos: ${err.message}`, req);
+      chunks.length = 0;
+      safeSendError(400, `Error en la recepción de datos: ${err.message}`);
       finish(null);
     });
   }

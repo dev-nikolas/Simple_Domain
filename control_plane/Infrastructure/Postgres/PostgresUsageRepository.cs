@@ -11,6 +11,20 @@ public sealed record UserUsageAggregate(
     double AvgLatencyMs,
     double AvgTokPerSec);
 
+public sealed record UsageGroupAggregate(
+    string Key,
+    int TotalRequests,
+    long PromptTokens,
+    long CompletionTokens);
+
+public sealed record ModelUsageAggregate(
+    string ModelId,
+    int Requests,
+    long PromptTokens,
+    long CompletionTokens,
+    double AvgLatencyMs,
+    double AvgTokPerSec);
+
 public sealed class PostgresUsageRepository : IUsageRepository
 {
     private readonly NpgsqlDataSource _dataSource;
@@ -117,5 +131,133 @@ public sealed class PostgresUsageRepository : IUsageRepository
             Math.Round(reader.GetDouble(3), 2),
             Math.Round(reader.GetDouble(4), 2)
         );
+    }
+
+    public (int TotalRequests, long PromptTokens, long CompletionTokens, double AvgLatencyMs, double AvgTokPerSec) GetUserAggregate(string userId)
+    {
+        using var conn = _dataSource.OpenConnection();
+        using var cmd = new NpgsqlCommand("""
+            SELECT COUNT(*)::int,
+                   COALESCE(SUM(prompt_tokens), 0)::bigint,
+                   COALESCE(SUM(completion_tokens), 0)::bigint,
+                   COALESCE(AVG(latency_ms), 0)::double precision,
+                   COALESCE(AVG(tok_per_sec), 0)::double precision
+            FROM usage_events
+            WHERE user_id = @uid;
+            """, conn);
+        cmd.Parameters.AddWithValue("uid", userId);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return (0, 0, 0, 0, 0);
+        return (
+            reader.GetInt32(0),
+            reader.GetInt64(1),
+            reader.GetInt64(2),
+            Math.Round(reader.GetDouble(3), 2),
+            Math.Round(reader.GetDouble(4), 2)
+        );
+    }
+
+    public List<UsageGroupAggregate> GetOriginAggregates(string? userId = null) =>
+        GetColumnAggregates("origin", "local", userId);
+
+    public List<UsageGroupAggregate> GetProviderAggregates(string? userId = null) =>
+        GetColumnAggregates("provider", "relic_local", userId);
+
+    private List<UsageGroupAggregate> GetColumnAggregates(string column, string fallback, string? userId)
+    {
+        var sql = column switch
+        {
+            "origin" => userId is null
+                ? """
+                    SELECT LOWER(COALESCE(NULLIF(BTRIM(origin), ''), @fallback)) AS grp_key,
+                           COUNT(*)::int,
+                           COALESCE(SUM(prompt_tokens), 0)::bigint,
+                           COALESCE(SUM(completion_tokens), 0)::bigint
+                    FROM usage_events
+                    GROUP BY grp_key
+                    ORDER BY grp_key;
+                    """
+                : """
+                    SELECT LOWER(COALESCE(NULLIF(BTRIM(origin), ''), @fallback)) AS grp_key,
+                           COUNT(*)::int,
+                           COALESCE(SUM(prompt_tokens), 0)::bigint,
+                           COALESCE(SUM(completion_tokens), 0)::bigint
+                    FROM usage_events
+                    WHERE user_id = @uid
+                    GROUP BY grp_key
+                    ORDER BY grp_key;
+                    """,
+            "provider" => userId is null
+                ? """
+                    SELECT LOWER(COALESCE(NULLIF(BTRIM(provider), ''), @fallback)) AS grp_key,
+                           COUNT(*)::int,
+                           COALESCE(SUM(prompt_tokens), 0)::bigint,
+                           COALESCE(SUM(completion_tokens), 0)::bigint
+                    FROM usage_events
+                    GROUP BY grp_key
+                    ORDER BY grp_key;
+                    """
+                : """
+                    SELECT LOWER(COALESCE(NULLIF(BTRIM(provider), ''), @fallback)) AS grp_key,
+                           COUNT(*)::int,
+                           COALESCE(SUM(prompt_tokens), 0)::bigint,
+                           COALESCE(SUM(completion_tokens), 0)::bigint
+                    FROM usage_events
+                    WHERE user_id = @uid
+                    GROUP BY grp_key
+                    ORDER BY grp_key;
+                    """,
+            _ => throw new ArgumentOutOfRangeException(nameof(column))
+        };
+
+        using var conn = _dataSource.OpenConnection();
+        using var cmd = new NpgsqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("fallback", fallback);
+        if (userId is not null)
+        {
+            cmd.Parameters.AddWithValue("uid", userId);
+        }
+        using var reader = cmd.ExecuteReader();
+        var list = new List<UsageGroupAggregate>();
+        while (reader.Read())
+        {
+            list.Add(new UsageGroupAggregate(
+                reader.GetString(0),
+                reader.GetInt32(1),
+                reader.GetInt64(2),
+                reader.GetInt64(3)));
+        }
+        return list;
+    }
+
+    public List<ModelUsageAggregate> GetModelAggregatesForUser(string userId)
+    {
+        using var conn = _dataSource.OpenConnection();
+        using var cmd = new NpgsqlCommand("""
+            SELECT COALESCE(NULLIF(BTRIM(model_id), ''), 'default') AS model_key,
+                   COUNT(*)::int,
+                   COALESCE(SUM(prompt_tokens), 0)::bigint,
+                   COALESCE(SUM(completion_tokens), 0)::bigint,
+                   COALESCE(AVG(latency_ms), 0)::double precision,
+                   COALESCE(AVG(tok_per_sec), 0)::double precision
+            FROM usage_events
+            WHERE user_id = @uid
+            GROUP BY model_key
+            ORDER BY (COALESCE(SUM(prompt_tokens), 0) + COALESCE(SUM(completion_tokens), 0)) DESC;
+            """, conn);
+        cmd.Parameters.AddWithValue("uid", userId);
+        using var reader = cmd.ExecuteReader();
+        var list = new List<ModelUsageAggregate>();
+        while (reader.Read())
+        {
+            list.Add(new ModelUsageAggregate(
+                reader.GetString(0),
+                reader.GetInt32(1),
+                reader.GetInt64(2),
+                reader.GetInt64(3),
+                Math.Round(reader.GetDouble(4), 2),
+                Math.Round(reader.GetDouble(5), 2)));
+        }
+        return list;
     }
 }

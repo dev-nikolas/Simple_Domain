@@ -32,6 +32,8 @@ export class SessionModel {
     this.sessions = new Map();
     this.saveTimeout = null;
     this.isDirty = false;
+    const rawMax = Number(options.maxSessions ?? process.env.MAX_IN_MEMORY_SESSIONS ?? 5000);
+    this.maxSessions = Number.isFinite(rawMax) && rawMax > 0 ? Math.trunc(rawMax) : 5000;
     const dbUrl = options.databaseUrl !== undefined
       ? options.databaseUrl
       : (process.env.DATABASE_URL || process.env.ConnectionStrings__Postgres || config.DATABASE_URL || '');
@@ -48,10 +50,26 @@ export class SessionModel {
 
   _isOwnedBy(session, ownerId) {
     const cleanOwner = ownerId ? String(ownerId).trim() : '';
-    if (!cleanOwner) return true;
     const sOwner = session?.ownerId ? String(session.ownerId).trim() : '';
-    if (!sOwner) return cleanOwner === 'usr_admin_001' || cleanOwner === 'default';
+    if (!cleanOwner) return !sOwner;
+    if (!sOwner) return false;
     return sOwner === cleanOwner;
+  }
+
+  _enforceSessionLimit() {
+    while (this.sessions.size > this.maxSessions) {
+      let oldestId = null;
+      let oldestTs = Infinity;
+      for (const [id, sess] of this.sessions.entries()) {
+        const ts = Number(sess?.updatedAt) || 0;
+        if (ts < oldestTs) {
+          oldestTs = ts;
+          oldestId = id;
+        }
+      }
+      if (oldestId === null) break;
+      this.sessions.delete(oldestId);
+    }
   }
 
   async init() {
@@ -66,6 +84,7 @@ export class SessionModel {
         for (const s of list) {
           if (s?.id) this.sessions.set(s.id, s);
         }
+        this._enforceSessionLimit();
       }
     } catch (err) {
       if (err.code !== 'ENOENT') {
@@ -107,6 +126,7 @@ export class SessionModel {
         console.error('[SessionModel] Error guardando sesiones:', err);
       }
     }, 400);
+    this.saveTimeout.unref?.();
   }
 
   close() {
@@ -162,6 +182,7 @@ export class SessionModel {
     const ownerId = data.ownerId ? String(data.ownerId).trim() : null;
     const session = { id, title, ...(ownerId ? { ownerId } : {}), messages, updatedAt: Date.now() };
     this.sessions.set(id, session);
+    this._enforceSessionLimit();
     this.scheduleSave();
     return session;
   }

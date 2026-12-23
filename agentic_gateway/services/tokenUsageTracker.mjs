@@ -3,6 +3,21 @@
 
 import { config } from '../config.mjs';
 
+const MAX_MODEL_ENTRIES = 500;
+const MAX_USER_ENTRIES = 5_000;
+
+function lruSet(map, key, value, maxEntries) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+}
+
 class TokenUsageTracker {
   constructor() {
     this.reset();
@@ -13,6 +28,8 @@ class TokenUsageTracker {
     this.completionTokens = 0;
     this.totalTokens = 0;
     this.totalRequests = 0;
+    this._usageByModel = new Map();
+    this._usageByUser = new Map();
     this.usageByModel = {};
     this.usageByUser = {};
     this.lastInference = {
@@ -47,7 +64,7 @@ class TokenUsageTracker {
     this.totalTokens += (pTokens + cTokens);
     this.totalRequests += 1;
 
-    const prev = this.usageByModel[mKey] || {
+    const prev = this._usageByModel.get(mKey) || {
       promptTokens: 0,
       completionTokens: 0,
       totalTokens: 0,
@@ -58,30 +75,33 @@ class TokenUsageTracker {
     const nextRequests = prev.requests + 1;
     const nextAvgTps = Math.round((((prev.avgTokPerSec * prev.requests) + tps) / nextRequests) * 10) / 10;
 
-    this.usageByModel[mKey] = {
+    lruSet(this._usageByModel, mKey, {
       promptTokens: prev.promptTokens + pTokens,
       completionTokens: prev.completionTokens + cTokens,
       totalTokens: prev.totalTokens + pTokens + cTokens,
       avgTokPerSec: nextAvgTps,
       requests: nextRequests,
       lastUsed: now,
-    };
+    }, MAX_MODEL_ENTRIES);
 
     const uKey = userId ? String(userId).trim() : '';
     if (uKey) {
-      const prevUser = this.usageByUser[uKey] || {
+      const prevUser = this._usageByUser.get(uKey) || {
         requests: 0,
         promptTokens: 0,
         completionTokens: 0,
         totalTokens: 0,
       };
-      this.usageByUser[uKey] = {
+      lruSet(this._usageByUser, uKey, {
         requests: prevUser.requests + 1,
         promptTokens: prevUser.promptTokens + pTokens,
         completionTokens: prevUser.completionTokens + cTokens,
         totalTokens: prevUser.totalTokens + pTokens + cTokens,
-      };
+      }, MAX_USER_ENTRIES);
     }
+
+    this.usageByModel = Object.fromEntries(this._usageByModel);
+    this.usageByUser = Object.fromEntries(this._usageByUser);
 
     this.lastInference = {
       timestamp: now,
@@ -92,16 +112,26 @@ class TokenUsageTracker {
       tokensPerSecond: tps,
     };
 
-    const serviceToken = process.env.CONTROL_PLANE_SERVICE_TOKEN || config.CONTROL_PLANE_SERVICE_TOKEN;
-    const bearer = authHeader || (serviceToken ? `Bearer ${serviceToken}` : null);
+    const internalSecret = String(
+      process.env.CONTROL_PLANE_INTERNAL_SECRET
+      || process.env.CONTROL_PLANE_SECRET
+      || process.env.CONTROL_PLANE_SERVICE_TOKEN
+      || config.CONTROL_PLANE_SERVICE_TOKEN
+      || ''
+    ).trim();
+    const bearer = authHeader || (internalSecret ? `Bearer ${internalSecret}` : null);
     if (bearer && (userId || authHeader)) {
       const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: bearer,
+      };
+      if (internalSecret) {
+        headers['X-Internal-Secret'] = internalSecret;
+      }
       fetch(`${cpUrl}/api/usage/record`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: bearer,
-        },
+        headers,
         body: JSON.stringify({
           userId: userId || undefined,
           modelId: mKey,
@@ -112,6 +142,7 @@ class TokenUsageTracker {
           origin: origin || undefined,
           provider: provider || undefined,
         }),
+        signal: AbortSignal.timeout(5000),
       })
         .then((resp) => {
           if (!resp.ok) {
@@ -135,8 +166,8 @@ class TokenUsageTracker {
       totalRequests: this.totalRequests,
       lastInference: { ...this.lastInference },
       averageTokensPerSec: avgTps,
-      usageByModel: { ...this.usageByModel },
-      usageByUser: { ...this.usageByUser },
+      usageByModel: Object.fromEntries(this._usageByModel),
+      usageByUser: Object.fromEntries(this._usageByUser),
     };
   }
 }

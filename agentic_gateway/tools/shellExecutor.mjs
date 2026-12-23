@@ -10,6 +10,7 @@ import { exec, spawn } from 'node:child_process';
 const MAX_OUTPUT_BYTES = 8 * 1024; // 8 KB
 const SHELL_TIMEOUT_MS = 10000; // 10 s
 const SHELL_APPROVAL_TTL_MS = 60000; // 60 s
+const MAX_PENDING_APPROVALS = 100;
 
 function killProcessTree(pid) {
   if (!pid) return;
@@ -35,6 +36,8 @@ const LEVEL3_BLOCKED_PATTERNS = [
 ];
 
 const CHAINING_OR_REDIRECT_REGEX = /(&&|\|\||[;|><`]|[$]\()/;
+
+const SENSITIVE_READONLY_PATH_REGEX = /(?:^|[\s/\\])\.env(?:\b|\.|[\s/\\]|$)|\/etc\/(?:passwd|shadow|sudoers)\b|169\.254\.169\.254|metadata\.google\.internal|metadata\.azure\.internal|(?:^|[\s/\\])\.ssh(?:[/\\]|$)|\bid_rsa\b/i;
 
 const LEVEL1_READONLY_PATTERNS = [
   /^(ls|dir|pwd|whoami|hostname|date)(\s+[^&|;><`]+)?$/i,
@@ -66,6 +69,9 @@ export function classifyShellCommand(rawCommand) {
   }
   if (CHAINING_OR_REDIRECT_REGEX.test(cmd)) {
     return { tier: 2, action: 'approval_required', reason: 'Contiene operadores de encadenamiento o redirección (Nivel 2).' };
+  }
+  if (SENSITIVE_READONLY_PATH_REGEX.test(cmd)) {
+    return { tier: 3, action: 'blocked', reason: 'Acceso bloqueado a ruta o endpoint sensible (Nivel 3).' };
   }
   for (const rx of LEVEL1_READONLY_PATTERNS) {
     if (rx.test(cmd)) {
@@ -155,14 +161,29 @@ export async function executeShellTool(command, { cwd = process.cwd(), env = pro
   }
 
   if (verdict.tier === 2) {
+    const now = Date.now();
+    for (const [id, entry] of pendingApprovals.entries()) {
+      if (entry.expiresAt && now > entry.expiresAt) {
+        clearTimeout(entry.timer);
+        pendingApprovals.delete(id);
+      }
+    }
+    if (pendingApprovals.size >= MAX_PENDING_APPROVALS) {
+      const oldestKey = pendingApprovals.keys().next().value;
+      if (oldestKey !== undefined) {
+        const oldest = pendingApprovals.get(oldestKey);
+        if (oldest?.timer) clearTimeout(oldest.timer);
+        pendingApprovals.delete(oldestKey);
+      }
+    }
     const approvalId = `apr_${crypto.randomUUID().slice(0, 8)}`;
-    const expiresAt = Date.now() + SHELL_APPROVAL_TTL_MS;
+    const expiresAt = now + SHELL_APPROVAL_TTL_MS;
     const timer = setTimeout(() => {
       pendingApprovals.delete(approvalId);
       console.info(`[Audit:shell] approvalId=${approvalId} expired (auto-rejected after ${SHELL_APPROVAL_TTL_MS}ms)`);
     }, SHELL_APPROVAL_TTL_MS);
     timer.unref?.();
-    pendingApprovals.set(approvalId, { command: String(command).trim(), cwd, createdAt: Date.now(), expiresAt, timer });
+    pendingApprovals.set(approvalId, { command: String(command).trim(), cwd, createdAt: now, expiresAt, timer });
     return {
       status: 'approval_required',
       tier: 2,

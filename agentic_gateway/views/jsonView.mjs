@@ -24,20 +24,23 @@ export function isAllowedLocalOrigin(origin) {
 }
 
 export function setCorsHeaders(res, req = null) {
+  if (!res || res.headersSent || res.writableEnded || typeof res.setHeader !== 'function') return;
   const origin = req?.headers?.origin ? String(req.headers.origin).trim() : '';
+  const configured = getAllowedOrigins();
   if (origin) {
     if (isAllowedLocalOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
-  } else {
+  } else if (configured.length === 0 || configured.includes('*')) {
     res.setHeader('Access-Control-Allow-Origin', '*');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-User-Id');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-User-Id, X-Relic-Gateway-Key');
 }
 
 export function sendJson(res, statusCode, data, req = null) {
+  if (!res || res.headersSent || res.writableEnded) return;
   setCorsHeaders(res, req);
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -48,6 +51,7 @@ export function sendError(res, statusCode, errorMessage, req = null) {
 }
 
 export function sendNoContent(res, req = null) {
+  if (!res || res.headersSent || res.writableEnded) return;
   setCorsHeaders(res, req);
   res.writeHead(204);
   res.end();

@@ -1,7 +1,7 @@
 // Simple Domain — Models Controller (REST + SSE Progress Streaming)
 import crypto from 'node:crypto';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
-import { sendJson, sendError } from '../views/jsonView.mjs';
+import { sendJson, sendError, setCorsHeaders } from '../views/jsonView.mjs';
 import { inspectHuggingFaceModel } from '../services/models/hfInspector.mjs';
 import { getHfConfigStatus, saveHfToken, clearHfToken } from '../services/models/hfConfigService.mjs';
 import { getResourceConfigStatus, saveResourceConfig, evaluateModelBudget } from '../services/models/resourceConfigService.mjs';
@@ -15,8 +15,19 @@ function getControlPlaneUrl() {
   return String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
 }
 
-const adminAuthCache = new Map(); // tokenHash -> { ok, role, expiresAt }
+const adminAuthCache = new Map(); // tokenHash -> { role, expiresAt }
 const ADMIN_AUTH_TTL_MS = 10_000;
+const MAX_ADMIN_AUTH_CACHE = 1000;
+
+function lruSet(map, key, value, maxEntries = MAX_ADMIN_AUTH_CACHE) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
 
 export async function requireAdminRole(req, res) {
   const authHeader = req?.headers?.authorization || '';
@@ -30,6 +41,8 @@ export async function requireAdminRole(req, res) {
   const now = Date.now();
   const cached = adminAuthCache.get(cacheKey);
   if (cached && now < cached.expiresAt) {
+    adminAuthCache.delete(cacheKey);
+    adminAuthCache.set(cacheKey, cached);
     if (cached.role !== 'admin') {
       sendError(res, 403, 'Acceso denegado: se requiere rol admin');
       return false;
@@ -53,8 +66,7 @@ export async function requireAdminRole(req, res) {
     }
     const data = await resp.json();
     const role = String(data?.user?.role || data?.role || '').toLowerCase();
-    if (adminAuthCache.size > 1000) adminAuthCache.clear();
-    adminAuthCache.set(cacheKey, { role, expiresAt: now + ADMIN_AUTH_TTL_MS });
+    lruSet(adminAuthCache, cacheKey, { role, expiresAt: now + ADMIN_AUTH_TTL_MS }, MAX_ADMIN_AUTH_CACHE);
     if (role !== 'admin') {
       sendError(res, 403, 'Acceso denegado: se requiere rol admin');
       return false;
@@ -489,11 +501,11 @@ export function handleStreamModelJob(modelsService, jobId, req, res) {
   const initial = modelsService.getJob(jobId);
   if (!initial) return sendError(res, 404, 'Trabajo no encontrado');
 
+  setCorsHeaders(res, req);
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
     Connection: 'keep-alive',
-    'Access-Control-Allow-Origin': '*',
   });
 
   let closed = false;

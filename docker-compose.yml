@@ -141,6 +141,8 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pg_data:/var/lib/postgresql/data
+    mem_limit: 1g
+    cpus: 1.5
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U relic -d relic_db"]
       interval: 5s
@@ -152,10 +154,14 @@ services:
     image: redis:7-alpine
     container_name: relic_redis
     command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    environment:
+      - REDISCLI_AUTH=${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     volumes:
       - redis_data:/data
+    mem_limit: 512m
+    cpus: 1.0
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -171,10 +177,20 @@ services:
     environment:
       - PORT=4100
       - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
+      - CONTROL_PLANE_MASTER_KEY=${CONTROL_PLANE_MASTER_KEY:?set CONTROL_PLANE_MASTER_KEY in .env}
+      - CONTROL_PLANE_INTERNAL_SECRET=${CONTROL_PLANE_INTERNAL_SECRET:?set CONTROL_PLANE_INTERNAL_SECRET in .env}
       - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=relic_db;Username=relic;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - REDIS_URL=redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-}
+    mem_limit: 768m
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4100/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
@@ -195,10 +211,12 @@ services:
       - ./tools:/app/relic_project/tools:ro
       - ./agentic_gateway/harness_packs:/app/harness_packs:ro
     environment:
+      - NODE_ENV=production
       - PORT=3000
       - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
       - CONTROL_PLANE_URL=http://control_plane:4100
       - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
+      - CONTROL_PLANE_INTERNAL_SECRET=${CONTROL_PLANE_INTERNAL_SECRET:?set CONTROL_PLANE_INTERNAL_SECRET in .env}
       - RELIC_MODELS_DIR=/app/relic_project/models
       - RELIC_PROJECT_ROOT=/app/relic_project
       - RELIC_ENABLE_SHELL=${RELIC_ENABLE_SHELL:-false}
@@ -214,13 +232,21 @@ services:
       - HARNESS_PACK_ACTIVE_POINTER=${HARNESS_PACK_ACTIVE_POINTER:-active.json}
       - HARNESS_PACK_MAX_TOKENS=${HARNESS_PACK_MAX_TOKENS:-1500}
       - HARNESS_PACK_RELOAD_MS=${HARNESS_PACK_RELOAD_MS:-15000}
+    mem_limit: 2g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
       control_plane:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
@@ -233,8 +259,17 @@ services:
     container_name: relic_frontend
     ports:
       - "5173:5173"
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:5173/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
-      - agentic_gateway
+      agentic_gateway:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

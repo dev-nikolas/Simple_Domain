@@ -133,11 +133,12 @@ export class IntentRouter {
       };
 
       try {
+        const rirTimeoutMs = Number(process.env.RIR_TIMEOUT_MS || config.RIR_TIMEOUT_MS || 5000);
         const response = await this.fetchClient(targetUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(rirPayload),
-          signal: AbortSignal.timeout(config.ENGINE_TIMEOUT_MS || 5000),
+          signal: AbortSignal.timeout(Number.isFinite(rirTimeoutMs) && rirTimeoutMs > 0 ? rirTimeoutMs : 5000),
         });
 
         if (!response.ok) {
@@ -212,16 +213,19 @@ export class IntentRouter {
     });
   }
 
-  sessionNeedsLlmTitle(sessionId) {
+  sessionNeedsLlmTitle(sessionId, ownerId = null) {
     if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return false;
-    const session = this.sessionStore.get(sessionId);
+    const session = ownerId ? this.sessionStore.get(sessionId, ownerId) : this.sessionStore.get(sessionId);
     if (!session || typeof session.then === 'function') return false;
     return Boolean(!session.title || session.title === 'Nueva Conversación');
   }
 
   async maybeAssignLlmTitle(res, sessionId, prompt, responseText, targetUrl, headers, model, force = false, authContext = {}, emitter = null) {
     if (!sessionId || !this.sessionStore || typeof this.sessionStore.get !== 'function') return;
-    const session = await this.sessionStore.get(sessionId);
+    const ownerId = authContext?.userId || null;
+    const session = ownerId
+      ? await this.sessionStore.get(sessionId, ownerId)
+      : await this.sessionStore.get(sessionId);
     if (!session || (!force && session.title && session.title !== 'Nueva Conversación')) return;
     const titleStartMs = Date.now();
     const title = await generateChatTitle({
@@ -238,12 +242,12 @@ export class IntentRouter {
         promptTokens: Math.max(1, Math.round((String(prompt || '').slice(0, 180).length + String(responseText || '').slice(0, 180).length) / 3.8)),
         completionTokens: Math.max(1, Math.round(String(title || '').length / 3.8)),
         durationMs: Date.now() - titleStartMs,
-        userId: authContext.userId || null,
+        userId: ownerId,
         authHeader: authContext.authHeader || null,
       });
     }
     if (title && typeof this.sessionStore.updateTitle === 'function') {
-      await this.sessionStore.updateTitle(sessionId, title);
+      await this.sessionStore.updateTitle(sessionId, title, ownerId);
       const sse = emitter || res?.__sseEmitter || null;
       if (sse) {
         // Unified emitter: no-op if stream already done/closed.

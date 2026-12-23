@@ -53,6 +53,19 @@ export function loadActiveModelContext() {
   }
 }
 
+const MAX_POLICY_CACHE_ENTRIES = 500;
+const CONNECTORS_STATE_TTL_MS = 10_000;
+
+function lruSet(map, key, value, maxEntries = MAX_POLICY_CACHE_ENTRIES) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
 export class ModelPolicyGuard {
   constructor({
     runtimeTargetManager = null,
@@ -70,6 +83,51 @@ export class ModelPolicyGuard {
     this._publishedModelsCache = new Map();
     this._quotaPreflightCache = new Map(); // key -> { result, expiresAt }
     this._skillsCache = new Map(); // key -> { data, expiresAt }
+    this._connectorsStateCache = { data: null, expiresAt: 0 };
+  }
+
+  _getInternalSecret() {
+    return String(
+      process.env.CONTROL_PLANE_INTERNAL_SECRET
+      || process.env.CONTROL_PLANE_SECRET
+      || process.env.CONTROL_PLANE_SERVICE_TOKEN
+      || config.CONTROL_PLANE_SERVICE_TOKEN
+      || ''
+    ).trim();
+  }
+
+  _getInternalHeaders(extra = {}) {
+    const secret = this._getInternalSecret();
+    return {
+      ...extra,
+      ...(secret ? { 'X-Internal-Secret': secret } : {}),
+    };
+  }
+
+  async fetchConnectorsStateCached() {
+    const now = Date.now();
+    if (now < this._connectorsStateCache.expiresAt) {
+      return this._connectorsStateCache.data;
+    }
+    const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+    try {
+      const resp = await this.fetchClient(`${cpUrl}/api/internal/connectors/state`, {
+        method: 'GET',
+        headers: this._getInternalHeaders(),
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!resp || !resp.ok) {
+        return null;
+      }
+      const raw = await resp.json();
+      const state = raw?.connectors && typeof raw.connectors === 'object'
+        ? raw.connectors
+        : (raw && typeof raw === 'object' ? raw : null);
+      this._connectorsStateCache = { data: state, expiresAt: now + CONNECTORS_STATE_TTL_MS };
+      return state;
+    } catch {
+      return null;
+    }
   }
 
   extractAuthContext(req, payload = {}) {
@@ -122,8 +180,7 @@ export class ModelPolicyGuard {
       }
       if (!resp.ok) return null;
       const data = await resp.json();
-      if (this._userConfigCache.size > 500) this._userConfigCache.clear();
-      this._userConfigCache.set(cacheKey, { data, expiresAt: now + 10_000 });
+      lruSet(this._userConfigCache, cacheKey, { data, expiresAt: now + 10_000 }, MAX_POLICY_CACHE_ENTRIES);
       return data;
     } catch {
       return null;
@@ -154,8 +211,7 @@ export class ModelPolicyGuard {
       const rawList = Array.isArray(raw) ? raw : (raw?.enabledModels ?? raw?.models ?? []);
       const enabledModels = Array.isArray(rawList) ? rawList : [];
       const data = { enabledModels, raw };
-      if (this._publishedModelsCache.size > 500) this._publishedModelsCache.clear();
-      this._publishedModelsCache.set(cacheKey, { data, expiresAt: now + 10_000 });
+      lruSet(this._publishedModelsCache, cacheKey, { data, expiresAt: now + 10_000 }, MAX_POLICY_CACHE_ENTRIES);
       return data;
     } catch {
       return null;
@@ -176,8 +232,7 @@ export class ModelPolicyGuard {
       fetchClient: this.fetchClient,
     });
     // Cache short TTL (15s) to reduce CP RTT on critical path; fail-open returns ''.
-    if (this._skillsCache.size > 500) this._skillsCache.clear();
-    this._skillsCache.set(cacheKey, { data: skillsBlock || '', expiresAt: now + 15_000 });
+    lruSet(this._skillsCache, cacheKey, { data: skillsBlock || '', expiresAt: now + 15_000 }, MAX_POLICY_CACHE_ENTRIES);
     return skillsBlock || '';
   }
 
@@ -249,16 +304,21 @@ export class ModelPolicyGuard {
 
     // Preflights CP independientes en paralelo (fail-open en cada fetch/cacheado).
     const targetModelId = payload.model || activeModelId;
-    const [userCfgResult, skillsResult, pubResult] = await Promise.allSettled([
+    const [userCfgResult, skillsResult, pubResult, connectorsResult] = await Promise.allSettled([
       authHeader ? this.fetchUserConfig(authHeader) : Promise.resolve(null),
       authHeader
         ? this.fetchActiveSkillsForChatCached({ authHeader, modelId: targetModelId })
         : Promise.resolve(''),
       authHeader ? this.fetchPublishedModels(authHeader) : Promise.resolve(null),
+      authHeader ? this.fetchConnectorsStateCached() : Promise.resolve(null),
     ]);
     const userCfg = userCfgResult.status === 'fulfilled' ? userCfgResult.value : null;
     const skillsBlock = skillsResult.status === 'fulfilled' ? (skillsResult.value || '') : '';
     const pubData = pubResult.status === 'fulfilled' ? pubResult.value : null;
+    const connectorsState = connectorsResult.status === 'fulfilled' ? connectorsResult.value : null;
+    if (connectorsState && typeof connectorsState === 'object') {
+      effectiveSettings.connectorsState = connectorsState;
+    }
     let userRole = null;
 
     // Auth definitivo: no fail-open ante 401/403 (token inválido/revocado/inactivo).
@@ -292,20 +352,6 @@ export class ModelPolicyGuard {
       const rawRole = userCfg.role || cfg.role || userCfg.user?.role || null;
       userRole = rawRole ? String(rawRole).toLowerCase() : null;
     }
-    if (!userRole && authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      try {
-        const parts = authHeader.slice(7).trim().split('.');
-        if (parts.length >= 2) {
-          const payloadPart = parts.length === 2 ? parts[0] : parts[1];
-          const payloadJson = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
-          const jwtRole = payloadJson?.role || payloadJson?.['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || null;
-          if (jwtRole) userRole = String(jwtRole).toLowerCase();
-        }
-      } catch (jwtErr) {
-        console.warn('[ModelPolicyGuard] Could not decode role from Bearer token:', jwtErr?.message || jwtErr);
-      }
-    }
-
     const resolvedRole = userRole || 'user';
     const effectiveUserId = userId || userCfg?.userId || userCfg?.id || userCfg?.user?.id || null;
     if (resolvedRole !== 'admin') {
@@ -429,10 +475,10 @@ export class ModelPolicyGuard {
     try {
       const resp = await this.fetchClient(`${cpUrl}/api/user/quota/check`, {
         method: 'POST',
-        headers: {
+        headers: this._getInternalHeaders({
           'Content-Type': 'application/json',
           Authorization: authHeader,
-        },
+        }),
         body: JSON.stringify({ estimatedMaxTokens }),
         signal: AbortSignal.timeout(3000),
       });
@@ -486,12 +532,78 @@ export class ModelPolicyGuard {
       }
 
       const okResult = { allowed: true };
-      if (this._quotaPreflightCache.size > 1000) this._quotaPreflightCache.clear();
-      this._quotaPreflightCache.set(quotaKey, { result: okResult, expiresAt: now + 8_000 });
+      lruSet(this._quotaPreflightCache, quotaKey, { result: okResult, expiresAt: now + 8_000 }, 1000);
       return okResult;
     } catch (err) {
       console.warn(`[ModelPolicyGuard] Error verificando cuota cloud: ${err?.message || err}`);
       return { allowed: true };
+    }
+  }
+
+  async callChatPreflight({ authHeader, maxTokens = 512, reserve = false, referenceId = null } = {}) {
+    if (!authHeader || typeof authHeader !== 'string') return null;
+    const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+    const qs = new URLSearchParams();
+    qs.set('maxTokens', String(Math.max(1, Number(maxTokens) || 512)));
+    if (reserve) {
+      qs.set('reserve', 'true');
+      if (referenceId) qs.set('referenceId', String(referenceId));
+    }
+    try {
+      const resp = await this.fetchClient(`${cpUrl}/api/internal/chat-preflight?${qs.toString()}`, {
+        method: 'GET',
+        headers: this._getInternalHeaders({
+          Authorization: authHeader,
+        }),
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async settleQuotaReservation({ authHeader, referenceId, actualTokens = 0 } = {}) {
+    if (!authHeader || typeof authHeader !== 'string' || !referenceId) return null;
+    const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+    try {
+      const resp = await this.fetchClient(`${cpUrl}/api/internal/quota/settle`, {
+        method: 'POST',
+        headers: this._getInternalHeaders({
+          'Content-Type': 'application/json',
+          Authorization: authHeader,
+        }),
+        body: JSON.stringify({
+          referenceId: String(referenceId),
+          actualTokens: Math.max(0, Number(actualTokens) || 0),
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async consumeQuota({ authHeader, tokens = 0, modelId = 'default' } = {}) {
+    if (!authHeader || typeof authHeader !== 'string') return null;
+    const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+    try {
+      const resp = await this.fetchClient(`${cpUrl}/api/user/quota/consume`, {
+        method: 'POST',
+        headers: this._getInternalHeaders({
+          'Content-Type': 'application/json',
+          Authorization: authHeader,
+        }),
+        body: JSON.stringify({ tokens: Math.max(0, Number(tokens) || 0), modelId }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!resp.ok) return null;
+      return await resp.json();
+    } catch {
+      return null;
     }
   }
 }

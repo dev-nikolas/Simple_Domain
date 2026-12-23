@@ -7,52 +7,139 @@ import { sendJson, sendError } from '../views/jsonView.mjs';
 import { createGatewayHeartbeat } from '../services/gatewayHeartbeat.mjs';
 import { extractGatewayKey, verifyGatewayKey } from '../services/auth/gatewayKeyVerifier.mjs';
 
+const MAX_RATE_LIMIT_ENTRIES = 10_000;
+const REDIS_RETRY_BASE_MS = 5_000;
+const REDIS_RETRY_MAX_MS = 60_000;
+
+const ACQUIRE_SLOT_LUA = `
+local key = KEYS[1]
+local limit = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local cur = tonumber(redis.call('GET', key) or '0')
+if cur >= limit then
+  return {0, cur}
+end
+local nextVal = redis.call('INCR', key)
+redis.call('EXPIRE', key, ttl)
+return {1, nextVal}
+`;
+
+const RELEASE_SLOT_LUA = `
+local key = KEYS[1]
+local cur = tonumber(redis.call('GET', key) or '0')
+if cur <= 1 then
+  redis.call('DEL', key)
+  return 0
+end
+local nextVal = redis.call('DECR', key)
+if nextVal <= 0 then
+  redis.call('DEL', key)
+  return 0
+end
+return nextVal
+`;
+
 const rateLimitMemory = new Map(); // key -> { count, resetAt }
 const streamSlotsMemory = new Map(); // userKey -> count
 let totalActiveStreams = 0;
 
 let redisClient = null;
-let redisInitAttempted = false;
 let redisAvailable = false;
+let redisNextRetryAt = 0;
+let redisRetryDelayMs = REDIS_RETRY_BASE_MS;
+let redisConnectingPromise = null;
+
+function isTrustedProxy() {
+  const flag = String(process.env.TRUST_PROXY || '').trim().toLowerCase();
+  return flag === '1' || flag === 'true' || flag === 'yes';
+}
 
 export async function getRedisClient() {
   const redisUrl = String(process.env.REDIS_URL || config.REDIS_URL || '').trim();
   if (!redisUrl) return null;
   if (redisClient && redisAvailable) return redisClient;
-  if (redisInitAttempted && !redisAvailable) return null;
+  const now = Date.now();
+  if (now < redisNextRetryAt) return null;
+  if (redisConnectingPromise) return redisConnectingPromise;
 
-  redisInitAttempted = true;
-  try {
-    const mod = await import('ioredis');
-    const Redis = mod.default || mod.Redis || mod;
-    const client = new Redis(redisUrl, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-      enableOfflineQueue: false,
-      connectTimeout: 2000,
-    });
-    client.on('error', (err) => {
-      redisAvailable = false;
-      console.warn('[SecurityGuard] Redis error (usando fallback en memoria):', err?.message || err);
-    });
-    client.on('ready', () => {
+  redisConnectingPromise = (async () => {
+    try {
+      if (redisClient) {
+        try {
+          redisClient.disconnect();
+        } catch {
+          // ignore
+        }
+        redisClient = null;
+      }
+      const mod = await import('ioredis');
+      const Redis = mod.default || mod.Redis || mod;
+      const client = new Redis(redisUrl, {
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        connectTimeout: 2000,
+      });
+      client.on('error', (err) => {
+        redisAvailable = false;
+        redisNextRetryAt = Date.now() + redisRetryDelayMs;
+        redisRetryDelayMs = Math.min(REDIS_RETRY_MAX_MS, redisRetryDelayMs * 2);
+        console.warn('[SecurityGuard] Redis error (usando fallback en memoria):', err?.message || err);
+      });
+      client.on('end', () => {
+        redisAvailable = false;
+      });
+      client.on('ready', () => {
+        redisAvailable = true;
+        redisRetryDelayMs = REDIS_RETRY_BASE_MS;
+        redisNextRetryAt = 0;
+      });
+      await client.connect();
+      redisClient = client;
       redisAvailable = true;
-    });
-    await client.connect();
-    redisClient = client;
-    redisAvailable = true;
-    return redisClient;
-  } catch (err) {
-    redisAvailable = false;
-    console.warn('[SecurityGuard] ioredis no disponible o inaccesible, usando memoria:', err?.message || err);
-    return null;
+      redisRetryDelayMs = REDIS_RETRY_BASE_MS;
+      redisNextRetryAt = 0;
+      return redisClient;
+    } catch (err) {
+      redisAvailable = false;
+      redisNextRetryAt = Date.now() + redisRetryDelayMs;
+      redisRetryDelayMs = Math.min(REDIS_RETRY_MAX_MS, redisRetryDelayMs * 2);
+      console.warn('[SecurityGuard] ioredis no disponible o inaccesible, usando memoria:', err?.message || err);
+      return null;
+    } finally {
+      redisConnectingPromise = null;
+    }
+  })();
+
+  return redisConnectingPromise;
+}
+
+export async function closeRedisClient() {
+  redisAvailable = false;
+  redisNextRetryAt = 0;
+  redisRetryDelayMs = REDIS_RETRY_BASE_MS;
+  const current = redisClient;
+  redisClient = null;
+  if (!current) return;
+  try {
+    if (typeof current.quit === 'function') {
+      await current.quit();
+    } else if (typeof current.disconnect === 'function') {
+      current.disconnect();
+    }
+  } catch {
+    try {
+      current.disconnect?.();
+    } catch {
+      // ignore
+    }
   }
 }
 
 export function extractClientKey(req) {
-  const explicitUser = req?.headers?.['x-user-id'];
-  if (explicitUser && String(explicitUser).trim()) {
-    return `u:${String(explicitUser).trim()}`;
+  const authedUserId = req?.gatewayUser?.userId;
+  if (authedUserId && String(authedUserId).trim()) {
+    return `u:${String(authedUserId).trim()}`;
   }
   const gwKey = extractGatewayKey(req);
   if (gwKey) {
@@ -64,7 +151,7 @@ export function extractClientKey(req) {
     const digest = crypto.createHash('sha256').update(String(auth)).digest('hex').slice(0, 16);
     return `tok:${digest}`;
   }
-  const forwarded = req?.headers?.['x-forwarded-for'];
+  const forwarded = isTrustedProxy() ? req?.headers?.['x-forwarded-for'] : null;
   const ip = forwarded
     ? String(forwarded).split(',')[0].trim()
     : req?.socket?.remoteAddress || req?.connection?.remoteAddress || 'local';
@@ -73,17 +160,24 @@ export function extractClientKey(req) {
 
 function checkRateLimitInMemory(key, limit, windowSec) {
   const now = Date.now();
-  if (rateLimitMemory.size > 5000) {
+  if (rateLimitMemory.size >= MAX_RATE_LIMIT_ENTRIES) {
     for (const [k, v] of rateLimitMemory.entries()) {
       if (now >= v.resetAt) rateLimitMemory.delete(k);
+    }
+    while (rateLimitMemory.size >= MAX_RATE_LIMIT_ENTRIES) {
+      const oldestKey = rateLimitMemory.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateLimitMemory.delete(oldestKey);
     }
   }
   let entry = rateLimitMemory.get(key);
   if (!entry || now >= entry.resetAt) {
     entry = { count: 0, resetAt: now + windowSec * 1000 };
-    rateLimitMemory.set(key, entry);
+  } else {
+    rateLimitMemory.delete(key);
   }
   entry.count += 1;
+  rateLimitMemory.set(key, entry);
   const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
   return { count: entry.count, retryAfter };
 }
@@ -144,16 +238,16 @@ export async function acquireStreamSlot(userKey, maxStreams = config.MAX_CONCURR
   const redisKey = `streams:${key}`;
   const client = await getRedisClient();
 
-  if (client) {
+  if (client && typeof client.eval === 'function') {
     try {
-      const next = await client.incr(redisKey);
-      await client.expire(redisKey, 300);
-      if (next > limit) {
-        await client.decr(redisKey);
+      const result = await client.eval(ACQUIRE_SLOT_LUA, 1, redisKey, String(limit), '300');
+      const allowed = Number(result?.[0]) === 1;
+      const active = Math.max(0, Number(result?.[1]) || 0);
+      if (!allowed) {
         return { allowed: false, active: limit, limit };
       }
       totalActiveStreams += 1;
-      return { allowed: true, active: next, limit };
+      return { allowed: true, active, limit };
     } catch (err) {
       console.warn('[SecurityGuard] Redis acquireStreamSlot falló, usando memoria:', err?.message || err);
     }
@@ -177,10 +271,9 @@ export async function releaseStreamSlot(userKey) {
   const redisKey = `streams:${key}`;
   const client = await getRedisClient();
 
-  if (client) {
+  if (client && typeof client.eval === 'function') {
     try {
-      const val = await client.decr(redisKey);
-      if (val <= 0) await client.del(redisKey);
+      await client.eval(RELEASE_SLOT_LUA, 1, redisKey);
       totalActiveStreams = Math.max(0, totalActiveStreams - 1);
       return;
     } catch (err) {
@@ -201,10 +294,16 @@ export function getActiveStreamsCount() {
   return totalActiveStreams;
 }
 
+export function getRateLimitMemorySize() {
+  return rateLimitMemory.size;
+}
+
 export function resetSecurityGuardState() {
   rateLimitMemory.clear();
   streamSlotsMemory.clear();
   totalActiveStreams = 0;
+  redisNextRetryAt = 0;
+  redisRetryDelayMs = REDIS_RETRY_BASE_MS;
 }
 
 /**

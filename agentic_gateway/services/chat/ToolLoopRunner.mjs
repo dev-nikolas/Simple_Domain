@@ -26,6 +26,147 @@ import { filterToolsByHarnessPack } from '../harness/HarnessPackLoader.mjs';
 import { handleDeterministicFallback, recoverFromRlhfRefusal } from './deterministicFallback.mjs';
 
 const MAX_TOOL_STEPS = Math.max(2, Math.min(6, Number(process.env.TOOL_LOOP_MAX_STEPS || 3)));
+const DEFAULT_MAX_ENGINE_CONCURRENCY = Math.max(1, Number(process.env.MAX_ENGINE_CONCURRENCY || 8));
+const DEFAULT_MAX_ENGINE_QUEUE = Math.max(0, Number(process.env.MAX_ENGINE_QUEUE || 32));
+const DEFAULT_ENGINE_QUEUE_TIMEOUT_MS = Math.max(500, Number(process.env.ENGINE_QUEUE_TIMEOUT_MS || 15_000));
+const DEFAULT_ENGINE_IDLE_TIMEOUT_MS = Math.max(1000, Number(process.env.ENGINE_IDLE_TIMEOUT_MS || 60_000));
+
+class BoundedSemaphore {
+  constructor({ maxConcurrency = DEFAULT_MAX_ENGINE_CONCURRENCY, maxQueue = DEFAULT_MAX_ENGINE_QUEUE, waitTimeoutMs = DEFAULT_ENGINE_QUEUE_TIMEOUT_MS } = {}) {
+    this.maxConcurrency = Math.max(1, Number(maxConcurrency) || DEFAULT_MAX_ENGINE_CONCURRENCY);
+    this.maxQueue = Math.max(0, Number(maxQueue) || 0);
+    this.waitTimeoutMs = Math.max(100, Number(waitTimeoutMs) || DEFAULT_ENGINE_QUEUE_TIMEOUT_MS);
+    this.active = 0;
+    this.queue = [];
+  }
+
+  acquire(signal = null) {
+    if (this.active < this.maxConcurrency) {
+      this.active += 1;
+      return Promise.resolve(this._makeReleaser());
+    }
+    if (this.queue.length >= this.maxQueue) {
+      const err = new Error('Motor de inferencia saturado (cola llena).');
+      err.code = 'ENGINE_SATURATED';
+      err.statusCode = 503;
+      err.retryAfter = 5;
+      return Promise.reject(err);
+    }
+    return new Promise((resolve, reject) => {
+      const entry = {
+        settled: false,
+        timer: null,
+        onAbort: null,
+        resolve,
+        reject,
+      };
+      const cleanup = () => {
+        if (entry.timer) {
+          clearTimeout(entry.timer);
+          entry.timer = null;
+        }
+        if (signal && entry.onAbort) {
+          signal.removeEventListener('abort', entry.onAbort);
+          entry.onAbort = null;
+        }
+      };
+      entry.timer = setTimeout(() => {
+        if (entry.settled) return;
+        entry.settled = true;
+        cleanup();
+        const idx = this.queue.indexOf(entry);
+        if (idx >= 0) this.queue.splice(idx, 1);
+        const err = new Error('Tiempo de espera en cola de inferencia agotado.');
+        err.code = 'ENGINE_QUEUE_TIMEOUT';
+        err.statusCode = 503;
+        err.retryAfter = 5;
+        reject(err);
+      }, this.waitTimeoutMs);
+      entry.timer.unref?.();
+
+      if (signal) {
+        if (signal.aborted) {
+          entry.settled = true;
+          cleanup();
+          return reject(signal.reason || new Error('CLIENT_ABORTED'));
+        }
+        entry.onAbort = () => {
+          if (entry.settled) return;
+          entry.settled = true;
+          cleanup();
+          const idx = this.queue.indexOf(entry);
+          if (idx >= 0) this.queue.splice(idx, 1);
+          reject(signal.reason || new Error('CLIENT_ABORTED'));
+        };
+        signal.addEventListener('abort', entry.onAbort, { once: true });
+      }
+
+      entry.cleanup = cleanup;
+      this.queue.push(entry);
+    });
+  }
+
+  _makeReleaser() {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.active = Math.max(0, this.active - 1);
+      while (this.queue.length > 0 && this.active < this.maxConcurrency) {
+        const next = this.queue.shift();
+        if (next.settled) continue;
+        next.settled = true;
+        next.cleanup?.();
+        this.active += 1;
+        next.resolve(this._makeReleaser());
+      }
+    };
+  }
+}
+
+function createIdleWatchedReader(reader, connectController, idleTimeoutMs) {
+  let idleTimer = null;
+  const clearIdle = () => {
+    if (idleTimer) {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+    }
+  };
+  const armIdle = () => {
+    clearIdle();
+    if (!Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) return;
+    idleTimer = setTimeout(() => {
+      connectController.abort(new Error('ENGINE_IDLE_TIMEOUT'));
+    }, idleTimeoutMs);
+    idleTimer.unref?.();
+  };
+
+  armIdle();
+  return {
+    proxy: {
+      async read() {
+        try {
+          const chunk = await reader.read();
+          if (chunk?.done) clearIdle();
+          else armIdle();
+          return chunk;
+        } catch (err) {
+          clearIdle();
+          throw err;
+        }
+      },
+      cancel(...args) {
+        clearIdle();
+        return reader.cancel?.(...args);
+      },
+      releaseLock() {
+        clearIdle();
+        return reader.releaseLock?.();
+      },
+    },
+    dispose: clearIdle,
+  };
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -82,6 +223,11 @@ export class ToolLoopRunner {
     telemetryMaxBytes = null,
     telemetryAppend = null,
     specialistRunner = null,
+    getConnectorsState = null,
+    maxEngineConcurrency = DEFAULT_MAX_ENGINE_CONCURRENCY,
+    maxEngineQueue = DEFAULT_MAX_ENGINE_QUEUE,
+    queueTimeoutMs = DEFAULT_ENGINE_QUEUE_TIMEOUT_MS,
+    idleTimeoutMs = DEFAULT_ENGINE_IDLE_TIMEOUT_MS,
   } = {}) {
     this.memoryStore = memoryStore;
     this.fetchClient = fetchClient;
@@ -100,7 +246,17 @@ export class ToolLoopRunner {
       ? maxBytesNum
       : DEFAULT_TOOLLOOP_TELEMETRY_MAX_BYTES;
     this._telemetryAppend = typeof telemetryAppend === 'function' ? telemetryAppend : null;
+    this._telemetryWriteChain = Promise.resolve();
     this.specialistRunner = specialistRunner;
+    this.getConnectorsState = typeof getConnectorsState === 'function' ? getConnectorsState : null;
+    this.idleTimeoutMs = Number.isFinite(Number(idleTimeoutMs)) && Number(idleTimeoutMs) > 0
+      ? Number(idleTimeoutMs)
+      : DEFAULT_ENGINE_IDLE_TIMEOUT_MS;
+    this.engineSemaphore = new BoundedSemaphore({
+      maxConcurrency: maxEngineConcurrency,
+      maxQueue: maxEngineQueue,
+      waitTimeoutMs: queueTimeoutMs,
+    });
   }
 
   async _rotateTelemetryIfNeeded(filePath) {
@@ -130,15 +286,12 @@ export class ToolLoopRunner {
   }
 
   _persistStepTelemetry(record) {
-    // Fire-and-forget: no bloquea el stream SSE. Errores de disco se registran sin romper la respuesta.
-    try {
-      const p = this._appendTelemetryRecord(record);
-      Promise.resolve(p).catch((err) => {
+    // Serializa escrituras NDJSON para evitar carreras entre rotación y append.
+    this._telemetryWriteChain = this._telemetryWriteChain
+      .then(() => this._appendTelemetryRecord(record))
+      .catch((err) => {
         console.warn('[ToolLoop][telemetry] persist failed:', err?.message || err);
       });
-    } catch (err) {
-      console.warn('[ToolLoop][telemetry] persist failed:', err?.message || err);
-    }
   }
 
   async _dispatchToolCall({ sse, res, toolCall, allowlist, connectController, activeWorkspaceRoot, allowedPaths, sessionId, userId = null, userRole = 'user', parts }) {
@@ -226,10 +379,42 @@ export class ToolLoopRunner {
   }
 
   async run({ req, res, prompt, sessionId, payload = {}, engineUrl = null, activeModelId = 'default', modelSettings = {}, authHeader = null, userId = null, userRole = 'user', isLocalFallbackRetry = false, emitter = null }) {
+    const usingCloud = !isLocalFallbackRetry && Boolean(this.runtimeTargetManager?.isUsingCloud());
+    let releaseEngineSlot = null;
+
+    if (!usingCloud && !this.circuitConv.isOpen()) {
+      const preAbort = new AbortController();
+      const onPreClose = () => {
+        if (!res?.writableEnded) preAbort.abort(new Error('CLIENT_ABORTED'));
+      };
+      res?.on?.('close', onPreClose);
+      try {
+        releaseEngineSlot = await this.engineSemaphore.acquire(preAbort.signal);
+      } catch (satErr) {
+        if (satErr?.code === 'ENGINE_SATURATED' || satErr?.code === 'ENGINE_QUEUE_TIMEOUT') {
+          if (!emitter && !res?.headersSent) {
+            if (typeof res?.setHeader === 'function') res.setHeader('Retry-After', String(satErr.retryAfter || 5));
+            res?.writeHead?.(503, { 'Content-Type': 'application/json' });
+            res?.end?.(JSON.stringify({ error: satErr.message, retryAfter: satErr.retryAfter || 5 }));
+          } else {
+            const sseSat = emitter || createSseEventEmitter(res);
+            if (!emitter) sseSat.init();
+            sseSat.state('error', { error: satErr.message });
+            sseSat.error(satErr.message);
+            sseSat.done();
+          }
+          return;
+        }
+        if (satErr?.message === 'CLIENT_ABORTED') return;
+        throw satErr;
+      } finally {
+        res?.off?.('close', onPreClose);
+      }
+    }
+
     const sse = emitter || createSseEventEmitter(res);
     if (!emitter) sse.init();
 
-    const usingCloud = !isLocalFallbackRetry && Boolean(this.runtimeTargetManager?.isUsingCloud());
     const targetUrl = engineUrl || this.runtimeTargetManager?.getActiveChatUrl() || this.conversationalEngineUrl || this.relicCoreUrl;
     const engineHeaders = {
       'Content-Type': 'application/json',
@@ -247,29 +432,55 @@ export class ToolLoopRunner {
     if (!isLocalFallbackRetry) sse.state('processing_prompt');
     const timeoutMs = config.ENGINE_TIMEOUT_MS || 180000;
     const harnessPack = this.harnessPackLoader?.getActivePack?.() || null;
-    const harnessFilteredTools = filterToolsByHarnessPack(this.allTools, { harnessPack, connectorsState: null });
-    const preCompacted = Array.isArray(payload.messages) && payload.messages.length > 0
-      ? await compactContextIfNeeded({
-        messages: payload.messages,
-        maxMessages: Number(payload.maxMessages || modelSettings.maxMessages || config.MAX_CHAT_MESSAGES || 60),
-        contextWindowTokens: Number(
-          payload.contextWindowTokens || modelSettings.contextWindowTokens || modelSettings.contextLength || modelSettings.n_ctx || config.CONTEXT_WINDOW_TOKENS || 4096
-        ),
-        thresholdRatio: Number(payload.compactionThreshold || modelSettings.compactionThreshold || 0.75),
-        engineUrl: targetUrl,
-        headers: engineHeaders,
-        model: payload.model || activeModelId || 'relic_core',
-        fetchImpl: this.fetchClient,
-        onCompacting: ({ ratio }) => sse.state('compacting', { usageRatio: ratio }),
-      })
-      : null;
+    let connectorsState = modelSettings?.connectorsState || null;
+    if (!connectorsState && this.getConnectorsState) {
+      try {
+        connectorsState = await this.getConnectorsState({ authHeader });
+      } catch {
+        connectorsState = null;
+      }
+    }
+    const harnessFilteredTools = filterToolsByHarnessPack(this.allTools, { harnessPack, connectorsState });
+    let preCompacted = null;
+    try {
+      preCompacted = Array.isArray(payload.messages) && payload.messages.length > 0
+        ? await compactContextIfNeeded({
+          messages: payload.messages,
+          maxMessages: Number(payload.maxMessages || modelSettings.maxMessages || config.MAX_CHAT_MESSAGES || 60),
+          contextWindowTokens: Number(
+            payload.contextWindowTokens || modelSettings.contextWindowTokens || modelSettings.contextLength || modelSettings.n_ctx || config.CONTEXT_WINDOW_TOKENS || 4096
+          ),
+          thresholdRatio: Number(payload.compactionThreshold || modelSettings.compactionThreshold || 0.75),
+          engineUrl: targetUrl,
+          headers: engineHeaders,
+          model: payload.model || activeModelId || 'relic_core',
+          fetchImpl: this.fetchClient,
+          onCompacting: ({ ratio }) => sse.state('compacting', { usageRatio: ratio }),
+        })
+        : null;
+    } catch (compactErr) {
+      if (releaseEngineSlot) {
+        releaseEngineSlot();
+        releaseEngineSlot = null;
+      }
+      throw compactErr;
+    }
     const effectivePayload = preCompacted?.compacted ? { ...payload, messages: preCompacted.messages } : payload;
 
-    const { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools = [] } =
-      await buildRequestContext({
+    let requestCtx;
+    try {
+      requestCtx = await buildRequestContext({
         prompt, payload: effectivePayload, activeModelId, modelSettings, memoryStore: this.memoryStore,
         allTools: harnessFilteredTools, userRole, harnessPack,
       });
+    } catch (ctxErr) {
+      if (releaseEngineSlot) {
+        releaseEngineSlot();
+        releaseEngineSlot = null;
+      }
+      throw ctxErr;
+    }
+    const { allowedPaths, activeWorkspaceRoot, allowlist, finalMessages, requestPayload, enabledTools = [] } = requestCtx;
     requestPayload.messages = finalMessages;
     // Never send an empty tools schema. This gateway executes prompt-based tool calls
     // (<tool_call> tags) parsed by ToolLoopRunner; native tools are intentionally omitted
@@ -281,6 +492,7 @@ export class ToolLoopRunner {
 
     const connectController = new AbortController();
     const connectTimer = setTimeout(() => connectController.abort(new Error('ENGINE_CONNECT_TIMEOUT')), timeoutMs);
+    connectTimer.unref?.();
     const clientAbortedRef = { value: false };
     let streamStarted = false;
     const startTimeMs = Date.now();
@@ -348,7 +560,9 @@ export class ToolLoopRunner {
         }
 
         const reader = response.body.getReader();
-        connectController.signal.addEventListener('abort', () => { reader.cancel().catch(() => {}); }, { once: true });
+        const onAbortReader = () => { reader.cancel().catch(() => {}); };
+        connectController.signal.addEventListener('abort', onAbortReader, { once: true });
+        const idleWatch = createIdleWatchedReader(reader, connectController, this.idleTimeoutMs);
 
         const shouldBufferForRefusalCheck = Boolean((fileCreationIntent || pingIntentPrompt) && !recoveryUsed && step === 0 && !forceTextOnlyNext);
         let stepVisible = '';
@@ -363,14 +577,20 @@ export class ToolLoopRunner {
         let stepUsage = null;
         let stepTelemetry = null;
         const stepInferT0 = Date.now();
-        const rawStepText = await processSseStream(
-          reader,
-          res,
-          undefined,
-          (chunk) => filter.push(chunk),
-          (usage) => { stepUsage = usage; },
-          { emitter: sse, onTelemetry: (t) => { stepTelemetry = t && typeof t === 'object' ? t : null; } }
-        );
+        let rawStepText = '';
+        try {
+          rawStepText = await processSseStream(
+            idleWatch.proxy,
+            res,
+            undefined,
+            (chunk) => filter.push(chunk),
+            (usage) => { stepUsage = usage; },
+            { emitter: sse, onTelemetry: (t) => { stepTelemetry = t && typeof t === 'object' ? t : null; } }
+          );
+        } finally {
+          idleWatch.dispose();
+          connectController.signal.removeEventListener('abort', onAbortReader);
+        }
         filter.flush();
         const stepInferMs = Date.now() - stepInferT0;
 
@@ -582,8 +802,12 @@ export class ToolLoopRunner {
         if (!streamStarted && Boolean(this.runtimeTargetManager?.state?.cloud?.fallbackToLocal)) {
           const localChatUrl = `${this.runtimeTargetManager.getLocalEngineUrl()}/v1/chat/completions`;
           console.warn(`[Orchestrator] Nodo cloud (${targetUrl}) falló (${err.message}). Reintentando en motor local (${localChatUrl}).`);
+          if (releaseEngineSlot) {
+            releaseEngineSlot();
+            releaseEngineSlot = null;
+          }
           res?.off?.('close', onClientClose);
-          await this.run({ req, res, prompt, sessionId, payload, engineUrl: localChatUrl, activeModelId, modelSettings, authHeader, userId, isLocalFallbackRetry: true, emitter: sse });
+          await this.run({ req, res, prompt, sessionId, payload, engineUrl: localChatUrl, activeModelId, modelSettings, authHeader, userId, userRole, isLocalFallbackRetry: true, emitter: sse });
           return;
         }
       } else {
@@ -597,6 +821,11 @@ export class ToolLoopRunner {
         sse.done();
       }
     } finally {
+      clearTimeout(connectTimer);
+      if (releaseEngineSlot) {
+        releaseEngineSlot();
+        releaseEngineSlot = null;
+      }
       res?.off?.('close', onClientClose);
     }
   }

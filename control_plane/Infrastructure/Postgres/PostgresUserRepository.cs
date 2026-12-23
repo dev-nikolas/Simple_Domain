@@ -72,6 +72,17 @@ public sealed class PostgresUserRepository : IUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
+    public User? GetByEmailVerificationToken(string token)
+    {
+        using var conn = _dataSource.OpenConnection();
+        using var cmd = new NpgsqlCommand(
+            $"SELECT {UserSelectColumns} FROM users WHERE email_verification_token = @token LIMIT 1",
+            conn);
+        cmd.Parameters.AddWithValue("token", token);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadUser(reader) : null;
+    }
+
     public void Create(User user)
     {
         using var conn = _dataSource.OpenConnection();

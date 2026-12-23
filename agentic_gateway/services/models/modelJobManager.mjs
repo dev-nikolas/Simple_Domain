@@ -1,13 +1,42 @@
 // Simple Domain — Model Job Manager (SRP: ciclo de vida de jobs de descarga/conversión y pub/sub SSE)
 import crypto from 'node:crypto';
 
+const DEFAULT_JOB_TTL_MS = 30 * 60 * 1000; // 30 min
+const DEFAULT_MAX_JOBS = 200;
+const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+
 export class ModelJobManager {
-  constructor() {
+  constructor({ jobTtlMs = DEFAULT_JOB_TTL_MS, maxJobs = DEFAULT_MAX_JOBS } = {}) {
     this.jobs = new Map();
     this.activeConversionJobId = null;
+    this.jobTtlMs = Number.isFinite(Number(jobTtlMs)) && Number(jobTtlMs) > 0 ? Number(jobTtlMs) : DEFAULT_JOB_TTL_MS;
+    this.maxJobs = Number.isFinite(Number(maxJobs)) && Number(maxJobs) > 0 ? Math.trunc(maxJobs) : DEFAULT_MAX_JOBS;
+  }
+
+  pruneOldJobs(now = Date.now()) {
+    for (const [id, job] of this.jobs.entries()) {
+      if (!TERMINAL_STATUSES.has(job.status)) continue;
+      const updatedMs = Date.parse(job.updatedAt || job.createdAt || '') || 0;
+      if (now - updatedMs >= this.jobTtlMs) {
+        this.jobs.delete(id);
+      }
+    }
+    if (this.jobs.size <= this.maxJobs) return;
+    const finished = [];
+    for (const [id, job] of this.jobs.entries()) {
+      if (!TERMINAL_STATUSES.has(job.status)) continue;
+      finished.push({ id, ts: Date.parse(job.updatedAt || job.createdAt || '') || 0 });
+    }
+    finished.sort((a, b) => a.ts - b.ts);
+    let idx = 0;
+    while (this.jobs.size > this.maxJobs && idx < finished.length) {
+      this.jobs.delete(finished[idx].id);
+      idx += 1;
+    }
   }
 
   createJob(type, meta) {
+    this.pruneOldJobs();
     const id = `job_${type}_${crypto.randomUUID().slice(0, 8)}`;
     const job = {
       id,
@@ -46,6 +75,9 @@ export class ModelJobManager {
       } catch (err) {
         console.warn('[ModelJobManager] Error notificando listener SSE:', err.message);
       }
+    }
+    if (TERMINAL_STATUSES.has(job.status)) {
+      this.pruneOldJobs();
     }
   }
 

@@ -48,7 +48,7 @@ public static partial class ServersEndpoints
             {
                 if (ws.State != WebSocketState.Open || ct.IsCancellationRequested) break;
 
-                var snapshot = await BuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ct);
+                var snapshot = await GetOrBuildServersSnapshotAsync(pgDataSource, nodesRepo, redis, ct);
                 var payload = JsonSerializer.SerializeToUtf8Bytes(snapshot, WsJsonOptions);
                 await ws.SendAsync(payload, WebSocketMessageType.Text, endOfMessage: true, ct);
             }

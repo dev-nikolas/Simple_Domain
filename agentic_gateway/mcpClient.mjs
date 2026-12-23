@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const MAX_PENDING_REQUESTS = 128;
+
 export class RelicMcpClient {
   constructor(binaryPath) {
     const ext = process.platform === 'win32' ? '.exe' : '';
@@ -49,11 +51,13 @@ export class RelicMcpClient {
 
         this.process.on('exit', (code, signal) => {
           this.isInitialized = false;
+          this._closeReadline();
           this._rejectAllPending(new Error(`Proceso MCP finalizó (code=${code}, signal=${signal})`));
         });
 
         this.process.on('close', (code, signal) => {
           this.isInitialized = false;
+          this._closeReadline();
           this._rejectAllPending(new Error(`Proceso MCP cerrado (code=${code}, signal=${signal})`));
         });
 
@@ -84,6 +88,17 @@ export class RelicMcpClient {
     });
   }
 
+  _closeReadline() {
+    if (this.rl) {
+      try {
+        this.rl.close();
+      } catch {
+        // ignore
+      }
+      this.rl = null;
+    }
+  }
+
   _rejectAllPending(err) {
     for (const [id, entry] of this.pendingRequests.entries()) {
       if (entry.timer) clearTimeout(entry.timer);
@@ -108,7 +123,7 @@ export class RelicMcpClient {
         }
       }
     } catch (e) {
-      console.warn('[RelicMcpClient] Error parseando línea JSON-RPC:', trimmed, e);
+      console.warn(`[RelicMcpClient] Error parseando línea JSON-RPC (len=${trimmed.length}):`, e?.message || e);
     }
   }
 
@@ -116,6 +131,10 @@ export class RelicMcpClient {
     return new Promise((resolve, reject) => {
       if (!this.process || !this.process.stdin || this.process.stdin.destroyed) {
         return reject(new Error('Proceso MCP no está activo'));
+      }
+
+      if (this.pendingRequests.size >= MAX_PENDING_REQUESTS) {
+        return reject(new Error(`MCP saturado: demasiadas peticiones pendientes (máximo ${MAX_PENDING_REQUESTS})`));
       }
 
       const id = ++this.requestId;
@@ -202,6 +221,7 @@ export class RelicMcpClient {
 
   stop() {
     this.isInitialized = false;
+    this._closeReadline();
     this._rejectAllPending(new Error('RelicMcpClient detenido'));
     if (this.process) {
       this.process.kill();

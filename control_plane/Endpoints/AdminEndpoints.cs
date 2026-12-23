@@ -33,10 +33,58 @@ public static class AdminEndpoints
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
 
-            var body = await ctx.Request.ReadFromJsonAsync<PatchUserRequest>();
-            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+            JsonElement body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<JsonElement>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body.ValueKind != JsonValueKind.Object)
+                return Results.BadRequest(new { error = "Invalid payload." });
 
-            return ToResult(admin.PatchUser(caller, id, body.ActiveAccount, body.Role, body.CloudAccess, body.TokenLimit, body.Name, body.Email, body.Password, GetClientIp(ctx)));
+            bool? activeAccount = body.TryGetProperty("activeAccount", out var aaEl) && aaEl.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? aaEl.GetBoolean()
+                : null;
+            string? role = body.TryGetProperty("role", out var roleEl) && roleEl.ValueKind == JsonValueKind.String
+                ? roleEl.GetString()
+                : null;
+            bool? cloudAccess = body.TryGetProperty("cloudAccess", out var caEl) && caEl.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? caEl.GetBoolean()
+                : null;
+
+            long? tokenLimit = null;
+            var clearTokenLimit = body.TryGetProperty("clearTokenLimit", out var ctlEl) && ctlEl.ValueKind == JsonValueKind.True;
+            if (body.TryGetProperty("tokenLimit", out var tlEl))
+            {
+                if (tlEl.ValueKind == JsonValueKind.Null)
+                {
+                    clearTokenLimit = true;
+                }
+                else if (tlEl.ValueKind == JsonValueKind.Number && tlEl.TryGetInt64(out var parsedLimit))
+                {
+                    tokenLimit = parsedLimit;
+                }
+                else if (tlEl.ValueKind != JsonValueKind.Undefined)
+                {
+                    return Results.BadRequest(new { error = "tokenLimit must be an integer or null." });
+                }
+            }
+
+            string? name = body.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                ? nameEl.GetString()
+                : null;
+            string? email = body.TryGetProperty("email", out var emailEl) && emailEl.ValueKind == JsonValueKind.String
+                ? emailEl.GetString()
+                : null;
+            string? password = body.TryGetProperty("password", out var pwdEl) && pwdEl.ValueKind == JsonValueKind.String
+                ? pwdEl.GetString()
+                : null;
+
+            return ToResult(admin.PatchUser(
+                caller, id, activeAccount, role, cloudAccess, tokenLimit, name, email, password, GetClientIp(ctx), clearTokenLimit));
         });
 
         app.MapDelete("/api/admin/users/{id}", (string id, HttpContext ctx, AuthService auth, AdminService admin) =>
@@ -82,13 +130,18 @@ public static class AdminEndpoints
             return ToResult(admin.GetPolicy(caller));
         });
 
-        app.MapPut("/api/admin/models/policy", async (HttpContext ctx, AuthService auth, AdminService admin) =>
+        app.MapPut("/api/admin/models/policy", async (HttpContext ctx, AuthService auth, AdminService admin, RedisCacheService redis) =>
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
 
             var body = await ctx.Request.ReadFromJsonAsync<ModelsPolicy>();
-            return ToResult(admin.UpdatePolicy(caller, body, GetClientIp(ctx)));
+            var result = admin.UpdatePolicy(caller, body, GetClientIp(ctx));
+            if (result.StatusCode == 200)
+            {
+                await redis.DeleteAsync("models:policy");
+            }
+            return ToResult(result);
         });
 
         app.MapPatch("/api/admin/models/policy/toggle", async (
@@ -160,7 +213,7 @@ public static class AdminEndpoints
             return Results.Ok(saved);
         });
 
-        app.MapGet("/api/admin/hf/search", async (HttpContext ctx, AuthService auth, IHttpClientFactory httpFactory) =>
+        app.MapGet("/api/admin/hf/search", async (HttpContext ctx, AuthService auth, IHttpClientFactory httpFactory, ILoggerFactory loggerFactory) =>
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
@@ -204,7 +257,8 @@ public static class AdminEndpoints
             }
             catch (Exception ex)
             {
-                return Results.Json(new { error = "HuggingFace search failed.", detail = ex.Message }, statusCode: 502);
+                loggerFactory.CreateLogger("AdminEndpoints").LogWarning(ex, "HuggingFace search failed for query {Query}", q);
+                return Results.Json(new { error = "HuggingFace search failed." }, statusCode: 502);
             }
         });
     }

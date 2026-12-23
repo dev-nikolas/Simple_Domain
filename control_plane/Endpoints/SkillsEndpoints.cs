@@ -1,17 +1,24 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ControlPlane.Application;
 using ControlPlane.Domain;
 using ControlPlane.Infrastructure.Postgres;
+using ControlPlane.Infrastructure.Redis;
 using Npgsql;
 using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
 
-public static class SkillsEndpoints
+public static partial class SkillsEndpoints
 {
+    private const string ConnectorsStateCacheKey = "connectors:state";
+    private static readonly TimeSpan ConnectorsStateCacheTtl = TimeSpan.FromSeconds(60);
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+
+    [GeneratedRegex("^[a-z0-9_.-]{1,80}$")]
+    private static partial Regex ConnectorIdRegex();
 
     public static void MapSkillsEndpoints(this WebApplication app, string serviceSecret)
     {
@@ -114,15 +121,35 @@ public static class SkillsEndpoints
             return Results.Ok(new { seeded });
         });
 
-        app.MapGet("/api/connectors/state", (HttpContext ctx, AuthService auth, PostgresSkillRepository repo) =>
+        app.MapGet("/api/connectors/state", async (HttpContext ctx, AuthService auth, PostgresSkillRepository repo, RedisCacheService redis) =>
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
 
-            return Results.Ok(new { connectors = repo.GetConnectorsState() });
+            var cached = await redis.GetJsonAsync<List<ConnectorStateRecord>>(ConnectorsStateCacheKey);
+            if (cached is not null)
+                return Results.Ok(new { connectors = cached });
+
+            var connectors = repo.GetConnectorsState();
+            await redis.SetJsonAsync(ConnectorsStateCacheKey, connectors, ConnectorsStateCacheTtl);
+            return Results.Ok(new { connectors });
         });
 
-        app.MapPut("/api/connectors/state/{id}", async (string id, HttpContext ctx, AuthService auth, PostgresSkillRepository repo) =>
+        app.MapGet("/api/internal/connectors/state", async (HttpContext ctx, PostgresSkillRepository repo, RedisCacheService redis) =>
+        {
+            if (!IsValidInternalSecret(ctx, serviceSecret))
+                return Results.Unauthorized();
+
+            var cached = await redis.GetJsonAsync<List<ConnectorStateRecord>>(ConnectorsStateCacheKey);
+            if (cached is not null)
+                return Results.Ok(new { connectors = cached });
+
+            var connectors = repo.GetConnectorsState();
+            await redis.SetJsonAsync(ConnectorsStateCacheKey, connectors, ConnectorsStateCacheTtl);
+            return Results.Ok(new { connectors });
+        });
+
+        app.MapPut("/api/connectors/state/{id}", async (string id, HttpContext ctx, AuthService auth, PostgresSkillRepository repo, RedisCacheService redis) =>
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
@@ -130,12 +157,29 @@ public static class SkillsEndpoints
             if (!AdminService.IsAdmin(caller))
                 return Results.Json(new { error = "Forbidden." }, statusCode: StatusCodes.Status403Forbidden);
 
+            var cleanId = id.Trim();
+            if (!ConnectorIdRegex().IsMatch(cleanId))
+                return Results.BadRequest(new { error = "Invalid connector id format." });
+
             var req = await ctx.Request.ReadFromJsonAsync<SetConnectorStateRequest>(JsonOpts);
             if (req is null) return Results.BadRequest(new { error = "Invalid request body." });
 
-            var connector = repo.SetConnectorState(id, req.Enabled, caller.Id);
+            var connector = repo.SetConnectorState(cleanId, req.Enabled, caller.Id);
+            await redis.DeleteAsync(ConnectorsStateCacheKey);
             return Results.Ok(new { connector });
         });
+    }
+
+    private static bool IsValidInternalSecret(HttpContext ctx, string expectedSecret)
+    {
+        var token = ctx.Request.Headers["X-Internal-Secret"].FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(expectedSecret))
+            return false;
+
+        var providedBytes = Encoding.UTF8.GetBytes(token);
+        var expectedBytes = Encoding.UTF8.GetBytes(expectedSecret);
+        return providedBytes.Length == expectedBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
     }
 
     private static bool IsValidServiceToken(HttpContext ctx, string expectedSecret)

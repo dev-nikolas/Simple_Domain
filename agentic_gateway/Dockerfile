@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copiar manifiesto de dependencias
 COPY package*.json ./
-RUN npm install --omit=dev || true
+RUN npm ci --omit=dev
 
 # Copiar estructura modular completa
 COPY config.mjs server.mjs mcpClient.mjs ./

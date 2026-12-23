@@ -123,17 +123,13 @@ export function resetEnvironmentGroundingCache() {
 }
 
 /**
- * Construye el bloque de grounding del entorno. Devuelve '' si no hay nada útil.
+ * Construye el bloque inmutable de grounding del host/motor para el prefijo Radix KV.
+ * No incluye datos variables por turno, fecha, usuario, workspace ni listas dinámicas de herramientas.
  */
 export function buildEnvironmentGrounding({
-  allowedPaths = [],
-  activeWorkspaceRoot = '',
-  toolNames = [],
   toolProfile = 'AGENT_TOOLS',
   engineUrl = '',
   activeModelId = '',
-  userRole = 'user',
-  now = new Date(),
 } = {}) {
   const facts = collectHostFacts();
   const lines = [];
@@ -179,10 +175,41 @@ export function buildEnvironmentGrounding({
     lines.push(`- Recursos: ${facts.cpus} CPU · ${facts.totalMemGb} GB RAM`);
   }
 
+  if (toolProfile === 'CHAT_NO_TOOLS') {
+    lines.push('- Herramientas activas: ninguna en este turno (no puedes ejecutar comandos, leer archivos ni navegar)');
+  }
+
+  if (engineUrl) lines.push(`- Motor de inferencia: ${engineUrl}`);
+  if (activeModelId) lines.push(`- Modelo activo: ${activeModelId}`);
+
+  if (lines.length === 0) return '';
+
+  return [
+    '## ENTORNO REAL (grounding)',
+    ...lines,
+    'Reglas de entorno: estos datos son la única verdad disponible sobre la máquina. No inventes IPs, rutas, versiones, nombres de host ni salidas de comandos. Si un dato no aparece aquí, dilo o pídelo. Cuando el usuario pregunte por "la IP", "el servidor" o "el entorno", usa exactamente los valores de esta lista.',
+  ].join('\n');
+}
+
+/**
+ * Construye el contexto dinámico por turno/usuario (fuera del prefijo inmutable Radix KV).
+ */
+export function buildDynamicTurnContext({
+  allowedPaths = [],
+  activeWorkspaceRoot = '',
+  toolNames = [],
+  toolProfile = 'AGENT_TOOLS',
+  userRole = 'user',
+  now = new Date(),
+} = {}) {
+  const lines = [];
+
   const roots = allowedPaths.map((p) => String(p).trim()).filter(Boolean);
   const workspace = String(activeWorkspaceRoot || roots[0] || '').trim();
   if (workspace) lines.push(`- Workspace activo: ${workspace}`);
-  if (roots.length > 0) lines.push(`- Rutas permitidas: ${roots.slice(0, 8).join(', ')}${roots.length > 8 ? ` (+${roots.length - 8})` : ''}`);
+  if (roots.length > 0) {
+    lines.push(`- Rutas permitidas: ${roots.slice(0, 8).join(', ')}${roots.length > 8 ? ` (+${roots.length - 8})` : ''}`);
+  }
 
   const names = toolNames.map((t) => String(t || '').trim()).filter(Boolean).slice(0, MAX_TOOL_NAMES);
   const hasTools = toolProfile !== 'CHAT_NO_TOOLS' && names.length > 0;
@@ -192,15 +219,11 @@ export function buildEnvironmentGrounding({
     lines.push('- Herramientas activas: ninguna en este turno (no puedes ejecutar comandos, leer archivos ni navegar)');
   }
 
-  if (engineUrl) lines.push(`- Motor de inferencia: ${engineUrl}`);
-  if (activeModelId) lines.push(`- Modelo activo: ${activeModelId}`);
-  if (userRole) lines.push(`- Rol del usuario: ${userRole} · Fecha: ${now.toISOString().slice(0, 10)}`);
+  const dateStr = now instanceof Date && !Number.isNaN(now.getTime())
+    ? now.toISOString().slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  if (userRole) lines.push(`- Rol del usuario: ${userRole} · Fecha: ${dateStr}`);
 
   if (lines.length === 0) return '';
-
-  return [
-    '## ENTORNO REAL (grounding)',
-    ...lines,
-    'Reglas de entorno: estos datos son la única verdad disponible sobre la máquina. No inventes IPs, rutas, versiones, nombres de host ni salidas de comandos. Si un dato no aparece aquí, dilo o pídelo. Cuando el usuario pregunte por "la IP", "el servidor" o "el entorno", usa exactamente los valores de esta lista.',
-  ].join('\n');
+  return ['## CONTEXTO DE SESIÓN', ...lines].join('\n');
 }

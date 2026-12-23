@@ -4,6 +4,7 @@
 // - Capa 2: Compilador Semántico RIR (JSON estricto, 64 tokens, puerto 8080)
 // - Capa 3: Motor Conversacional SLM (puerto 8081) con contingencia local autónoma
 
+import crypto from 'node:crypto';
 import { config } from '../config.mjs';
 import { sendJson } from '../views/jsonView.mjs';
 import { classifyQueryIntent, INTENT } from '../controllers/cognitiveRouter.mjs';
@@ -122,18 +123,52 @@ export class ChatOrchestratorService {
         ? Number(payload.maxTokens)
         : (effectiveSettings?.maxTokens !== undefined ? Number(effectiveSettings.maxTokens) : 512));
 
-    const quotaResult = await this.checkCloudQuota({ authHeader, maxTokens, modelId: activeModelId || payload?.model || 'default' });
-    if (!quotaResult.allowed) {
-      sendJson(res, quotaResult.status || 402, { error: quotaResult.error }, req);
-      return;
+    let activeReservation = null;
+    if (authHeader && typeof this.modelPolicyGuard.callChatPreflight === 'function') {
+      const candidateRef = payload?.quotaReferenceId || `chat_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      const preflight = await this.modelPolicyGuard.callChatPreflight({
+        authHeader,
+        maxTokens,
+        reserve: true,
+        referenceId: candidateRef,
+      });
+      if (preflight) {
+        const qStatus = Number(preflight.quotaStatusCode || (preflight.ok ? 200 : 402));
+        if (!preflight.ok || qStatus >= 400) {
+          sendJson(res, qStatus, { error: preflight.quota?.error || 'Límite de tokens agotado.' }, req);
+          return;
+        }
+        const q = preflight.quota || {};
+        if (q.referenceId && !q.unlimited && !q.exempt) {
+          activeReservation = {
+            authHeader,
+            referenceId: String(q.referenceId),
+            reservedTokens: Math.max(0, Number(q.reserved) || 0),
+          };
+        }
+      } else {
+        const quotaResult = await this.checkCloudQuota({ authHeader, maxTokens, modelId: activeModelId || payload?.model || 'default' });
+        if (!quotaResult.allowed) {
+          sendJson(res, quotaResult.status || 402, { error: quotaResult.error }, req);
+          return;
+        }
+      }
+    } else {
+      const quotaResult = await this.checkCloudQuota({ authHeader, maxTokens, modelId: activeModelId || payload?.model || 'default' });
+      if (!quotaResult.allowed) {
+        sendJson(res, quotaResult.status || 402, { error: quotaResult.error }, req);
+        return;
+      }
     }
     const intent = classifyQueryIntent(prompt, cartridge);
     const position = this._activeDispatches;
     this._activeDispatches += 1;
+    let completedNormally = false;
+    let reportedActualTokens = null;
 
     try {
       if (targetOrigin === 'cloud') {
-        await streamCloudChat({
+        const cloudOut = await streamCloudChat({
           req,
           res,
           prompt,
@@ -146,6 +181,10 @@ export class ChatOrchestratorService {
           saveHistory: (sid, p, txt) => this.saveHistory(sid, p, txt),
           fetchImpl: this.fetchClient,
         });
+        if (cloudOut && Number.isFinite(Number(cloudOut?.usage?.total_tokens))) {
+          reportedActualTokens = Math.max(0, Number(cloudOut.usage.total_tokens));
+        }
+        completedNormally = !req?.aborted && !res?.destroyed;
         return;
       }
 
@@ -160,6 +199,8 @@ export class ChatOrchestratorService {
         sse.state('done');
         sse.done();
         this.saveHistory(sessionId, prompt, FAST_GREETING_MESSAGE);
+        reportedActualTokens = 0;
+        completedNormally = true;
         return;
       }
 
@@ -172,6 +213,7 @@ export class ChatOrchestratorService {
         sse.state('generating');
         const rirTarget = this.runtimeTargetManager?.getActiveChatUrl() || relicEngineUrl;
         await this.routeToRelicCore(res, prompt, sessionId, payload, rirTarget, { userId, authHeader }, sse);
+        completedNormally = !req?.aborted && !res?.destroyed;
         return;
       }
 
@@ -181,9 +223,27 @@ export class ChatOrchestratorService {
       sse.state('queued', { position });
       const dynamicChatUrl = this.runtimeTargetManager?.getActiveChatUrl() || null;
       const targetUrl = dynamicChatUrl || conversationalEngineUrl || relicEngineUrl || this.conversationalEngineUrl || this.relicCoreUrl;
-      await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, effectiveSettings, false, { authHeader, userId, userRole }, sse);
+      const loopOut = await this.routeToConversationalEngine(req, res, prompt, sessionId, payload, targetUrl, activeModelId, effectiveSettings, false, { authHeader, userId, userRole }, sse);
+      if (loopOut && Number.isFinite(Number(loopOut?.usage?.total_tokens))) {
+        reportedActualTokens = Math.max(0, Number(loopOut.usage.total_tokens));
+      }
+      completedNormally = !req?.aborted && !res?.destroyed;
     } finally {
       this._activeDispatches = Math.max(0, this._activeDispatches - 1);
+      if (activeReservation && typeof this.modelPolicyGuard.settleQuotaReservation === 'function') {
+        const actualTokens = reportedActualTokens !== null
+          ? reportedActualTokens
+          : (completedNormally ? activeReservation.reservedTokens : 0);
+        try {
+          await this.modelPolicyGuard.settleQuotaReservation({
+            authHeader: activeReservation.authHeader,
+            referenceId: activeReservation.referenceId,
+            actualTokens,
+          });
+        } catch {
+          // Best-effort settlement; expired reservations are released by the backend reaper.
+        }
+      }
     }
   }
 

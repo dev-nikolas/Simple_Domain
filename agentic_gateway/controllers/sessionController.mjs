@@ -7,7 +7,18 @@ import { sendJson, sendError, sendNoContent } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 
 const AUTH_CACHE_TTL_MS = 10_000;
+const MAX_SESSION_USER_CACHE = 1000;
 const sessionUserCache = new Map();
+
+function lruSet(map, key, value, maxEntries = MAX_SESSION_USER_CACHE) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
 
 function getControlPlaneUrl() {
   return String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
@@ -21,7 +32,7 @@ export async function resolveSessionUser(req, res) {
   const authHeader = String(req?.headers?.authorization || '').trim();
   const match = authHeader.match(/^Bearer\s+(\S+)$/i);
   if (!match) {
-    if (process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST === '1') {
+    if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_UNAUTH_SESSIONS_FOR_TEST === '1') {
       const fallbackId = req?.headers?.['x-user-id'] ? String(req.headers['x-user-id']).trim() : 'test_user';
       return { id: fallbackId || 'test_user', role: 'user' };
     }
@@ -36,6 +47,8 @@ export async function resolveSessionUser(req, res) {
   const now = Date.now();
   const cached = sessionUserCache.get(cacheKey);
   if (cached && now < cached.expiresAt) {
+    sessionUserCache.delete(cacheKey);
+    sessionUserCache.set(cacheKey, cached);
     return cached.user;
   }
 
@@ -67,8 +80,7 @@ export async function resolveSessionUser(req, res) {
       role: String(userObj.role || 'user').toLowerCase(),
       email: userObj.email || null,
     };
-    if (sessionUserCache.size > 1000) sessionUserCache.clear();
-    sessionUserCache.set(cacheKey, { user: authUser, expiresAt: now + AUTH_CACHE_TTL_MS });
+    lruSet(sessionUserCache, cacheKey, { user: authUser, expiresAt: now + AUTH_CACHE_TTL_MS }, MAX_SESSION_USER_CACHE);
     return authUser;
   } catch (err) {
     console.warn('[SessionController] Error verificando token en Control Plane:', err?.message || err);

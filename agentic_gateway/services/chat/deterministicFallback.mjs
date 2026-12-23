@@ -74,19 +74,36 @@ export async function handleDeterministicFallback({
         ],
       };
       sse.state('generating');
-      const res2 = await fetchClient(targetUrl, {
-        method: 'POST',
-        headers: engineHeaders,
-        body: JSON.stringify(summaryPayload),
-        signal: connectController.signal,
-      });
+      clearTimeout(connectTimer);
+      const summaryTimeoutMs = Number(process.env.ENGINE_TIMEOUT_MS || 180000);
+      const summaryTimer = setTimeout(() => {
+        connectController.abort(new Error('ENGINE_CONNECT_TIMEOUT'));
+      }, Number.isFinite(summaryTimeoutMs) && summaryTimeoutMs > 0 ? summaryTimeoutMs : 180000);
+      summaryTimer.unref?.();
+      let res2;
+      try {
+        res2 = await fetchClient(targetUrl, {
+          method: 'POST',
+          headers: engineHeaders,
+          body: JSON.stringify(summaryPayload),
+          signal: connectController.signal,
+        });
+      } finally {
+        clearTimeout(summaryTimer);
+      }
       if (res2.ok && res2.body) {
         const reader2 = res2.body.getReader();
-        connectController.signal.addEventListener('abort', () => { reader2.cancel().catch(() => {}); }, { once: true });
-        const summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
-          sse.text(chunk);
-          appendTextPart(parts, chunk);
-        }, null, { emitter: sse });
+        const onAbortReader2 = () => { reader2.cancel().catch(() => {}); };
+        connectController.signal.addEventListener('abort', onAbortReader2, { once: true });
+        let summaryText = '';
+        try {
+          summaryText = await processSseStream(reader2, res, undefined, (chunk) => {
+            sse.text(chunk);
+            appendTextPart(parts, chunk);
+          }, null, { emitter: sse });
+        } finally {
+          connectController.signal.removeEventListener('abort', onAbortReader2);
+        }
         fullText = summaryText;
         tokenUsageTracker.recordInference({
           modelId: activeModelId || requestPayload.model,
@@ -106,8 +123,8 @@ export async function handleDeterministicFallback({
 
   clearTimeout(connectTimer);
   if (!clientAbortedRef.value) {
-    const needsLlmTitle = intentRouter.sessionNeedsLlmTitle(sessionId);
-    intentRouter.saveHistory(sessionId, prompt, fullText || toolOutput, parts);
+    const needsLlmTitle = intentRouter.sessionNeedsLlmTitle(sessionId, userId);
+    intentRouter.saveHistory(sessionId, prompt, fullText || toolOutput, parts, userId);
     sse.state('done');
     sse.done();
     void Promise.resolve(

@@ -78,10 +78,18 @@ export async function cacheDelPrefix(prefix) {
   try {
     const c = await getClient();
     if (!c) return 0;
-    const keys = await c.keys(`${prefix}*`);
-    if (!keys.length) return 0;
-    await c.del(...keys);
-    return keys.length;
+    const pattern = `${prefix}*`;
+    let cursor = '0';
+    let deleted = 0;
+    do {
+      const [nextCursor, keys] = await c.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = String(nextCursor);
+      if (Array.isArray(keys) && keys.length > 0) {
+        await c.del(...keys);
+        deleted += keys.length;
+      }
+    } while (cursor !== '0');
+    return deleted;
   } catch {
     available = false;
     return 0;
@@ -97,5 +105,27 @@ export async function cacheDel(key) {
   } catch {
     available = false;
     return false;
+  }
+}
+
+export async function closeResponseCacheRedis() {
+  available = false;
+  initTried = false;
+  lastInitAt = 0;
+  const current = client;
+  client = null;
+  if (!current) return;
+  try {
+    if (typeof current.quit === 'function') {
+      await current.quit();
+    } else if (typeof current.disconnect === 'function') {
+      current.disconnect();
+    }
+  } catch {
+    try {
+      current.disconnect?.();
+    } catch {
+      // ignore
+    }
   }
 }

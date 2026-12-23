@@ -37,8 +37,19 @@ function deriveAutoTitle(currentTitle, messages) {
 export class PostgresSessionStore {
   constructor({ databaseUrl = '', pool = null, filePath = '', defaultSystemPrompt = '' } = {}) {
     this.databaseUrl = databaseUrl;
-    this.pool = pool || new Pool({ connectionString: databaseUrl });
+    this.pool = pool || new Pool({
+      connectionString: databaseUrl,
+      max: Number(process.env.PG_POOL_MAX || 20),
+      connectionTimeoutMillis: Number(process.env.PG_CONN_TIMEOUT_MS || 5000),
+      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 30_000),
+      statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 10_000),
+    });
     this.ownsPool = !pool;
+    if (this.ownsPool && typeof this.pool.on === 'function') {
+      this.pool.on('error', (err) => {
+        console.error('[PostgresSessionStore] Error inesperado en pool PG:', err?.message || err);
+      });
+    }
     this.filePath = filePath;
     this.defaultSystemPrompt = defaultSystemPrompt;
     this._sessionLocks = new Map();

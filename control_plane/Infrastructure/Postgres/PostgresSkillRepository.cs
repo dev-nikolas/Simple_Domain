@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ControlPlane.Application;
@@ -77,22 +79,27 @@ public sealed partial class PostgresSkillRepository
         string? name, string? description, string? instructionsMd, bool globalAdminEdit = false)
     {
         using var conn = _dataSource.OpenConnection();
-        var existing = FindSkillById(conn, skillId);
+        using var tx = conn.BeginTransaction();
+        var existing = FindSkillById(conn, tx, skillId);
         if (existing is null) return (404, null, "Skill not found.");
 
         if (existing.OwnerUserId is null)
         {
             if (globalAdminEdit && AdminService.IsAdmin(caller))
-                UpdateSkillRow(conn, existing, enabled, allowedModels, name, description, instructionsMd);
+                UpdateSkillRow(conn, tx, existing, enabled, allowedModels, name, description, instructionsMd);
             else
-                UpsertUserOverride(conn, caller.Id, existing, enabled, allowedModels);
-            return (200, GetEffectiveSkillById(conn, caller.Id, skillId), null);
+                UpsertUserOverride(conn, tx, caller.Id, existing, enabled, allowedModels);
+            var updatedDefault = GetEffectiveSkillById(conn, tx, caller.Id, skillId);
+            tx.Commit();
+            return (200, updatedDefault, null);
         }
 
         if (string.Equals(existing.OwnerUserId, caller.Id, StringComparison.Ordinal))
         {
-            UpdateSkillRow(conn, existing, enabled, allowedModels, name, description, instructionsMd);
-            return (200, GetEffectiveSkillById(conn, caller.Id, skillId), null);
+            UpdateSkillRow(conn, tx, existing, enabled, allowedModels, name, description, instructionsMd);
+            var updatedOwned = GetEffectiveSkillById(conn, tx, caller.Id, skillId);
+            tx.Commit();
+            return (200, updatedOwned, null);
         }
 
         return (403, null, "Forbidden.");
@@ -101,7 +108,7 @@ public sealed partial class PostgresSkillRepository
     public (int StatusCode, string? Error) DeleteUserSkill(User caller, string skillId)
     {
         using var conn = _dataSource.OpenConnection();
-        var existing = FindSkillById(conn, skillId);
+        var existing = FindSkillById(conn, null, skillId);
         if (existing is null) return (404, "Skill not found.");
         if (existing.IsDefault || existing.OwnerUserId is null) return (403, "Default skills cannot be deleted.");
         if (!string.Equals(existing.OwnerUserId, caller.Id, StringComparison.Ordinal) && !AdminService.IsAdmin(caller))
@@ -120,7 +127,10 @@ public sealed partial class PostgresSkillRepository
         foreach (var item in items)
         {
             var slug = SanitizeSlug(item.Slug, item.Name);
-            var id = $"skill_def_{slug}"[..Math.Min(64, $"skill_def_{slug}".Length)];
+            var rawId = $"skill_def_{slug}";
+            var id = rawId.Length <= 64
+                ? rawId
+                : $"skill_def_{slug[..45]}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(slug)))[..8].ToLowerInvariant()}";
             using var cmd = new NpgsqlCommand("""
                 INSERT INTO skills (id, owner_user_id, slug, name, description, instructions_md, allowed_models, is_default, enabled, created_at, updated_at)
                 VALUES (@id, NULL, @slug, @name, @description, @instructionsMd, @allowedModels, TRUE, @enabled, NOW(), NOW())
@@ -170,13 +180,13 @@ public sealed partial class PostgresSkillRepository
     }
 
     private static void UpdateSkillRow(
-        NpgsqlConnection conn, SkillRecord existing,
+        NpgsqlConnection conn, NpgsqlTransaction? tx, SkillRecord existing,
         bool? enabled, List<string>? allowedModels, string? name, string? description, string? instructionsMd)
     {
         using var cmd = new NpgsqlCommand("""
             UPDATE skills SET name = @name, description = @description, instructions_md = @instructionsMd,
                 allowed_models = @allowedModels, enabled = @enabled, updated_at = NOW() WHERE id = @id;
-            """, conn);
+            """, conn, tx);
         cmd.Parameters.AddWithValue("id", existing.Id);
         cmd.Parameters.AddWithValue("name", string.IsNullOrWhiteSpace(name) ? existing.Name : name.Trim());
         cmd.Parameters.AddWithValue("description", description is null ? existing.Description : description.Trim());
@@ -186,7 +196,7 @@ public sealed partial class PostgresSkillRepository
         cmd.ExecuteNonQuery();
     }
 
-    private static void UpsertUserOverride(NpgsqlConnection conn, string userId, SkillRecord existing, bool? enabled, List<string>? allowedModels)
+    private static void UpsertUserOverride(NpgsqlConnection conn, NpgsqlTransaction? tx, string userId, SkillRecord existing, bool? enabled, List<string>? allowedModels)
     {
         using var cmd = new NpgsqlCommand("""
             INSERT INTO user_skill_overrides (user_id, skill_id, enabled, allowed_models, updated_at)
@@ -195,7 +205,7 @@ public sealed partial class PostgresSkillRepository
                 enabled = COALESCE(@updateEnabled, user_skill_overrides.enabled),
                 allowed_models = CASE WHEN @hasModels THEN @allowedModels ELSE user_skill_overrides.allowed_models END,
                 updated_at = NOW();
-            """, conn);
+            """, conn, tx);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("skillId", existing.Id);
         cmd.Parameters.AddWithValue("insertEnabled", enabled ?? existing.Enabled);
@@ -205,9 +215,9 @@ public sealed partial class PostgresSkillRepository
         cmd.ExecuteNonQuery();
     }
 
-    private static SkillRecord? FindSkillById(NpgsqlConnection conn, string skillId)
+    private static SkillRecord? FindSkillById(NpgsqlConnection conn, NpgsqlTransaction? tx, string skillId)
     {
-        using var cmd = new NpgsqlCommand("SELECT id, owner_user_id, slug, name, description, instructions_md, allowed_models, is_default, enabled, created_at, updated_at FROM skills WHERE id = @id LIMIT 1;", conn);
+        using var cmd = new NpgsqlCommand("SELECT id, owner_user_id, slug, name, description, instructions_md, allowed_models, is_default, enabled, created_at, updated_at FROM skills WHERE id = @id LIMIT 1;", conn, tx);
         cmd.Parameters.AddWithValue("id", skillId);
         using var reader = cmd.ExecuteReader();
         if (!reader.Read()) return null;
@@ -222,7 +232,7 @@ public sealed partial class PostgresSkillRepository
         };
     }
 
-    private static EffectiveSkillRecord? GetEffectiveSkillById(NpgsqlConnection conn, string userId, string skillId)
+    private static EffectiveSkillRecord? GetEffectiveSkillById(NpgsqlConnection conn, NpgsqlTransaction? tx, string userId, string skillId)
     {
         using var cmd = new NpgsqlCommand("""
             SELECT s.id, s.owner_user_id, s.slug, s.name, s.description, s.instructions_md,
@@ -230,7 +240,7 @@ public sealed partial class PostgresSkillRepository
                    o.enabled AS override_enabled, o.allowed_models AS override_allowed_models
             FROM skills s LEFT JOIN user_skill_overrides o ON o.skill_id = s.id AND o.user_id = @userId
             WHERE s.id = @skillId LIMIT 1;
-            """, conn);
+            """, conn, tx);
         cmd.Parameters.AddWithValue("userId", userId);
         cmd.Parameters.AddWithValue("skillId", skillId);
         using var reader = cmd.ExecuteReader();

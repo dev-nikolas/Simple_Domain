@@ -65,22 +65,64 @@ function normalizeBaseUrl(rawUrl, fallback = '') {
   return cleaned || fallback;
 }
 
+function stableStringify(value) {
+  if (value === null || value === undefined) return JSON.stringify(value);
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v)).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+}
+
 class AsyncMutex {
-  constructor() {
-    this._queue = Promise.resolve();
+  constructor({ maxWaiters = 16, waitTimeoutMs = 30_000 } = {}) {
+    this.maxWaiters = maxWaiters;
+    this.waitTimeoutMs = waitTimeoutMs;
+    this._locked = false;
+    this._waiters = [];
   }
 
-  async lock() {
-    let release;
-    const prev = this._queue;
-    this._queue = new Promise((resolve) => { release = resolve; });
-    await prev;
+  _makeReleaser() {
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      release();
+      this._locked = false;
+      while (this._waiters.length > 0) {
+        const next = this._waiters.shift();
+        if (next.settled) continue;
+        next.settled = true;
+        clearTimeout(next.timer);
+        this._locked = true;
+        next.resolve(this._makeReleaser());
+        return;
+      }
     };
+  }
+
+  async lock(timeoutMs = this.waitTimeoutMs) {
+    if (!this._locked) {
+      this._locked = true;
+      return this._makeReleaser();
+    }
+    if (this._waiters.length >= this.maxWaiters) {
+      const err = new Error('SPECIALIST_QUEUE_FULL: cola FIFO local saturada.');
+      err.code = 'SPECIALIST_QUEUE_FULL';
+      throw err;
+    }
+    return new Promise((resolve, reject) => {
+      const waiter = { settled: false, timer: null, resolve, reject };
+      waiter.timer = setTimeout(() => {
+        if (waiter.settled) return;
+        waiter.settled = true;
+        const idx = this._waiters.indexOf(waiter);
+        if (idx >= 0) this._waiters.splice(idx, 1);
+        const err = new Error('SPECIALIST_LOCK_TIMEOUT: espera en cola FIFO excedida.');
+        err.code = 'SPECIALIST_LOCK_TIMEOUT';
+        reject(err);
+      }, timeoutMs);
+      waiter.timer.unref?.();
+      this._waiters.push(waiter);
+    });
   }
 }
 
@@ -386,7 +428,7 @@ export class SpecialistRunner {
 
     const executeWithLocalLock = async (fn) => {
       if (!targetIsLocal) return fn();
-      const release = await localEngineMutex.lock();
+      const release = await localEngineMutex.lock(timeoutMs);
       try {
         return await fn();
       } finally {
@@ -523,7 +565,7 @@ export class SpecialistRunner {
         continue;
       }
 
-      const sig = `${toolName}\n${JSON.stringify(args)}`;
+      const sig = `${toolName}\n${stableStringify(args)}`;
       if (sig === lastToolSig) {
         messages.push(
           { role: 'assistant', content: ensureClosedToolCall(content) },

@@ -72,7 +72,19 @@ public sealed class DockerStatsService
             if (containers.Count == 0)
                 return Array.Empty<DockerContainerStat>();
 
-            var tasks = containers.Select(c => FetchContainerStatsAsync(client, c.Id, c.Name, c.Status, ct));
+            using var gate = new SemaphoreSlim(8);
+            var tasks = containers.Select(async c =>
+            {
+                await gate.WaitAsync(ct);
+                try
+                {
+                    return await FetchContainerStatsAsync(client, c.Id, c.Name, c.Status, ct);
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
             var results = await Task.WhenAll(tasks);
 
             return results.Where(r => r is not null).Select(r => r!).ToList();

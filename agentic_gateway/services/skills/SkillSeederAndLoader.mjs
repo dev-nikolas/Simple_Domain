@@ -16,7 +16,13 @@ function getControlPlaneUrl(overrideUrl) {
 function getServiceSecret(overrideSecret) {
   return (
     overrideSecret ??
-    (process.env.CONTROL_PLANE_SECRET || process.env.CONTROL_PLANE_SERVICE_TOKEN || config.CONTROL_PLANE_SERVICE_TOKEN || '')
+    (
+      process.env.CONTROL_PLANE_INTERNAL_SECRET
+      || process.env.CONTROL_PLANE_SECRET
+      || process.env.CONTROL_PLANE_SERVICE_TOKEN
+      || config.CONTROL_PLANE_SERVICE_TOKEN
+      || ''
+    )
   );
 }
 
@@ -89,7 +95,10 @@ export async function seedDefaultSkillsToControlPlane({
 
   const cpUrl = getControlPlaneUrl(controlPlaneUrl);
   const secret = getServiceSecret(serviceSecret);
-  const headers = { 'Content-Type': 'application/json', ...(secret ? { 'x-service-token': secret } : {}) };
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(secret ? { 'X-Internal-Secret': secret, 'x-service-token': secret } : {}),
+  };
 
   const attemptSeed = async () => {
     const resp = await fetchClient(`${cpUrl}/api/internal/skills/seed`, {

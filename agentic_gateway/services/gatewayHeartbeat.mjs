@@ -60,10 +60,17 @@ export function createGatewayHeartbeat({
   let lastControlPlaneMs = null;
   let lastCpuUsage = process.cpuUsage();
   let lastCpuCheckMs = Date.now();
+  let stopped = false;
 
   const sendHeartbeat = async () => {
+    if (stopped) return;
     const token = String(
-      secret || process.env.CONTROL_PLANE_SECRET || process.env.CONTROL_PLANE_SERVICE_TOKEN || config.CONTROL_PLANE_SERVICE_TOKEN || ''
+      secret
+      || process.env.CONTROL_PLANE_INTERNAL_SECRET
+      || process.env.CONTROL_PLANE_SECRET
+      || process.env.CONTROL_PLANE_SERVICE_TOKEN
+      || config.CONTROL_PLANE_SERVICE_TOKEN
+      || ''
     ).trim();
 
     const [engProbe, cpProbe, gatewayToRedisMs, mcpProbe] = await Promise.all([
@@ -137,6 +144,7 @@ export function createGatewayHeartbeat({
 
     const headers = { 'Content-Type': 'application/json' };
     if (token) {
+      headers['X-Internal-Secret'] = token;
       headers['x-service-token'] = token;
       headers.Authorization = `Bearer ${token}`;
     }
@@ -186,6 +194,7 @@ export function createGatewayHeartbeat({
 
   return {
     stop() {
+      stopped = true;
       clearInterval(timer);
     },
     sendHeartbeat,

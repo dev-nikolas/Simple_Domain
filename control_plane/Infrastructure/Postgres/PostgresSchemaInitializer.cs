@@ -6,22 +6,37 @@ namespace ControlPlane.Infrastructure.Postgres;
 
 public static class PostgresSchemaInitializer
 {
+    private const long SchemaAdvisoryLockKey = 728391045L;
+
     public static void Initialize(NpgsqlDataSource dataSource, IPasswordHasher hasher)
     {
-        EnsureSchema(dataSource);
-        SeedDefaultUsers(dataSource, hasher);
+        using var conn = dataSource.OpenConnection();
+        using (var lockCmd = new NpgsqlCommand($"SELECT pg_advisory_lock({SchemaAdvisoryLockKey});", conn))
+        {
+            lockCmd.ExecuteNonQuery();
+        }
+
+        try
+        {
+            EnsureSchema(conn);
+            SeedDefaultUsers(dataSource, hasher);
+        }
+        finally
+        {
+            using var unlockCmd = new NpgsqlCommand($"SELECT pg_advisory_unlock({SchemaAdvisoryLockKey});", conn);
+            unlockCmd.ExecuteNonQuery();
+        }
     }
 
-    private static void EnsureSchema(NpgsqlDataSource dataSource)
+    private static void EnsureSchema(NpgsqlConnection conn)
     {
-        using var conn = dataSource.OpenConnection();
         using var cmd = new NpgsqlCommand("""
             CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
                 password_hash TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user',
+                role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'analyst', 'operator', 'user')),
                 cloud_access BOOLEAN NOT NULL DEFAULT FALSE,
                 token_limit BIGINT NULL,
                 active_account BOOLEAN NOT NULL DEFAULT FALSE,
@@ -37,6 +52,22 @@ public static class PostgresSchemaInitializer
             ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token TEXT NULL;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS cloud_access BOOLEAN NOT NULL DEFAULT FALSE;
             ALTER TABLE users ADD COLUMN IF NOT EXISTS token_limit BIGINT NULL;
+
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'users'::regclass
+                      AND conname = 'users_role_check'
+                ) THEN
+                    ALTER TABLE users DROP CONSTRAINT users_role_check;
+                END IF;
+                ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'analyst', 'operator', 'user'));
+            END $$;
+
+            CREATE INDEX IF NOT EXISTS idx_users_lower_email ON users (LOWER(email));
+            CREATE INDEX IF NOT EXISTS idx_users_lower_name ON users (LOWER(name));
+            CREATE INDEX IF NOT EXISTS idx_users_email_verification_token ON users (email_verification_token) WHERE email_verification_token IS NOT NULL;
 
             -- Compatibilidad con bases existentes: conserva acceso cloud de quien tenía plan de pago.
             -- No modifica credenciales ni contraseñas.
@@ -168,6 +199,7 @@ public static class PostgresSchemaInitializer
                 last_seen_at TIMESTAMPTZ NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+            CREATE INDEX IF NOT EXISTS idx_server_nodes_token_hash ON server_nodes (token_hash) WHERE token_hash <> '';
 
             CREATE TABLE IF NOT EXISTS instance_settings (
                 id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -257,7 +289,8 @@ public static class PostgresSchemaInitializer
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
             CREATE INDEX IF NOT EXISTS idx_user_invitations_email ON user_invitations (email);
-            CREATE INDEX IF NOT EXISTS idx_user_invitations_token_hash ON user_invitations (token_hash);
+            DROP INDEX IF EXISTS idx_user_invitations_token_hash;
+            DROP INDEX IF EXISTS idx_audit_created;
             CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs (timestamp DESC);
             CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_ts ON audit_logs (actor_id, timestamp DESC);
             CREATE INDEX IF NOT EXISTS idx_audit_logs_action_ts ON audit_logs (action, timestamp DESC);
@@ -331,7 +364,17 @@ public static class PostgresSchemaInitializer
 
         if (mustChange)
         {
-            Console.WriteLine($"[BOOTSTRAP] Created initial admin '{adminEmail}' with one-time password: {bootstrapPwd}");
+            var passwordFile = Environment.GetEnvironmentVariable("ADMIN_BOOTSTRAP_PASSWORD_FILE");
+            if (string.IsNullOrWhiteSpace(passwordFile))
+            {
+                passwordFile = Path.Combine(Path.GetTempPath(), "relic_admin_bootstrap.pwd");
+            }
+            File.WriteAllText(passwordFile, bootstrapPwd + Environment.NewLine);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(passwordFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+            Console.WriteLine($"[BOOTSTRAP] Created initial admin '{adminEmail}'. One-time password saved with mode 0600 to: {passwordFile}");
         }
         else
         {

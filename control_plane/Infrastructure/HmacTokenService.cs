@@ -76,13 +76,10 @@ public sealed class HmacTokenService : ITokenService
             var userId = root.GetProperty("sub").GetString();
             if (string.IsNullOrEmpty(userId)) return null;
 
-            var ver = 1;
-            if (root.TryGetProperty("ver", out var verEl) &&
-                verEl.ValueKind == JsonValueKind.Number &&
-                verEl.TryGetInt32(out var parsedVer))
-            {
-                ver = parsedVer;
-            }
+            if (!root.TryGetProperty("ver", out var verEl) ||
+                verEl.ValueKind != JsonValueKind.Number ||
+                !verEl.TryGetInt32(out var ver))
+                return null;
 
             return new TokenClaims(userId, ver);
         }

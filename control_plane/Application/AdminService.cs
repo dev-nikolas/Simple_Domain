@@ -1,24 +1,33 @@
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Redis;
 
 namespace ControlPlane.Application;
 
 public sealed class AdminService
 {
+    private const int MinPasswordLength = 8;
+
     private readonly IUserRepository _users;
     private readonly IModelPolicyRepository _policies;
     private readonly IAuditRepository _audit;
     private readonly IPasswordHasher _hasher;
+    private readonly RedisCacheService? _redis;
+    private readonly Func<string, Task>? _publishRevocation;
 
     public AdminService(
         IUserRepository users,
         IModelPolicyRepository policies,
         IAuditRepository audit,
-        IPasswordHasher hasher)
+        IPasswordHasher hasher,
+        RedisCacheService? redis = null,
+        Func<string, Task>? publishRevocation = null)
     {
         _users = users;
         _policies = policies;
         _audit = audit;
         _hasher = hasher;
+        _redis = redis;
+        _publishRevocation = publishRevocation;
     }
 
     public static bool IsAdmin(User caller) =>
@@ -61,8 +70,8 @@ public sealed class AdminService
         var trimmedEmail = email.Trim();
         if (trimmedEmail.Length > 256 || password.Length > 256)
             return new ServiceResult(400, new { error = "Input exceeds maximum length." });
-        if (password.Length < 6)
-            return new ServiceResult(400, new { error = "Password must be at least 6 characters." });
+        if (password.Length < MinPasswordLength)
+            return new ServiceResult(400, new { error = $"Password must be at least {MinPasswordLength} characters." });
 
         var normalizedRole = string.IsNullOrWhiteSpace(role) ? "user" : role.Trim().ToLowerInvariant();
         if (normalizedRole is not ("admin" or "analyst" or "user"))
@@ -98,7 +107,7 @@ public sealed class AdminService
             TargetId = user.Id,
             IpAddress = ipAddress,
             Success = true,
-            Detail = $"email={user.Email}, role={user.Role}, cloudAccess={user.CloudAccess}, tokenLimit={user.TokenLimit?.ToString() ?? "unlimited"}"
+            Detail = $"email={AuthService.MaskEmail(user.Email)}, role={user.Role}, cloudAccess={user.CloudAccess}, tokenLimit={user.TokenLimit?.ToString() ?? "unlimited"}"
         });
 
         return new ServiceResult(201, new { user = AuthService.PublicUser(user) });
@@ -114,7 +123,8 @@ public sealed class AdminService
         string? name,
         string? email,
         string? password,
-        string? ipAddress)
+        string? ipAddress,
+        bool clearTokenLimit = false)
     {
         if (!IsAdmin(caller)) return new ServiceResult(403, new { error = "Forbidden." });
 
@@ -122,21 +132,34 @@ public sealed class AdminService
         if (target is null)
             return new ServiceResult(404, new { error = "User not found." });
 
-        if (activeAccount.HasValue)
+        var activeAccountChanged = false;
+        if (activeAccount.HasValue && activeAccount.Value != target.ActiveAccount)
+        {
             target.ActiveAccount = activeAccount.Value;
+            activeAccountChanged = true;
+        }
 
+        var roleChanged = false;
         if (!string.IsNullOrWhiteSpace(role))
         {
             var normalized = role.Trim().ToLowerInvariant();
             if (normalized is not ("admin" or "analyst" or "user"))
                 return new ServiceResult(400, new { error = "Role must be admin, analyst, or user." });
-            target.Role = normalized;
+            if (!string.Equals(target.Role, normalized, StringComparison.Ordinal))
+            {
+                target.Role = normalized;
+                roleChanged = true;
+            }
         }
 
         if (cloudAccess.HasValue)
             target.CloudAccess = cloudAccess.Value;
 
-        if (tokenLimit.HasValue)
+        if (clearTokenLimit)
+        {
+            target.TokenLimit = null;
+        }
+        else if (tokenLimit.HasValue)
         {
             if (tokenLimit.Value < 0)
                 return new ServiceResult(400, new { error = "El límite de tokens no puede ser negativo." });
@@ -165,13 +188,21 @@ public sealed class AdminService
         var passwordChanged = false;
         if (!string.IsNullOrEmpty(password))
         {
-            if (password.Length < 6 || password.Length > 256)
-                return new ServiceResult(400, new { error = "Password must be between 6 and 256 characters." });
+            if (password.Length < MinPasswordLength || password.Length > 256)
+                return new ServiceResult(400, new { error = $"Password must be between {MinPasswordLength} and 256 characters." });
             target.PasswordHash = _hasher.Hash(password);
             passwordChanged = true;
         }
 
+        var shouldRevoke = activeAccountChanged || roleChanged || passwordChanged;
+        if (shouldRevoke)
+        {
+            target.TokenVersion += 1;
+        }
+
         _users.Update(target);
+        InvalidateUserCaches(target.Id, shouldRevoke);
+
         _audit.Append(new AuditEntry
         {
             Id = $"aud_{Guid.NewGuid():N}"[..16],
@@ -181,10 +212,41 @@ public sealed class AdminService
             TargetId = target.Id,
             IpAddress = ipAddress,
             Success = true,
-            Detail = $"activeAccount={target.ActiveAccount}, role={target.Role}, cloudAccess={target.CloudAccess}, tokenLimit={target.TokenLimit?.ToString() ?? "unlimited"}, passwordChanged={passwordChanged}"
+            Detail = $"activeAccount={target.ActiveAccount}, role={target.Role}, cloudAccess={target.CloudAccess}, tokenLimit={target.TokenLimit?.ToString() ?? "unlimited"}, passwordChanged={passwordChanged}, tokenRevoked={shouldRevoke}"
         });
 
         return new ServiceResult(200, new { user = AuthService.PublicUser(target) });
+    }
+
+    private void InvalidateUserCaches(string userId, bool revokeTokens)
+    {
+        if (_redis is not null)
+        {
+            try
+            {
+                _redis.ClearKeyAsync($"auth:me:{userId}").GetAwaiter().GetResult();
+                if (revokeTokens)
+                {
+                    _redis.ClearKeyAsync($"rbac:{userId}").GetAwaiter().GetResult();
+                }
+            }
+            catch
+            {
+                // Best-effort cache invalidation
+            }
+        }
+
+        if (revokeTokens && _publishRevocation is not null)
+        {
+            try
+            {
+                _publishRevocation(userId).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                // Best-effort revocation broadcast
+            }
+        }
     }
 
     public ServiceResult DeleteUser(User caller, string id, string? ipAddress)
@@ -207,7 +269,7 @@ public sealed class AdminService
             TargetId = target.Id,
             IpAddress = ipAddress,
             Success = true,
-            Detail = $"email={target.Email}, role={target.Role}"
+            Detail = $"email={AuthService.MaskEmail(target.Email)}, role={target.Role}"
         });
 
         return new ServiceResult(200, new { deleted = true, id = target.Id });

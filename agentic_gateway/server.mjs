@@ -29,11 +29,15 @@ import { SlotModel } from './models/SlotModel.mjs';
 import { LOCAL_TOOLS, executeTool } from './tools/index.mjs';
 import { RelicMcpClient } from './mcpClient.mjs';
 import { createRouter } from './routes/router.mjs';
-import { handleCartridgeImportRoute } from './routes/cartridges.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
-import { startGatewayHeartbeat } from './middleware/securityGuard.mjs';
+import { ModelsService } from './services/modelsService.mjs';
+import { ChatOrchestratorService } from './services/ChatOrchestratorService.mjs';
+import { startGatewayHeartbeat, closeRedisClient as closeSecurityGuardRedis } from './middleware/securityGuard.mjs';
+import { closeResponseCacheRedis } from './services/responseCache.mjs';
 import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
 import { HarnessPackLoader } from './services/harness/HarnessPackLoader.mjs';
+
+const SHUTDOWN_TIMEOUT_MS = 15_000;
 
 async function startServer() {
   // 1. Inicializar loaders/modelos de dominio
@@ -51,10 +55,12 @@ async function startServer() {
   await harnessPackLoader.load({ force: true }).catch((err) => {
     console.warn('[HarnessPack] Carga inicial omitida:', err?.message || err);
   });
+  let harnessReloadTimer = null;
   if (HARNESS_PACK_RELOAD_MS > 0) {
-    setInterval(() => {
+    harnessReloadTimer = setInterval(() => {
       harnessPackLoader.load({ force: false }).catch(() => {});
-    }, HARNESS_PACK_RELOAD_MS).unref?.();
+    }, HARNESS_PACK_RELOAD_MS);
+    harnessReloadTimer.unref?.();
   }
 
   // 2. Inicializar Gestor Dinámico Local <-> Cloud (después de harness para warmup con prefijo real)
@@ -70,13 +76,19 @@ async function startServer() {
   });
   await slotModel.init();
 
+  const modelsService = new ModelsService({
+    relicEngineBaseUrl: RELIC_ENGINE_BASE_URL,
+    runtimeTargetManager,
+    slotPersistence: slotModel,
+  });
+
   try {
     await fs.mkdir(QUARANTINE_DIR, { recursive: true });
   } catch (err) {
     console.warn('[Server] No se pudo crear directorio de cuarentena:', err.message);
   }
 
-  // 2. Conectar al Microkernel MCP en Rust (si el binario fue compilado)
+  // 3. Conectar al Microkernel MCP en Rust (si el binario fue compilado)
   const mcpClient = new RelicMcpClient();
   let mcpActive = false;
   try {
@@ -86,16 +98,34 @@ async function startServer() {
     console.log('[Agentic Gateway] MCP Rust no disponible:', err.message);
   }
 
-  // 3. Catálogo unificado de herramientas (Rust MCP + Locales)
+  // 4. Catálogo unificado de herramientas (Rust MCP + Locales)
   const allTools = [...LOCAL_TOOLS, ...mcpClient.getOpenAiToolsSchema()];
 
-  // 4. Enrutador MVC (Motor C99 dinámico Local <-> Cloud)
+  // 5. Singleton de ChatOrchestratorService para persistir CircuitBreakers, métricas y cachés de política
   const engineTargetUrl = process.env.CONVERSATIONAL_ENGINE_URL || runtimeTargetManager.getActiveChatUrl();
+  const chatOrchestrator = new ChatOrchestratorService({
+    sessionStore: sessionModel,
+    memoryStore: memoryModel,
+    runtimeTargetManager,
+    modelsService,
+    mcpClient,
+    allTools,
+    harnessPackLoader,
+    conversationalEngineUrl: engineTargetUrl,
+    relicCoreUrl: RELIC_ENGINE_URL,
+  });
+
+  // 6. Seguimiento de respuestas SSE activas para drenado limpio durante apagado
+  const activeSseResponses = new Set();
+
+  // 7. Enrutador MVC (Motor C99 dinámico Local <-> Cloud)
   const requestHandler = createRouter({
     sessionStore: sessionModel,
     relicMemoryStore: memoryModel,
     slotPersistence: slotModel,
+    modelsService,
     runtimeTargetManager,
+    chatOrchestrator,
     mcpClient,
     allTools,
     executeTool,
@@ -104,22 +134,78 @@ async function startServer() {
     relicEngineUrl: RELIC_ENGINE_URL,
     conversationalEngineUrl: engineTargetUrl,
     harnessPackLoader,
+    activeSseResponses,
   });
 
-  const server = http.createServer(async (req, res) => {
-    try {
-      if (await handleCartridgeImportRoute(req, res)) return;
-    } catch (err) {
-      // fall through to main router/error handling
-      if (!res.headersSent) {
-        res.statusCode = err?.httpStatus || 500;
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.end(JSON.stringify({ ok: false, error: { code: err?.code || 'ERR_CARTRIDGE_IMPORT', message: err?.message || String(err) } }));
-      }
-      return;
+  const server = http.createServer(requestHandler);
+  let heartbeatHandle = null;
+  let shuttingDown = false;
+
+  const gracefulShutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Agentic Gateway] Señal ${signal} recibida. Iniciando drenado ordenado (${SHUTDOWN_TIMEOUT_MS}ms)...`);
+
+    const forceExitTimer = setTimeout(() => {
+      console.error('[Agentic Gateway] Tiempo de drenado agotado. Forzando salida.');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceExitTimer.unref?.();
+
+    if (harnessReloadTimer) {
+      clearInterval(harnessReloadTimer);
+      harnessReloadTimer = null;
     }
-    return requestHandler(req, res);
-  });
+    if (heartbeatHandle && typeof heartbeatHandle.stop === 'function') {
+      heartbeatHandle.stop();
+      heartbeatHandle = null;
+    }
+    if (typeof runtimeTargetManager.stop === 'function') {
+      try { runtimeTargetManager.stop(); } catch (err) { console.warn('[Shutdown] runtimeTargetManager.stop:', err?.message || err); }
+    }
+    if (typeof runtimeTargetManager.clearTimers === 'function') {
+      try { runtimeTargetManager.clearTimers(); } catch (err) { console.warn('[Shutdown] runtimeTargetManager.clearTimers:', err?.message || err); }
+    }
+
+    // Cerrar servidor HTTP (deja de aceptar nuevas conexiones)
+    const serverClosed = new Promise((resolve) => {
+      server.close((err) => {
+        if (err) console.warn('[Shutdown] server.close error:', err?.message || err);
+        resolve();
+      });
+    });
+
+    // Finalizar limpiamente streams SSE activos para evitar bloqueos de drenado
+    for (const res of activeSseResponses) {
+      try {
+        if (res?.__sseEmitter && typeof res.__sseEmitter.endSilently === 'function') {
+          res.__sseEmitter.endSilently();
+        } else if (res && !res.writableEnded) {
+          res.end();
+        }
+      } catch {
+        // Ignorar errores al cerrar sockets ya desconectados
+      }
+    }
+    activeSseResponses.clear();
+    server.closeIdleConnections?.();
+
+    await serverClosed;
+
+    await Promise.allSettled([
+      Promise.resolve().then(() => mcpClient?.stop?.()),
+      Promise.resolve().then(() => sessionModel?.close?.()),
+      Promise.resolve().then(() => closeSecurityGuardRedis?.()),
+      Promise.resolve().then(() => closeResponseCacheRedis?.()),
+    ]);
+
+    clearTimeout(forceExitTimer);
+    console.log('[Agentic Gateway] Drenado completado. Saliendo.');
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => { void gracefulShutdown('SIGTERM'); });
+  process.on('SIGINT', () => { void gracefulShutdown('SIGINT'); });
 
   server.listen(PORT, HOST, () => {
     console.log(`[Agentic Gateway] En línea en http://${HOST}:${PORT}`);
@@ -130,7 +216,7 @@ async function startServer() {
     }
     console.log(`[Agentic Gateway] Endpoint de inferencia: ${engineTargetUrl}`);
     console.log(`[Agentic Gateway] Sesiones: ${SESSIONS_FILE} | Memoria: ${MEMORY_FILE}`);
-    startGatewayHeartbeat({
+    heartbeatHandle = startGatewayHeartbeat({
       engineUrl: runtimeTargetManager.getActiveEngineUrl(),
       mcpClient,
     });

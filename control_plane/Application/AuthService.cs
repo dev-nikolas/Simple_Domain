@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using ControlPlane.Domain;
+using ControlPlane.Infrastructure.Postgres;
 using ControlPlane.Infrastructure.Redis;
 
 namespace ControlPlane.Application;
@@ -19,6 +20,7 @@ public sealed class AuthService
     private readonly IAuditRepository _audit;
     private readonly RedisCacheService? _redis;
     private readonly IInstanceSettingsRepository? _settings;
+    private readonly Func<string, Task>? _publishRevocation;
 
     public AuthService(
         IUserRepository users,
@@ -26,9 +28,16 @@ public sealed class AuthService
         ITokenService tokens,
         IAuditRepository audit,
         RedisCacheService? redis = null,
-        IInstanceSettingsRepository? settings = null)
+        IInstanceSettingsRepository? settings = null,
+        Func<string, Task>? publishRevocation = null)
     {
-        _users = users; _hasher = hasher; _tokens = tokens; _audit = audit; _redis = redis; _settings = settings;
+        _users = users;
+        _hasher = hasher;
+        _tokens = tokens;
+        _audit = audit;
+        _redis = redis;
+        _settings = settings;
+        _publishRevocation = publishRevocation;
     }
 
     public User? AuthenticateToken(string? authorizationHeader)
@@ -43,6 +52,9 @@ public sealed class AuthService
 
         var user = _users.GetById(claims.UserId);
         if (user is null || user.TokenVersion != claims.TokenVersion)
+            return null;
+
+        if (!user.ActiveAccount)
             return null;
 
         return user;
@@ -74,7 +86,7 @@ public sealed class AuthService
         var existing = _users.GetByIdentifier(trimmedEmail);
         if (existing is not null && existing.Email.Equals(trimmedEmail, StringComparison.OrdinalIgnoreCase))
         {
-            LogAudit("auth.register", "anonymous", null, ipAddress, false, $"Duplicate email: {trimmedEmail}");
+            LogAudit("auth.register", "anonymous", null, ipAddress, false, $"Duplicate email: {MaskEmail(trimmedEmail)}");
             return new ServiceResult(409, new { error = "Email already registered." });
         }
 
@@ -101,8 +113,7 @@ public sealed class AuthService
         {
             token,
             user = PublicUser(user),
-            emailVerificationRequired = true,
-            verificationToken = user.EmailVerificationToken
+            emailVerificationRequired = true
         });
     }
 
@@ -111,11 +122,25 @@ public sealed class AuthService
         if (string.IsNullOrWhiteSpace(token))
             return new ServiceResult(400, new { error = "Verification token is required." });
 
-        var trimmedBytes = Encoding.UTF8.GetBytes(token.Trim());
-        var all = _users.GetAll();
-        var target = all.FirstOrDefault(u =>
-            !string.IsNullOrEmpty(u.EmailVerificationToken) &&
-            CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(u.EmailVerificationToken), trimmedBytes));
+        var trimmed = token.Trim();
+        var trimmedBytes = Encoding.UTF8.GetBytes(trimmed);
+        User? target;
+        if (_users is PostgresUserRepository pgUsers)
+        {
+            target = pgUsers.GetByEmailVerificationToken(trimmed);
+            if (target is not null &&
+                (string.IsNullOrEmpty(target.EmailVerificationToken) ||
+                 !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(target.EmailVerificationToken), trimmedBytes)))
+            {
+                target = null;
+            }
+        }
+        else
+        {
+            target = _users.GetAll().FirstOrDefault(u =>
+                !string.IsNullOrEmpty(u.EmailVerificationToken) &&
+                CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(u.EmailVerificationToken), trimmedBytes));
+        }
 
         if (target is null)
         {
@@ -146,7 +171,7 @@ public sealed class AuthService
             var currentFailures = await _redis.GetLongAsync(failKey);
             if (currentFailures >= MaxFailedLoginAttempts)
             {
-                LogAudit("auth.login", "anonymous", null, ipAddress, false, $"Account rate-limited: {identifier}");
+                LogAudit("auth.login", "anonymous", null, ipAddress, false, $"Account rate-limited: {MaskEmail(identifier)}");
                 return new ServiceResult(429, new { error = "Too many failed login attempts for this account. Try again later." });
             }
         }
@@ -159,12 +184,12 @@ public sealed class AuthService
                 var failures = await _redis.IncrementWithExpiryAsync(failKey, FailedLoginWindow);
                 if (failures > MaxFailedLoginAttempts)
                 {
-                    LogAudit("auth.login", user?.Id ?? "anonymous", user?.Id, ipAddress, false, $"Account rate-limited: {identifier}");
+                    LogAudit("auth.login", user?.Id ?? "anonymous", user?.Id, ipAddress, false, $"Account rate-limited: {MaskEmail(identifier)}");
                     return new ServiceResult(429, new { error = "Too many failed login attempts for this account. Try again later." });
                 }
             }
 
-            LogAudit("auth.login", user?.Id ?? "anonymous", user?.Id, ipAddress, false, $"Failed login for {identifier}");
+            LogAudit("auth.login", user?.Id ?? "anonymous", user?.Id, ipAddress, false, $"Failed login for {MaskEmail(identifier)}");
             return new ServiceResult(401, new { error = "Invalid credentials." });
         }
 
@@ -234,6 +259,8 @@ public sealed class AuthService
         target.TokenVersion += 1;
         _users.Update(target);
 
+        InvalidateUserSessionCachesAsync(target.Id, publishRevocation: true).GetAwaiter().GetResult();
+
         var token = _tokens.CreateToken(target);
         LogAudit("auth.change_password", caller.Id, target.Id, ipAddress, true, null);
         return new ServiceResult(200, new { ok = true, token, user = PublicUser(target) });
@@ -251,14 +278,47 @@ public sealed class AuthService
         target.TokenVersion += 1;
         _users.Update(target);
 
-        if (_redis is not null)
-        {
-            await _redis.ClearKeyAsync($"auth:me:{target.Id}");
-        }
+        await InvalidateUserSessionCachesAsync(target.Id, publishRevocation: true);
 
         var token = _tokens.CreateToken(target);
         LogAudit("auth.logout_all", caller.Id, target.Id, ipAddress, true, $"tokenVersion={target.TokenVersion}");
         return new ServiceResult(200, new { ok = true, token, user = PublicUser(target) });
+    }
+
+    internal async Task InvalidateUserSessionCachesAsync(string userId, bool publishRevocation)
+    {
+        if (_redis is not null)
+        {
+            await _redis.ClearKeyAsync($"auth:me:{userId}");
+            await _redis.ClearKeyAsync($"rbac:{userId}");
+        }
+
+        if (publishRevocation && _publishRevocation is not null)
+        {
+            try
+            {
+                await _publishRevocation(userId);
+            }
+            catch
+            {
+                // Best-effort revocation broadcast when Redis pub/sub is unavailable
+            }
+        }
+    }
+
+    internal static string MaskEmail(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var trimmed = value.Trim();
+        var at = trimmed.IndexOf('@');
+        if (at > 0 && at < trimmed.Length - 1)
+        {
+            var local = trimmed[..at];
+            var domain = trimmed[(at + 1)..];
+            var prefix = local.Length <= 1 ? "*" : $"{local[0]}***";
+            return $"{prefix}@{domain}";
+        }
+        return trimmed.Length <= 1 ? "*" : $"{trimmed[0]}***";
     }
 
     public static object PublicUser(User u) => new

@@ -1,5 +1,5 @@
 // Simple Domain — SSE Event Emitter (per-request)
-// Serializa escrituras SSE, coalescea deltas de texto y evita transiciones de estado duplicadas.
+// Serializa escrituras SSE, coalescea deltas de texto, maneja backpressure y evita transiciones duplicadas.
 
 import {
   initSSEStream,
@@ -8,26 +8,46 @@ import {
 } from '../../views/sseView.mjs';
 
 const TEXT_FLUSH_MS = 40;
+const MAX_BUFFER_CHARS = 512 * 1024;
+const MAX_BACKPRESSURE_QUEUE_BYTES = 1024 * 1024;
 
 export class SseEventEmitter {
-  constructor(res, { flushMs = TEXT_FLUSH_MS } = {}) {
+  constructor(res, {
+    flushMs = TEXT_FLUSH_MS,
+    maxBufferChars = MAX_BUFFER_CHARS,
+    maxBackpressureBytes = MAX_BACKPRESSURE_QUEUE_BYTES,
+  } = {}) {
     this.res = res;
     this.flushMs = flushMs;
+    this.maxBufferChars = maxBufferChars;
+    this.maxBackpressureBytes = maxBackpressureBytes;
     this._textBuffer = '';
     this._deltaBuffer = '';
     this._flushTimer = null;
     this._lastStateKey = null;
     this._closed = false;
     this._ended = false;
+    this._draining = false;
+    this._pendingDrainWaiter = null;
+    this._listenersAttached = false;
 
-    const onClose = () => {
+    this._onClose = () => {
       this._closed = true;
       this._clearFlushTimer();
+      this._textBuffer = '';
+      this._deltaBuffer = '';
+      this._detachListeners();
     };
-    // 'close' fires on both normal end and abrupt disconnect.
-    res?.on?.('close', onClose);
-    // Defensive: socket/stream errors must not leak timers or allow further writes.
-    res?.on?.('error', onClose);
+
+    this._onDrain = () => {
+      this._draining = false;
+      this._pendingDrainWaiter = null;
+      if (!this.closed && (this._textBuffer || this._deltaBuffer)) {
+        this.flushText();
+      }
+    };
+
+    this._attachListeners();
 
     // Unify: one emitter per response to prevent interleaved writers.
     if (res && !res.__sseEmitter) {
@@ -41,6 +61,50 @@ export class SseEventEmitter {
       } catch {
         // non-fatal: fallback to explicit passing
       }
+    }
+  }
+
+  _attachListeners() {
+    if (this._listenersAttached || !this.res || typeof this.res.on !== 'function') return;
+    this._listenersAttached = true;
+    this.res.on('close', this._onClose);
+    this.res.on('finish', this._onClose);
+    this.res.on('error', this._onClose);
+  }
+
+  _detachListeners() {
+    if (!this._listenersAttached || !this.res) return;
+    this._listenersAttached = false;
+    const off = this.res.off || this.res.removeListener;
+    if (typeof off === 'function') {
+      off.call(this.res, 'close', this._onClose);
+      off.call(this.res, 'finish', this._onClose);
+      off.call(this.res, 'error', this._onClose);
+      off.call(this.res, 'drain', this._onDrain);
+    }
+    this._pendingDrainWaiter = null;
+  }
+
+  _handleBackpressure(writeResult) {
+    if (writeResult !== false) return;
+    const pendingBytes = this._textBuffer.length + this._deltaBuffer.length + (this.res?.writableLength || 0);
+    if (pendingBytes > this.maxBackpressureBytes) {
+      this._closed = true;
+      this._clearFlushTimer();
+      this._textBuffer = '';
+      this._deltaBuffer = '';
+      this._detachListeners();
+      try {
+        this.res?.destroy?.();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    this._draining = true;
+    if (!this._pendingDrainWaiter && this.res && typeof this.res.once === 'function') {
+      this._pendingDrainWaiter = true;
+      this.res.once('drain', this._onDrain);
     }
   }
 
@@ -61,6 +125,7 @@ export class SseEventEmitter {
     } catch {
       this._closed = true;
       this._clearFlushTimer();
+      this._detachListeners();
     }
   }
 
@@ -72,23 +137,24 @@ export class SseEventEmitter {
   }
 
   _scheduleFlush() {
-    if (this._flushTimer || this.closed) return;
+    if (this._flushTimer || this.closed || this._draining) return;
     this._flushTimer = setTimeout(() => {
       this._flushTimer = null;
       this.flushText();
     }, this.flushMs);
-    // No mantener vivo el proceso por un flush pendiente.
     if (typeof this._flushTimer.unref === 'function') this._flushTimer.unref();
   }
 
   _writeEvent(eventName, data) {
     if (!this.canWrite()) return false;
     try {
-      sendSSEEvent(this.res, eventName, data);
+      const ok = sendSSEEvent(this.res, eventName, data);
+      if (ok === false) this._handleBackpressure(false);
       return true;
     } catch {
       this._closed = true;
       this._clearFlushTimer();
+      this._detachListeners();
       return false;
     }
   }
@@ -96,11 +162,13 @@ export class SseEventEmitter {
   _writeDelta(chunk) {
     if (!this.canWrite()) return false;
     try {
-      writeSSEDelta(this.res, chunk);
+      const ok = writeSSEDelta(this.res, chunk);
+      if (ok === false) this._handleBackpressure(false);
       return true;
     } catch {
       this._closed = true;
       this._clearFlushTimer();
+      this._detachListeners();
       return false;
     }
   }
@@ -108,11 +176,13 @@ export class SseEventEmitter {
   _writeRaw(payload) {
     if (!this.canWrite()) return false;
     try {
-      this.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      const ok = this.res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      if (ok === false) this._handleBackpressure(false);
       return true;
     } catch {
       this._closed = true;
       this._clearFlushTimer();
+      this._detachListeners();
       return false;
     }
   }
@@ -124,15 +194,33 @@ export class SseEventEmitter {
       this._deltaBuffer = '';
       return;
     }
+    if (this._draining) {
+      return;
+    }
     if (this._deltaBuffer) {
       const chunk = this._deltaBuffer;
       this._deltaBuffer = '';
-      this._writeDelta(chunk);
+      const raw = `data: ${JSON.stringify({ choices: [{ delta: { content: chunk }, finish_reason: null }] })}\n\n`;
+      try {
+        const ok = this.res.write(raw);
+        if (ok === false) this._handleBackpressure(false);
+      } catch {
+        this._closed = true;
+        this._detachListeners();
+        return;
+      }
     }
-    if (this._textBuffer) {
+    if (this._textBuffer && !this._draining && this.canWrite()) {
       const chunk = this._textBuffer;
       this._textBuffer = '';
-      this._writeEvent('text', { delta: chunk });
+      const raw = `event: text\ndata: ${JSON.stringify({ delta: chunk })}\n\n`;
+      try {
+        const ok = this.res.write(raw);
+        if (ok === false) this._handleBackpressure(false);
+      } catch {
+        this._closed = true;
+        this._detachListeners();
+      }
     }
   }
 
@@ -142,7 +230,6 @@ export class SseEventEmitter {
     const key = JSON.stringify(payload);
     if (key === this._lastStateKey) return;
     this._lastStateKey = key;
-    // Estado es señal de control: flush texto pendiente para preservar orden visual.
     this.flushText();
     this._writeEvent('state', payload);
   }
@@ -150,6 +237,19 @@ export class SseEventEmitter {
   text(delta) {
     if (!delta || this.closed) return;
     this._textBuffer += String(delta);
+    if (this._textBuffer.length > this.maxBufferChars) {
+      if (this._draining) {
+        this._closed = true;
+        this._clearFlushTimer();
+        this._textBuffer = '';
+        this._deltaBuffer = '';
+        this._detachListeners();
+        try { this.res?.destroy?.(); } catch { /* ignore */ }
+        return;
+      }
+      this.flushText();
+      return;
+    }
     this._scheduleFlush();
   }
 
@@ -157,6 +257,19 @@ export class SseEventEmitter {
   delta(deltaText) {
     if (!deltaText || this.closed) return;
     this._deltaBuffer += String(deltaText);
+    if (this._deltaBuffer.length > this.maxBufferChars) {
+      if (this._draining) {
+        this._closed = true;
+        this._clearFlushTimer();
+        this._textBuffer = '';
+        this._deltaBuffer = '';
+        this._detachListeners();
+        try { this.res?.destroy?.(); } catch { /* ignore */ }
+        return;
+      }
+      this.flushText();
+      return;
+    }
     this._scheduleFlush();
   }
 
@@ -184,7 +297,6 @@ export class SseEventEmitter {
   toolCall(payload) {
     if (this.closed || !this.canWrite()) return;
     this.flushText();
-    // Payload ya viene en formato OpenAI tool_calls chunk.
     this._writeRaw(payload);
   }
 
@@ -200,6 +312,7 @@ export class SseEventEmitter {
     if (!this.canWrite()) {
       this._clearFlushTimer();
       this._ended = true;
+      this._detachListeners();
       return;
     }
     const ok = this._writeEvent('done', {});
@@ -210,11 +323,13 @@ export class SseEventEmitter {
         this._closed = true;
         this._clearFlushTimer();
         this._ended = true;
+        this._detachListeners();
         return;
       }
     }
     this._clearFlushTimer();
     this._ended = true;
+    this._detachListeners();
     try {
       this.res.end();
     } catch {
@@ -231,6 +346,7 @@ export class SseEventEmitter {
     this._textBuffer = '';
     this._deltaBuffer = '';
     this._ended = true;
+    this._detachListeners();
     try {
       if (!this.res.writableEnded) this.res.end();
     } catch {

@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using ControlPlane.Domain;
+using ControlPlane.Endpoints;
 using ControlPlane.Infrastructure.Docker;
+using ControlPlane.Infrastructure.Postgres;
 using Npgsql;
 
 namespace ControlPlane.Infrastructure.Redis;
@@ -15,6 +17,9 @@ public sealed class ServerMetricsCollector : BackgroundService
 
     private static int _activeRequests;
     private (long Idle, long Total)? _prevCpuSample;
+    private DateTimeOffset _lastReservationReapAt = DateTimeOffset.MinValue;
+    private static readonly TimeSpan ReservationReapInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan ReservationMaxAge = TimeSpan.FromMinutes(15);
 
     public static void TrackRequestStart() => Interlocked.Increment(ref _activeRequests);
     public static void TrackRequestEnd() => Interlocked.Decrement(ref _activeRequests);
@@ -63,6 +68,7 @@ public sealed class ServerMetricsCollector : BackgroundService
         var cpuPct = ReadCpuUsagePercent();
         var (memTotalMb, memUsedMb, memUsedPct) = ReadMemoryInfo();
         var (diskTotalGb, diskFreeGb, diskUsedPct) = ReadDiskInfo();
+        var diskUsedGb = Math.Round(Math.Max(0, diskTotalGb - diskFreeGb), 2);
 
         var redisLatencyMs = await _redis.PingLatencyMsAsync();
         var redisInfo = await _redis.GetTelemetryInfoAsync();
@@ -83,10 +89,13 @@ public sealed class ServerMetricsCollector : BackgroundService
             memoryUsedPercent = memUsedPct,
             diskTotalGb = diskTotalGb,
             diskFreeGb = diskFreeGb,
+            diskUsedGb = diskUsedGb,
             diskUsedPercent = diskUsedPct,
             postgresLatencyMs = pgStats.LatencyMs,
             redisLatencyMs = redisLatencyMs,
-            collectedAt = now
+            collectedAt = now,
+            recordedAt = now,
+            latencyMs = pgStats.LatencyMs ?? redisLatencyMs
         };
 
         var serviceBreakdown = new
@@ -100,7 +109,9 @@ public sealed class ServerMetricsCollector : BackgroundService
                 memoryUsedMb = memUsedMb,
                 memoryTotalMb = memTotalMb,
                 memoryUsedPercent = memUsedPct,
+                diskUsedGb = diskUsedGb,
                 diskUsedPercent = diskUsedPct,
+                recordedAt = now,
                 reason = "ASP.NET Core (.NET 11) orchestration API, RBAC/JWT/HMAC auth, AES-256-GCM secrets, quota enforcement, and telemetry aggregation."
             },
             postgres = new
@@ -153,6 +164,30 @@ public sealed class ServerMetricsCollector : BackgroundService
         {
             _nodes.UpdateLastSeen("control_plane", "online", now);
         }
+
+        if (_pgDataSource is not null)
+        {
+            var snapshot = await ServersEndpoints.BuildServersSnapshotAsync(_pgDataSource, _nodes, _redis, ct);
+            await _redis.SetJsonAsync("cluster:snapshot", snapshot, TimeSpan.FromSeconds(3));
+
+            if (now - _lastReservationReapAt >= ReservationReapInterval)
+            {
+                _lastReservationReapAt = now;
+                try
+                {
+                    var quotaStore = new PostgresQuotaStore(_pgDataSource);
+                    var released = quotaStore.ReleaseExpiredReservations(ReservationMaxAge);
+                    if (released > 0)
+                    {
+                        _logger.LogInformation("Released {ReleasedCount} expired quota reservations", released);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Failed to release expired quota reservations");
+                }
+            }
+        }
     }
 
     private sealed record PostgresStats(
@@ -179,10 +214,10 @@ public sealed class ServerMetricsCollector : BackgroundService
 
             await using var statsCmd = new NpgsqlCommand("""
                 SELECT
-                    COALESCE((SELECT pg_database_size(datname) FROM pg_database WHERE datname = 'relic_db'), pg_database_size(current_database())),
+                    COALESCE((SELECT pg_database_size(datname) FROM pg_database WHERE datname = current_database()), 0),
                     (SELECT COUNT(*) FROM pg_stat_activity WHERE state = 'active'),
-                    (SELECT COUNT(*) FROM users),
-                    (SELECT COUNT(*) FROM usage_events)
+                    COALESCE((SELECT GREATEST(reltuples::bigint, 0) FROM pg_class WHERE oid = 'public.users'::regclass), 0),
+                    COALESCE((SELECT GREATEST(reltuples::bigint, 0) FROM pg_class WHERE oid = 'public.usage_events'::regclass), 0)
                 """, conn);
             await using var reader = await statsCmd.ExecuteReaderAsync(ct);
             if (await reader.ReadAsync(ct))

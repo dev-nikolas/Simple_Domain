@@ -33,6 +33,12 @@ public sealed class AnalyticsService
         if (string.IsNullOrWhiteSpace(modelId))
             return new ServiceResult(400, new { error = "modelId is required." });
 
+        if (promptTokens < 0 || completionTokens < 0)
+            return new ServiceResult(400, new { error = "promptTokens and completionTokens must be non-negative." });
+
+        if (promptTokens > long.MaxValue - completionTokens)
+            return new ServiceResult(400, new { error = "Token counts exceed maximum allowed range." });
+
         var targetUserId = string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(requestedUserId)
             ? requestedUserId
             : caller.Id;
@@ -73,6 +79,22 @@ public sealed class AnalyticsService
 
         if (!isPrivileged)
         {
+            if (_usage is PostgresUsageRepository pgUsageMine)
+            {
+                var (myReqs, myPromptPg, myCompletionPg, myAvgLatPg, myAvgTpsPg) = pgUsageMine.GetUserAggregate(caller.Id);
+                return new ServiceResult(200, new
+                {
+                    totalRequests = myReqs,
+                    promptTokens = myPromptPg,
+                    completionTokens = myCompletionPg,
+                    totalTokens = myPromptPg + myCompletionPg,
+                    avgLatencyMs = myAvgLatPg,
+                    avgTokPerSec = myAvgTpsPg,
+                    activeUsersCount = caller.ActiveAccount ? 1 : 0,
+                    perUser = Array.Empty<object>()
+                });
+            }
+
             var mine = _usage.GetAll().Where(e => e.UserId == caller.Id).ToList();
             var myPrompt = mine.Sum(e => e.PromptTokens);
             var myCompletion = mine.Sum(e => e.CompletionTokens);
@@ -96,6 +118,8 @@ public sealed class AnalyticsService
         {
             var (pgRequests, pgPrompt, pgCompletion, pgAvgLat, pgAvgTps) = pgUsage.GetGlobalAggregate();
             var perUserAggs = pgUsage.GetUserAggregates();
+            var byOrigin = ProjectGroupAggregates(pgUsage.GetOriginAggregates());
+            var byProvider = ProjectGroupAggregates(pgUsage.GetProviderAggregates());
 
             var pgPerUser = users.Select(u =>
             {
@@ -119,7 +143,6 @@ public sealed class AnalyticsService
                 };
             }).ToList();
 
-            var allEvents = pgUsage.GetAll();
             return new ServiceResult(200, new
             {
                 totalRequests = pgRequests,
@@ -130,8 +153,8 @@ public sealed class AnalyticsService
                 avgTokPerSec = pgAvgTps,
                 activeUsersCount,
                 perUser = pgPerUser,
-                byOrigin = GroupUsageBy(allEvents, e => string.IsNullOrWhiteSpace(e.Origin) ? "local" : e.Origin),
-                byProvider = GroupUsageBy(allEvents, e => string.IsNullOrWhiteSpace(e.Provider) ? "relic_local" : e.Provider)
+                byOrigin,
+                byProvider
             });
         }
 
@@ -183,6 +206,36 @@ public sealed class AnalyticsService
         if (!caller.ActiveAccount && !string.Equals(caller.Role, "admin", StringComparison.OrdinalIgnoreCase))
             return new ServiceResult(403, new { error = "Account is inactive." });
 
+        if (_usage is PostgresUsageRepository pgUsage)
+        {
+            var (pgReqs, pgPrompt, pgCompletion, pgAvgLat, pgAvgTps) = pgUsage.GetUserAggregate(caller.Id);
+            var pgByModel = pgUsage.GetModelAggregatesForUser(caller.Id)
+                .Select(m => new
+                {
+                    modelId = m.ModelId,
+                    requests = m.Requests,
+                    promptTokens = m.PromptTokens,
+                    completionTokens = m.CompletionTokens,
+                    totalTokens = m.PromptTokens + m.CompletionTokens,
+                    avgLatencyMs = m.AvgLatencyMs,
+                    avgTokPerSec = m.AvgTokPerSec
+                })
+                .ToList();
+
+            return new ServiceResult(200, new
+            {
+                totalRequests = pgReqs,
+                promptTokens = pgPrompt,
+                completionTokens = pgCompletion,
+                totalTokens = pgPrompt + pgCompletion,
+                avgLatencyMs = pgAvgLat,
+                avgTokPerSec = pgAvgTps,
+                byModel = pgByModel,
+                byOrigin = ProjectGroupAggregates(pgUsage.GetOriginAggregates(caller.Id)),
+                byProvider = ProjectGroupAggregates(pgUsage.GetProviderAggregates(caller.Id))
+            });
+        }
+
         var mine = _usage.GetAll().Where(e => e.UserId == caller.Id).ToList();
         var byModel = mine
             .GroupBy(e => string.IsNullOrWhiteSpace(e.ModelId) ? "default" : e.ModelId)
@@ -212,6 +265,18 @@ public sealed class AnalyticsService
             byProvider = GroupUsageBy(mine, e => string.IsNullOrWhiteSpace(e.Provider) ? "relic_local" : e.Provider)
         });
     }
+
+    private static List<object> ProjectGroupAggregates(List<UsageGroupAggregate> aggregates) =>
+        aggregates
+            .Select(g => (object)new
+            {
+                key = g.Key,
+                totalRequests = g.TotalRequests,
+                promptTokens = g.PromptTokens,
+                completionTokens = g.CompletionTokens,
+                totalTokens = g.PromptTokens + g.CompletionTokens
+            })
+            .ToList();
 
     private static List<object> GroupUsageBy(List<UsageEvent> events, Func<UsageEvent, string> keySelector) =>
         events
