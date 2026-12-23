@@ -57,14 +57,16 @@ export function validatePingArgs(args = {}) {
   return { host, count };
 }
 
-async function runTcpFallback(host, count, { isAdmin, abortSignal, connectFn, lookupFn, t0 }) {
+const MAX_READ_FILE_BYTES = 5 * 1024 * 1024;
+
+async function runTcpFallback(targetIp, displayHost, count, { abortSignal, connectFn, t0 }) {
   try {
-    await validateAndGuardHost(host, { isAdmin, lookupFn });
-    const probe = await tcpLatencyProbe(host, {
+    const probe = await tcpLatencyProbe(targetIp, {
       count,
       timeoutMs: 3000,
       abortSignal,
       connectFn,
+      displayHost,
     });
     const { text, truncated } = truncateOutput(probe.output);
     return {
@@ -72,7 +74,7 @@ async function runTcpFallback(host, count, { isAdmin, abortSignal, connectFn, lo
       output: text,
       truncated,
       ms: Date.now() - t0,
-      command: `tcp-ping ${host}`,
+      command: `tcp-ping ${displayHost}`,
     };
   } catch (err) {
     return { status: 'error', code: err.code, statusCode: err.statusCode, output: err.message, truncated: false, ms: Date.now() - t0 };
@@ -93,10 +95,21 @@ export async function pingTool(
     return { status: 'error', code: err.code, statusCode: err.statusCode, output: err.message, truncated: false, ms: Date.now() - t0 };
   }
 
-  const host = guarded.host;
+  const displayHost = guarded.host;
+  const target = guarded.addresses[0] || (isAdmin ? guarded.host : '');
+  if (!target) {
+    return {
+      status: 'error',
+      code: 'ERR_SSRF_BLOCKED',
+      statusCode: 403,
+      output: `No se pudo resolver una IP válida para ${displayHost}.`,
+      truncated: false,
+      ms: Date.now() - t0,
+    };
+  }
   const pingArgs = process.platform === 'win32'
-    ? ['-n', String(count), host]
-    : ['-c', String(count), '--', host];
+    ? ['-n', String(count), target]
+    : ['-c', String(count), '--', target];
   console.info(`[ToolExec] spawn ping ${pingArgs.join(' ')}`);
 
   return new Promise((resolve) => {
@@ -114,7 +127,7 @@ export async function pingTool(
       child = spawnFn('ping', pingArgs, { shell: false, windowsHide: true });
     } catch (err) {
       if (err?.code === 'ENOENT' || err?.code === 'EPERM') {
-        resolve(runTcpFallback(host, count, { isAdmin, abortSignal, connectFn, lookupFn, t0 }));
+        resolve(runTcpFallback(target, displayHost, count, { abortSignal, connectFn, t0 }));
         return;
       }
       resolve({ status: 'error', output: err.message, truncated: false, ms: Date.now() - t0 });
@@ -166,7 +179,7 @@ export async function pingTool(
       if (err?.code === 'ENOENT' || err?.code === 'EPERM') {
         settled = true;
         cleanup(timer, onAbort);
-        resolve(runTcpFallback(host, count, { isAdmin, abortSignal, connectFn, lookupFn, t0 }));
+        resolve(runTcpFallback(target, displayHost, count, { abortSignal, connectFn, t0 }));
         return;
       }
       finish('error', err.message);
@@ -210,6 +223,13 @@ export async function readFileTool(args = {}, { allowedPaths = [], requireAllowe
       throw new Error('Parámetro "path" requerido.');
     }
     const target = await resolveInsideRoot(args.path, allowedPaths);
+    const stat = await fs.stat(target);
+    if (!stat.isFile()) {
+      throw new Error('La ruta no es un archivo regular.');
+    }
+    if (stat.size > MAX_READ_FILE_BYTES) {
+      throw new Error(`El archivo excede el tamaño máximo permitido (${MAX_READ_FILE_BYTES} bytes).`);
+    }
     const content = await fs.readFile(target, 'utf-8');
     const { text, truncated } = truncateOutput(content);
     return { status: 'done', output: text, truncated, ms: Date.now() - t0 };

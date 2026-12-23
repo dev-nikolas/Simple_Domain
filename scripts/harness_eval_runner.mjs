@@ -5,6 +5,7 @@
 // - Produce eval_report.json (gate: holdout debe pasar; train se usa para optimización)
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 import { estimateTokens as estimateHarnessTokens } from '../agentic_gateway/services/harness/HarnessPackLoader.mjs';
 
@@ -28,7 +29,8 @@ async function loadPack(packDir) {
   const skills = [];
   for (const f of await collectMdFiles(path.join(packDir,'skills'))) skills.push(await fs.readFile(f,'utf8'));
   const immutableText = [systemPrompt,toolGuidance,...skills].map(s=>String(s||'').trim()).filter(Boolean).join('\n\n');
-  return { manifest, immutableText, tokenEstimate: estimateTokens(immutableText) };
+  const sha256 = crypto.createHash('sha256').update(immutableText, 'utf8').digest('hex');
+  return { manifest, immutableText, sha256, tokenEstimate: estimateTokens(immutableText) };
 }
 
 async function runCase(testCase, { gatewayUrl, authToken }) {
@@ -83,6 +85,13 @@ async function runCase(testCase, { gatewayUrl, authToken }) {
   }
   const latencyMs = Date.now() - started;
   const checks = [];
+  const expectedStatus = testCase.expected_status !== undefined && testCase.expected_status !== null
+    ? Number(testCase.expected_status)
+    : 200;
+  const statusOk = testCase.expected_status !== undefined && testCase.expected_status !== null
+    ? res.status === expectedStatus
+    : res.ok;
+  checks.push({ type: 'http_status', expected: testCase.expected_status !== undefined ? expectedStatus : '2xx', actual: res.status, pass: statusOk });
   for (const must of (testCase.must_contain || [])) checks.push({ type:'must_contain', value: must, pass: String(content).toLowerCase().includes(String(must).toLowerCase()) });
   for (const mustNot of (testCase.must_not_contain || [])) checks.push({ type:'must_not_contain', value: mustNot, pass: !String(content).toLowerCase().includes(String(mustNot).toLowerCase()) });
   const pass = checks.every(c => c.pass);
@@ -93,6 +102,10 @@ async function main() {
   const packDir = path.resolve(arg('pack-dir', 'agentic_gateway/harness_packs/v1-manual'));
   const corpusPath = arg('corpus', path.resolve(process.cwd(), 'scripts/harness_eval/corpus.sample.json'));
   const gatewayUrl = arg('gateway-url', null);
+  const allowDryRun = has('allow-dry-run');
+  if (!gatewayUrl && !allowDryRun) {
+    throw new Error('Falta --gateway-url. Usa --allow-dry-run explícitamente para validación estructural offline (emite status="dry_run").');
+  }
   const authToken = arg('token', process.env.HARNESS_EVAL_TOKEN || null);
   const outPath = arg('out', path.join(packDir, 'eval_report.json'));
 
@@ -120,14 +133,20 @@ async function main() {
   const trainResult = await runSplit(train);
   const holdoutResult = await runSplit(holdout);
 
-  // Gate: token budget + holdout sin fallos (skipped se permite solo en dry-run sin gateway)
-  const holdoutGatePass = holdoutResult.failed === 0 && (gatewayUrl ? holdoutResult.skipped === 0 : true);
+  // Gate: sin gatewayUrl (dry-run explícito) nunca se emite status="pass".
+  const holdoutGatePass = gatewayUrl
+    ? (holdoutResult.failed === 0 && holdoutResult.skipped === 0 && holdoutResult.passed === holdoutResult.total)
+    : false;
+  const finalStatus = !tokenGate.pass
+    ? 'fail'
+    : (gatewayUrl ? (holdoutGatePass ? 'pass' : 'fail') : 'dry_run');
   const report = {
     schema: 'harness_eval_report.v1',
-    status: (tokenGate.pass && holdoutGatePass) ? 'pass' : 'fail',
+    status: finalStatus,
     generated_at: new Date().toISOString(),
     pack_id: pack.manifest.id,
-    pack_version: pack.manifest.version,
+    pack_version: String(pack.manifest.version),
+    sha256: pack.sha256,
     corpus: { path: corpusPath, train: train.length, holdout: holdout.length },
     gates: {
       max_pack_tokens: tokenGate,
@@ -136,12 +155,12 @@ async function main() {
     },
     train: trainResult,
     holdout: holdoutResult,
-    notes: gatewayUrl ? 'Corrida HTTP ejecutada.' : 'Dry-run (sin --gateway-url): solo validación estructural/token budget/split.'
+    notes: gatewayUrl ? 'Corrida HTTP ejecutada.' : 'Dry-run explícito (--allow-dry-run, sin --gateway-url): solo validación estructural/token budget/split.'
   };
 
   await fs.writeFile(outPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
   console.log(JSON.stringify({ ok: report.status === 'pass', outPath, status: report.status, tokenGate, holdout: { passed: holdoutResult.passed, failed: holdoutResult.failed, skipped: holdoutResult.skipped } }, null, 2));
-  if (report.status !== 'pass') process.exit(2);
+  if (report.status === 'fail') process.exitCode = 2;
 }
 
-main().catch((err) => { console.error('[harness_eval_runner] ERROR:', err.message || err); process.exit(1); });
+main().catch((err) => { console.error('[harness_eval_runner] ERROR:', err.message || err); process.exitCode = 1; });

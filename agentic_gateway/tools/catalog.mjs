@@ -72,6 +72,10 @@ export const ADMIN_ONLY_TOOLS = new Set([
   'ssh',
   'port_scan',
   'relic_fs_modify',
+  'read_code_file',
+  'edit_file',
+  'github_clone_repo',
+  'github_download_file',
 ]);
 
 const toolEnabledOverrides = new Map();
@@ -94,7 +98,7 @@ export function isToolEnabled(toolName) {
     return false;
   }
   const local = LOCAL_TOOLS.find((t) => t.function.name === toolName);
-  return Boolean(local);
+  return local ? Boolean(local.defaultEnabled) : false;
 }
 
 export function setToolEnabled(toolName, enabled) {

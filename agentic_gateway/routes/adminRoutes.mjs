@@ -17,6 +17,9 @@ import {
   killActiveProcess,
 } from '../tools/index.mjs';
 import { requireAdminRole } from '../controllers/modelsController.mjs';
+import { resolveSessionUser } from '../controllers/sessionController.mjs';
+import { authenticateGatewayRequest } from '../middleware/securityGuard.mjs';
+import { extractGatewayKey } from '../services/auth/gatewayKeyVerifier.mjs';
 import { syncConnectorStateToControlPlane } from '../tools/catalog.mjs';
 import { tokenUsageTracker } from '../services/tokenUsageTracker.mjs';
 import {
@@ -24,7 +27,55 @@ import {
   handleCreateCartridge,
   handleDeleteCartridge,
   handleIngestCartridge,
+  handleImportHfCartridge,
 } from '../controllers/cartridgeController.mjs';
+
+async function ensureAuthenticatedUser(req, res) {
+  if (req?.gatewayUser?.valid) {
+    const userId = String(req.gatewayUser.userId || '').trim();
+    if (!userId) {
+      sendError(res, 401, 'Token sin identificador de usuario válido');
+      return null;
+    }
+    return {
+      id: userId,
+      role: String(req.gatewayUser.role || 'user').toLowerCase(),
+    };
+  }
+  if (extractGatewayKey(req) || req?.headers?.['x-relic-gateway-key']) {
+    const gwUser = await authenticateGatewayRequest(req, res);
+    if (!gwUser) return null;
+    if (!gwUser.userId) {
+      sendError(res, 401, 'Credencial sin identificador de usuario válido');
+      return null;
+    }
+    return {
+      id: String(gwUser.userId).trim(),
+      role: String(gwUser.role || 'user').toLowerCase(),
+    };
+  }
+  return await resolveSessionUser(req, res);
+}
+
+async function ensureAdmin(req, res) {
+  if (req?.gatewayUser?.valid) {
+    if (String(req.gatewayUser.role || '').toLowerCase() !== 'admin') {
+      sendError(res, 403, 'Acceso denegado: se requiere rol admin');
+      return false;
+    }
+    return true;
+  }
+  if (extractGatewayKey(req) || req?.headers?.['x-relic-gateway-key']) {
+    const gwUser = await authenticateGatewayRequest(req, res);
+    if (!gwUser) return false;
+    if (String(gwUser.role || '').toLowerCase() !== 'admin') {
+      sendError(res, 403, 'Acceso denegado: se requiere rol admin');
+      return false;
+    }
+    return true;
+  }
+  return await requireAdminRole(req, res);
+}
 
 export async function handleAdminRoutes({
   pathname,
@@ -40,7 +91,7 @@ export async function handleAdminRoutes({
   activeCartridgeService,
   mcpRegistry,
 }) {
-  if (pathname === '/health' && req.method === 'GET') {
+  if ((pathname === '/health' || pathname === '/v1/health') && req.method === 'GET') {
     await handleHealth(mcpClient, allTools, sessionStore, relicMemoryStore, res);
     return true;
   }
@@ -55,7 +106,7 @@ export async function handleAdminRoutes({
   }
 
   if (pathname === '/v1/system/storage' && req.method === 'GET') {
-    if (await requireAdminRole(req, res)) {
+    if (await ensureAdmin(req, res)) {
       await handleGetSystemStorage({ req, res });
     }
     return true;
@@ -86,7 +137,7 @@ export async function handleAdminRoutes({
   }
   const toolToggleMatch = pathname.match(/^\/v1\/(?:tools|connectors)\/([^/]+)$/);
   if (toolToggleMatch && req.method === 'PATCH') {
-    if (await requireAdminRole(req, res)) {
+    if (await ensureAdmin(req, res)) {
       const toolName = decodeURIComponent(toolToggleMatch[1]);
       await parseJsonBody(req, res, 16 * 1024, async (body) => {
         if (!body || typeof body.enabled !== 'boolean') {
@@ -107,55 +158,77 @@ export async function handleAdminRoutes({
     return true;
   }
   if ((pathname === '/v1/tools/active' || pathname === '/v1/connectors/active') && req.method === 'GET') {
-    sendJson(res, 200, { processes: listActiveProcesses() });
+    const authUser = await ensureAuthenticatedUser(req, res);
+    if (authUser) {
+      const processes = listActiveProcesses();
+      const visible = authUser.role === 'admin'
+        ? processes
+        : processes.filter((p) => p && p.ownerId && String(p.ownerId) === authUser.id);
+      sendJson(res, 200, { processes: visible });
+    }
     return true;
   }
   const killProcMatch = pathname.match(/^\/v1\/(?:tools|connectors)\/active\/([^/]+)\/kill$/);
   if (killProcMatch && req.method === 'POST') {
-    const ok = killActiveProcess(decodeURIComponent(killProcMatch[1]));
-    sendJson(res, ok ? 200 : 404, { killed: ok });
+    if (await ensureAdmin(req, res)) {
+      const ok = killActiveProcess(decodeURIComponent(killProcMatch[1]));
+      sendJson(res, ok ? 200 : 404, { killed: ok });
+    }
     return true;
   }
   if ((pathname === '/v1/tools/approve' || pathname === '/v1/connectors/approve') && req.method === 'POST') {
-    await parseJsonBody(req, res, 16 * 1024, async (body) => {
-      if (!body) return;
-      try {
-        const portScanOut = await resolvePortScanApproval(body.approvalId, Boolean(body.approved));
-        if (portScanOut) return sendJson(res, 200, portScanOut);
-        const sshOut = await resolveSshApproval(body.approvalId, Boolean(body.approved));
-        if (sshOut) return sendJson(res, 200, sshOut);
-        const codeOut = await resolveCodeApproval(body.approvalId, Boolean(body.approved));
-        if (codeOut) return sendJson(res, 200, codeOut);
-        const out = await resolveShellApproval(body.approvalId, Boolean(body.approved));
-        sendJson(res, 200, out);
-      } catch (err) {
-        sendError(res, err.httpStatus || 400, err.message);
+    const authUser = await ensureAuthenticatedUser(req, res);
+    if (authUser) {
+      if (authUser.role !== 'admin') {
+        sendError(res, 403, 'Acceso denegado: no se puede verificar propiedad de aprobación');
+        return true;
       }
-    });
+      await parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const portScanOut = await resolvePortScanApproval(body.approvalId, Boolean(body.approved));
+          if (portScanOut) return sendJson(res, 200, portScanOut);
+          const sshOut = await resolveSshApproval(body.approvalId, Boolean(body.approved));
+          if (sshOut) return sendJson(res, 200, sshOut);
+          const codeOut = await resolveCodeApproval(body.approvalId, Boolean(body.approved));
+          if (codeOut) return sendJson(res, 200, codeOut);
+          const out = await resolveShellApproval(body.approvalId, Boolean(body.approved));
+          sendJson(res, 200, out);
+        } catch (err) {
+          sendError(res, err.httpStatus || 400, err.message);
+        }
+      });
+    }
     return true;
   }
 
   // Registro de Servidores MCP
   if (pathname === '/v1/mcp/servers' && req.method === 'GET') {
-    sendJson(res, 200, mcpRegistry.list());
+    if (await ensureAdmin(req, res)) {
+      sendJson(res, 200, mcpRegistry.list());
+    }
     return true;
   }
   if (pathname === '/v1/mcp/servers' && req.method === 'POST') {
-    await parseJsonBody(req, res, 32 * 1024, async (body) => {
-      if (!body) return;
-      try {
-        const created = await mcpRegistry.add(body);
-        sendJson(res, 201, created);
-      } catch (err) {
-        sendError(res, 400, err.message);
-      }
-    });
+    if (await ensureAdmin(req, res)) {
+      await parseJsonBody(req, res, 32 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const created = await mcpRegistry.add(body);
+          sendJson(res, 201, created);
+        } catch (err) {
+          sendError(res, 400, err.message);
+        }
+      });
+    }
     return true;
   }
   const mcpDelMatch = pathname.match(/^\/v1\/mcp\/servers\/([^/]+)$/);
   if (mcpDelMatch && req.method === 'DELETE') {
-    const removed = await mcpRegistry.remove(decodeURIComponent(mcpDelMatch[1]));
-    sendJson(res, removed ? 200 : 404, { removed });
+    if (await ensureAdmin(req, res)) {
+      const removed = await mcpRegistry.remove(decodeURIComponent(mcpDelMatch[1]));
+      sendJson(res, removed ? 200 : 404, { removed });
+    }
     return true;
   }
 
@@ -176,23 +249,27 @@ export async function handleAdminRoutes({
     return true;
   }
   if (pathname === '/v1/telemetry/consumption/reset' && req.method === 'POST') {
-    tokenUsageTracker.reset();
-    sendJson(res, 200, tokenUsageTracker.getSnapshot());
+    if (await ensureAdmin(req, res)) {
+      tokenUsageTracker.reset();
+      sendJson(res, 200, tokenUsageTracker.getSnapshot());
+    }
     return true;
   }
 
   // Runtime Local <-> Cloud & Fabric
   if (pathname === '/v1/gateway/runtime' && req.method === 'GET') {
-    try {
-      const status = await activeRuntimeManager.getRuntimeStatus();
-      sendJson(res, 200, status);
-    } catch (err) {
-      sendError(res, err.httpStatus || 500, err.message || 'Error consultando estado runtime');
+    if (await ensureAdmin(req, res)) {
+      try {
+        const status = await activeRuntimeManager.getRuntimeStatus();
+        sendJson(res, 200, status);
+      } catch (err) {
+        sendError(res, err.httpStatus || 500, err.message || 'Error consultando estado runtime');
+      }
     }
     return true;
   }
   if (pathname === '/v1/runtime/config' && req.method === 'PUT') {
-    if (await requireAdminRole(req, res)) {
+    if (await ensureAdmin(req, res)) {
       await parseJsonBody(req, res, 32 * 1024, async (body) => {
         if (!body) return;
         try {
@@ -208,33 +285,37 @@ export async function handleAdminRoutes({
     return true;
   }
   if (pathname === '/v1/gateway/cloud/activate' && req.method === 'POST') {
-    await parseJsonBody(req, res, 32 * 1024, async (body) => {
-      if (!body) return;
-      try {
-        const result = await activeRuntimeManager.activateCloud(body, {
-          authHeader: req.headers?.authorization || '',
-        });
-        sendJson(res, 200, result);
-      } catch (err) {
-        sendJson(res, err.httpStatus || 400, {
-          error: { code: err.code || 'ERR_CLOUD_ACTIVATE', message: err.message },
-        });
-      }
-    });
+    if (await ensureAdmin(req, res)) {
+      await parseJsonBody(req, res, 32 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const result = await activeRuntimeManager.activateCloud(body, {
+            authHeader: req.headers?.authorization || '',
+          });
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err.httpStatus || 400, {
+            error: { code: err.code || 'ERR_CLOUD_ACTIVATE', message: err.message },
+          });
+        }
+      });
+    }
     return true;
   }
   if (pathname === '/v1/gateway/cloud/deactivate' && req.method === 'POST') {
-    await parseJsonBody(req, res, 16 * 1024, async (body) => {
-      if (!body) return;
-      try {
-        const result = await activeRuntimeManager.deactivateCloud(body);
-        sendJson(res, 200, result);
-      } catch (err) {
-        sendJson(res, err.httpStatus || 400, {
-          error: { code: err.code || 'ERR_CLOUD_DEACTIVATE', message: err.message },
-        });
-      }
-    });
+    if (await ensureAdmin(req, res)) {
+      await parseJsonBody(req, res, 16 * 1024, async (body) => {
+        if (!body) return;
+        try {
+          const result = await activeRuntimeManager.deactivateCloud(body);
+          sendJson(res, 200, result);
+        } catch (err) {
+          sendJson(res, err.httpStatus || 400, {
+            error: { code: err.code || 'ERR_CLOUD_DEACTIVATE', message: err.message },
+          });
+        }
+      });
+    }
     return true;
   }
   if (pathname === '/v1/fabric/status' && req.method === 'GET') {
@@ -247,31 +328,48 @@ export async function handleAdminRoutes({
     return true;
   }
   if (pathname === '/v1/verify' && req.method === 'POST') {
-    await parseJsonBody(req, res, 256 * 1024, async (body) => {
-      if (!body) return;
-      const out = await activeRuntimeManager.proxyVerify(body);
-      sendJson(res, out.status, out.data);
-    });
+    if (await ensureAdmin(req, res)) {
+      await parseJsonBody(req, res, 256 * 1024, async (body) => {
+        if (!body) return;
+        const out = await activeRuntimeManager.proxyVerify(body);
+        sendJson(res, out.status, out.data);
+      });
+    }
     return true;
   }
 
   // Cartuchos Universales de Tema
+  if (pathname === '/v1/cartridges/import' && req.method === 'POST') {
+    if (await ensureAdmin(req, res)) {
+      await handleImportHfCartridge(req, res);
+    }
+    return true;
+  }
   if (pathname === '/v1/cartridges' && req.method === 'GET') {
-    await handleListCartridges(activeCartridgeService, res, req);
+    const authUser = await ensureAuthenticatedUser(req, res);
+    if (authUser) {
+      await handleListCartridges(activeCartridgeService, res, req);
+    }
     return true;
   }
   if (pathname === '/v1/cartridges' && req.method === 'POST') {
-    await handleCreateCartridge(activeCartridgeService, req, res);
+    if (await ensureAdmin(req, res)) {
+      await handleCreateCartridge(activeCartridgeService, req, res);
+    }
     return true;
   }
   const cartridgeIngestMatch = pathname.match(/^\/v1\/cartridges\/([^/]+)\/ingest$/);
   if (cartridgeIngestMatch && req.method === 'POST') {
-    await handleIngestCartridge(activeCartridgeService, cartridgeIngestMatch[1], req, res);
+    if (await ensureAdmin(req, res)) {
+      await handleIngestCartridge(activeCartridgeService, cartridgeIngestMatch[1], req, res);
+    }
     return true;
   }
   const cartridgeDelMatch = pathname.match(/^\/v1\/cartridges\/([^/]+)$/);
   if (cartridgeDelMatch && req.method === 'DELETE') {
-    await handleDeleteCartridge(activeCartridgeService, cartridgeDelMatch[1], res);
+    if (await ensureAdmin(req, res)) {
+      await handleDeleteCartridge(activeCartridgeService, cartridgeDelMatch[1], res);
+    }
     return true;
   }
 

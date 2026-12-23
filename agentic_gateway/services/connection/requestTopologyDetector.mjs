@@ -39,6 +39,26 @@ function isTailscaleHost(host) {
   return Boolean(m && Number(m[1]) >= 64 && Number(m[1]) <= 127);
 }
 
+const LOOPBACK_REMOTE_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+function hasUntrustedProxyHeaders(headers = {}) {
+  return Boolean(
+    headers['x-forwarded-for'] ||
+    headers['x-real-ip'] ||
+    headers['x-forwarded-host'] ||
+    headers.forwarded
+  );
+}
+
+export function isTrustedLoopbackRequest(req = null) {
+  const headers = req?.headers || {};
+  if (hasUntrustedProxyHeaders(headers)) {
+    return false;
+  }
+  const remoteAddr = String(req?.socket?.remoteAddress || '').trim().toLowerCase();
+  return LOOPBACK_REMOTE_ADDRESSES.has(remoteAddr);
+}
+
 export function detectRequestTopology(req = null, configuredProfile = null) {
   const headers = req?.headers || {};
   const rawOrigin = String(headers.origin || headers.referer || '').trim();
@@ -55,9 +75,17 @@ export function detectRequestTopology(req = null, configuredProfile = null) {
     extractHostname(configuredProfile?.vpsHost || configuredProfile?.localUrl) ||
     'localhost';
 
+  const remoteAddr = String(req?.socket?.remoteAddress || '').trim().toLowerCase();
+  const hasProxy = Boolean(headers['x-forwarded-for'] || headers['x-real-ip'] || headers.forwarded);
+  const remoteIsUntrusted = Boolean(remoteAddr && !LOOPBACK_REMOTE_ADDRESSES.has(remoteAddr));
+
   const protocol = extractProtocol(req, rawOrigin);
   const tailscale = isTailscaleHost(effectiveHost);
-  const loopback = isLoopbackHost(effectiveHost) && configuredProfile?.mode !== 'vps_ssh';
+  const loopback =
+    !hasProxy &&
+    !remoteIsUntrusted &&
+    isLoopbackHost(effectiveHost) &&
+    configuredProfile?.mode !== 'vps_ssh';
   const lan = !loopback && isPrivateLanHost(effectiveHost);
 
   if (loopback) {

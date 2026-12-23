@@ -5,17 +5,27 @@ import { sendJson, sendError } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 import { getToolCategory } from '../tools/index.mjs';
 import { evaluateRbacAccess } from '../services/auth/rbacPolicyGuard.mjs';
+import { authenticateGatewayRequest } from '../middleware/securityGuard.mjs';
 
 export function handleListTools(allTools, res) {
   return sendJson(res, 200, allTools);
 }
 
 export async function handleExecuteTool({ req, res, executeTool, mcpClient, relicMemoryStore, quarantineDir }) {
+  let gwUser = req?.gatewayUser?.valid ? req.gatewayUser : null;
+  if (!gwUser) {
+    gwUser = await authenticateGatewayRequest(req, res);
+    if (!gwUser) return;
+  }
+  const userId = String(gwUser.userId || '').trim();
+  if (!userId) {
+    return sendError(res, 401, 'Autenticación requerida con identificador de usuario válido');
+  }
+  const userRole = String(gwUser.role || 'user').toLowerCase();
+
   const payload = await parseJsonBody(req, res);
   if (!payload) return;
   if (!payload.name) return sendError(res, 400, 'Campo name requerido');
-  const userId = req?.gatewayUser?.userId || req?.headers?.['x-user-id'] || '';
-  const userRole = req?.gatewayUser?.role || 'user';
   const rbac = await evaluateRbacAccess({
     userId,
     userRole,

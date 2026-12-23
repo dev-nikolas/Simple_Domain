@@ -29,11 +29,12 @@ test('Catalog - validación de esquemas de herramientas declaradas', () => {
 });
 
 test('Executors - read_code_file lee archivos existentes y reporta errores', async () => {
-  const result = await executeTool('read_code_file', { path: 'package.json' }, {});
+  const ctx = { userRole: 'admin', allowedPaths: [process.cwd()] };
+  const result = await executeTool('read_code_file', { path: 'package.json' }, ctx);
   assert.equal(result.isError, false);
   assert.ok(result.content[0].text.includes('agentic-gateway'));
 
-  const errorResult = await executeTool('read_code_file', { path: 'archivo_que_no_existe.xyz' }, {});
+  const errorResult = await executeTool('read_code_file', { path: 'archivo_que_no_existe.xyz' }, ctx);
   assert.equal(errorResult.isError, true);
   assert.ok(errorResult.content[0].text.includes('Error leyendo archivo'));
 });

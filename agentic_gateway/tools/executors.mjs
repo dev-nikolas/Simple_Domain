@@ -20,6 +20,96 @@ import { executeShellTool } from './shellExecutor.mjs';
 import { githubCloneRepoTool, githubDownloadFileTool } from './githubTools.mjs';
 import { createDocumentInSandbox } from './documentSandbox.mjs';
 import { ADMIN_ONLY_TOOLS } from './catalog.mjs';
+import { isInsideRoot } from '../services/fs/RelicFileExplorerService.mjs';
+
+const MAX_READ_WRITE_BYTES = 5 * 1024 * 1024;
+const SENSITIVE_PATH_SEGMENTS = new Set(['.env', '.ssh', '.git']);
+const SENSITIVE_FILE_RE = /^(?:\.env(?:\..+)?|id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?)$|\.(?:pem|key|p12|pfx)$/i;
+
+function isSensitiveRelativeOrResolved(rawPath, resolvedPath) {
+  for (const p of [rawPath, resolvedPath]) {
+    const parts = String(p || '').replace(/\\/g, '/').split('/').filter(Boolean);
+    if (parts.some((seg) => SENSITIVE_PATH_SEGMENTS.has(seg.toLowerCase()))) return true;
+    const base = parts[parts.length - 1] || '';
+    if (SENSITIVE_FILE_RE.test(base)) return true;
+  }
+  return false;
+}
+
+async function resolveWithExistingAncestor(absTarget) {
+  let current = path.resolve(absTarget);
+  const suffix = [];
+  while (true) {
+    try {
+      const realExisting = await fs.realpath(current);
+      return suffix.length > 0 ? path.join(realExisting, ...suffix) : realExisting;
+    } catch (err) {
+      if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+        const parent = path.dirname(current);
+        if (parent === current) {
+          throw new Error('Acceso denegado: no se pudo resolver la ruta dentro del sandbox.');
+        }
+        const seg = path.basename(current);
+        if (seg === '..') {
+          throw new Error('Acceso denegado: traversal no permitido.');
+        }
+        suffix.unshift(seg);
+        current = parent;
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+async function resolveSandboxTarget(rawPath, roots, { mustExist = true, forDelete = false } = {}) {
+  const input = String(rawPath ?? '').trim();
+  if (!input || input.includes('\0')) {
+    throw new Error('Acceso denegado: parámetro "path" vacío o inválido.');
+  }
+  const realRoots = [];
+  for (const r of roots) {
+    const clean = String(r || '').trim();
+    if (!clean) continue;
+    try {
+      const real = mustExist ? await fs.realpath(path.resolve(clean)) : await resolveWithExistingAncestor(path.resolve(clean));
+      if (!realRoots.includes(real)) realRoots.push(real);
+    } catch {
+      // Ignorar raíz inexistente cuando mustExist=true
+    }
+  }
+  if (realRoots.length === 0) {
+    throw new Error('Acceso denegado: no hay carpetas permitidas válidas.');
+  }
+  const candidate = path.isAbsolute(input) ? path.resolve(input) : path.resolve(realRoots[0], input);
+  let resolved;
+  if (forDelete) {
+    const st = await fs.lstat(candidate).catch((err) => {
+      if (err?.code === 'ENOENT') return null;
+      throw err;
+    });
+    if (st?.isSymbolicLink()) {
+      const parentReal = await fs.realpath(path.dirname(candidate));
+      resolved = path.join(parentReal, path.basename(candidate));
+    } else if (st) {
+      resolved = await fs.realpath(candidate);
+    } else {
+      resolved = await resolveWithExistingAncestor(candidate);
+    }
+  } else if (mustExist) {
+    resolved = await fs.realpath(candidate);
+  } else {
+    resolved = await resolveWithExistingAncestor(candidate);
+  }
+
+  if (!realRoots.some((root) => isInsideRoot(resolved, root))) {
+    throw new Error('Acceso denegado: ruta fuera del sandbox permitido.');
+  }
+  if (isSensitiveRelativeOrResolved(input, resolved)) {
+    throw new Error('Acceso denegado: ruta o archivo sensible bloqueado.');
+  }
+  return { resolved, roots: realRoots };
+}
 
 const SKILLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../skills/documents');
 const SKILL_FORMAT_MAP = {
@@ -331,11 +421,11 @@ export async function executeTool(
   }
 
   if (name === 'read_code_file') {
-    return handleReadFile(args);
+    return handleReadFile(args, { allowedPaths });
   }
 
   if (name === 'relic_fs_modify') {
-    return handleFsModify(args, quarantineDir);
+    return handleFsModify(args, { quarantineDir, allowedPaths });
   }
 
   if (name === 'relic_web_search') {
@@ -349,14 +439,34 @@ export async function executeTool(
   return { content: [{ type: 'text', text: `Herramienta desconocida: '${name}'` }], isError: true, status: 'error' };
 }
 
-async function handleReadFile(args) {
+async function handleReadFile(args, { allowedPaths } = {}) {
+  if (!Array.isArray(allowedPaths) || allowedPaths.length === 0) {
+    return {
+      content: [{ type: 'text', text: 'Acceso denegado: read_code_file requiere allowedPaths configurado.' }],
+      isError: true,
+      status: 'error',
+      code: 'NO_ALLOWED_PATHS',
+    };
+  }
   try {
-    const filePath = path.resolve(args.path);
-    const content = await fs.readFile(filePath, 'utf-8');
+    const { resolved } = await resolveSandboxTarget(args?.path, allowedPaths, { mustExist: true });
+    const stat = await fs.stat(resolved);
+    if (!stat.isFile()) {
+      return { content: [{ type: 'text', text: 'Error leyendo archivo: la ruta no es un archivo regular.' }], isError: true, status: 'error' };
+    }
+    if (stat.size > MAX_READ_WRITE_BYTES) {
+      return {
+        content: [{ type: 'text', text: `Error leyendo archivo: tamaño excede el límite (${MAX_READ_WRITE_BYTES} bytes).` }],
+        isError: true,
+        status: 'error',
+        code: 'ERR_FILE_TOO_LARGE',
+      };
+    }
+    const content = await fs.readFile(resolved, 'utf-8');
     const { text, truncated } = truncateOutput(content);
     return { content: [{ type: 'text', text }], isError: false, output: text, truncated };
   } catch (e) {
-    return { content: [{ type: 'text', text: `Error leyendo archivo: ${e.message}` }], isError: true };
+    return { content: [{ type: 'text', text: `Error leyendo archivo: ${e.message}` }], isError: true, status: 'error' };
   }
 }
 
@@ -376,27 +486,45 @@ async function handleMemorize(args, relicMemoryStore) {
   }
 }
 
-async function handleFsModify(args, quarantineDir) {
+async function handleFsModify(args, { quarantineDir, allowedPaths } = {}) {
   try {
     const action = (args.action || 'read').toLowerCase();
-    let targetPath = args.path || '';
+    const roots = Array.isArray(allowedPaths) && allowedPaths.length > 0
+      ? allowedPaths
+      : [quarantineDir || path.resolve(process.cwd(), 'data', 'quarantine')];
 
-    if (!path.isAbsolute(targetPath)) {
-      if (!targetPath.startsWith('quarantine') && !targetPath.startsWith('./quarantine')) {
-        targetPath = path.join(quarantineDir || './quarantine', targetPath);
-      } else {
-        targetPath = path.resolve(process.cwd(), targetPath);
-      }
-    }
+    const mustExist = action === 'read' || action === 'list';
+    const forDelete = action === 'delete' || action === 'rmdir' || action === 'rm';
+    const { resolved: targetPath, roots: realRoots } = await resolveSandboxTarget(args.path, roots, { mustExist, forDelete });
 
     if (action === 'read') {
+      const stat = await fs.stat(targetPath);
+      if (!stat.isFile()) {
+        return { content: [{ type: 'text', text: 'Error: la ruta no es un archivo regular.' }], isError: true, status: 'error' };
+      }
+      if (stat.size > MAX_READ_WRITE_BYTES) {
+        return {
+          content: [{ type: 'text', text: `Error: archivo excede tamaño máximo (${MAX_READ_WRITE_BYTES} bytes).` }],
+          isError: true,
+          status: 'error',
+          code: 'ERR_FILE_TOO_LARGE',
+        };
+      }
       const text = await fs.readFile(targetPath, 'utf-8');
       return { content: [{ type: 'text', text }], isError: false, action, path: targetPath };
     }
 
     if (action === 'create' || action === 'write') {
+      const content = args.content !== undefined ? String(args.content) : '';
+      if (Buffer.byteLength(content, 'utf8') > MAX_READ_WRITE_BYTES) {
+        return {
+          content: [{ type: 'text', text: `Error: contenido excede tamaño máximo (${MAX_READ_WRITE_BYTES} bytes).` }],
+          isError: true,
+          status: 'error',
+          code: 'ERR_FILE_TOO_LARGE',
+        };
+      }
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
-      const content = args.content !== undefined ? args.content : '';
       await fs.writeFile(targetPath, content, 'utf-8');
       return {
         content: [{ type: 'text', text: `[OK] Archivo guardado: ${targetPath}` }],
@@ -431,7 +559,15 @@ async function handleFsModify(args, quarantineDir) {
       return { content: [{ type: 'text', text: msg }], isError: false, status: 'done', action, path: targetPath, existed: existedAsDir };
     }
 
-    if (action === 'delete' || action === 'rmdir' || action === 'rm') {
+    if (forDelete) {
+      if (realRoots.includes(targetPath)) {
+        return {
+          content: [{ type: 'text', text: 'Acceso denegado: no se puede eliminar la raíz del sandbox.' }],
+          isError: true,
+          status: 'error',
+          code: 'ERR_PATH_FORBIDDEN',
+        };
+      }
       let st;
       try {
         st = await fs.lstat(targetPath);
@@ -449,8 +585,8 @@ async function handleFsModify(args, quarantineDir) {
         }
         throw err;
       }
-      const kind = st.isDirectory() ? 'directory' : 'file';
-      await fs.rm(targetPath, { recursive: st.isDirectory(), force: false });
+      const kind = st.isDirectory() ? 'directory' : (st.isSymbolicLink() ? 'symlink' : 'file');
+      await fs.rm(targetPath, { recursive: st.isDirectory() && !st.isSymbolicLink(), force: false });
       return {
         content: [{ type: 'text', text: `Deleted ${kind}: ${targetPath}` }],
         isError: false,

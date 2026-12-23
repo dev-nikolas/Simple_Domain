@@ -23,27 +23,62 @@ function createSsrfError(message) {
   return err;
 }
 
-export function isBlockedIp(ip) {
-  let addr = String(ip ?? '').trim().toLowerCase();
-  if (!addr) return true;
-  if (addr.startsWith('::ffff:')) {
-    addr = addr.slice(7);
+function isBlockedIpv4(a, b) {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+  if (a === 169 && b === 254) return true; // Link-local / cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a >= 224) return true; // Multicast (224.0.0.0/4) y reservadas/broadcast (240.0.0.0/4)
+  return false;
+}
+
+function parseIpv6Groups(rawAddr) {
+  let addr = rawAddr.split('%')[0].toLowerCase();
+  const lastColon = addr.lastIndexOf(':');
+  if (lastColon !== -1 && addr.includes('.')) {
+    const ipv4Tail = addr.slice(lastColon + 1);
+    if (net.isIP(ipv4Tail) !== 4) return null;
+    const [o1, o2, o3, o4] = ipv4Tail.split('.').map(Number);
+    addr = `${addr.slice(0, lastColon)}:${((o1 << 8) | o2).toString(16)}:${((o3 << 8) | o4).toString(16)}`;
   }
+  const halves = addr.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - left.length - right.length;
+  if (halves.length === 2 ? missing < 0 : missing !== 0) return null;
+  const parts = halves.length === 2 ? [...left, ...Array(missing).fill('0'), ...right] : left;
+  if (parts.length !== 8) return null;
+  const groups = parts.map((p) => (/^[0-9a-f]{1,4}$/.test(p) ? parseInt(p, 16) : NaN));
+  return groups.every((g) => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
+}
+
+export function isBlockedIp(ip) {
+  const addr = String(ip ?? '').trim().toLowerCase().split('%')[0];
+  if (!addr) return true;
   const ipVer = net.isIP(addr);
   if (ipVer === 4) {
     const [a, b] = addr.split('.').map(Number);
-    if (a === 127 || a === 10 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    return false;
+    return isBlockedIpv4(a, b);
   }
   if (ipVer === 6) {
-    if (addr === '::1' || addr === '::' || addr === '0:0:0:0:0:0:0:1' || addr === '0:0:0:0:0:0:0:0') {
+    const groups = parseIpv6Groups(addr);
+    if (!groups) return true;
+    const isAllZeroPrefix = groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0;
+    // IPv4-mapped IPv6 (::ffff:a.b.c.d o ::ffff:xxxx:yyyy)
+    if (isAllZeroPrefix && groups[5] === 0xffff) {
+      const a = (groups[6] >> 8) & 0xff;
+      const b = groups[6] & 0xff;
+      return isBlockedIpv4(a, b);
+    }
+    // :: (unspecified) y ::1 (loopback)
+    if (isAllZeroPrefix && groups[5] === 0 && groups[6] === 0 && (groups[7] === 0 || groups[7] === 1)) {
       return true;
     }
-    if (/^f[cd][0-9a-f]{2}:/i.test(addr)) return true;
-    if (/^fe[89ab][0-9a-f]:/i.test(addr)) return true;
+    if ((groups[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+    if ((groups[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((groups[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
     return false;
   }
   return false;
@@ -138,8 +173,9 @@ function singleTcpConnect(host, port, timeoutMs, connectFn, abortSignal) {
 
 export async function tcpLatencyProbe(
   host,
-  { count = 3, timeoutMs = 3000, ports = [443, 80], abortSignal = null, connectFn = net.createConnection } = {}
+  { count = 3, timeoutMs = 3000, ports = [443, 80], abortSignal = null, connectFn = net.createConnection, displayHost = null } = {}
 ) {
+  const label = displayHost || host;
   let activePort = ports[0];
   const samples = [];
   let lastErr = null;
@@ -159,7 +195,7 @@ export async function tcpLatencyProbe(
   if (samples.length === 0) {
     return {
       status: 'error',
-      output: `Fallback TCP falló para ${host}: ${lastErr?.message || 'sin respuesta'}`,
+      output: `Fallback TCP falló para ${label}: ${lastErr?.message || 'sin respuesta'}`,
     };
   }
 
@@ -176,7 +212,7 @@ export async function tcpLatencyProbe(
   const max = Math.max(...samples).toFixed(2);
   const avg = (samples.reduce((a, b) => a + b, 0) / samples.length).toFixed(2);
   const lines = [
-    `TCP ping ${host}:${activePort} (fallback sin binario ping):`,
+    `TCP ping ${label}:${activePort} (fallback sin binario ping):`,
     ...samples.map((ms, idx) => `seq=${idx + 1} port=${activePort} rtt=${ms.toFixed(2)} ms`),
     `${samples.length}/${count} paquetes exitosos | rtt min/avg/max = ${min}/${avg}/${max} ms`,
   ];

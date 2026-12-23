@@ -4,7 +4,7 @@ import net from 'node:net';
 import dns from 'node:dns/promises';
 import crypto from 'node:crypto';
 import { exec, spawn } from 'node:child_process';
-import { HOST_RE } from './networkGuard.mjs';
+import { HOST_RE, isBlockedIp } from './networkGuard.mjs';
 
 export const MAX_TOOL_OUTPUT_CHARS = 4000;
 export const TOOL_TIMEOUT_MS = 10000;
@@ -55,14 +55,7 @@ export function killPid(pid) {
 }
 
 function isPrivateIp(ip) {
-  return (
-    /^127\./.test(ip) ||
-    /^10\./.test(ip) ||
-    /^192\.168\./.test(ip) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
-    /^169\.254\./.test(ip) ||
-    ip === '::1'
-  );
+  return isBlockedIp(ip);
 }
 
 function parsePorts(spec) {
@@ -110,7 +103,7 @@ export async function portScanTool(args = {}, { allowPublic = false, requestedBy
   const t0 = Date.now();
   try {
     const host = String(args.host ?? '').trim();
-    if (!host || host.length > 253 || !HOST_RE.test(host)) {
+    if (!host || host.length > 253 || (net.isIP(host) === 0 && !HOST_RE.test(host))) {
       throw new Error('host inválido');
     }
     const ports = parsePorts(args.ports);
@@ -264,7 +257,7 @@ export async function sshTool(args = {}, { allowPrivateAuto = false, requestedBy
     const command = String(args.command ?? '').trim();
     const port = args.port === undefined ? 22 : Number(args.port);
 
-    if (!host || host.length > 253 || !HOST_RE.test(host)) throw new Error('host inválido');
+    if (!host || host.length > 253 || (net.isIP(host) === 0 && !HOST_RE.test(host))) throw new Error('host inválido');
     if (!user || user.length > 64 || !USER_RE.test(user)) throw new Error('usuario SSH inválido');
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('puerto SSH inválido');
     if (!command) throw new Error('comando SSH requerido');

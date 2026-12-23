@@ -64,7 +64,10 @@ export async function evaluateRbacAccess({
   }
 
   const cpUrl = String(controlPlaneUrl || process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
-  const secret = String(internalSecret || process.env.CONTROL_PLANE_INTERNAL_SECRET || process.env.CONTROL_PLANE_SECRET || config.CONTROL_PLANE_SERVICE_TOKEN || 'relic-control-plane-dev-secret-key-change-me');
+  const secret = String(internalSecret || process.env.CONTROL_PLANE_INTERNAL_SECRET || process.env.CONTROL_PLANE_SECRET || config.CONTROL_PLANE_SERVICE_TOKEN || '').trim();
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('CONTROL_PLANE_INTERNAL_SECRET requerido en producción (sin fallback inseguro).');
+  }
 
   try {
     const res = await fetchImpl(`${cpUrl}/api/internal/rbac/evaluate`, {

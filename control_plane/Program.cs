@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ControlPlane.Application;
 using ControlPlane.Domain;
 using ControlPlane.Endpoints;
@@ -7,8 +8,21 @@ using ControlPlane.Infrastructure.Postgres;
 using ControlPlane.Infrastructure.Redis;
 using ControlPlane.Infrastructure.Security;
 using Npgsql;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var isDevelopment = builder.Environment.IsDevelopment();
+if (!isDevelopment)
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+        options.UseUtcTimestamp = true;
+    });
+}
 
 var port = Environment.GetEnvironmentVariable("PORT") ?? "4100";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
@@ -30,19 +44,35 @@ builder.Services.AddCors(options =>
     {
         if (allowedOrigins.Length > 0)
             policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader();
-        else
+        else if (isDevelopment)
             policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
     });
 });
 
 builder.Services.AddHttpClient();
 
-var hmacSecret = Environment.GetEnvironmentVariable("CONTROL_PLANE_SECRET")
-    ?? "relic-control-plane-dev-secret-key-change-me";
-var masterKey = Environment.GetEnvironmentVariable("CONTROL_PLANE_MASTER_KEY")
-    ?? $"{hmacSecret}::master-v2";
-var internalSecret = Environment.GetEnvironmentVariable("CONTROL_PLANE_INTERNAL_SECRET")
-    ?? hmacSecret;
+var startupSecretWarnings = new List<string>();
+
+static string ResolveRequiredSecret(string envName, bool isDev, List<string> warnings)
+{
+    var raw = Environment.GetEnvironmentVariable(envName);
+    if (!string.IsNullOrWhiteSpace(raw) && raw.Length >= 32)
+        return raw;
+
+    if (!isDev)
+    {
+        throw new InvalidOperationException(
+            $"{envName} is required and must be at least 32 characters long in non-Development environments.");
+    }
+
+    warnings.Add(
+        $"{envName} is missing or shorter than 32 characters; generated an ephemeral random Development secret.");
+    return AesGcmEncryptionService.GenerateRandomSecretBase64Url(32);
+}
+
+var hmacSecret = ResolveRequiredSecret("CONTROL_PLANE_SECRET", isDevelopment, startupSecretWarnings);
+var masterKey = ResolveRequiredSecret("CONTROL_PLANE_MASTER_KEY", isDevelopment, startupSecretWarnings);
+var internalSecret = ResolveRequiredSecret("CONTROL_PLANE_INTERNAL_SECRET", isDevelopment, startupSecretWarnings);
 var postgresConn = builder.Configuration.GetConnectionString("Postgres")
     ?? Environment.GetEnvironmentVariable("ConnectionStrings__Postgres");
 
@@ -53,7 +83,43 @@ if (string.IsNullOrWhiteSpace(postgresConn))
 }
 
 var redisUrl = Environment.GetEnvironmentVariable("REDIS_URL");
-var pgDataSource = NpgsqlDataSource.Create(postgresConn);
+var pgConnBuilder = new NpgsqlConnectionStringBuilder(postgresConn)
+{
+    MinPoolSize = 5,
+    MaxPoolSize = 25,
+    ConnectionIdleLifetime = 60,
+    Timeout = 5,
+    CommandTimeout = 10,
+    KeepAlive = 30
+};
+var pgDataSource = NpgsqlDataSource.Create(pgConnBuilder.ConnectionString);
+
+IConnectionMultiplexer? redisPubMux = null;
+if (!string.IsNullOrWhiteSpace(redisUrl))
+{
+    try
+    {
+        var pubOpts = RedisOptionsParser.Parse(redisUrl.Trim());
+        pubOpts.AbortOnConnectFail = false;
+        pubOpts.ConnectTimeout = 3000;
+        pubOpts.SyncTimeout = 3000;
+        redisPubMux = ConnectionMultiplexer.Connect(pubOpts);
+    }
+    catch
+    {
+        redisPubMux = null;
+    }
+}
+
+Func<string, Task>? publishRevocation = redisPubMux is null
+    ? null
+    : async userId =>
+    {
+        if (redisPubMux.IsConnected)
+        {
+            await redisPubMux.GetSubscriber().PublishAsync(RedisChannel.Literal("auth:revoked"), userId);
+        }
+    };
 
 builder.Services.AddSingleton(pgDataSource);
 builder.Services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
@@ -99,7 +165,14 @@ builder.Services.AddSingleton<IRunLedgerRepository>(sp =>
 builder.Services.AddSingleton<IWorkspacePolicyRepository>(sp =>
     new PostgresWorkspacePolicyRepository(sp.GetRequiredService<NpgsqlDataSource>()));
 
-builder.Services.AddSingleton<AuthService>();
+builder.Services.AddSingleton(sp => new AuthService(
+    sp.GetRequiredService<IUserRepository>(),
+    sp.GetRequiredService<IPasswordHasher>(),
+    sp.GetRequiredService<ITokenService>(),
+    sp.GetRequiredService<IAuditRepository>(),
+    sp.GetRequiredService<RedisCacheService>(),
+    sp.GetRequiredService<IInstanceSettingsRepository>(),
+    publishRevocation));
 builder.Services.AddSingleton<SetupService>();
 builder.Services.AddSingleton<GatewayKeyService>();
 builder.Services.AddSingleton<ExternalCredentialService>();
@@ -107,9 +180,22 @@ builder.Services.AddSingleton<RbacService>();
 builder.Services.AddSingleton<InvitationService>();
 builder.Services.AddSingleton<AuditService>();
 builder.Services.AddSingleton<RunLedgerService>();
-builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton(sp => new BackupService(
+    sp.GetRequiredService<IModelPolicyRepository>(),
+    sp.GetRequiredService<ICloudPolicyRepository>(),
+    sp.GetRequiredService<IWorkspacePolicyRepository>(),
+    sp.GetRequiredService<IAuditRepository>(),
+    sp.GetRequiredService<AesGcmEncryptionService>(),
+    pgDataSource,
+    sp.GetRequiredService<RedisCacheService>()));
 builder.Services.AddSingleton<UserProfileService>();
-builder.Services.AddSingleton<AdminService>();
+builder.Services.AddSingleton(sp => new AdminService(
+    sp.GetRequiredService<IUserRepository>(),
+    sp.GetRequiredService<IModelPolicyRepository>(),
+    sp.GetRequiredService<IAuditRepository>(),
+    sp.GetRequiredService<IPasswordHasher>(),
+    sp.GetRequiredService<RedisCacheService>(),
+    publishRevocation));
 builder.Services.AddSingleton<ModelsService>();
 builder.Services.AddSingleton<AnalyticsService>();
 builder.Services.AddSingleton<QuotaService>();
@@ -123,6 +209,16 @@ builder.Services.AddHostedService(sp => new ServerMetricsCollector(
 
 var app = builder.Build();
 
+if (redisPubMux is not null)
+{
+    app.Lifetime.ApplicationStopping.Register(() => redisPubMux.Dispose());
+}
+
+foreach (var warning in startupSecretWarnings)
+{
+    app.Logger.LogWarning("{Warning}", warning);
+}
+
 PostgresSchemaInitializer.Initialize(
     pgDataSource,
     app.Services.GetRequiredService<IPasswordHasher>());
@@ -134,15 +230,35 @@ if (storedSettings.Initialized && !string.IsNullOrWhiteSpace(storedSettings.JwtS
     app.Services.GetRequiredService<HmacTokenService>().UpdateSecret(decryptedJwt);
 }
 
+var correlationIdRegex = new Regex("^[a-zA-Z0-9._-]{1,64}$", RegexOptions.Compiled);
+app.Use(async (ctx, next) =>
+{
+    var incoming = ctx.Request.Headers["X-Correlation-Id"].FirstOrDefault()?.Trim();
+    var correlationId = !string.IsNullOrEmpty(incoming) && correlationIdRegex.IsMatch(incoming)
+        ? incoming
+        : Guid.NewGuid().ToString("N");
+
+    ctx.TraceIdentifier = correlationId;
+    ctx.Response.Headers["X-Correlation-Id"] = correlationId;
+
+    var logger = ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RequestPipeline");
+    using (logger.BeginScope(new Dictionary<string, object> { ["correlationId"] = correlationId }))
+    {
+        await next();
+    }
+});
+
 app.UseCors();
 app.UseWebSockets();
 
-// ISO/OWASP security headers + OPTIONS preflight
+// Security headers + OPTIONS preflight
 app.Use(async (ctx, next) =>
 {
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
     ctx.Response.Headers["X-Frame-Options"] = "DENY";
     ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    ctx.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
     if (ctx.Request.Path.StartsWithSegments("/api/auth"))
     {
         ctx.Response.Headers["Cache-Control"] = "no-store";
@@ -182,7 +298,9 @@ app.Use(async (ctx, next) =>
             path.Equals("/api/auth/me", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/live", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/ready", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/servers/heartbeat", StringComparison.OrdinalIgnoreCase);
 
         if (!isExempt && user is { MustChangePassword: true })
@@ -200,7 +318,7 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-app.UseMiddleware<RedisRateLimiterMiddleware>();
+app.UseMiddleware<RedisRateLimiterMiddleware>(internalSecret);
 
 app.MapAuthEndpoints();
 app.MapSetupEndpoints();
@@ -213,9 +331,9 @@ app.MapAuditEndpoints();
 app.MapRunLedgerEndpoints(internalSecret);
 app.MapBackupEndpoints();
 app.MapAdminEndpoints();
-app.MapUserEndpoints();
-app.MapAnalyticsEndpoints();
-app.MapServersEndpoints(pgDataSource, hmacSecret);
-app.MapSkillsEndpoints(hmacSecret);
+app.MapUserEndpoints(internalSecret);
+app.MapAnalyticsEndpoints(internalSecret);
+app.MapServersEndpoints(pgDataSource, internalSecret);
+app.MapSkillsEndpoints(internalSecret);
 
 app.Run();

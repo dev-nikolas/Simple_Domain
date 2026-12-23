@@ -3,6 +3,22 @@ using Npgsql;
 
 namespace ControlPlane.Infrastructure.Postgres;
 
+public sealed record QuotaReservationResult(
+    Subscription Subscription,
+    TokenLedgerEntry? LedgerEntry,
+    long ReservedTokens,
+    bool Allowed,
+    bool IdempotentReplay);
+
+public sealed record QuotaSettlementResult(
+    Subscription? Subscription,
+    TokenLedgerEntry? LedgerEntry,
+    long ReservedTokens,
+    long ActualTokens,
+    long Delta,
+    bool Found,
+    bool IdempotentReplay);
+
 public sealed class PostgresQuotaStore : IQuotaStore
 {
     private readonly NpgsqlDataSource _dataSource;
@@ -26,14 +42,12 @@ public sealed class PostgresQuotaStore : IQuotaStore
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
-        var sub = FindSubscriptionForUpdate(conn, tx, user.Id);
         var now = DateTimeOffset.UtcNow;
-        if (sub is null)
-        {
-            sub = defaultFactory();
-            InsertOrUpdate(conn, tx, sub);
-        }
-        else if (now >= sub.PeriodEnd)
+        var candidate = defaultFactory();
+        EnsureSubscriptionRow(conn, tx, user.Id, now, candidate.Id, candidate.PeriodStart, candidate.PeriodEnd);
+
+        var sub = FindSubscriptionForUpdate(conn, tx, user.Id)!;
+        if (now >= sub.PeriodEnd)
         {
             sub.PeriodStart = now;
             sub.PeriodEnd = now.AddMonths(1);
@@ -64,33 +78,299 @@ public sealed class PostgresQuotaStore : IQuotaStore
 
     public bool TryConsumeTokensAtomic(string userId, long delta, long? limit, bool isAdmin, out Subscription updated)
     {
+        if (delta < 0)
+            throw new ArgumentOutOfRangeException(nameof(delta), "Token delta must be non-negative.");
+
         using var conn = _dataSource.OpenConnection();
         using var tx = conn.BeginTransaction();
 
-        var sub = FindSubscriptionForUpdate(conn, tx, userId);
         var now = DateTimeOffset.UtcNow;
-        sub ??= new Subscription
-        {
-            Id = $"sub_{Guid.NewGuid():N}"[..16],
-            UserId = userId,
-            PeriodStart = now,
-            PeriodEnd = now.AddMonths(1)
-        };
+        EnsureSubscriptionRow(conn, tx, userId, now);
 
-        if (!isAdmin && limit.HasValue && sub.TokensUsed + delta > limit.Value)
+        var sub = FindSubscriptionForUpdate(conn, tx, userId)!;
+        var rolledOver = false;
+        if (now >= sub.PeriodEnd)
         {
-            sub.TokensUsed = Math.Max(sub.TokensUsed, limit.Value);
-            InsertOrUpdate(conn, tx, sub);
-            tx.Commit();
+            sub.PeriodStart = now;
+            sub.PeriodEnd = now.AddMonths(1);
+            sub.TokensUsed = 0;
+            rolledOver = true;
+        }
+
+        if (!isAdmin && limit.HasValue && (sub.TokensUsed >= limit.Value || delta > limit.Value - sub.TokensUsed))
+        {
+            if (rolledOver)
+            {
+                InsertOrUpdate(conn, tx, sub);
+                tx.Commit();
+            }
+            else
+            {
+                tx.Rollback();
+            }
             updated = sub;
             return false;
         }
 
-        sub.TokensUsed += delta;
+        sub.TokensUsed = long.MaxValue - sub.TokensUsed < delta ? long.MaxValue : sub.TokensUsed + delta;
         InsertOrUpdate(conn, tx, sub);
         tx.Commit();
         updated = sub;
         return true;
+    }
+
+    public bool TryReserveTokensAtomic(
+        string userId,
+        long requestedTokens,
+        long? limit,
+        bool isAdmin,
+        string referenceId,
+        bool capToRemaining,
+        out QuotaReservationResult result)
+    {
+        if (requestedTokens < 0)
+            throw new ArgumentOutOfRangeException(nameof(requestedTokens), "Requested tokens must be non-negative.");
+        if (string.IsNullOrWhiteSpace(referenceId))
+            throw new ArgumentException("referenceId is required.", nameof(referenceId));
+
+        var reserveRef = $"reserve:{referenceId.Trim()}";
+        using var conn = _dataSource.OpenConnection();
+        using var tx = conn.BeginTransaction();
+
+        var now = DateTimeOffset.UtcNow;
+        EnsureSubscriptionRow(conn, tx, userId, now);
+
+        var existing = FindLedgerByReference(conn, tx, reserveRef);
+        if (existing is not null)
+        {
+            var existingSub = FindSubscriptionForUpdate(conn, tx, userId)!;
+            var existingReserved = Math.Max(0, -existing.Delta);
+            tx.Commit();
+            result = new QuotaReservationResult(existingSub, existing, existingReserved, Allowed: true, IdempotentReplay: true);
+            return true;
+        }
+
+        var sub = FindSubscriptionForUpdate(conn, tx, userId)!;
+        var rolledOver = false;
+        if (now >= sub.PeriodEnd)
+        {
+            sub.PeriodStart = now;
+            sub.PeriodEnd = now.AddMonths(1);
+            sub.TokensUsed = 0;
+            rolledOver = true;
+        }
+
+        var reservedTokens = requestedTokens;
+        if (!isAdmin && limit.HasValue)
+        {
+            var remaining = Math.Max(0, limit.Value - sub.TokensUsed);
+            if (remaining <= 0)
+            {
+                if (rolledOver)
+                {
+                    InsertOrUpdate(conn, tx, sub);
+                    tx.Commit();
+                }
+                else
+                {
+                    tx.Rollback();
+                }
+                result = new QuotaReservationResult(sub, null, 0, Allowed: false, IdempotentReplay: false);
+                return false;
+            }
+
+            if (reservedTokens > remaining)
+            {
+                if (!capToRemaining)
+                {
+                    if (rolledOver)
+                    {
+                        InsertOrUpdate(conn, tx, sub);
+                        tx.Commit();
+                    }
+                    else
+                    {
+                        tx.Rollback();
+                    }
+                    result = new QuotaReservationResult(sub, null, 0, Allowed: false, IdempotentReplay: false);
+                    return false;
+                }
+                reservedTokens = remaining;
+            }
+        }
+
+        var balanceBefore = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+        sub.TokensUsed = long.MaxValue - sub.TokensUsed < reservedTokens ? long.MaxValue : sub.TokensUsed + reservedTokens;
+        var balanceAfter = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+
+        var entry = new TokenLedgerEntry
+        {
+            Id = $"ldg_{Guid.NewGuid():N}"[..16],
+            UserId = userId,
+            Delta = -reservedTokens,
+            BalanceBefore = balanceBefore,
+            BalanceAfter = balanceAfter,
+            Reason = "quota_reserve",
+            ActorId = userId,
+            ReferenceId = reserveRef,
+            CreatedAt = now
+        };
+
+        InsertOrUpdate(conn, tx, sub);
+        if (!TryInsertLedgerEntry(conn, tx, entry))
+        {
+            tx.Rollback();
+            var conflictLedger = FindLedgerByReference(conn, null, reserveRef)!;
+            var conflictSub = GetByUserId(userId) ?? sub;
+            result = new QuotaReservationResult(conflictSub, conflictLedger, Math.Max(0, -conflictLedger.Delta), Allowed: true, IdempotentReplay: true);
+            return true;
+        }
+
+        tx.Commit();
+        result = new QuotaReservationResult(sub, entry, reservedTokens, Allowed: true, IdempotentReplay: false);
+        return true;
+    }
+
+    public bool SettleReservationAtomic(
+        string userId,
+        string referenceId,
+        long actualTokens,
+        long? limit,
+        out QuotaSettlementResult result)
+    {
+        if (actualTokens < 0)
+            throw new ArgumentOutOfRangeException(nameof(actualTokens), "Actual tokens must be non-negative.");
+        if (string.IsNullOrWhiteSpace(referenceId))
+            throw new ArgumentException("referenceId is required.", nameof(referenceId));
+
+        var trimmedRef = referenceId.Trim();
+        var reserveRef = $"reserve:{trimmedRef}";
+        var settleRef = $"settle:{trimmedRef}";
+
+        using var conn = _dataSource.OpenConnection();
+        using var tx = conn.BeginTransaction();
+
+        var reserveEntry = FindLedgerByReference(conn, tx, reserveRef);
+        if (reserveEntry is null || !string.Equals(reserveEntry.UserId, userId, StringComparison.Ordinal))
+        {
+            tx.Rollback();
+            result = new QuotaSettlementResult(null, null, 0, actualTokens, 0, Found: false, IdempotentReplay: false);
+            return false;
+        }
+
+        var reservedTokens = Math.Max(0, -reserveEntry.Delta);
+        var existingSettle = FindLedgerByReference(conn, tx, settleRef);
+        if (existingSettle is not null)
+        {
+            var existingSub = FindSubscriptionForUpdate(conn, tx, userId);
+            tx.Commit();
+            result = new QuotaSettlementResult(existingSub, existingSettle, reservedTokens, actualTokens, existingSettle.Delta, Found: true, IdempotentReplay: true);
+            return true;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        EnsureSubscriptionRow(conn, tx, userId, now);
+        var sub = FindSubscriptionForUpdate(conn, tx, userId)!;
+        if (now >= sub.PeriodEnd)
+        {
+            sub.PeriodStart = now;
+            sub.PeriodEnd = now.AddMonths(1);
+            sub.TokensUsed = 0;
+        }
+
+        var balanceBefore = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+        long delta;
+        if (actualTokens >= reservedTokens)
+        {
+            var extra = actualTokens - reservedTokens;
+            sub.TokensUsed = long.MaxValue - sub.TokensUsed < extra ? long.MaxValue : sub.TokensUsed + extra;
+            delta = -extra;
+        }
+        else
+        {
+            var refund = reservedTokens - actualTokens;
+            sub.TokensUsed = Math.Max(0, sub.TokensUsed - refund);
+            delta = refund;
+        }
+        var balanceAfter = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+
+        var settleEntry = new TokenLedgerEntry
+        {
+            Id = $"ldg_{Guid.NewGuid():N}"[..16],
+            UserId = userId,
+            Delta = delta,
+            BalanceBefore = balanceBefore,
+            BalanceAfter = balanceAfter,
+            Reason = "quota_settle",
+            ActorId = userId,
+            ReferenceId = settleRef,
+            CreatedAt = now
+        };
+
+        InsertOrUpdate(conn, tx, sub);
+        if (!TryInsertLedgerEntry(conn, tx, settleEntry))
+        {
+            tx.Rollback();
+            var conflictSettle = FindLedgerByReference(conn, null, settleRef)!;
+            var conflictSub = GetByUserId(userId) ?? sub;
+            result = new QuotaSettlementResult(conflictSub, conflictSettle, reservedTokens, actualTokens, conflictSettle.Delta, Found: true, IdempotentReplay: true);
+            return true;
+        }
+
+        tx.Commit();
+        result = new QuotaSettlementResult(sub, settleEntry, reservedTokens, actualTokens, delta, Found: true, IdempotentReplay: false);
+        return true;
+    }
+
+    public int ReleaseExpiredReservations(TimeSpan maxAge, int batchSize = 100)
+    {
+        if (maxAge <= TimeSpan.Zero || batchSize <= 0)
+            return 0;
+
+        var cutoff = DateTimeOffset.UtcNow - maxAge;
+        var candidates = new List<(string UserId, string RawReferenceId, long? TokenLimit)>();
+
+        using (var conn = _dataSource.OpenConnection())
+        using (var cmd = new NpgsqlCommand("""
+            SELECT r.user_id, SUBSTRING(r.reference_id FROM 9) AS raw_ref, u.token_limit
+            FROM token_ledger r
+            LEFT JOIN users u ON u.id = r.user_id
+            WHERE r.reason = 'quota_reserve'
+              AND r.reference_id LIKE 'reserve:%'
+              AND r.created_at < @cutoff
+              AND NOT EXISTS (
+                  SELECT 1 FROM token_ledger s
+                  WHERE s.reference_id = 'settle:' || SUBSTRING(r.reference_id FROM 9)
+              )
+            ORDER BY r.created_at ASC
+            LIMIT @batch_size;
+            """, conn))
+        {
+            cmd.Parameters.AddWithValue("cutoff", cutoff);
+            cmd.Parameters.AddWithValue("batch_size", batchSize);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var userId = reader.GetString(0);
+                var rawRef = reader.GetString(1);
+                long? limit = reader.IsDBNull(2) ? null : reader.GetInt64(2);
+                if (!string.IsNullOrWhiteSpace(rawRef))
+                {
+                    candidates.Add((userId, rawRef, limit));
+                }
+            }
+        }
+
+        var released = 0;
+        foreach (var (userId, rawRef, limit) in candidates)
+        {
+            if (SettleReservationAtomic(userId, rawRef, 0, limit, out var settled) && settled.Found && !settled.IdempotentReplay)
+            {
+                released++;
+            }
+        }
+
+        return released;
     }
 
     private static TokenLedgerEntry ReadLedger(NpgsqlDataReader reader) => new()
@@ -248,6 +528,46 @@ public sealed class PostgresQuotaStore : IQuotaStore
 
         tx.Commit();
         return new QuotaAdjustmentResult(sub, entry, IdempotentReplay: false);
+    }
+
+    private static void EnsureSubscriptionRow(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        string userId,
+        DateTimeOffset now,
+        string? id = null,
+        DateTimeOffset? periodStart = null,
+        DateTimeOffset? periodEnd = null)
+    {
+        using var cmd = new NpgsqlCommand("""
+            INSERT INTO subscriptions (id, user_id, period_start, period_end, tokens_used)
+            VALUES (@id, @user_id, @period_start, @period_end, 0)
+            ON CONFLICT (user_id) DO NOTHING;
+            """, conn, tx);
+        cmd.Parameters.AddWithValue("id", id ?? $"sub_{Guid.NewGuid():N}"[..16]);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        cmd.Parameters.AddWithValue("period_start", periodStart ?? now);
+        cmd.Parameters.AddWithValue("period_end", periodEnd ?? now.AddMonths(1));
+        cmd.ExecuteNonQuery();
+    }
+
+    private static bool TryInsertLedgerEntry(NpgsqlConnection conn, NpgsqlTransaction tx, TokenLedgerEntry entry)
+    {
+        using var ins = new NpgsqlCommand("""
+            INSERT INTO token_ledger (id, user_id, delta, balance_before, balance_after, reason, actor_id, reference_id, created_at)
+            VALUES (@id, @user_id, @delta, @balance_before, @balance_after, @reason, @actor_id, @reference_id, @created_at)
+            ON CONFLICT (reference_id) DO NOTHING;
+            """, conn, tx);
+        ins.Parameters.AddWithValue("id", entry.Id);
+        ins.Parameters.AddWithValue("user_id", entry.UserId);
+        ins.Parameters.AddWithValue("delta", entry.Delta);
+        ins.Parameters.AddWithValue("balance_before", entry.BalanceBefore);
+        ins.Parameters.AddWithValue("balance_after", entry.BalanceAfter);
+        ins.Parameters.AddWithValue("reason", entry.Reason);
+        ins.Parameters.AddWithValue("actor_id", entry.ActorId);
+        ins.Parameters.AddWithValue("reference_id", entry.ReferenceId);
+        ins.Parameters.AddWithValue("created_at", entry.CreatedAt);
+        return ins.ExecuteNonQuery() > 0;
     }
 
     private static void InsertOrUpdate(NpgsqlConnection conn, NpgsqlTransaction? tx, Subscription sub)

@@ -4,12 +4,11 @@ import { sendJson, sendError } from '../views/jsonView.mjs';
 import { authenticateGatewayRequest } from '../middleware/securityGuard.mjs';
 import { requireAdminRole } from './modelsController.mjs';
 import { defaultConnectionProfileService } from '../services/connection/connectionProfileService.mjs';
-import { detectRequestTopology } from '../services/connection/requestTopologyDetector.mjs';
+import { isTrustedLoopbackRequest } from '../services/connection/requestTopologyDetector.mjs';
 import { defaultLocalByokStore } from '../services/providers/localByokStore.mjs';
 
 function ensureLocalLoopback(req, res) {
-  const topo = detectRequestTopology(req);
-  if (topo.topology !== 'local_loopback') {
+  if (!isTrustedLoopbackRequest(req)) {
     sendError(res, 403, 'Credenciales locales solo disponibles en instancia local.');
     return false;
   }

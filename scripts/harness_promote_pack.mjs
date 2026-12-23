@@ -38,16 +38,13 @@ async function main() {
   if (!packDirRel) throw new Error('Uso: node scripts/harness_promote_pack.mjs --pack <dir> [--packs-dir <dir>] [--skip-eval-check]');
 
   const packDir = path.resolve(packsDir, packDirRel);
+  const relFromPacks = path.relative(packsDir, packDir);
+  if (!relFromPacks || relFromPacks.startsWith('..') || path.isAbsolute(relFromPacks)) {
+    throw new Error(`--pack inválido (path traversal no permitido): ${packDirRel}`);
+  }
   const manifestPath = path.join(packDir, 'manifest.json');
   const manifest = await readJson(manifestPath);
   if (manifest.schema !== 'harness_pack.v1') throw new Error(`schema inválido: ${manifest.schema}`);
-
-  const evalReportPath = path.join(packDir, 'eval_report.json');
-  const evalReport = await exists(evalReportPath) ? await readJson(evalReportPath) : null;
-  if (!has('skip-eval-check')) {
-    if (!evalReport) throw new Error('Falta eval_report.json (gate requerido). Usa --skip-eval-check solo en dev.');
-    if (evalReport.status === 'failed') throw new Error('eval_report.status=failed: no se puede promover.');
-  }
 
   const systemPrompt = await exists(path.join(packDir, 'system_prompt.md')) ? await fs.readFile(path.join(packDir, 'system_prompt.md'), 'utf8') : '';
   const toolGuidance = await exists(path.join(packDir, 'tool_guidance.md')) ? await fs.readFile(path.join(packDir, 'tool_guidance.md'), 'utf8') : '';
@@ -56,6 +53,28 @@ async function main() {
     skills.push(await fs.readFile(f, 'utf8'));
   }
   const immutableText = [systemPrompt, toolGuidance, ...skills].map(s => String(s||'').trim()).filter(Boolean).join('\n\n');
+  const packSha256 = crypto.createHash('sha256').update(immutableText, 'utf8').digest('hex');
+
+  const evalReportPath = path.join(packDir, 'eval_report.json');
+  const evalReport = await exists(evalReportPath) ? await readJson(evalReportPath) : null;
+  if (!has('skip-eval-check')) {
+    if (!evalReport) throw new Error('Falta eval_report.json (gate requerido). Usa --skip-eval-check solo en dev.');
+    if (evalReport.status !== 'pass') {
+      throw new Error(`eval_report.status=${String(evalReport.status)}: solo se puede promover cuando status === 'pass'.`);
+    }
+    if (String(evalReport.pack_id || '') !== String(manifest.id || '')) {
+      throw new Error(`eval_report.pack_id (${evalReport.pack_id}) no coincide con manifest.id (${manifest.id}).`);
+    }
+    const evalVersion = evalReport.pack_version ?? evalReport.version;
+    if (String(evalVersion ?? '') !== String(manifest.version ?? '')) {
+      throw new Error(`eval_report.pack_version (${evalVersion}) no coincide con manifest.version (${manifest.version}).`);
+    }
+    const evalSha = evalReport.pack_sha256 ?? evalReport.sha256;
+    if (!evalSha || String(evalSha) !== packSha256) {
+      throw new Error(`eval_report.sha256 (${evalSha || 'ausente'}) no coincide con sha256 del pack (${packSha256}).`);
+    }
+  }
+
   const tokenEstimate = estimateTokens(immutableText);
   const maxPackTokens = Number(manifest.max_pack_tokens || 1500);
   if (tokenEstimate > maxPackTokens) {
@@ -69,7 +88,7 @@ async function main() {
     pack_id: manifest.id,
     promoted_at: new Date().toISOString(),
     promoted_by: process.env.USER || process.env.USERNAME || 'unknown',
-    sha256: crypto.createHash('sha256').update(immutableText, 'utf8').digest('hex'),
+    sha256: packSha256,
     token_estimate: tokenEstimate,
     max_pack_tokens: maxPackTokens,
   };
@@ -86,7 +105,7 @@ async function main() {
     // Siembra idempotente: usa endpoint CP que hace UPSERT por slug (owner_user_id NULL) con is_default=TRUE.
     // No toca user_skill_overrides (tabla separada) -> satisface rectificación 1.
     const cpUrl = arg('control-plane-url', process.env.CONTROL_PLANE_URL || 'http://127.0.0.1:4100');
-    const secret = process.env.CONTROL_PLANE_SECRET || process.env.CONTROL_PLANE_SERVICE_TOKEN || '';
+    const secret = process.env.CONTROL_PLANE_INTERNAL_SECRET || process.env.CONTROL_PLANE_SECRET || process.env.CONTROL_PLANE_SERVICE_TOKEN || '';
     const skillsDir = path.join(packDir, 'skills');
     const files = await collectMdFiles(skillsDir);
     const skills = [];

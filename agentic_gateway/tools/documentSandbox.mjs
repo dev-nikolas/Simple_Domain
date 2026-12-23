@@ -18,7 +18,15 @@ const MIME_TYPES = {
 const httpError = (statusCode, msg) => Object.assign(new Error(msg), { httpStatus: statusCode });
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 export const getDocsRoot = () => process.env.RELIC_DOCS_DIR || '/tmp/relic_docs';
-const getSigningSecret = () => process.env.DOC_SIGNING_SECRET || process.env.CONTROL_PLANE_SECRET || 'relic-doc-dev-key';
+const DEV_EPHEMERAL_DOC_SECRET = crypto.randomBytes(32).toString('hex');
+const getSigningSecret = () => {
+  const configured = String(process.env.DOC_SIGNING_SECRET || process.env.CONTROL_PLANE_SECRET || '').trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('DOC_SIGNING_SECRET requerido en producción (sin fallback inseguro).');
+  }
+  return DEV_EPHEMERAL_DOC_SECRET;
+};
 
 export function signDocumentToken(docId, exp) {
   return crypto.createHmac('sha256', getSigningSecret()).update(`${docId}:${exp}`).digest('hex');

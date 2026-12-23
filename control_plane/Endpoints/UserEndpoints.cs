@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ControlPlane.Application;
 using ControlPlane.Domain;
@@ -7,9 +9,11 @@ using static ControlPlane.Endpoints.EndpointHelpers;
 
 namespace ControlPlane.Endpoints;
 
+public sealed record QuotaSettleRequest(string? ReferenceId, long ActualTokens);
+
 public static class UserEndpoints
 {
-    public static void MapUserEndpoints(this WebApplication app)
+    public static void MapUserEndpoints(this WebApplication app, string internalSecret = "")
     {
         app.MapGet("/api/models/available", (HttpContext ctx, AuthService auth, ModelsService models) =>
         {
@@ -49,7 +53,7 @@ public static class UserEndpoints
         });
 
         // Internal fast preflight for gateway chat: config + effective models + quota decision in one RTT.
-        // Read-only (no SaveAll, no token/usage writes beyond quota period ensure which is authoritative).
+        // Protected by X-Internal-Secret + user bearer token. Optionally reserves quota atomically when reserve=true.
         app.MapGet("/api/internal/chat-preflight", (
             HttpContext ctx,
             AuthService auth,
@@ -57,13 +61,19 @@ public static class UserEndpoints
             IModelPolicyRepository policies,
             QuotaService quota) =>
         {
+            if (!IsInternalAuthorized(ctx, internalSecret)) return Results.Unauthorized();
+
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
             if (!caller.ActiveAccount && !AdminService.IsAdmin(caller))
                 return Results.Json(new { error = "Account is inactive." }, statusCode: 403);
 
             var maxTokensRaw = ctx.Request.Query["maxTokens"].FirstOrDefault();
-            var requestedMaxTokens = int.TryParse(maxTokensRaw, out var parsedMaxTokens) ? parsedMaxTokens : 512;
+            var requestedMaxTokens = int.TryParse(maxTokensRaw, out var parsedMaxTokens) ? Math.Max(1, parsedMaxTokens) : 512;
+            var reserveParam = ctx.Request.Query["reserve"].FirstOrDefault();
+            var shouldReserve = string.Equals(reserveParam, "true", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(reserveParam, "1", StringComparison.Ordinal);
+            var referenceId = ctx.Request.Query["referenceId"].FirstOrDefault();
 
             var cfg = configs.GetByUserId(caller.Id) ?? new UserConfig
             {
@@ -98,7 +108,9 @@ public static class UserEndpoints
                 models = new { enabledModels, recommended };
             }
 
-            var quotaResult = quota.CheckAndCapQuota(caller, requestedMaxTokens);
+            var quotaResult = shouldReserve
+                ? quota.ReserveTokensAtomic(caller, requestedMaxTokens, referenceId, capToRemaining: true)
+                : quota.CheckAndCapQuota(caller, requestedMaxTokens);
 
             return Results.Ok(new
             {
@@ -116,6 +128,27 @@ public static class UserEndpoints
                 quota = quotaResult.Body,
                 quotaStatusCode = quotaResult.StatusCode
             });
+        });
+
+        app.MapPost("/api/internal/quota/settle", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
+        {
+            if (!IsInternalAuthorized(ctx, internalSecret)) return Results.Unauthorized();
+
+            var caller = Authenticate(ctx, auth);
+            if (caller is null) return Results.Unauthorized();
+
+            QuotaSettleRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<QuotaSettleRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            return ToResult(quota.SettleReservationAtomic(caller, body.ReferenceId, body.ActualTokens));
         });
 
         app.MapPut("/api/user/config", async (HttpContext ctx, AuthService auth, IUserConfigRepository configs) =>
@@ -171,10 +204,23 @@ public static class UserEndpoints
 
         app.MapPost("/api/user/quota/consume", async (HttpContext ctx, AuthService auth, QuotaService quota) =>
         {
+            if (!IsInternalAuthorized(ctx, internalSecret)) return Results.Unauthorized();
+
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
-            var body = await ctx.Request.ReadFromJsonAsync<QuotaConsumeRequest>();
-            return ToResult(quota.ConsumeTokensAtomic(caller, body?.TotalTokens ?? 0));
+
+            QuotaConsumeRequest? body;
+            try
+            {
+                body = await ctx.Request.ReadFromJsonAsync<QuotaConsumeRequest>();
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { error = "Invalid payload." });
+            }
+            if (body is null) return Results.BadRequest(new { error = "Invalid payload." });
+
+            return ToResult(quota.ConsumeTokensAtomic(caller, body.TotalTokens));
         });
 
         app.MapGet("/api/users/me", (HttpContext ctx, AuthService auth, QuotaService quota) =>
@@ -255,6 +301,18 @@ public static class UserEndpoints
         sandboxRoot = $"/app/workspaces/{userId}",
         updatedAt = cfg.UpdatedAt
     };
+
+    private static bool IsInternalAuthorized(HttpContext ctx, string expectedSecret)
+    {
+        var provided = ctx.Request.Headers["X-Internal-Secret"].FirstOrDefault() ?? string.Empty;
+        if (string.IsNullOrEmpty(provided) || string.IsNullOrEmpty(expectedSecret))
+            return false;
+
+        var expectedBytes = Encoding.UTF8.GetBytes(expectedSecret);
+        var actualBytes = Encoding.UTF8.GetBytes(provided);
+        return expectedBytes.Length == actualBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(expectedBytes, actualBytes);
+    }
 
     private static List<string> SanitizeAllowedPaths(IEnumerable<string> rawPaths, User caller)
     {

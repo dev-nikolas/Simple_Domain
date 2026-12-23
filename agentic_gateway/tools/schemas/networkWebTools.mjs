@@ -90,7 +90,7 @@ export const NETWORK_WEB_TOOLS = [
   {
     type: 'function',
     category: 'web_memory',
-    defaultEnabled: true,
+    defaultEnabled: false,
     function: {
       name: 'github_clone_repo',
       description: 'Clona un repositorio de GitHub o GitLab en el servidor (shallow clone --depth 1).',
@@ -108,7 +108,7 @@ export const NETWORK_WEB_TOOLS = [
   {
     type: 'function',
     category: 'web_memory',
-    defaultEnabled: true,
+    defaultEnabled: false,
     function: {
       name: 'github_download_file',
       description: 'Descarga un archivo directo desde GitHub (acepta URLs /blob/ o raw) o cualquier URL HTTPS.',

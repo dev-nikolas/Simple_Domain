@@ -4,18 +4,33 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { truncateOutput } from './namedTools.mjs';
+import { isInsideRoot } from '../services/fs/RelicFileExplorerService.mjs';
 
 const CHUNK_LINES = 24;
 const CHUNK_OVERLAP = 4;
+const MAX_DOC_BYTES = 10 * 1024 * 1024;
+const MAX_CACHE_ENTRIES = 64;
+const MAX_CACHE_BYTES = 64 * 1024 * 1024;
+const CACHE_TTL_MS = 10 * 60 * 1000;
 const indexCache = new Map();
+let totalCacheBytes = 0;
 
-function resolveDocPath(rawPath, workspaceRoot = process.cwd()) {
-  const root = path.resolve(workspaceRoot || process.cwd());
+export function clearDocCache() {
+  indexCache.clear();
+  totalCacheBytes = 0;
+}
+
+export function getDocCacheStats() {
+  return { entries: indexCache.size, bytes: totalCacheBytes };
+}
+
+async function resolveDocPath(rawPath, workspaceRoot = process.cwd()) {
+  const realRoot = await fs.realpath(path.resolve(workspaceRoot || process.cwd()));
   const rel = String(rawPath ?? '').trim();
-  if (!rel) throw new Error('Parámetro "path" requerido.');
-  const resolved = path.resolve(root, rel);
-  const relative = path.relative(root, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!rel || rel.includes('\0')) throw new Error('Parámetro "path" requerido.');
+  const candidate = path.resolve(realRoot, rel);
+  const resolved = await fs.realpath(candidate);
+  if (!isInsideRoot(resolved, realRoot)) {
     throw new Error('Acceso denegado: documento fuera del workspace.');
   }
   return resolved;
@@ -32,9 +47,26 @@ function tokenize(text) {
 
 async function getIndexedDoc(resolvedPath) {
   const stat = await fs.stat(resolvedPath);
+  if (!stat.isFile()) {
+    throw new Error('La ruta especificada no es un archivo regular.');
+  }
+  if (stat.size > MAX_DOC_BYTES) {
+    throw new Error(`El documento excede el tamaño máximo permitido (${MAX_DOC_BYTES} bytes).`);
+  }
+
+  const now = Date.now();
   const cached = indexCache.get(resolvedPath);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
-    return cached;
+  if (cached) {
+    const expired = now - cached.createdAt > CACHE_TTL_MS;
+    const unchanged = cached.mtimeMs === stat.mtimeMs && cached.size === stat.size;
+    if (!expired && unchanged) {
+      // Refresh LRU position
+      indexCache.delete(resolvedPath);
+      indexCache.set(resolvedPath, cached);
+      return cached;
+    }
+    indexCache.delete(resolvedPath);
+    totalCacheBytes = Math.max(0, totalCacheBytes - cached.estBytes);
   }
 
   const raw = await fs.readFile(resolvedPath, 'utf-8');
@@ -67,22 +99,35 @@ async function getIndexedDoc(resolvedPath) {
     }
   }
 
+  const estBytes = Buffer.byteLength(raw, 'utf8') + chunks.length * 256 + totalLen * 16;
   const doc = {
     mtimeMs: stat.mtimeMs,
     size: stat.size,
+    createdAt: now,
+    estBytes,
     lines,
     chunks,
     df,
     avgDl: chunks.length > 0 ? totalLen / chunks.length : 1,
   };
-  indexCache.set(resolvedPath, doc);
+
+  if (estBytes <= MAX_CACHE_BYTES) {
+    while (indexCache.size > 0 && (indexCache.size >= MAX_CACHE_ENTRIES || totalCacheBytes + estBytes > MAX_CACHE_BYTES)) {
+      const oldestKey = indexCache.keys().next().value;
+      const oldest = indexCache.get(oldestKey);
+      indexCache.delete(oldestKey);
+      totalCacheBytes = Math.max(0, totalCacheBytes - (oldest?.estBytes || 0));
+    }
+    indexCache.set(resolvedPath, doc);
+    totalCacheBytes += estBytes;
+  }
   return doc;
 }
 
 export async function docSearchTool(args = {}, { workspaceRoot = process.cwd() } = {}) {
   const t0 = Date.now();
   try {
-    const resolved = resolveDocPath(args.path, workspaceRoot);
+    const resolved = await resolveDocPath(args.path, workspaceRoot);
     const query = String(args.query ?? '').trim();
     if (!query) throw new Error('Parámetro "query" requerido.');
     const topK = Math.max(1, Math.min(5, Number(args.top_k) || 4));
@@ -134,7 +179,7 @@ export async function docSearchTool(args = {}, { workspaceRoot = process.cwd() }
 export async function docReadSectionTool(args = {}, { workspaceRoot = process.cwd() } = {}) {
   const t0 = Date.now();
   try {
-    const resolved = resolveDocPath(args.path, workspaceRoot);
+    const resolved = await resolveDocPath(args.path, workspaceRoot);
     const doc = await getIndexedDoc(resolved);
     const start = Math.max(1, Number(args.start_line) || 1);
     const end = Math.min(doc.lines.length, Math.max(start, Number(args.end_line) || start + 79));
@@ -153,7 +198,7 @@ export async function docReadSectionTool(args = {}, { workspaceRoot = process.cw
 export async function docStatsTool(args = {}, { workspaceRoot = process.cwd() } = {}) {
   const t0 = Date.now();
   try {
-    const resolved = resolveDocPath(args.path, workspaceRoot);
+    const resolved = await resolveDocPath(args.path, workspaceRoot);
     const doc = await getIndexedDoc(resolved);
     const headings = [];
     for (let i = 0; i < doc.lines.length && headings.length < 30; i++) {

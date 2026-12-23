@@ -3,6 +3,7 @@ import { createSseEventEmitter } from '../chat/SseEventEmitter.mjs';
 import { invokeExternalProvider, buildProviderRequest } from './cloudAdapters.mjs';
 import { defaultLocalByokStore } from './localByokStore.mjs';
 import { tokenUsageTracker } from '../tokenUsageTracker.mjs';
+import { isTrustedLoopbackRequest } from '../connection/requestTopologyDetector.mjs';
 
 function extractTextFromJsonResponse(data, provider) {
   if (provider === 'aws_bedrock') {
@@ -60,6 +61,7 @@ export async function streamCloudChat({
   saveHistory = null,
   fetchImpl = globalThis.fetch,
   localByokStore = defaultLocalByokStore,
+  allowLocalByok = false,
 }) {
   const started = Date.now();
   const sse = createSseEventEmitter(res);
@@ -68,10 +70,11 @@ export async function streamCloudChat({
   sse.state('processing_prompt');
   sse.state('generating');
 
-  const isLocalStandalone = !authHeader && (!userId || userId === 'local_device_user');
+  const canUseLocalByok = allowLocalByok === true && isTrustedLoopbackRequest(req);
+  const hasAuthenticatedCaller = Boolean(authHeader) || Boolean(userId && userId !== 'local_device_user');
   let result;
 
-  if (isLocalStandalone) {
+  if (canUseLocalByok) {
     const resolved = localByokStore.resolveForProvider(provider, credentialId);
     if (!resolved.allowed) {
       sse.error(resolved.error || 'Falta credencial BYOK local.');
@@ -86,6 +89,10 @@ export async function streamCloudChat({
       signal: AbortSignal.timeout(spec.timeoutMs),
     });
     result = { ok: resp.ok, status: resp.status, response: resp };
+  } else if (!hasAuthenticatedCaller) {
+    sse.error('Autenticación requerida para usar credenciales externas.');
+    sse.done();
+    return { ok: false, status: 401 };
   } else {
     result = await invokeExternalProvider({
       userId,

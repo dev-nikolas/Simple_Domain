@@ -7,8 +7,11 @@ function getInternalHeaders(internalSecret = null) {
     || process.env.CONTROL_PLANE_INTERNAL_SECRET
     || process.env.CONTROL_PLANE_SECRET
     || config.CONTROL_PLANE_SERVICE_TOKEN
-    || 'relic-control-plane-dev-secret-key-change-me'
-  );
+    || ''
+  ).trim();
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('CONTROL_PLANE_INTERNAL_SECRET requerido en producción (sin fallback inseguro).');
+  }
   return {
     'Content-Type': 'application/json',
     'X-Internal-Secret': secret,
