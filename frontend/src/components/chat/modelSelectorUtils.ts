@@ -12,8 +12,8 @@ export const FAMILY_LABELS: Record<ModelFamily, string> = {
   relic: 'Otros',
 };
 
-export function formatCompactName(name: string): string {
-  return name
+export function formatCompactName(name?: string | null): string {
+  return String(name ?? '')
     .replace(/\bHuihui\s+Ai\s+Huihui\s+/gi, '')
     .replace(/\bQwen\s+Qwen/gi, 'Qwen')
     .replace(/\s*Instruct\s*/gi, ' ')

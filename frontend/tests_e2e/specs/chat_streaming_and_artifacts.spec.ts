@@ -79,7 +79,15 @@ test.describe('Chat streaming, Markdown, KaTeX y artefactos @mock', () => {
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('"v1"');
 
+    // En móvil el panel ocupa toda la pantalla; cerrarlo antes de abrir la segunda tarjeta.
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width < 1024) {
+      await page.getByTestId('artifact-panel-close').click();
+      await expect(panel).toBeHidden();
+    }
+
     await cards.nth(1).click();
+    await expect(panel).toBeVisible();
     await expect(panel).toContainText('"v2"');
 
     await page.getByTestId('artifact-panel-close').click();
@@ -89,14 +97,26 @@ test.describe('Chat streaming, Markdown, KaTeX y artefactos @mock', () => {
   test('permite cancelar un stream en curso con chat-stop-btn sin aceptar chunks tardíos', async ({ page }) => {
     await openAuthenticatedChat(page);
 
+    let releaseLateChunk!: () => void;
+    const lateChunkGate = new Promise<void>((resolve) => {
+      releaseLateChunk = resolve;
+    });
+    let markRequestReceived!: () => void;
+    const requestReceived = new Promise<void>((resolve) => {
+      markRequestReceived = resolve;
+    });
+
     await page.route('**/v1/chat/completions', async (route) => {
-      const firstChunk = formatSseEvent('state', { state: 'generating' }) + formatSseEvent('text', { delta: 'Inicio parcial ' });
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      markRequestReceived();
+      await lateChunkGate;
       try {
         await route.fulfill({
           status: 200,
           contentType: 'text/event-stream; charset=utf-8',
-          body: firstChunk + formatSseEvent('text', { delta: 'CHUNK_TARDIO_NO_DEBE_APARECER' }) + formatSseEvent('done', '[DONE]'),
+          body:
+            formatSseEvent('state', { state: 'generating' }) +
+            formatSseEvent('text', { delta: 'CHUNK_TARDIO_NO_DEBE_APARECER' }) +
+            formatSseEvent('done', '[DONE]'),
         });
       } catch {
         // Petición cancelada por AbortController del cliente
@@ -105,13 +125,16 @@ test.describe('Chat streaming, Markdown, KaTeX y artefactos @mock', () => {
 
     await page.getByTestId('chat-input').fill('Genera una respuesta larga');
     await page.getByTestId('chat-send-btn').click();
+    await requestReceived;
 
     const stopBtn = page.getByTestId('chat-stop-btn');
     await expect(stopBtn).toBeVisible();
     await stopBtn.click();
 
     await expect(page.getByTestId('chat-send-btn')).toBeVisible();
-    await page.waitForTimeout(1800);
+    // Entregar el chunk tardío estrictamente después de abortar.
+    releaseLateChunk();
+    await page.waitForTimeout(400);
     await expect(page.locator('body')).not.toContainText('CHUNK_TARDIO_NO_DEBE_APARECER');
   });
 

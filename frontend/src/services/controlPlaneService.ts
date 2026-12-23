@@ -5,6 +5,9 @@ import { buildServersWsUrl } from './controlPlaneWs';
 
 export * from './controlPlaneTypes';
 export {
+  AUTH_BROADCAST_CHANNEL,
+  TOKEN_KEY,
+  USER_KEY,
   clearSession,
   getControlPlaneUrl,
   getStoredToken,

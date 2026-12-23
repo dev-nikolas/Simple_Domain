@@ -136,7 +136,9 @@ export const MOCK_MODELS_OVERVIEW = {
   installed: [
     {
       id: 'relic-local-7b',
+      modelId: 'relic-local-7b',
       name: 'Relic Local 7B',
+      displayName: 'Relic Local 7B',
       slug: 'relic-local-7b',
       origin: 'local',
       sizeBytes: 4_294_967_296,

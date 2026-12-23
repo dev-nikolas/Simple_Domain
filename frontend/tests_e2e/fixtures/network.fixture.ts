@@ -40,9 +40,13 @@ export const test = base.extend<{ networkGuard: NetworkGuard }>({
       const onConsole = (msg: { type: () => string; text: () => string }) => {
         if (msg.type() !== 'error') return;
         const text = msg.text();
-        if (!allowedConsole.some((re) => re.test(text))) {
-          consoleErrors.push(text);
+        if (allowedConsole.some((re) => re.test(text))) return;
+        const statusMatch = text.match(/Failed to load resource:.*status of (\d{3})\b/i);
+        if (statusMatch) {
+          const code = Number(statusMatch[1]);
+          if (allowedHttp.some((entry) => entry.status === code)) return;
         }
+        consoleErrors.push(text);
       };
 
       const onResponse = (res: { url: () => string; status: () => number }) => {

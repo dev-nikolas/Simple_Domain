@@ -73,7 +73,8 @@ export function useChatStream({
   }, [activeSessionId, activeCartridge, securityLevel, updateMessages, onSessionTitle, setSessionStreamState]);
 
   const stopGeneration = useCallback((sessionId?: string) => {
-    const key = sessionId || activeSessionId || '__default__';
+    const normalizedId = typeof sessionId === 'string' && sessionId ? sessionId : undefined;
+    const key = normalizedId || activeSessionId || '__default__';
     const entry = streamsBySessionRef.current.get(key);
     if (entry) {
       entry.userAborted = true;

@@ -227,9 +227,41 @@ test('Router - ruta desconocida responde 404', async () => {
   assert.ok(err.error.toLowerCase().includes('no encontrado'));
 });
 
-test('Router - POST /v1/chat/completions opera autónomamente si motor C está inactivo', async () => {
+test('Router - POST /v1/chat/completions opera autónomamente si motor C está inactivo', async (t) => {
+  const origFetch = globalThis.fetch;
+  const origCp = process.env.CONTROL_PLANE_URL;
+  process.env.CONTROL_PLANE_URL = 'http://127.0.0.1:4199';
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/api/auth/me')) {
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'usr_chat_test', role: 'user', email: 'chat@test.local' } }) };
+    }
+    if (u.includes('/api/internal/chat-preflight')) {
+      return { ok: false, status: 404, json: async () => ({}) };
+    }
+    if (u.endsWith('/api/user/quota/check')) {
+      return { ok: true, status: 200, json: async () => ({ allowed: true }) };
+    }
+    if (u.endsWith('/api/user/config')) {
+      return { ok: true, status: 200, json: async () => ({ role: 'user', enableRelicAgent: true }) };
+    }
+    if (u.endsWith('/api/models/published')) {
+      return { ok: true, status: 200, json: async () => ({ enabledModels: ['relic-local-test'] }) };
+    }
+    if (u.endsWith('/api/skills')) {
+      return { ok: true, status: 200, json: async () => ({ skills: [] }) };
+    }
+    throw new Error(`ECONNREFUSED ${u}`);
+  };
+  t.after(() => {
+    globalThis.fetch = origFetch;
+    if (origCp === undefined) delete process.env.CONTROL_PLANE_URL;
+    else process.env.CONTROL_PLANE_URL = origCp;
+  });
+
   const { router, sessionStore } = setupRouter();
-  const session = sessionStore.create({ title: 'Nueva Sesión' });
+  t.after(() => sessionStore.close());
+  const session = sessionStore.create({ title: 'Nueva Sesión', ownerId: 'usr_chat_test' });
 
   const payload = JSON.stringify({
     session_id: session.id,
@@ -239,7 +271,7 @@ test('Router - POST /v1/chat/completions opera autónomamente si motor C está i
   const req = {
     method: 'POST',
     url: '/v1/chat/completions',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: 'Bearer chat-test-token' },
     on(event, cb) {
       if (event === 'data') cb(payload);
       if (event === 'end') cb();
@@ -252,11 +284,17 @@ test('Router - POST /v1/chat/completions opera autónomamente si motor C está i
   const res = {
     statusCode: 200,
     headers: {},
+    headersSent: false,
+    writableEnded: false,
+    on() {},
+    once() {},
+    removeListener() {},
     setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
-    writeHead(code, hdrs) { this.statusCode = code; },
-    write(chunk) { chunks.push(chunk); },
+    writeHead(code) { this.statusCode = code; this.headersSent = true; },
+    write(chunk) { chunks.push(chunk); return true; },
     end(chunk) {
       if (chunk) chunks.push(chunk);
+      this.writableEnded = true;
       resolveEnd();
     }
   };
@@ -311,24 +349,33 @@ test('Router - GET /v1/telemetry/services reenvía vramMb, queueDepth, slotsBusy
   const origFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = origFetch; });
 
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({
-      model_loaded: true,
-      warmed_up: true,
-      active_model: 'relic-3b',
-      vram_mb: 2048,
-      queue_depth: 3,
-      slots_busy: 2,
-      slots_total: 4,
-      decode_tok_s: 24.5,
-    }),
-  });
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/api/auth/me')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ user: { id: 'usr_tel_test', role: 'user', email: 'tel@test.local' } }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        model_loaded: true,
+        warmed_up: true,
+        active_model: 'relic-3b',
+        vram_mb: 2048,
+        queue_depth: 3,
+        slots_busy: 2,
+        slots_total: 4,
+        decode_tok_s: 24.5,
+      }),
+    };
+  };
 
   const { router } = setupRouter();
   const res = createMockResponse();
-  await router({ method: 'GET', url: '/v1/telemetry/services', headers: {} }, res);
+  await router({ method: 'GET', url: '/v1/telemetry/services', headers: { authorization: 'Bearer tel-test-token' } }, res);
   assert.equal(res.statusCode, 200);
   const data = JSON.parse(res.body);
   assert.equal(data.relicEngine.vramMb, 2048);

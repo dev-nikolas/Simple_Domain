@@ -295,9 +295,9 @@ test('Router - /v1/connectors* con requireAdminRole (403 non-admin, 200 admin + 
     quarantineDir: os.tmpdir(),
   });
 
-  // 1. GET /v1/connectors
+  // 1. GET /v1/connectors (autenticado)
   const getRes = createMockResponse();
-  await router(createJsonRequest('GET', '/v1/connectors'), getRes);
+  await router(createJsonRequest('GET', '/v1/connectors', null, { authorization: 'Bearer user-token' }), getRes);
   assert.equal(getRes.statusCode, 200);
   const getBody = JSON.parse(getRes.body);
   assert.ok(Array.isArray(getBody.connectors));
@@ -339,9 +339,9 @@ test('Router - /v1/connectors* con requireAdminRole (403 non-admin, 200 admin + 
   );
   assert.equal(restoreRes.statusCode, 200);
 
-  // 5. GET /v1/connectors/active
+  // 5. GET /v1/connectors/active (autenticado)
   const activeRes = createMockResponse();
-  await router(createJsonRequest('GET', '/v1/connectors/active'), activeRes);
+  await router(createJsonRequest('GET', '/v1/connectors/active', null, { authorization: 'Bearer user-token' }), activeRes);
   assert.equal(activeRes.statusCode, 200);
   assert.ok(Array.isArray(JSON.parse(activeRes.body).processes));
 });

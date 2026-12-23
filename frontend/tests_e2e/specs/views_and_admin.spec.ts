@@ -146,7 +146,8 @@ test.describe('Vistas principales y administración @mock', () => {
 
     await page.goto('/admin/connectors');
     await expect(page.getByRole('heading', { name: /^Conectores$/i })).toBeVisible();
-    await expect(page.locator('body')).toContainText('doc_search');
+    await expect(page.locator('body')).toContainText('Carpetas locales seguras');
+    await expect(page.locator('body')).toContainText('Puente MCP local');
 
     await page.goto('/admin/skills');
     await expect(page.getByRole('heading', { name: /^Skills$/i })).toBeVisible();

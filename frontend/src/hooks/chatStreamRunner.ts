@@ -44,8 +44,9 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
       ...(errorInfo ? { errorInfo } : {}),
     },
   ];
+  const isLive = () => isActiveStream() && !streamEntry.controller.signal.aborted && !streamEntry.userAborted;
   const emitAssistant = (persist = false, syncList = false, errorInfo?: MessageErrorInfo) => {
-    if (!isActiveStream() && !persist) return;
+    if (!isLive() && !persist) return;
     updateMessages(buildMessages(errorInfo), targetSessionId, { persist, syncList });
   };
   const applyPendingText = () => {
@@ -86,9 +87,9 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
       cartridge: activeCartridge,
       securityLevel,
       signal: streamEntry.controller.signal,
-      onStateChange: (stateInfo) => { if (!isActiveStream()) return; setSessionStreamState(streamKey, stateInfo); },
+      onStateChange: (stateInfo) => { if (!isLive()) return; setSessionStreamState(streamKey, stateInfo); },
       onToolStart: (ev) => {
-        if (!isActiveStream()) return;
+        if (!isLive()) return;
         flushPending(false, false);
         parts = [...parts, { type: 'tool', id: ev.id, name: ev.name, input: ev.input || {}, status: 'running' }];
         dirty = true;
@@ -99,7 +100,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         if (onSessionTitle && ev.sessionId && ev.title) onSessionTitle(ev.sessionId, ev.title);
       },
       onToolEnd: (ev) => {
-        if (!isActiveStream()) return;
+        if (!isLive()) return;
         flushPending(false, false);
         const idx = parts.findIndex((p) => p.type === 'tool' && p.id === ev.id);
         if (idx >= 0) {
@@ -114,7 +115,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         emitAssistant();
       },
       onToolEvent: (ev) => {
-        if (!isActiveStream()) return;
+        if (!isLive()) return;
         flushPending(false, false);
         const idx = toolEvents.findIndex((t) => ev.callId ? t.callId === ev.callId : (t.toolName === ev.toolName && t.args?.command === ev.args?.command));
         toolEvents = idx >= 0 ? toolEvents.map((t, i) => (i === idx ? { ...t, ...ev } : t)) : [...toolEvents, ev];
@@ -122,7 +123,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         emitAssistant();
       },
       onUpdate: (token) => {
-        if (!isActiveStream()) return;
+        if (!isLive()) return;
         const delta = token ?? '';
         if (!delta) return;
         pendingText += delta;
@@ -130,6 +131,14 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         scheduleFlush();
       },
     });
+
+    if (streamEntry.controller.signal.aborted || streamEntry.userAborted) {
+      clearFlushTimer();
+      clearCheckpointTimer();
+      pendingText = '';
+      dirty = false;
+      return;
+    }
 
     flushPending(false, false);
     const hasVisible = Boolean(accumulated.trim()) || parts.length > 0 || toolEvents.length > 0;
@@ -143,8 +152,12 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
   } catch (error: any) {
     clearFlushTimer();
     clearCheckpointTimer();
-    applyPendingText();
-    const isUserAborted = error?.name === 'AbortError' && streamEntry.userAborted;
+    const isUserAborted = (error?.name === 'AbortError' && streamEntry.userAborted) || streamEntry.userAborted;
+    if (!isUserAborted) {
+      applyPendingText();
+    } else {
+      pendingText = '';
+    }
     setSessionStreamState(streamKey, isUserAborted ? IDLE_STREAM_STATE : { state: 'error' });
     if (!isUserAborted) {
       console.error('[useChatStream] Error en inferencia:', error);

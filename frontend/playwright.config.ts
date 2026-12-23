@@ -25,6 +25,7 @@ export default defineConfig({
     video: 'off',
     ignoreHTTPSErrors: true,
     actionTimeout: 10_000,
+    reducedMotion: 'reduce',
   },
   projects: [
     {

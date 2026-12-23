@@ -320,17 +320,40 @@ test('ModelsService - chequeo de espacio statfs en Paso 1, mutex 409 en Paso 2 y
       conversationalEngineUrl: `http://127.0.0.1:${engPort}/v1/chat/completions`,
     });
     const gwServer = http.createServer(router);
+    const mockCp = http.createServer((req, res) => {
+      if (req.url === '/api/auth/me') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'usr_models_test', role: 'admin', email: 'admin@test.local' } }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    const prevCpUrl = process.env.CONTROL_PLANE_URL;
+    await new Promise((r) => mockCp.listen(0, '127.0.0.1', r));
+    process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${mockCp.address().port}`;
     await new Promise((r) => gwServer.listen(0, '127.0.0.1', r));
     const gwPort = gwServer.address().port;
-    const res = await fetch(`http://127.0.0.1:${gwPort}/v1/models`);
-    assert.equal(res.status, 200);
-    const overview = await res.json();
-    assert.equal(overview.installed.length, 2);
-    assert.equal(overview.recommended.length, 8);
-    gwServer.close();
+    try {
+      const res = await fetch(`http://127.0.0.1:${gwPort}/v1/models`, {
+        headers: { Authorization: 'Bearer models-admin-token' },
+      });
+      assert.equal(res.status, 200);
+      const overview = await res.json();
+      assert.equal(overview.installed.length, 2);
+      assert.equal(overview.recommended.length, 8);
+    } finally {
+      if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+      else process.env.CONTROL_PLANE_URL = prevCpUrl;
+      sessionStore.close();
+      gwServer.closeAllConnections?.();
+      gwServer.close();
+      mockCp.closeAllConnections?.();
+      mockCp.close();
+    }
   } finally {
     mockEngine.close();
-    await fsp.rm(rootTmp, { recursive: true, force: true });
+    await fsp.rm(rootTmp, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }).catch(() => {});
   }
 });
 
@@ -608,47 +631,75 @@ test('Fase 7 - detectHardwareProfile() incluye recommendedTier/limitations y POS
       defaultSystemPrompt: '',
       relicEngineUrl: `http://127.0.0.1:${engPort}/v1/chat/completions`,
     });
+    const mockCp = http.createServer((req, res) => {
+      if (req.url === '/api/auth/me') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ user: { id: 'usr_bench_admin', role: 'admin', email: 'bench@test.local' } }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    const prevCpUrl = process.env.CONTROL_PLANE_URL;
+    await new Promise((r) => mockCp.listen(0, '127.0.0.1', r));
+    process.env.CONTROL_PLANE_URL = `http://127.0.0.1:${mockCp.address().port}`;
     const srvOnline = http.createServer(routerOnline);
-    await new Promise((r) => srvOnline.listen(0, '127.0.0.1', r));
-    const portOnline = srvOnline.address().port;
+    let srvOffline = null;
+    try {
+      await new Promise((r) => srvOnline.listen(0, '127.0.0.1', r));
+      const portOnline = srvOnline.address().port;
 
-    const resOnline = await fetch(`http://127.0.0.1:${portOnline}/v1/system/benchmark`, { method: 'POST' });
-    assert.equal(resOnline.status, 200);
-    const bodyOnline = await resOnline.json();
-    assert.equal(bodyOnline.measured, true);
-    assert.equal(bodyOnline.tokPerSec, 19.5);
-    assert.equal(bodyOnline.ttftMs, 42);
-    assert.ok(['low_4gb', 'mid_8gb', 'high_16gb_plus'].includes(bodyOnline.recommendedTier));
-    srvOnline.close();
+      const resOnline = await fetch(`http://127.0.0.1:${portOnline}/v1/system/benchmark`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer bench-admin-token' },
+      });
+      assert.equal(resOnline.status, 200);
+      const bodyOnline = await resOnline.json();
+      assert.equal(bodyOnline.measured, true);
+      assert.equal(bodyOnline.tokPerSec, 19.5);
+      assert.equal(bodyOnline.ttftMs, 42);
+      assert.ok(['low_4gb', 'mid_8gb', 'high_16gb_plus'].includes(bodyOnline.recommendedTier));
 
-    // Offline fallback check
-    const offlineSvc = new ModelsService({
-      relicProjectRoot: tmpDir,
-      modelsDir: path.join(tmpDir, 'models'),
-      relicEngineBaseUrl: 'http://127.0.0.1:59991',
-    });
-    const routerOffline = createRouter({
-      sessionStore,
-      relicMemoryStore: memoryStore,
-      modelsService: offlineSvc,
-      mcpClient: null,
-      allTools: [],
-      executeTool: async () => ({}),
-      quarantineDir: tmpDir,
-      defaultSystemPrompt: '',
-      relicEngineUrl: 'http://127.0.0.1:59991/v1/chat/completions',
-    });
-    const srvOffline = http.createServer(routerOffline);
-    await new Promise((r) => srvOffline.listen(0, '127.0.0.1', r));
-    const portOffline = srvOffline.address().port;
+      // Offline fallback check
+      const offlineSvc = new ModelsService({
+        relicProjectRoot: tmpDir,
+        modelsDir: path.join(tmpDir, 'models'),
+        relicEngineBaseUrl: 'http://127.0.0.1:59991',
+      });
+      const routerOffline = createRouter({
+        sessionStore,
+        relicMemoryStore: memoryStore,
+        modelsService: offlineSvc,
+        mcpClient: null,
+        allTools: [],
+        executeTool: async () => ({}),
+        quarantineDir: tmpDir,
+        defaultSystemPrompt: '',
+        relicEngineUrl: 'http://127.0.0.1:59991/v1/chat/completions',
+      });
+      srvOffline = http.createServer(routerOffline);
+      await new Promise((r) => srvOffline.listen(0, '127.0.0.1', r));
+      const portOffline = srvOffline.address().port;
 
-    const resOffline = await fetch(`http://127.0.0.1:${portOffline}/v1/system/benchmark`, { method: 'POST' });
-    assert.equal(resOffline.status, 200);
-    const bodyOffline = await resOffline.json();
-    assert.equal(bodyOffline.measured, false);
-    assert.ok(bodyOffline.tokPerSec > 0);
-    assert.ok(bodyOffline.ttftMs > 0);
-    srvOffline.close();
+      const resOffline = await fetch(`http://127.0.0.1:${portOffline}/v1/system/benchmark`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer bench-admin-token' },
+      });
+      assert.equal(resOffline.status, 200);
+      const bodyOffline = await resOffline.json();
+      assert.equal(bodyOffline.measured, false);
+      assert.ok(bodyOffline.tokPerSec > 0);
+      assert.ok(bodyOffline.ttftMs > 0);
+    } finally {
+      if (prevCpUrl === undefined) delete process.env.CONTROL_PLANE_URL;
+      else process.env.CONTROL_PLANE_URL = prevCpUrl;
+      srvOnline.closeAllConnections?.();
+      srvOnline.close();
+      srvOffline?.closeAllConnections?.();
+      srvOffline?.close();
+      mockCp.closeAllConnections?.();
+      mockCp.close();
+    }
   } finally {
     mockEngine.close();
     await fsp.rm(tmpDir, { recursive: true, force: true });
