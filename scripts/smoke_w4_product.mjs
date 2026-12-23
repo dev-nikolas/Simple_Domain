@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Smoke E2E W4 (producto) — Simple_Domain / RELIC
-// Verifica: GET /v1/bootstrap, GET /v1/models, POST /v1/chat/completions (SSE).
+// Smoke E2E de producto — Simple_Domain / RELIC
+// Verifica: GET /health (opcional), GET /v1/bootstrap, GET /v1/models, POST /v1/chat/completions (SSE).
 // Sin dependencias externas. Node ESM.
 
 const BASE_URL = String(process.env.BASE_URL || 'http://127.0.0.1:3001').replace(/\/+$/, '');
@@ -10,10 +10,15 @@ const TIMEOUT_MS = Math.max(1000, Number(process.env.TIMEOUT_MS || 15000));
 const CHAT_MODEL = process.env.SMOKE_CHAT_MODEL || '';
 const CHAT_PROMPT = process.env.SMOKE_CHAT_PROMPT || 'Responde solo con: OK';
 const SKIP_CHAT = process.env.SMOKE_SKIP_CHAT === '1';
+const SKIP_HEALTH = process.env.SMOKE_SKIP_HEALTH === '1';
 const ALLOW_CHAT_HTTP_ERROR = process.env.SMOKE_ALLOW_CHAT_HTTP_ERROR === '1';
 const VERBOSE = process.env.SMOKE_VERBOSE === '1';
 
 if (process.env.SMOKE_INSECURE_TLS === '1') {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SMOKE_INSECURE_TLS no está permitido en producción.');
+  }
+  console.warn('[smoke] WARN: TLS verification desactivada solo para entorno de desarrollo.');
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 }
 
@@ -30,17 +35,26 @@ function headers(extra = {}) {
 
 async function fetchJson(path, opts = {}) {
   const url = `${BASE_URL}${path}`;
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(new Error('timeout')), TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { ...opts, signal: ctrl.signal, headers: headers(opts.headers) });
-    const text = await res.text();
-    let json = null;
-    try { json = text ? JSON.parse(text) : null; } catch { /* non-json */ }
-    return { res, text, json, url };
-  } finally {
-    clearTimeout(t);
+  const signal = opts.signal
+    ? AbortSignal.any([opts.signal, AbortSignal.timeout(TIMEOUT_MS)])
+    : AbortSignal.timeout(TIMEOUT_MS);
+  const res = await fetch(url, { ...opts, signal, headers: headers(opts.headers) });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { /* non-json */ }
+  return { res, text, json, url };
+}
+
+async function checkHealth() {
+  if (SKIP_HEALTH) {
+    log('(0) GET /health -> SKIP (SMOKE_SKIP_HEALTH=1)');
+    return;
   }
+  log(`(0) GET /health -> ${BASE_URL}/health`);
+  const { res, json, text, url } = await fetchJson('/health');
+  assert(res.status === 200, `health status ${res.status} (esperado 200). url=${url} body=${text.slice(0, 400)}`);
+  assert(isObject(json), `health no devolvió JSON objeto: ${text.slice(0, 300)}`);
+  log(`  OK health (status=${json.status || 'ok'})`);
 }
 
 function assert(cond, msg) {
@@ -144,26 +158,19 @@ async function checkChat(modelsPayload, bootstrapPayload) {
     messages: [{ role: 'user', content: CHAT_PROMPT }],
     max_tokens: 32,
   };
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(new Error('timeout')), TIMEOUT_MS);
-  let res;
-  try {
-    res = await fetch(`${BASE_URL}/v1/chat/completions`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
-      body: JSON.stringify(body),
-    });
-  } finally {
-    // keep timer until body consumed below
-  }
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const res = await fetch(`${BASE_URL}/v1/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
+    body: JSON.stringify(body),
+  });
 
   const ct = String(res.headers.get('content-type') || '');
   vlog(`chat status=${res.status} content-type=${ct}`);
 
   if (res.status !== 200) {
     const errText = await res.text().catch(() => '');
-    clearTimeout(t);
     const msg = `chat status ${res.status} (esperado 200). body=${errText.slice(0, 500)}`;
     if (ALLOW_CHAT_HTTP_ERROR) { log(`  WARN ${msg}`); return; }
     throw new Error(msg);
@@ -178,27 +185,23 @@ async function checkChat(modelsPayload, bootstrapPayload) {
   let sawKnown = false;
   const reader = res.body && res.body.getReader ? res.body.getReader() : null;
   const decoder = new TextDecoder();
-  try {
-    if (!reader) {
-      raw = await res.text();
-    } else {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        raw += decoder.decode(value, { stream: true });
-        frames = parseSseFrames(raw);
-        // Validar frames completos vistos hasta ahora (idempotente por tamaño)
-        sawDone = frames.some((f) => f.data === '[DONE]' || f.event === 'done');
-        if (sawDone) {
-          try { await reader.cancel(); } catch { /* noop */ }
-          break;
-        }
-        // límite de seguridad
-        if (raw.length > 256 * 1024) break;
+  if (!reader) {
+    raw = await res.text();
+  } else {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      raw += decoder.decode(value, { stream: true });
+      frames = parseSseFrames(raw);
+      // Validar frames completos vistos hasta ahora (idempotente por tamaño)
+      sawDone = frames.some((f) => f.data === '[DONE]' || f.event === 'done');
+      if (sawDone) {
+        try { await reader.cancel(); } catch { /* noop */ }
+        break;
       }
+      // límite de seguridad
+      if (raw.length > 256 * 1024) break;
     }
-  } finally {
-    clearTimeout(t);
   }
 
   frames = parseSseFrames(raw);
@@ -220,7 +223,13 @@ async function main() {
   log(`TOKEN=${TOKEN ? '(set)' : '(not set)'} USER_ID=${USER_ID || '(none)'} TIMEOUT_MS=${TIMEOUT_MS}`);
   if (!TOKEN) log('WARN: sin TOKEN; endpoints protegidos pueden responder 401.');
 
-  const results = { bootstrap: null, models: null, chat: 'skipped' };
+  const results = { health: 'skipped', bootstrap: null, models: null, chat: 'skipped' };
+  try {
+    await checkHealth();
+    if (!SKIP_HEALTH) results.health = 'ok';
+  } catch (err) {
+    fail(`health: ${err.message}`);
+  }
   try {
     results.bootstrap = await checkBootstrap();
   } catch (err) {

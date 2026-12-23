@@ -5,17 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
-// Logic mirror of sanitizeStreamingMarkdown from ChatMessageBubble
-function sanitizeStreamingMarkdown(content, isStreaming) {
-  if (!isStreaming || !content) return content;
-  const matches = content.match(/```/g);
-  const count = matches ? matches.length : 0;
-  if (count % 2 !== 0) {
-    return content + '\n```';
-  }
-  return content;
-}
+import { sanitizeStreamingMarkdown } from '../utils/markdownSanitizer.ts';
 
 test('sanitizeStreamingMarkdown - handles balanced and streaming unclosed code fences', () => {
   // 1. Should not modify when not streaming
@@ -42,25 +32,33 @@ test('sanitizeStreamingMarkdown - handles balanced and streaming unclosed code f
   assert.equal(sanitizeStreamingMarkdown(null, true), null);
 });
 
-test('Gateway Session API - Full CRUD lifecycle and streaming verification', async (t) => {
-  const GATEWAY_URL = 'http://127.0.0.1:4000';
+test('[integration] Gateway Session API - Full CRUD lifecycle and streaming verification', async (t) => {
+  const GATEWAY_URL = (process.env.GATEWAY_URL || 'http://127.0.0.1:3001').replace(/\/+$/, '');
+  const AUTH_TOKEN = process.env.GATEWAY_TEST_TOKEN || '';
 
   // Check if gateway is running
   try {
     const health = await fetch(`${GATEWAY_URL}/health`);
     if (!health.ok) {
-      t.skip('Gateway not running at :4000');
+      t.skip(`Gateway not running at ${GATEWAY_URL}`);
       return;
     }
   } catch {
-    t.skip('Gateway unreachable at :4000');
+    t.skip(`Gateway unreachable at ${GATEWAY_URL}`);
     return;
   }
+
+  if (!AUTH_TOKEN) {
+    t.skip('GATEWAY_TEST_TOKEN not set for authenticated session CRUD check');
+    return;
+  }
+
+  const authHeaders = { Authorization: `Bearer ${AUTH_TOKEN}` };
 
   // 1. Create a session
   const createRes = await fetch(`${GATEWAY_URL}/v1/sessions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify({
       title: 'Test Session Automation',
       messages: [
@@ -78,7 +76,7 @@ test('Gateway Session API - Full CRUD lifecycle and streaming verification', asy
   const testSessionId = created.id;
 
   // 2. List sessions and verify newly created session exists
-  const listRes = await fetch(`${GATEWAY_URL}/v1/sessions`);
+  const listRes = await fetch(`${GATEWAY_URL}/v1/sessions`, { headers: authHeaders });
   assert.equal(listRes.status, 200);
   const list = await listRes.json();
   assert.ok(Array.isArray(list));
@@ -88,7 +86,7 @@ test('Gateway Session API - Full CRUD lifecycle and streaming verification', asy
   assert.equal(found.messageCount, 1); // messageCount excludes internal system message
 
   // 3. Get session detail
-  const detailRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`);
+  const detailRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`, { headers: authHeaders });
   assert.equal(detailRes.status, 200);
   const detail = await detailRes.json();
   assert.equal(detail.id, testSessionId);
@@ -97,7 +95,7 @@ test('Gateway Session API - Full CRUD lifecycle and streaming verification', asy
   // 4. Rename session (PATCH)
   const renameRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify({ title: 'Renamed Session Test' }),
   });
   assert.equal(renameRes.status, 200);
@@ -107,7 +105,7 @@ test('Gateway Session API - Full CRUD lifecycle and streaming verification', asy
   // 5. Append message (POST /v1/sessions/:id/messages)
   const appendRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}/messages`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders },
     body: JSON.stringify({
       messages: [
         { role: 'system', content: 'You are an automated test harness.' },
@@ -124,10 +122,11 @@ test('Gateway Session API - Full CRUD lifecycle and streaming verification', asy
   // 6. Delete session
   const deleteRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`, {
     method: 'DELETE',
+    headers: authHeaders,
   });
   assert.equal(deleteRes.status, 204);
 
   // 7. Verify 404 on deleted session
-  const verifyRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`);
+  const verifyRes = await fetch(`${GATEWAY_URL}/v1/sessions/${testSessionId}`, { headers: authHeaders });
   assert.equal(verifyRes.status, 404);
 });
