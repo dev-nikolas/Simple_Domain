@@ -4,14 +4,20 @@ export type UiMode = 'simple' | 'advanced';
 
 export const UI_MODE_STORAGE_KEY = 'relic_ui_mode';
 export const UI_MODE_EVENT = 'relic:ui-mode-change';
-const DEFAULT_UI_MODE: UiMode = 'advanced';
+const DEFAULT_UI_MODE: UiMode = 'simple';
 
 function isUiMode(value: unknown): value is UiMode {
   return value === 'simple' || value === 'advanced';
 }
 
 export function readStoredUiMode(): UiMode {
-  return DEFAULT_UI_MODE;
+  if (typeof window === 'undefined') return DEFAULT_UI_MODE;
+  try {
+    const raw = window.localStorage.getItem(UI_MODE_STORAGE_KEY);
+    return isUiMode(raw) ? raw : DEFAULT_UI_MODE;
+  } catch {
+    return DEFAULT_UI_MODE;
+  }
 }
 
 function writeStoredUiMode(mode: UiMode): void {

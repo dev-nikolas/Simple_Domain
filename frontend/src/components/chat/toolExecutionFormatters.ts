@@ -24,31 +24,31 @@ export function formatInputCommand(toolName: string, args?: Record<string, any>)
   if (toolName === 'edit_file') return { lang: 'diff', cmd: `edit_file ${args.path || ''}` };
   if (toolName === 'write_file') return { lang: 'fs', cmd: `write_file ${args.path || ''}` };
   if (toolName === 'create_folder') return { lang: 'fs', cmd: `mkdir ${args.path || args.name || ''}` };
-  if (toolName === 'doc_search') return { lang: 'bm25', cmd: `doc_search "${args.query || ''}" en ${args.path || ''}` };
+  if (toolName === 'doc_search') return { lang: 'docs', cmd: `doc_search "${args.query || ''}" en ${args.path || ''}` };
   if (toolName === 'doc_read_section') return { lang: 'doc', cmd: `doc_read_section ${args.path || ''} [${args.start_line ?? 1}-${args.end_line ?? ''}]` };
   if (toolName === 'doc_stats') return { lang: 'doc', cmd: `doc_stats ${args.path || ''}` };
   if (toolName === 'relic_web_search') return { lang: 'web', cmd: String(args.query || '') };
   return { lang: 'json', cmd: JSON.stringify(args, null, 2) };
 }
 
-export function getNaturalTitle(toolName: string, status: string, args?: Record<string, any>): string {
+export function getNaturalTitle(toolName: string, status: string, args?: Record<string, any>, isSimple = false): string {
   const isRun = status === 'running' || status === 'preparing';
   if (toolName === 'relic_web_search') {
     const q = args?.query ? String(args.query) : '';
-    return isRun ? `Buscando en la web${q ? ` ${q}` : ''}…` : `Ha buscado en la web${q ? ` · ${q}` : ''}`;
+    return isRun ? `Buscando en la web${q ? ` ${q}` : ''}…` : `Buscó en la web${q ? ` · ${q}` : ''}`;
   }
   if (toolName === 'doc_search' || toolName === 'doc_read_section' || toolName === 'doc_stats') {
-    return isRun ? 'Analizando documento…' : 'Analizó documento';
+    return isRun ? 'Consultando documentos…' : 'Consultó documentos';
   }
-  if (toolName === 'port_scan') return isRun ? `Escaneando puertos de ${args?.host || 'host'}…` : `Escaneó puertos de ${args?.host || 'host'}`;
-  if (toolName === 'write_file') return isRun ? `Creando ${args?.path || 'archivo'}…` : `Creó archivo ${args?.path || 'archivo'}`;
+  if (toolName === 'port_scan') return isRun ? `Revisando puertos de ${args?.host || 'equipo'}…` : `Revisó puertos de ${args?.host || 'equipo'}`;
+  if (toolName === 'write_file') return isRun ? `Guardando archivo…` : `Guardó un archivo`;
   if (toolName === 'create_folder') {
     const p = String(args?.path || args?.name || 'carpeta');
-    return isRun ? `Creando carpeta ${p}…` : `Creó carpeta ${p}`;
+    return isRun ? (isSimple ? 'Creando carpeta…' : `Creando carpeta ${p}…`) : (isSimple ? 'Creó una carpeta' : `Creó carpeta ${p}`);
   }
-  if (status === 'approval_required') return `Requiere aprobación · ${toolName}`;
-  if (status === 'error') return `Falló ${toolName}`;
-  return isRun ? `Ejecutando ${toolName}…` : 'Ejecutó un comando';
+  if (status === 'approval_required') return isSimple ? 'Requiere tu aprobación' : `Requiere aprobación · ${toolName}`;
+  if (status === 'error') return isSimple ? 'No se pudo completar la acción' : `Falló ${toolName}`;
+  return isRun ? (isSimple ? 'Ejecutando acción…' : `Ejecutando ${toolName}…`) : (isSimple ? 'Acción completada' : 'Ejecutó un comando');
 }
 
 export function getStatusBadge(status: NonNullable<ToolExecutionProps['status']>) {

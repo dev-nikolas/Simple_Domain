@@ -1,13 +1,14 @@
 export type ServiceHealthStatus = 'ok' | 'degraded' | 'down' | 'unresponsive';
 
 export interface ServerMetricsSnapshot {
-  cpuPercent: number;
-  memoryUsedMb: number;
-  memoryTotalMb: number;
-  diskUsedGb: number;
-  diskTotalGb: number;
-  latencyMs: number;
-  recordedAt: string;
+  cpuPercent?: number;
+  memoryUsedMb?: number;
+  memoryTotalMb?: number;
+  diskUsedGb?: number;
+  diskTotalGb?: number;
+  latencyMs?: number;
+  recordedAt?: string;
+  timestamp?: string;
   vramMb?: number;
   queueDepth?: number;
   slotsBusy?: number;
@@ -20,9 +21,12 @@ export interface ServerNode {
   name: string;
   host: string;
   port?: number;
+  baseUrl?: string;
   role: string;
   status: 'online' | 'offline' | 'degraded' | string;
   lastSeenAt?: string;
+  recordedAt?: string;
+  timestamp?: string;
   nodeToken?: string;
   metrics?: ServerMetricsSnapshot | null;
   cpuPercent?: number;

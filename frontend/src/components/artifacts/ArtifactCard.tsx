@@ -14,11 +14,12 @@ export const ArtifactCard: React.FC<ArtifactCardProps> = ({ artifact, isActive, 
   return (
     <button
       type="button"
+      data-testid="artifact-card"
       onClick={() => onOpen(artifact)}
       className={`my-3 w-full max-w-md flex items-center justify-between gap-3 px-4 py-3 rounded-card border text-left transition-all duration-200 cursor-pointer group ${
         isActive
-          ? 'bg-relic-surface-2 border-relic-border '
-          : 'bg-relic-surface-1 border-relic-border border-relic-border hover:bg-relic-surface-2'
+          ? 'bg-relic-surface-2 border-relic-border-strong'
+          : 'bg-relic-surface-1 border-relic-border hover:bg-relic-surface-2'
       }`}
     >
       <div className="flex items-center gap-3 min-w-0">

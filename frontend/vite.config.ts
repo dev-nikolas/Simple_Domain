@@ -38,9 +38,6 @@ export default defineConfig({
           if (id.includes('/katex/')) return 'vendor-katex';
           if (id.includes('/three/')) return 'vendor-three';
           if (id.includes('/lucide-react/')) return 'vendor-icons';
-          if (id.includes('/@monaco-editor/') || id.includes('/monaco-editor/')) {
-            return 'vendor-monaco';
-          }
           if (
             id.includes('/node_modules/react-dom/') ||
             id.includes('/node_modules/react/') ||

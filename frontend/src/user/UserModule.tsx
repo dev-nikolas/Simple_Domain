@@ -121,7 +121,7 @@ export const UserModule: React.FC<UserModuleProps> = ({
   };
 
   return (
-    <div className="h-screen w-full bg-canvas-deep text-gray-200 flex overflow-hidden font-mono relative">
+    <div className="h-screen w-full bg-relic-bg text-relic-text flex overflow-hidden font-sans relative">
       <AppSidebar
         isOpen={isSidebarOpen}
         onOpen={() => setIsSidebarOpen(true)}

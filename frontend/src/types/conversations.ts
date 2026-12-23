@@ -8,6 +8,7 @@ export interface ChatMessage {
   content: string;
   parts?: import('./relic').MessagePart[];
   toolEvents?: import('./relic').ToolEvent[];
+  errorInfo?: import('./relic').MessageErrorInfo;
   created_at: string;
   archive_id?: string;
   job_id?: string;

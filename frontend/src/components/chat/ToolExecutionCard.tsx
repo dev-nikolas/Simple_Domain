@@ -37,11 +37,19 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
   }, [isApproval, approvalId]);
 
   const { lang, cmd } = formatInputCommand(toolName, args);
-  const title = getNaturalTitle(toolName, status, args);
+  const title = getNaturalTitle(toolName, status, args, isSimple);
   const statusBadge = getStatusBadge(status);
   const outputStr = result === undefined || result === null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2);
   const webItems = toolName === 'relic_web_search' && !isError ? parseWebResults(outputStr) : [];
-  const needsFolderConfig = isError && outputStr.includes('No se ha establecido ninguna carpeta');
+  const errorCode =
+    result && typeof result === 'object' && 'code' in result
+      ? String((result as { code?: unknown }).code || '')
+      : '';
+  const needsFolderConfig =
+    isError &&
+    (errorCode === 'FOLDER_NOT_CONFIGURED' ||
+      outputStr.includes('FOLDER_NOT_CONFIGURED') ||
+      outputStr.includes('No se ha establecido ninguna carpeta'));
 
   return (
     <details
@@ -69,14 +77,14 @@ export const ToolExecutionCard: React.FC<ToolExecutionProps> = ({
             )}
           </div>
 
-          <span className={`truncate text-xs font-medium ${isError ? 'text-relic-danger' : 'text-relic-text'}`} title={toolName}>
+          <span className={`truncate text-xs font-medium ${isError ? 'text-relic-danger' : 'text-relic-text'}`} title={isSimple ? undefined : toolName}>
             {title}
           </span>
           <ChevronRight className={`w-3.5 h-3.5 text-relic-muted shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge border text-xs font-medium ${statusBadge.badgeClass}`}>
+          <span data-testid="tool-status-badge" className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-badge border text-xs font-medium ${statusBadge.badgeClass}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
             {statusBadge.label}
           </span>

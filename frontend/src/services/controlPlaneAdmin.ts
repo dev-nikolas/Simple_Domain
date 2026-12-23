@@ -99,12 +99,23 @@ export const controlPlaneAdminMethods = {
     host: string;
     port?: number;
     role?: string;
+    baseUrl?: string;
   }): Promise<ServerNode> {
-    const data = await cpFetch<ServerNode | { node: ServerNode }>('/api/admin/servers', {
+    const rawHost = payload.host.trim();
+    const baseUrl =
+      payload.baseUrl?.trim() ||
+      (/^https?:\/\//i.test(rawHost)
+        ? rawHost
+        : `http://${rawHost}${payload.port ? `:${payload.port}` : ''}`);
+    const body = { ...payload, baseUrl };
+    const data = await cpFetch<ServerNode | { node: ServerNode; nodeToken?: string }>('/api/admin/servers', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
-    return 'node' in data ? data.node : data;
+    if ('node' in data) {
+      return { ...data.node, nodeToken: data.nodeToken ?? data.node.nodeToken };
+    }
+    return data;
   },
 
   async deleteAdminServer(id: string): Promise<void> {

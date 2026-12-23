@@ -65,6 +65,10 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
     }
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setSupported(false);
+      return;
+    }
     const bg = toColor(readToken('--bg'), FALLBACK.bg);
     const surface1 = toColor(readToken('--surface-1'), FALLBACK.surface1);
     const surface2 = toColor(readToken('--surface-2'), FALLBACK.surface2);
@@ -257,6 +261,7 @@ export const ChatThreeBackground: React.FC<ChatThreeBackgroundProps> = ({
       glowGeo.dispose();
       glowMat.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
     };
   }, []);

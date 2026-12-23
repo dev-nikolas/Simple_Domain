@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Loader2, ShieldAlert, ShieldCheck, Terminal } from 'lucide-react';
+import { useUiMode } from '../../context/UiModeContext';
 
 type SandboxStatus = 'passed' | 'failed' | 'pending';
 
@@ -63,11 +64,12 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
   status,
   detail,
 }) => {
+  const { isSimple } = useUiMode();
   const resolved = resolveStatus({ status, verified, exitCode });
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const meta = STATUS_META[resolved];
   const detailText = (detail ?? stdout ?? '').trim();
-  const hasDetail = Boolean(detailText || stderr);
+  const hasDetail = !isSimple && Boolean(detailText || stderr);
 
   return (
     <div className={`my-3 rounded-card border transition-colors overflow-hidden font-sans min-w-0 max-w-full ${meta.border}`}>
@@ -77,12 +79,14 @@ export const SandboxFeedbackCard: React.FC<SandboxFeedbackProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-semibold text-relic-text">
-                Verificado en sandbox: <span className={meta.tone}>{meta.label}</span>
+                Verificación en entorno seguro: <span className={meta.tone}>{meta.label}</span>
               </span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-badge border font-mono ${meta.badge}`}>
-                {resolved === 'pending' ? 'en curso' : `exit ${exitCode}`}
-              </span>
-              {typeof executionTimeMs === 'number' && (
+              {!isSimple && (
+                <span className={`text-xs px-2.5 py-0.5 rounded-badge border font-mono ${meta.badge}`}>
+                  {resolved === 'pending' ? 'en curso' : `exit ${exitCode}`}
+                </span>
+              )}
+              {!isSimple && typeof executionTimeMs === 'number' && (
                 <span className="text-xs text-relic-muted font-mono">{executionTimeMs} ms</span>
               )}
             </div>

@@ -36,7 +36,7 @@ export interface ServerNodesTableProps {
 }
 
 export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoading, onDeleteNode }) => (
-  <section className="rounded-2xl bg-surface border border-white/10 overflow-hidden transition-all duration-200">
+  <section data-testid="admin-servers-table" className="rounded-card bg-relic-surface-1 border border-relic-border overflow-hidden transition-all duration-200">
     <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
       <h2 className="font-semibold text-sm text-white tracking-tight flex items-center gap-2">
         <HardDrive className="w-4 h-4 text-relic-muted" />
@@ -83,7 +83,7 @@ export const ServerNodesTable: React.FC<ServerNodesTableProps> = ({ nodes, isLoa
               const slotsTotal = getNodeMetric(node, 'slotsTotal');
               const tokPerSec = getNodeMetric(node, 'tokPerSec');
               const latency = getNodeMetric(node, 'latencyMs');
-              const lastSeen = node.metrics?.recordedAt || node.lastSeenAt;
+              const lastSeen = node.metrics?.recordedAt || node.metrics?.timestamp || node.recordedAt || node.timestamp || node.lastSeenAt;
 
               return (
                 <tr key={node.id} className="hover:bg-surface-raised transition-colors">

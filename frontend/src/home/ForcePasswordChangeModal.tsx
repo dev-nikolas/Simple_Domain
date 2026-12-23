@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { AlertCircle, KeyRound, Lock, LogOut, ShieldAlert } from 'lucide-react';
 import { controlPlaneService, ControlPlaneUser } from '../services/controlPlaneService';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ForcePasswordChangeModalProps {
   userEmail?: string;
@@ -21,6 +22,10 @@ export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> =
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentId = useId();
+  const newId = useId();
+  const confirmId = useId();
+  const dialogRef = useFocusTrap<HTMLDivElement>({ active: true });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +53,9 @@ export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-relic-bg/90 backdrop-blur-md text-relic-text font-sans flex items-center justify-center p-4"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 bg-relic-bg/90 backdrop-blur-md text-relic-text font-sans flex items-center justify-center p-4 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="force-pwd-title"
@@ -64,88 +71,55 @@ export const ForcePasswordChangeModal: React.FC<ForcePasswordChangeModalProps> =
         </div>
         <p className="text-sm text-relic-muted mb-6 leading-relaxed">
           {userEmail ? `Cuenta: ${userEmail}. ` : ''}
-          Por seguridad, debes establecer una nueva contraseña (mínimo 8 caracteres) antes de
-          continuar.
+          Por seguridad, debes establecer una nueva contraseña (mínimo 8 caracteres) antes de continuar.
         </p>
 
         {error && (
-          <div className="mb-4 p-4 rounded-card bg-relic-danger-subtle border border-relic-danger/40 text-sm text-relic-danger flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-relic-muted shrink-0 mt-0.5" />
+          <div role="alert" className="mb-4 p-4 rounded-card bg-relic-danger-subtle border border-relic-danger/40 text-sm text-relic-danger flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-relic-danger shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-relic-muted mb-1.5">
+            <label htmlFor={currentId} className="block text-xs font-medium text-relic-muted mb-1.5">
               Contraseña actual
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-relic-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="••••••••"
-                className={INPUT_CLASS}
-              />
+              <input id={currentId} type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="••••••••" className={INPUT_CLASS} />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-relic-muted mb-1.5">
+            <label htmlFor={newId} className="block text-xs font-medium text-relic-muted mb-1.5">
               Nueva contraseña (mín. 8 caracteres)
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-relic-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
-                className={INPUT_CLASS}
-              />
+              <input id={newId} type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Mínimo 8 caracteres" className={INPUT_CLASS} />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-relic-muted mb-1.5">
+            <label htmlFor={confirmId} className="block text-xs font-medium text-relic-muted mb-1.5">
               Confirmar nueva contraseña
             </label>
             <div className="relative">
               <KeyRound className="w-4 h-4 text-relic-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repite la nueva contraseña"
-                className={INPUT_CLASS}
-              />
+              <input id={confirmId} type="password" required minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repite la nueva contraseña" className={INPUT_CLASS} />
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-2">
             {onLogout && (
-              <button
-                type="button"
-                onClick={onLogout}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control bg-relic-bg hover:bg-relic-surface-2 text-xs font-medium text-relic-muted hover:text-relic-text transition-all duration-200 cursor-pointer"
-              >
+              <button type="button" onClick={onLogout} disabled={isSubmitting} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control bg-relic-bg hover:bg-relic-surface-2 text-xs font-medium text-relic-muted hover:text-relic-text transition-all duration-200 cursor-pointer">
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Cerrar sesión</span>
               </button>
             )}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="ml-auto px-6 py-2.5 rounded-control bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-sm font-medium text-relic-accent-fg transition-all duration-200 cursor-pointer "
-            >
+            <button type="submit" disabled={isSubmitting} className="ml-auto px-6 py-2.5 rounded-control bg-relic-accent hover:bg-relic-accent-hover disabled:opacity-50 text-sm font-medium text-relic-accent-fg transition-all duration-200 cursor-pointer">
               {isSubmitting ? 'Guardando…' : 'Actualizar contraseña'}
             </button>
           </div>

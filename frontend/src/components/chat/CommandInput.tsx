@@ -78,6 +78,7 @@ export const CommandInput: React.FC<CommandInputProps> = ({
         <label htmlFor="command-input" className="sr-only">Mensaje</label>
         <textarea
           id="command-input"
+          data-testid="chat-input"
           ref={textareaRef}
           value={inputVal}
           onChange={(e) => setInputVal(e.target.value)}
@@ -102,12 +103,12 @@ export const CommandInput: React.FC<CommandInputProps> = ({
             )}
 
             {isProcessing ? (
-              <button type="button" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-4 rounded-control flex items-center justify-center gap-1.5 bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text border border-relic-border transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg">
+              <button type="button" data-testid="chat-stop-btn" onClick={onStopGeneration} aria-label="Detener respuesta" title="Detener respuesta" className="h-9 px-4 rounded-control flex items-center justify-center gap-1.5 bg-relic-surface-2 hover:bg-relic-surface-hover text-relic-text border border-relic-border transition-colors shrink-0 cursor-pointer text-xs font-medium shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg">
                 <Square className="h-3.5 w-3.5 fill-current" />
                 <span className="hidden sm:inline">Detener</span>
               </button>
             ) : (
-              <button type="submit" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-4 rounded-control flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${canSubmit ? 'bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg shadow-sm cursor-pointer' : 'bg-relic-surface-2 text-relic-muted opacity-60 cursor-not-allowed'}`}>
+              <button type="submit" data-testid="chat-send-btn" disabled={!canSubmit} aria-label="Enviar mensaje" title="Enviar mensaje" className={`h-9 w-9 sm:w-auto sm:px-4 rounded-control flex items-center justify-center gap-1.5 transition-colors shrink-0 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-relic-bg ${canSubmit ? 'bg-relic-accent hover:bg-relic-accent-hover text-relic-accent-fg shadow-sm cursor-pointer' : 'bg-relic-surface-2 text-relic-muted opacity-60 cursor-not-allowed'}`}>
                 <span className="hidden sm:inline">Enviar</span>
                 <ArrowUp className="h-4 w-4 stroke-[2.25]" />
               </button>

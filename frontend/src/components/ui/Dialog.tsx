@@ -1,6 +1,7 @@
-import React, { useEffect, useId } from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export type DialogSize = 'sm' | 'md' | 'lg';
 
@@ -33,17 +34,10 @@ export const Dialog: React.FC<DialogProps> = ({
 }) => {
   const titleId = useId();
   const descId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !closeDisabled) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, closeDisabled]);
+  const dialogRef = useFocusTrap<HTMLDivElement>({
+    active: open,
+    onEscape: closeDisabled ? undefined : onClose,
+  });
 
   if (!open) return null;
 
@@ -55,11 +49,13 @@ export const Dialog: React.FC<DialogProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`w-full ${SIZE_CLASSES[size]} rounded-card bg-relic-surface-1 border border-relic-border-strong p-6 space-y-4 text-relic-text`}
+        className={`w-full ${SIZE_CLASSES[size]} rounded-card bg-relic-surface-1 border border-relic-border-strong p-6 space-y-4 text-relic-text outline-none`}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">

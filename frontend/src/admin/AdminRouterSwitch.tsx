@@ -7,6 +7,7 @@ import { useModels } from '../hooks/useModels';
 import { useAdminModelsPolicy } from './hooks/useAdminModelsPolicy';
 import { buildHomeViewModelProps, buildModelsHubSharedProps } from '../views/homeViewModelProps';
 import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
+import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 
 const HomeView = lazy(() => import('../views/HomeView').then((m) => ({ default: m.HomeView })));
 const ConnectorsView = lazy(() => import('../views/ConnectorsView').then((m) => ({ default: m.ConnectorsView })));
@@ -95,5 +96,9 @@ export const AdminRouterSwitch: React.FC<AdminRouterSwitchProps> = ({
     );
   }
 
-  return <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>;
+  return (
+    <ErrorBoundary key={currentRoute} fallbackTitle="No se pudo cargar esta vista">
+      <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>
+    </ErrorBoundary>
+  );
 };

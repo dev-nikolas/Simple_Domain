@@ -3,6 +3,7 @@ import { useRouter } from './hooks/useRouter';
 import { useIsMobile } from './hooks/useIsMobile';
 import { isRouteAllowedForRole, mapEquivalentRouteForRole, normalizeRole } from './config/routeConfig';
 import { useAppSessionController, LOCAL_USER } from './hooks/useAppSessionController';
+import { UiModeProvider } from './context/UiModeContext';
 
 const AdminModule = lazy(() => import('./admin/AdminModule').then((m) => ({ default: m.AdminModule })));
 const UserModule = lazy(() => import('./user/UserModule').then((m) => ({ default: m.UserModule })));
@@ -78,9 +79,11 @@ export const App: React.FC = () => {
 
   const appContent = <div className="w-full max-w-full overflow-x-hidden min-w-0">{content}</div>;
   return (
-    <Suspense fallback={<BootFallback />}>
-      <MobileShell isMobile={isMobile}>{appContent}</MobileShell>
-    </Suspense>
+    <UiModeProvider>
+      <Suspense fallback={<BootFallback />}>
+        <MobileShell isMobile={isMobile}>{appContent}</MobileShell>
+      </Suspense>
+    </UiModeProvider>
   );
 };
 

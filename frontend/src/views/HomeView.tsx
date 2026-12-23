@@ -1,10 +1,9 @@
 /**
- * Simple Domain — Vista Principal del Chat (RELIC Cyberpunk HUD)
- * Principio de Responsabilidad Única y Composición (SOLID).
- * Orquesta el hero táctico HUD, selector de modo [CHAT] // [TASK], directivas rápidas, ChatFeed y CommandInput.
+ * Simple Domain — Vista Principal del Chat
+ * Orquesta el estado vacío, ChatFeed, CommandInput y panel lateral de artefactos.
  */
 
-import React from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
 import { CommandInput } from '../components/chat/CommandInput';
 import { Conversation, ChatMessage } from '../types/conversations';
 import { ChatStreamStateInfo, Message } from '../types/relic';
@@ -14,7 +13,12 @@ import { ArtifactProvider } from '../components/artifacts/ArtifactContext';
 import { ArtifactSplitPanel } from '../components/artifacts/ArtifactSplitPanel';
 import { HomeEmptyHeroSection } from './sections/HomeEmptyHeroSection';
 import { DismissibleErrorBanner } from '../components/layout/DismissibleErrorBanner';
-import { ChatThreeBackground } from '../components/chat/ChatThreeBackground';
+
+const ChatThreeBackground = lazy(() =>
+  import('../components/chat/ChatThreeBackground').then((m) => ({ default: m.ChatThreeBackground })),
+);
+
+const STATIC_EPOCH_ISO = '';
 
 interface HomeViewProps {
   activeConversation: Conversation | null;
@@ -69,25 +73,32 @@ export const HomeView: React.FC<HomeViewProps> = ({
   errorMessage = null,
   onDismissError,
 }) => {
-  const displayMessages: ChatMessage[] = streamMessages.map((m, idx) => ({
-    id: `msg-${idx}`,
-    conversation_id: activeConversation?.id || 'relic-stream',
-    role: (m.role === 'tool' ? 'assistant' : m.role) as 'user' | 'assistant' | 'system',
-    content: m.content,
-    parts: m.parts,
-    toolEvents: m.toolEvents,
-    created_at: new Date().toISOString(),
-  }));
+  const convId = activeConversation?.id || 'relic-stream';
+  const displayMessages: ChatMessage[] = useMemo(
+    () =>
+      streamMessages.map((m, idx) => ({
+        id: m.id || `${convId}-msg-${idx}`,
+        role: (m.role === 'tool' ? 'assistant' : m.role) as 'user' | 'assistant' | 'system',
+        content: m.content,
+        parts: m.parts,
+        toolEvents: m.toolEvents,
+        errorInfo: m.errorInfo,
+        created_at: m.created_at || STATIC_EPOCH_ISO,
+      })),
+    [streamMessages, convId],
+  );
 
   const hasMessages = displayMessages.length > 0;
 
   return (
     <ArtifactProvider key={activeConversation?.id || 'new'}>
       <div className="flex-1 flex flex-row min-w-0 h-full min-h-0 overflow-hidden bg-relic-bg cyber-grid-bg relative font-sans">
-        <ChatThreeBackground
-          isGenerating={isGenerating}
-          className={hasMessages ? 'opacity-60 transition-opacity duration-500' : 'transition-opacity duration-500'}
-        />
+        <Suspense fallback={null}>
+          <ChatThreeBackground
+            isGenerating={isGenerating}
+            className={hasMessages ? 'opacity-60 transition-opacity duration-500' : 'transition-opacity duration-500'}
+          />
+        </Suspense>
         <div className="flex-1 flex flex-col min-w-0 h-full min-h-0 overflow-hidden relative">
           {errorMessage && onDismissError && (
             <DismissibleErrorBanner message={errorMessage} onDismiss={onDismissError} />

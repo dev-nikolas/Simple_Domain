@@ -23,6 +23,20 @@ export function parseJwtPayload(token: string): JwtPayload | null {
   }
 }
 
+export const AUTH_BROADCAST_CHANNEL = 'relic_auth';
+
+function broadcastAuthEvent(type: 'logout' | 'session_updated'): void {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+      ch.postMessage({ type });
+      ch.close();
+    }
+  } catch {
+    // ignore BroadcastChannel errors
+  }
+}
+
 export const clearSession = (): void => {
   try {
     localStorage.removeItem(TOKEN_KEY);
@@ -30,6 +44,7 @@ export const clearSession = (): void => {
   } catch {
     // ignore storage errors
   }
+  broadcastAuthEvent('logout');
 };
 
 export const getStoredToken = (): string | null => {
@@ -68,16 +83,38 @@ export const getStoredUser = (): ControlPlaneUser | null => {
   }
 };
 
+function isQuotaExceeded(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014;
+}
+
 export const saveSession = (token: string, user: ControlPlaneUser): void => {
+  const normalizedUser: ControlPlaneUser = {
+    ...user,
+    role: user.role ?? 'user',
+    activeAccount: user.activeAccount ?? true,
+  };
+  const serializedUser = JSON.stringify(normalizedUser);
   try {
-    const normalizedUser: ControlPlaneUser = {
-      ...user,
-      role: user.role ?? 'user',
-      activeAccount: user.activeAccount ?? true,
-    };
     localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(normalizedUser));
-  } catch {
-    // ignore storage errors
+    localStorage.setItem(USER_KEY, serializedUser);
+    broadcastAuthEvent('session_updated');
+  } catch (err) {
+    if (isQuotaExceeded(err)) {
+      try {
+        const removable: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('relic_session_')) removable.push(k);
+        }
+        for (const k of removable.slice(0, 5)) localStorage.removeItem(k);
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(USER_KEY, serializedUser);
+        broadcastAuthEvent('session_updated');
+      } catch {
+        // ignore storage errors after cleanup attempt
+      }
+    }
   }
 };

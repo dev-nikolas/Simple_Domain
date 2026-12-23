@@ -5,6 +5,8 @@ import { reconcileOfflineSessions } from '../services/sessionActions';
 import { loadSessionDetailWithFallback } from './chatSessionHelpers';
 import { useSessionPersistence } from './useSessionPersistence';
 import { useSessionMutations } from './useSessionMutations';
+import { getStoredUser } from '../services/controlPlaneService';
+import { normalizeRole } from '../config/routeConfig';
 
 export interface UseChatSessionsOptions {
   /** When true, skip the automatic initial fetch; caller must invoke hydrateInitial(). */
@@ -67,7 +69,9 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
       activeSessionRef.current = null;
       setActiveSession(null);
       setIsLoading(false);
-      try { window.history.replaceState({}, '', '/new'); window.dispatchEvent(new PopStateEvent('popstate')); } catch {}
+      const role = normalizeRole(getStoredUser()?.role);
+      const fallbackRoute = role === 'admin' || window.location.pathname.startsWith('/admin') ? '/admin/chat' : '/user/chat';
+      try { window.history.replaceState({}, '', fallbackRoute); window.dispatchEvent(new PopStateEvent('popstate')); } catch {}
       return;
     }
     if (outcome.kind === 'error') {

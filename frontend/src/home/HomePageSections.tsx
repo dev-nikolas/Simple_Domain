@@ -19,7 +19,7 @@ const CAPABILITY_CARDS = [
     title: 'Conversaciones y cartuchos bajo tu control',
     description:
       'Opera chats privados sobre tus documentos y repositorios con memoria persistente por proyecto, sin exponer datos fuera de tu red.',
-    tags: ['Chat privado', 'Cartuchos BM25', 'Historial propio'],
+    tags: ['Chat privado', 'Búsqueda en documentos', 'Historial propio'],
     accent: 'text-relic-muted',
     span: 'lg:col-span-6',
     Icon: ShieldCheck,
@@ -48,7 +48,7 @@ const QUICK_GUIDE_STEPS = [
     step: '02',
     title: 'Obtén tu API Key de acceso al servidor',
     description:
-      'Genera una llave personal de acceso (rlk_gw_*) desde tu perfil para conectar clientes locales o scripts, revisando idioma y modo de red.',
+      'Genera una clave personal de acceso desde tu perfil para conectar clientes locales o scripts, revisando idioma y modo de red.',
     Icon: KeyRound,
   },
   {
@@ -157,8 +157,6 @@ export const HomePageSections: React.FC<HomePageSectionsProps> = ({
 
       <section className="mt-16 sm:mt-20">
         <div className="relative overflow-hidden rounded-card p-8 sm:p-10 bg-relic-surface-1 border border-relic-border flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 " />
-
           <div className="relative space-y-1.5">
             <h2 className="font-semibold text-2xl sm:text-3xl text-relic-text tracking-tight">
               Listo para operar tu instancia

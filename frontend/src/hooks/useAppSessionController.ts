@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ControlPlaneUser, clearSession, controlPlaneService, getStoredToken, getStoredUser } from '../services/controlPlaneService';
+import { ControlPlaneUser, TOKEN_KEY, USER_KEY, clearSession, controlPlaneService, getStoredToken, getStoredUser } from '../services/controlPlaneService';
 import { consumePendingConversationId } from './useRouter';
 import { getDefaultRouteForRole, normalizeRole } from '../config/routeConfig';
 import { resolveConversationRouteForRole } from '../utils/routerPaths';
@@ -85,6 +85,40 @@ export function useAppSessionController(navigate: (route: string, replace?: bool
     void verifySession();
     return () => { mountedRef.current = false; };
   }, [verifySession]);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const token = getStoredToken();
+      if (!token) {
+        setCurrentUser(null);
+        setServerUnavailable(false);
+        return;
+      }
+      const user = getStoredUser();
+      if (user) {
+        setCurrentUser(user);
+        setIsLocalMode(false);
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== TOKEN_KEY && event.key !== USER_KEY && event.key !== null) return;
+      syncFromStorage();
+    };
+    window.addEventListener('storage', onStorage);
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel('relic_auth');
+        channel.onmessage = () => syncFromStorage();
+      }
+    } catch {
+      channel = null;
+    }
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      channel?.close();
+    };
+  }, []);
 
   const handleLogout = useCallback(() => {
     clearSession();

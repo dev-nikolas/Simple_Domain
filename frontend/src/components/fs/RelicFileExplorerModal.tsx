@@ -8,6 +8,17 @@ import { ArrowUp, FolderOpen, FolderPlus, RefreshCw, X } from 'lucide-react';
 import { browseFs, createFsFolder, FsBrowseResponse } from '../../services/fsApi';
 import { BreadcrumbsNav, FileExplorerEntries } from './RelicFileExplorerParts';
 import { buildBreadcrumbs, normalizeRoot } from './relicFileExplorerUtils';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+
+function validateFolderName(raw: string): string | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return 'Ingresa un nombre para la carpeta.';
+  if (cleaned.length > 120) return 'El nombre es demasiado largo (máx. 120 caracteres).';
+  if (cleaned === '.' || cleaned === '..' || cleaned.includes('..') || /[\\/:*?"<>|]/.test(cleaned)) {
+    return 'El nombre contiene caracteres no permitidos (/, \\, .., :, *, ?, ", <, >, |).';
+  }
+  return null;
+}
 
 export interface RelicFileExplorerModalProps {
   isOpen: boolean;
@@ -48,12 +59,7 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
     void loadPath(initialPath);
   }, [isOpen, initialPath, loadPath]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const dialogRef = useFocusTrap<HTMLDivElement>({ active: isOpen, onEscape: onClose });
 
   const roots = useMemo(() => (data?.roots ?? []).map(normalizeRoot), [data?.roots]);
   const currentPath = data?.currentPath ?? '';
@@ -65,8 +71,13 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
 
   const handleCreateFolder = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validationErr = validateFolderName(newFolderName);
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
     const cleaned = newFolderName.trim();
-    if (!cleaned || !currentPath) return;
+    if (!currentPath) return;
     setCreating(true);
     setError(null);
     try {
@@ -84,14 +95,14 @@ export const RelicFileExplorerModal: React.FC<RelicFileExplorerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 font-mono">
-      <div className="w-full max-w-2xl bg-canvas border border-line-muted rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] min-w-0">
-        <header className="bg-canvas-deep border-b border-line-muted px-4 py-3 flex items-center justify-between gap-2">
+    <div ref={dialogRef} tabIndex={-1} data-testid="file-explorer-modal" role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 font-sans outline-none">
+      <div className="w-full max-w-2xl bg-relic-surface-1 border border-relic-border rounded-card shadow-2xl overflow-hidden flex flex-col max-h-[85dvh] min-w-0">
+        <header className="bg-relic-bg border-b border-relic-border px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <FolderOpen className="w-4 h-4 text-relic-accent shrink-0" />
-            <h2 className="font-tech text-sm sm:text-base font-bold uppercase tracking-wider text-white truncate">{title}</h2>
+            <h2 className="font-sans text-sm sm:text-base font-semibold text-relic-text truncate">{title}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar explorador" title="Cerrar explorador" className="p-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+          <button type="button" data-testid="file-explorer-close" onClick={onClose} aria-label="Cerrar explorador" title="Cerrar explorador" className="p-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-control text-relic-muted hover:text-relic-text hover:bg-relic-surface-hover cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-relic-accent">
             <X className="w-4 h-4" />
           </button>
         </header>

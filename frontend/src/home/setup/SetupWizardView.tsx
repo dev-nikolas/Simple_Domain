@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { fetchSetupPreflight, initializeInstance } from '../../services/setupApi';
-import { TOKEN_KEY, USER_KEY } from '../../services/controlPlaneAuth';
+import { saveSession } from '../../services/controlPlaneAuth';
 import type { ControlPlaneUser } from '../../services/controlPlaneService';
 import type { SetupPreflightReport } from '../../types/setup';
 import { SetupStepSecrets } from './SetupStepSecrets';
@@ -92,8 +92,7 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
           activeAccount: true,
           createdAt: new Date().toISOString(),
         };
-        localStorage.setItem(TOKEN_KEY, res.token);
-        localStorage.setItem(USER_KEY, JSON.stringify(adminUser));
+        saveSession(res.token, adminUser);
         setCompletedUser(adminUser);
         setStep(4);
       } catch (err) {
@@ -168,7 +167,7 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
         )}
 
         {error && (
-          <div className="rounded-control border border-relic-danger/40 bg-relic-danger-subtle p-3 text-xs text-relic-danger">
+          <div role="alert" className="rounded-control border border-relic-danger/40 bg-relic-danger-subtle p-3 text-xs text-relic-danger">
             {error}
           </div>
         )}
@@ -199,8 +198,9 @@ export const SetupWizardView: React.FC<SetupWizardViewProps> = ({
           ) : (
             <button
               type="button"
+              disabled={!completedUser}
               onClick={() => completedUser && onSetupComplete(completedUser)}
-              className="px-6 py-2.5 rounded-control bg-relic-ok hover:bg-relic-ok text-relic-text text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="px-6 py-2.5 rounded-control bg-relic-ok hover:opacity-90 disabled:opacity-50 text-relic-accent-fg text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Entrar a la consola</span>

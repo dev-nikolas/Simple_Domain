@@ -109,7 +109,7 @@ export function buildServiceConsumptionCards({
       metrics: engineMetrics,
       why:
         breakdown?.engine?.reason ||
-        'Pesos GGUF/mmap en memoria, Radix KV Cache multi-sesión e inferencia especulativa.',
+        'Modelo activo en memoria, caché de contexto e inferencia de respuestas.',
     },
     {
       key: 'controlPlane',

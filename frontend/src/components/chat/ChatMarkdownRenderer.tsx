@@ -110,7 +110,7 @@ export const ChatMarkdownRenderer: React.FC<ChatMarkdownRendererProps> = React.m
     <div className="markdown-renderer min-w-0 max-w-full break-words [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:max-w-full [&_.katex-display]:py-1 [&_.katex-display>.katex]:whitespace-normal [&_.katex]:text-inherit [&_.katex]:max-w-full">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
+        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false, trust: false }]]}
         components={components}
       >
         {normalizedContent}

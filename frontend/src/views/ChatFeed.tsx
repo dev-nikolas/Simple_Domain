@@ -67,7 +67,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         }}
       />
       <div className="relative z-10">
-        <ActiveProcessBar streamState={streamState} />
+        <ActiveProcessBar streamState={streamState} isGenerating={isGenerating} />
       </div>
       <div
         ref={chatScrollRef}
@@ -77,15 +77,18 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
         <div className="max-w-4xl w-full min-w-0 mx-auto space-y-4">
           {messages.map((msg, idx) => {
             const sourceKey = msg.id || `msg-${idx}`;
+            const isRecent = idx >= messages.length - 12;
             return (
-              <ArtifactSourceProvider key={sourceKey} value={sourceKey}>
-                <ChatMessageBubble
-                  message={msg}
-                  isGenerating={isGenerating && idx === messages.length - 1}
-                  isLastAssistantMessage={idx === lastAssistantIndex}
-                  onRegenerate={onRegenerate}
-                />
-              </ArtifactSourceProvider>
+              <div key={sourceKey} className={isRecent ? undefined : 'chat-message-deferred'}>
+                <ArtifactSourceProvider value={sourceKey}>
+                  <ChatMessageBubble
+                    message={msg}
+                    isGenerating={isGenerating && idx === messages.length - 1}
+                    isLastAssistantMessage={idx === lastAssistantIndex}
+                    onRegenerate={onRegenerate}
+                  />
+                </ArtifactSourceProvider>
+              </div>
             );
           })}
           {isGenerating && messages[messages.length - 1]?.role === 'user' && (
@@ -109,7 +112,7 @@ export const ChatFeed: React.FC<ChatFeedProps> = ({
           <button
             type="button"
             onClick={() => scrollToBottom(true)}
-            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-relic-surface-1/95 hover:bg-relic-surface-hover border border-relic-border border-relic-border text-relic-text hover:text-relic-text rounded-control text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] bg-relic-surface-1/95 hover:bg-relic-surface-hover border border-relic-border text-relic-text rounded-control text-xs font-medium shadow-xl shadow-black/50 backdrop-blur-md transition-all cursor-pointer"
             title="Ir al final del chat"
           >
             <ArrowDown className="w-3.5 h-3.5 shrink-0" />

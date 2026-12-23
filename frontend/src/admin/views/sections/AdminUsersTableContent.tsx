@@ -57,7 +57,7 @@ export const AdminUsersTableContent: React.FC<AdminUsersTableContentProps> = ({
   }, []);
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" data-testid="admin-users-table">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-relic-border text-xs text-relic-muted">
           <tr>

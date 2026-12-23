@@ -4,8 +4,16 @@ import { TokenConsumptionTelemetry } from '../../types/models';
 import { controlPlaneService, getStoredToken, UserRole, UserUsageSummary } from '../../services/controlPlaneService';
 import { ServicesTelemetry } from './TokenConsumptionCards';
 
+function telemetryHeaders(): Record<string, string> {
+  const token = getStoredToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function fetchTelemetryConsumption(): Promise<TokenConsumptionTelemetry | null> {
-  const res = await fetch(buildApiUrl('/v1/telemetry/consumption'));
+  const res = await fetch(buildApiUrl('/v1/telemetry/consumption'), {
+    headers: telemetryHeaders(),
+    signal: AbortSignal.timeout(15000),
+  });
   if (!res.ok) return null;
   return (await res.json()) as TokenConsumptionTelemetry;
 }
@@ -49,16 +57,19 @@ export function useTokenConsumptionTelemetry({
         setMyUsage(summary.myUsage ?? null);
         return;
       }
+      const headers = telemetryHeaders();
       const [consRes, svcRes] = await Promise.allSettled([
-        fetch(buildApiUrl('/v1/telemetry/consumption')),
-        fetch(buildApiUrl('/v1/telemetry/services')),
+        fetch(buildApiUrl('/v1/telemetry/consumption'), { headers, signal: AbortSignal.timeout(15000) }),
+        fetch(buildApiUrl('/v1/telemetry/services'), { headers, signal: AbortSignal.timeout(15000) }),
       ]);
       let gotAny = false;
       if (consRes.status === 'fulfilled' && consRes.value.ok) { setTelemetry(await consRes.value.json()); gotAny = true; }
       if (svcRes.status === 'fulfilled' && svcRes.value.ok) { setServices(await svcRes.value.json()); gotAny = true; }
       if (!gotAny) throw new Error('No se pudo cargar la telemetría del motor.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la telemetría.');
+      setError(err instanceof Error && err.name === 'TimeoutError'
+        ? 'Tiempo de espera agotado al consultar telemetría.'
+        : err instanceof Error ? err.message : 'No se pudo cargar la telemetría.');
     } finally {
       setIsLoading(false);
     }
@@ -66,16 +77,25 @@ export function useTokenConsumptionTelemetry({
 
   const handleReset = async () => {
     if (!window.confirm('¿Deseas reiniciar los contadores de consumo de tokens?')) return;
+    setError(null);
     try {
-      const res = await fetch(buildApiUrl('/v1/telemetry/consumption/reset'), { method: 'POST' });
-      if (res.ok) setTelemetry(await res.json());
+      const res = await fetch(buildApiUrl('/v1/telemetry/consumption/reset'), {
+        method: 'POST',
+        headers: telemetryHeaders(),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        setError(`No se pudieron reiniciar los contadores (${res.status}).`);
+        return;
+      }
+      setTelemetry(await res.json());
     } catch (err) {
-      console.warn('[TokenConsumptionSection] Error reiniciando contadores:', err);
+      setError(err instanceof Error ? err.message : 'Error al reiniciar contadores.');
     }
   };
 
   useEffect(() => {
-    fetchTelemetry();
+    void fetchTelemetry();
   }, [fetchTelemetry]);
 
   return { telemetry, services, myUsage, isLoading, error, fetchTelemetry, handleReset };

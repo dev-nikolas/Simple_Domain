@@ -6,6 +6,7 @@ import { AppRoute } from '../hooks/useRouter';
 import { useModels } from '../hooks/useModels';
 import { buildHomeViewModelProps } from '../views/homeViewModelProps';
 import { ViewLoadingFallback } from '../components/layout/ViewLoadingFallback';
+import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 
 const HomeView = lazy(() => import('../views/HomeView').then((m) => ({ default: m.HomeView })));
 const ConnectorsView = lazy(() => import('../views/ConnectorsView').then((m) => ({ default: m.ConnectorsView })));
@@ -92,5 +93,9 @@ export const UserRouterSwitch: React.FC<UserRouterSwitchProps> = ({
     );
   }
 
-  return <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>;
+  return (
+    <ErrorBoundary key={currentRoute} fallbackTitle="No se pudo cargar esta vista">
+      <Suspense fallback={<ViewLoadingFallback />}>{content}</Suspense>
+    </ErrorBoundary>
+  );
 };

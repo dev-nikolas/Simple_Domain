@@ -55,7 +55,7 @@ export function useModelJobs(
       } catch (err: unknown) {
         const e: any = err;
         if (e?.isBudget && e?.httpStatus === 409) {
-          const ok = window.confirm(`${e.message}\n\n¿Quieres continuar de todas formas? (se enviará force=true)`);
+          const ok = window.confirm(`${e.message}\n\n¿Quieres continuar de todas formas?`);
           if (ok) {
             try {
               const job = await requestModelDownload(source, hfToken, true);

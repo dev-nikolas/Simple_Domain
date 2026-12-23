@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActiveSessionDevice, ControlPlaneUser, controlPlaneService, getStoredToken } from '../../services/controlPlaneService';
+import { loadSessionsBackup } from '../../services/sessionStorage';
 
 export const LOCAL_PROFILE_KEY = 'relic_local_profile';
 export const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
@@ -134,7 +135,7 @@ export function useUserProfile({ currentUser, isLocalMode, onUpdateUser, onLogou
       downloadJson('relic-mis-datos-local.json', {
         exportedAt: new Date().toISOString(), mode: 'local',
         profile: { name, language, avatarUrl, systemPrompt, email: currentUser.email },
-        sessionsBackup: JSON.parse(localStorage.getItem('relic_sessions_backup') || '[]'),
+        sessionsBackup: loadSessionsBackup(),
       });
       return setStatusMsg({ type: 'ok', text: 'Datos locales exportados en JSON.' });
     }

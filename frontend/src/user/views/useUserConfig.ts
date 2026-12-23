@@ -9,8 +9,8 @@ export interface UserConfigViewProps {
   onLogout: () => void;
 }
 
-export const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
-export const INPUT_CLS = 'w-full rounded-xl bg-canvas border border-white/10 focus:border-relic-accent outline-none text-sm text-gray-100 placeholder-gray-500 transition-colors';
+export const CARD_CLS = 'rounded-card bg-relic-surface-1 border border-relic-border hover:border-relic-border-strong transition-all duration-200 p-5 sm:p-6';
+export const INPUT_CLS = 'w-full rounded-control bg-relic-bg border border-relic-border focus:border-relic-accent outline-none text-sm text-relic-text placeholder:text-relic-muted/60 transition-colors';
 
 export function useUserConfig({ currentUser, isLocalMode }: Pick<UserConfigViewProps, 'currentUser' | 'isLocalMode'>) {
   const [sub, setSub] = useState<Awaited<ReturnType<typeof controlPlaneService.getMySubscription>> | null>(null);

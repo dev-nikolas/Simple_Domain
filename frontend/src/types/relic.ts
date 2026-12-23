@@ -45,11 +45,19 @@ export interface ToolEndEvent {
   approvalId?: string;
 }
 
+export interface MessageErrorInfo {
+  kind: '403' | '401' | '429' | 'RATE_LIMIT' | 'TIMEOUT' | '503' | 'EMPTY_RESPONSE' | 'GENERIC';
+  message: string;
+}
+
 export interface Message {
+  id?: string;
   role: Role;
   content: string;
   parts?: MessagePart[];
   toolEvents?: ToolEvent[];
+  errorInfo?: MessageErrorInfo;
+  created_at?: string;
 }
 
 export type ChatStreamState =

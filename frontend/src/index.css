@@ -109,6 +109,12 @@ textarea {
   max-width: 100%;
 }
 
+/* Virtualización CSS nativa para chats extensos (200+ mensajes) */
+.chat-message-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 140px;
+}
+
 @keyframes relicMenuIn {
   from {
     opacity: 0;

@@ -1,5 +1,5 @@
 import { streamChatCompletion } from '../services/relicStreamService';
-import { ChatStreamStateInfo, Message, MessagePart } from '../types/relic';
+import { ChatStreamStateInfo, Message, MessageErrorInfo, MessagePart } from '../types/relic';
 import { saveActiveSessionMessages } from '../services/sessionStorage';
 import { classifyChatError, IDLE_STREAM_STATE } from './chatStreamUtils';
 
@@ -28,24 +28,32 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
   let parts: MessagePart[] = [];
   let toolEvents: import('../types/relic').ToolEvent[] = [];
   let pendingText = '';
+  let dirty = false;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
   let checkpointTimer: ReturnType<typeof setInterval> | null = null;
 
   const clearFlushTimer = () => { if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; } };
   const clearCheckpointTimer = () => { if (checkpointTimer) { clearInterval(checkpointTimer); checkpointTimer = null; } };
-  const buildMessages = (): Message[] => [
+  const buildMessages = (errorInfo?: MessageErrorInfo): Message[] => [
     ...messagesForRelic,
-    { role: 'assistant', content: accumulated, parts: parts.length > 0 ? [...parts] : undefined, toolEvents: toolEvents.length > 0 ? toolEvents : undefined },
+    {
+      role: 'assistant',
+      content: accumulated,
+      parts: parts.length > 0 ? [...parts] : undefined,
+      toolEvents: toolEvents.length > 0 ? [...toolEvents] : undefined,
+      ...(errorInfo ? { errorInfo } : {}),
+    },
   ];
-  const emitAssistant = (persist = false, syncList = false) => {
+  const emitAssistant = (persist = false, syncList = false, errorInfo?: MessageErrorInfo) => {
     if (!isActiveStream() && !persist) return;
-    updateMessages(buildMessages(), targetSessionId, { persist, syncList });
+    updateMessages(buildMessages(errorInfo), targetSessionId, { persist, syncList });
   };
   const applyPendingText = () => {
     if (!pendingText) return false;
     const delta = pendingText;
     pendingText = '';
     accumulated += delta;
+    dirty = true;
     const last = parts[parts.length - 1];
     if (last && last.type === 'text') parts = [...parts.slice(0, -1), { type: 'text', text: last.text + delta }];
     else parts = [...parts, { type: 'text', text: delta }];
@@ -62,7 +70,8 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
   };
 
   checkpointTimer = setInterval(() => {
-    if (!isActiveStream()) return;
+    if (!isActiveStream() || !dirty) return;
+    dirty = false;
     const snapshot = buildMessages();
     if (targetSessionId) {
       saveActiveSessionMessages(targetSessionId, snapshot);
@@ -82,6 +91,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         if (!isActiveStream()) return;
         flushPending(false, false);
         parts = [...parts, { type: 'tool', id: ev.id, name: ev.name, input: ev.input || {}, status: 'running' }];
+        dirty = true;
         emitAssistant();
       },
       onSessionTitle: (ev) => {
@@ -100,6 +110,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         } else {
           parts = [...parts, { type: 'tool', id: ev.id, name: ev.name, input: {}, status: ev.status, output: ev.output, ms: ev.ms, truncated: ev.truncated, approvalId: ev.approvalId }];
         }
+        dirty = true;
         emitAssistant();
       },
       onToolEvent: (ev) => {
@@ -107,6 +118,7 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         flushPending(false, false);
         const idx = toolEvents.findIndex((t) => ev.callId ? t.callId === ev.callId : (t.toolName === ev.toolName && t.args?.command === ev.args?.command));
         toolEvents = idx >= 0 ? toolEvents.map((t, i) => (i === idx ? { ...t, ...ev } : t)) : [...toolEvents, ev];
+        dirty = true;
         emitAssistant();
       },
       onUpdate: (token) => {
@@ -114,41 +126,38 @@ export async function runChatStreamSession(params: RunChatStreamParams): Promise
         const delta = token ?? '';
         if (!delta) return;
         pendingText += delta;
+        dirty = true;
         scheduleFlush();
       },
     });
 
     flushPending(false, false);
-    const finalMessages = buildMessages();
-    const last = finalMessages[finalMessages.length - 1];
-    const hasVisible = Boolean(last?.content?.trim()) || (Array.isArray(last?.parts) && last.parts.length > 0) || (Array.isArray((last as any)?.toolEvents) && (last as any).toolEvents.length > 0);
-    if (!hasVisible && last?.role === 'assistant') {
-      finalMessages[finalMessages.length - 1] = {
-        ...last,
-        content: '[RELIC_ERROR:EMPTY_RESPONSE] No se recibió contenido del modelo. Intenta de nuevo o revisa el estado del motor.',
-      };
-    }
+    const hasVisible = Boolean(accumulated.trim()) || parts.length > 0 || toolEvents.length > 0;
+    const finalMessages = hasVisible
+      ? buildMessages()
+      : buildMessages({ kind: 'EMPTY_RESPONSE', message: 'No se recibió respuesta. Intenta de nuevo.' });
+    dirty = false;
     updateMessages(finalMessages, targetSessionId, { persist: true, syncList: true });
     clearCheckpointTimer();
     markDoneIfNeeded(streamKey);
   } catch (error: any) {
     clearFlushTimer();
     clearCheckpointTimer();
-    pendingText = '';
+    applyPendingText();
     const isUserAborted = error?.name === 'AbortError' && streamEntry.userAborted;
     setSessionStreamState(streamKey, isUserAborted ? IDLE_STREAM_STATE : { state: 'error' });
     if (!isUserAborted) {
-      console.error('[useChatStream] Error en inferencia RELIC:', error);
+      console.error('[useChatStream] Error en inferencia:', error);
       const classified = error?.name === 'AbortError'
-        ? { tag: 'GENERIC', message: 'La conexión de streaming fue interrumpida inesperadamente.' }
+        ? { tag: 'GENERIC' as const, message: 'La conexión de streaming fue interrumpida inesperadamente.' }
         : classifyChatError(error);
       setChatError(classified.message);
-      const fallbackMessages: Message[] = [
-        ...messagesForRelic,
-        { role: 'assistant', content: accumulated ? accumulated + `\n\n*(Error en streaming: ${classified.message})*` : `[RELIC_ERROR:${classified.tag}] ${classified.message}` },
-      ];
-      updateMessages(fallbackMessages, targetSessionId, { persist: true, syncList: true });
+      const errorKind = (['403', '401', '429', 'RATE_LIMIT', 'TIMEOUT', '503', 'EMPTY_RESPONSE', 'GENERIC'].includes(classified.tag)
+        ? classified.tag
+        : 'GENERIC') as MessageErrorInfo['kind'];
+      updateMessages(buildMessages({ kind: errorKind, message: classified.message }), targetSessionId, { persist: true, syncList: true });
     }
+    dirty = false;
   } finally {
     clearFlushTimer();
     clearCheckpointTimer();

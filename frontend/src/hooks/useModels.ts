@@ -85,7 +85,7 @@ export function useModels(options: UseModelsOptions = {}) {
       } catch (err: unknown) {
         const e: any = err;
         if (e?.isBudget && e?.httpStatus === 409) {
-          const ok = window.confirm(`${e.message}\n\n¿Quieres activar de todas formas? (se enviará force=true)`);
+          const ok = window.confirm(`${e.message}\n\n¿Quieres activar este modelo de todas formas?`);
           if (ok) {
             try {
               await requestActivateModel(modelId, draftModelId, true);
@@ -94,8 +94,6 @@ export function useModels(options: UseModelsOptions = {}) {
             } catch (err2: unknown) {
               setActionError(err2 instanceof Error ? err2.message : 'Error al cambiar de modelo');
               return;
-            } finally {
-              setIsSwitching(false);
             }
           }
         }
