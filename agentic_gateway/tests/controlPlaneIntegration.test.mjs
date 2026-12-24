@@ -316,7 +316,7 @@ test('modelsController - handleGetModelsOverview lee pubData.enabledModels y req
 
   const resOverview = createMockResponse();
   await router(
-    createJsonRequest('GET', '/v1/models', null, { authorization: 'Bearer user-token' }),
+    createJsonRequest('GET', '/v1/models', null, { authorization: 'Bearer user-token-alpha' }),
     resOverview
   );
   assert.equal(resOverview.statusCode, 200);

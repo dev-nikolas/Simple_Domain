@@ -93,3 +93,7 @@ bin/
 # .NET build artifacts
 control_plane/obj/
 control_plane/bin/
+
+# Playwright artifacts
+frontend/tests_e2e/test-results/
+frontend/playwright-report/

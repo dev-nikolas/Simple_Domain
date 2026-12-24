@@ -597,7 +597,7 @@ export class ModelPolicyGuard {
           'Content-Type': 'application/json',
           Authorization: authHeader,
         }),
-        body: JSON.stringify({ tokens: Math.max(0, Number(tokens) || 0), modelId }),
+        body: JSON.stringify({ totalTokens: Math.max(0, Number(tokens) || 0), modelId }),
         signal: AbortSignal.timeout(5000),
       });
       if (!resp.ok) return null;

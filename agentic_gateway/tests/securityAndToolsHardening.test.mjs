@@ -394,7 +394,12 @@ test('ModelPolicyGuard callChatPreflight usa GET con reserve/referenceId y settl
       referenceId: 'req_abc123',
       actualTokens: 0,
     });
-    assert.equal(calls.length, 2);
+    await guard.consumeQuota({
+      authHeader: 'Bearer test-jwt',
+      tokens: 150,
+      modelId: 'relic-test',
+    });
+    assert.equal(calls.length, 3);
     assert.equal(calls[0].method, 'GET');
     assert.match(calls[0].url, /\/api\/internal\/chat-preflight\?.*maxTokens=256.*reserve=true.*referenceId=req_abc123/);
     assert.equal(calls[0].headers['X-Internal-Secret'], 'test-internal-secret-1234567890123456');
@@ -402,6 +407,10 @@ test('ModelPolicyGuard callChatPreflight usa GET con reserve/referenceId y settl
     assert.match(calls[1].url, /\/api\/internal\/quota\/settle$/);
     assert.equal(calls[1].headers['X-Internal-Secret'], 'test-internal-secret-1234567890123456');
     assert.deepEqual(JSON.parse(calls[1].body), { referenceId: 'req_abc123', actualTokens: 0 });
+    assert.equal(calls[2].method, 'POST');
+    assert.match(calls[2].url, /\/api\/user\/quota\/consume$/);
+    assert.equal(calls[2].headers['X-Internal-Secret'], 'test-internal-secret-1234567890123456');
+    assert.deepEqual(JSON.parse(calls[2].body), { totalTokens: 150, modelId: 'relic-test' });
   } finally {
     if (prevSecret === undefined) delete process.env.CONTROL_PLANE_INTERNAL_SECRET;
     else process.env.CONTROL_PLANE_INTERNAL_SECRET = prevSecret;
