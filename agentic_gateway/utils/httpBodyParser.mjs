@@ -79,7 +79,6 @@ export function parseJsonBody(req, res, maxBytesOrCallback, maybeCallback, timeo
       safeSendError(408, 'Tiempo de espera de lectura de petición agotado');
       finish(null);
     }, timeoutMs);
-    readTimer.unref?.();
   }
 
   req.on('data', (chunk) => {

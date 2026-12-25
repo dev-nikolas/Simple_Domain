@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 const isLive = process.env.E2E_LIVE === '1';
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:5173';
+const parsedBaseUrl = new URL(baseURL);
+const webServerPort = parsedBaseUrl.port || (parsedBaseUrl.protocol === 'https:' ? '443' : '80');
 
 export default defineConfig({
   testDir: './tests_e2e/specs',
@@ -18,6 +20,14 @@ export default defineConfig({
   },
   // Por defecto solo se ejecutan specs @mock deterministas; usar E2E_LIVE=1 para incluir @live.
   grepInvert: isLive ? undefined : /@live/,
+  webServer: isLive
+    ? undefined
+    : {
+        command: `npx vite preview --host 127.0.0.1 --port ${webServerPort} --strictPort`,
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 60_000,
+      },
   use: {
     baseURL,
     trace: 'retain-on-failure',
