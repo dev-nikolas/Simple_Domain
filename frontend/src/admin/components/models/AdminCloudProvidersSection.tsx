@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Cloud, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { deleteCloudProvider, listCloudProviders, upsertCloudProvider } from '../../../services/externalCredentialsApi';
 import type { CloudProviderConfigItem, ExternalProviderId } from '../../../types/externalProviders';
+import { confirmDialog } from '../../../components/ui/confirmDialog';
 
 const CORPORATE_PROVIDERS: Array<{ id: ExternalProviderId; label: string }> = [
   { id: 'aws_bedrock', label: 'AWS Bedrock' },
@@ -65,7 +66,13 @@ export const AdminCloudProvidersSection: React.FC = () => {
   };
 
   const handleDelete = async (p: ExternalProviderId) => {
-    if (!window.confirm(`¿Eliminar configuración de ${p}?`)) return;
+    const confirmed = await confirmDialog({
+      title: 'Eliminar proveedor',
+      message: `¿Eliminar configuración de ${p}?`,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     await deleteCloudProvider(p);
     await load();
   };

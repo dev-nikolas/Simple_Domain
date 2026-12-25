@@ -27,7 +27,7 @@ const ADMIN_MODULES = [
   {
     route: '/admin/audit',
     title: 'Visor de Auditoría',
-    description: 'Consultar, filtrar y exportar audit_logs en JSON o CSV.',
+    description: 'Consultar, filtrar y exportar eventos de auditoría en JSON o CSV.',
     icon: BarChart3,
     badge: 'AUDITORÍA',
   },

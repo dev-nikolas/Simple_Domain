@@ -3,6 +3,7 @@ import { AlertCircle, Check, Copy, MailPlus, Trash2 } from 'lucide-react';
 import { createInvitation, listInvitations, revokeInvitation } from '../../../services/rbacAndAuditApi';
 import type { RbacRole, UserInvitationItem } from '../../../types/rbacAndAudit';
 import { Badge, Button, Card, Input, Select } from '../../../components/ui';
+import { confirmDialog } from '../../../components/ui/confirmDialog';
 
 export const AdminInvitationsCard: React.FC = () => {
   const [items, setItems] = useState<UserInvitationItem[]>([]);
@@ -39,7 +40,13 @@ export const AdminInvitationsCard: React.FC = () => {
   };
 
   const handleRevoke = async (id: string) => {
-    if (!window.confirm('¿Revocar esta invitación?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Revocar invitación',
+      message: '¿Revocar esta invitación?',
+      confirmLabel: 'Revocar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     await revokeInvitation(id);
     await load();
   };

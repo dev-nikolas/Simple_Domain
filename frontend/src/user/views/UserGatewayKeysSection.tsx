@@ -3,6 +3,7 @@ import { Check, Copy, KeyRound, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { createGatewayKey, listGatewayKeys, revokeGatewayKey } from '../../services/gatewayKeysApi';
 import type { GatewayApiKeyItem } from '../../types/connection';
 import { CARD_CLS, INPUT_CLS } from './useUserConfig';
+import { confirmDialog } from '../../components/ui/confirmDialog';
 
 interface UserGatewayKeysSectionProps {
   isLocalMode: boolean;
@@ -50,7 +51,13 @@ export const UserGatewayKeysSection: React.FC<UserGatewayKeysSectionProps> = ({
   };
 
   const handleRevoke = async (id: string) => {
-    if (!window.confirm('¿Revocar esta API Key de acceso al Gateway?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Revocar clave',
+      message: '¿Revocar esta clave personal de acceso al gateway?',
+      confirmLabel: 'Revocar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setError(null);
     try {
       await revokeGatewayKey(id);
@@ -73,7 +80,7 @@ export const UserGatewayKeysSection: React.FC<UserGatewayKeysSectionProps> = ({
         <div className="flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-relic-muted" />
           <div>
-            <h2 className="text-sm font-semibold text-white">Llaves de acceso al Gateway (rlk_gw_*)</h2>
+            <h2 className="text-sm font-semibold text-white">Claves personales de acceso al gateway</h2>
             <p className="text-xs text-gray-400">
               Exclusivas para autenticar tus clientes locales o Docker contra el Gateway. No son claves Cloud/BYOK.
             </p>

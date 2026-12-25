@@ -29,7 +29,7 @@ export const AdminAuditView: React.FC<AdminAuditViewProps> = ({ onBackToChat }) 
     try {
       setData(await queryAuditLogs({ userId, action, from, to, page: targetPage, pageSize: 25 }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error consultando audit_logs');
+      setError(err instanceof Error ? err.message : 'Error consultando el registro de auditoría');
     } finally {
       setLoading(false);
     }

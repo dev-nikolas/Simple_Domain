@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActiveSessionDevice, ControlPlaneUser, controlPlaneService, getStoredToken } from '../../services/controlPlaneService';
 import { loadSessionsBackup } from '../../services/sessionStorage';
+import { confirmDialog } from '../../components/ui/confirmDialog';
 
 export const LOCAL_PROFILE_KEY = 'relic_local_profile';
 export const CARD_CLS = 'rounded-2xl bg-surface border border-white/10 hover:border-white/20 transition-all duration-200 p-5 sm:p-6';
@@ -154,12 +155,24 @@ export function useUserProfile({ currentUser, isLocalMode, onUpdateUser, onLogou
     e.preventDefault();
     setStatusMsg(null);
     if (!hasCloud) {
-      if (!window.confirm('¿Eliminar tu perfil local y salir de este dispositivo?')) return;
+      const confirmed = await confirmDialog({
+        title: 'Eliminar perfil local',
+        message: '¿Eliminar tu perfil local y salir de este dispositivo?',
+        confirmLabel: 'Eliminar',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
       localStorage.removeItem(LOCAL_PROFILE_KEY);
       return onLogout();
     }
     if (!deletePwd.trim()) return setStatusMsg({ type: 'err', text: 'Ingresa tu contraseña para confirmar la eliminación.' });
-    if (!window.confirm('Esta acción eliminará permanentemente tu cuenta y datos. ¿Continuar?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Eliminar cuenta',
+      message: 'Esta acción eliminará permanentemente tu cuenta y datos. ¿Continuar?',
+      confirmLabel: 'Eliminar cuenta',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await controlPlaneService.deleteMyAccount(deletePwd);

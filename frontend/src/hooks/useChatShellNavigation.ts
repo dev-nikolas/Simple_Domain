@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Conversation } from '../types/conversations';
 import { ChatSessionDetail, ChatSessionSummary } from '../services/sessionsApi';
 import { mapSessionDetailToConversation, mapSessionsToConversations } from './chatSessionHelpers';
+import { confirmDialog } from '../components/ui/confirmDialog';
 
 interface ChatShellRoutes {
   chat: string;
@@ -70,7 +71,13 @@ export function useChatShellNavigation({
   };
 
   const handleDeleteConversation = async (convId: string, title: string) => {
-    if (!window.confirm(`¿Eliminar la ${deleteConfirmLabel} "${title}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: 'Eliminar conversación',
+      message: `¿Eliminar la ${deleteConfirmLabel} "${title}"?`,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     const deleted = await chat.deleteSession(convId);
     if (deleted && chat.activeSessionId === convId) {
       handleNewConversation();

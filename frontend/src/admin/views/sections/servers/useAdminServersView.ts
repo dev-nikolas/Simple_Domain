@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ServerNode, ServersOverviewResponse, controlPlaneService } from '../../../../services/controlPlaneService';
 import { useServersWebSocket } from './useServersWebSocket';
 import type { WsConnectionState } from './useServersWebSocket';
+import { confirmDialog } from '../../../../components/ui/confirmDialog';
 
 export const WS_BADGE_MAP: Record<WsConnectionState, { label: string; className: string }> = {
   connected: {
@@ -86,7 +87,13 @@ export function useAdminServersView() {
   };
 
   const handleDeleteNode = async (node: ServerNode) => {
-    if (!window.confirm(`¿Desconectar y eliminar el nodo "${node.name}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: 'Eliminar nodo',
+      message: `¿Desconectar y eliminar el nodo "${node.name}"?`,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await controlPlaneService.deleteAdminServer(node.id);
       await loadServers(true);

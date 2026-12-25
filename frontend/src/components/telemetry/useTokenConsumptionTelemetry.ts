@@ -3,6 +3,7 @@ import { buildApiUrl } from '../../config/endpoints';
 import { TokenConsumptionTelemetry } from '../../types/models';
 import { controlPlaneService, getStoredToken, UserRole, UserUsageSummary } from '../../services/controlPlaneService';
 import { ServicesTelemetry } from './TokenConsumptionCards';
+import { confirmDialog } from '../ui/confirmDialog';
 
 function telemetryHeaders(): Record<string, string> {
   const token = getStoredToken();
@@ -76,7 +77,13 @@ export function useTokenConsumptionTelemetry({
   }, [userRole, isLocalMode]);
 
   const handleReset = async () => {
-    if (!window.confirm('¿Deseas reiniciar los contadores de consumo de tokens?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Reiniciar contadores',
+      message: '¿Deseas reiniciar los contadores de consumo de tokens?',
+      confirmLabel: 'Reiniciar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setError(null);
     try {
       const res = await fetch(buildApiUrl('/v1/telemetry/consumption/reset'), {

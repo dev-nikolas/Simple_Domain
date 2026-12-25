@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { confirmDialog } from '../components/ui/confirmDialog';
 import {
   InstalledRelicModel,
   ModelsOverviewResponse,
@@ -85,7 +86,11 @@ export function useModels(options: UseModelsOptions = {}) {
       } catch (err: unknown) {
         const e: any = err;
         if (e?.isBudget && e?.httpStatus === 409) {
-          const ok = window.confirm(`${e.message}\n\n¿Quieres activar este modelo de todas formas?`);
+          const ok = await confirmDialog({
+            title: 'Capacidad recomendada excedida',
+            message: `${e.message}\n\n¿Quieres activar este modelo de todas formas?`,
+            confirmLabel: 'Activar',
+          });
           if (ok) {
             try {
               await requestActivateModel(modelId, draftModelId, true);

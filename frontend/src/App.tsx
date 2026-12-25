@@ -4,6 +4,7 @@ import { useIsMobile } from './hooks/useIsMobile';
 import { isRouteAllowedForRole, mapEquivalentRouteForRole, normalizeRole } from './config/routeConfig';
 import { useAppSessionController, LOCAL_USER } from './hooks/useAppSessionController';
 import { UiModeProvider } from './context/UiModeContext';
+import { ConfirmDialogHost } from './components/ui/ConfirmDialogHost';
 
 const AdminModule = lazy(() => import('./admin/AdminModule').then((m) => ({ default: m.AdminModule })));
 const UserModule = lazy(() => import('./user/UserModule').then((m) => ({ default: m.UserModule })));
@@ -83,6 +84,7 @@ export const App: React.FC = () => {
       <Suspense fallback={<BootFallback />}>
         <MobileShell isMobile={isMobile}>{appContent}</MobileShell>
       </Suspense>
+      <ConfirmDialogHost />
     </UiModeProvider>
   );
 };

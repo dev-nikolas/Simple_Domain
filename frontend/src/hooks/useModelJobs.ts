@@ -6,6 +6,7 @@ import {
   requestModelDownload,
   subscribeToModelJob,
 } from '../services/modelsApi';
+import { confirmDialog } from '../components/ui/confirmDialog';
 
 export function useModelJobs(
   onJobDone: () => void,
@@ -55,7 +56,11 @@ export function useModelJobs(
       } catch (err: unknown) {
         const e: any = err;
         if (e?.isBudget && e?.httpStatus === 409) {
-          const ok = window.confirm(`${e.message}\n\n¿Quieres continuar de todas formas?`);
+          const ok = await confirmDialog({
+            title: 'Capacidad recomendada excedida',
+            message: `${e.message}\n\n¿Quieres continuar de todas formas?`,
+            confirmLabel: 'Continuar',
+          });
           if (ok) {
             try {
               const job = await requestModelDownload(source, hfToken, true);

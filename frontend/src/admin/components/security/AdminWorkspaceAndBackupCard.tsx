@@ -7,6 +7,7 @@ import {
   updateWorkspacePolicy,
 } from '../../../services/runLedgerAndBackupApi';
 import type { EncryptedBackupPackage } from '../../../types/runLedgerAndBackup';
+import { confirmDialog } from '../../../components/ui/confirmDialog';
 
 export const AdminWorkspaceAndBackupCard: React.FC = () => {
   const [rootsText, setRootsText] = useState('');
@@ -60,7 +61,12 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!window.confirm('¿Restaurar políticas y configuración desde este backup cifrado?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Restaurar respaldo',
+      message: '¿Restaurar políticas y configuración desde este respaldo cifrado?',
+      confirmLabel: 'Restaurar',
+    });
+    if (!confirmed) return;
     setError(null);
     setMsg(null);
     try {

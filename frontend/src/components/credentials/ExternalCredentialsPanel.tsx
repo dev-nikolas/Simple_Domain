@@ -9,6 +9,7 @@ import {
   listLocalExternalCredentials,
 } from '../../services/externalCredentialsApi';
 import type { ExternalCredentialItem, ExternalProviderId } from '../../types/externalProviders';
+import { confirmDialog } from '../ui/confirmDialog';
 
 interface ExternalCredentialsPanelProps {
   isLocalMode: boolean;
@@ -98,7 +99,13 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Eliminar esta credencial externa?')) return;
+    const confirmed = await confirmDialog({
+      title: 'Eliminar credencial',
+      message: '¿Eliminar esta credencial externa?',
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
     setError(null);
     try {
       if (isLocalMode && !hasToken) await deleteLocalExternalCredential(id);
@@ -118,7 +125,7 @@ export const ExternalCredentialsPanel: React.FC<ExternalCredentialsPanelProps> =
           <div>
             <h2 className="text-sm font-semibold text-white">Credenciales de Proveedores Externos (BYOK / Cloud)</h2>
             <p className="text-xs text-gray-400">
-              Cifradas con AES-256-GCM (enc:v2). Totalmente independientes de tus Llaves de acceso al Gateway (rlk_gw_*).
+              Almacenadas de forma cifrada e independientes de tus claves personales de acceso al gateway.
             </p>
           </div>
         </div>
