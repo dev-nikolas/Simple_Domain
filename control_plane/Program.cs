@@ -33,7 +33,7 @@ static int ReadPositiveIntEnv(string name, int fallback)
     return int.TryParse(raw, out var parsed) && parsed > 0 ? parsed : fallback;
 }
 
-var maxConcurrentConnections = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_CONNECTIONS", 512);
+var maxConcurrentConnections = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_CONNECTIONS", 2048);
 var maxConcurrentUpgradedConnections = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_UPGRADED_CONNECTIONS", 1024);
 var maxConcurrentRequests = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_REQUESTS", 64);
 var concurrencyQueueLimit = ReadPositiveIntEnv("CONTROL_PLANE_QUEUE_LIMIT", 64);
