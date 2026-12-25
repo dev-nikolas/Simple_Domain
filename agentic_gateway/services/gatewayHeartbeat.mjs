@@ -147,7 +147,7 @@ export function createGatewayHeartbeat({
       serviceReason,
     };
 
-    const headers = { 'Content-Type': 'application/json' };
+    const headers = { 'Content-Type': 'application/json', Connection: 'close' };
     if (token) {
       headers['X-Internal-Secret'] = token;
       headers['x-service-token'] = token;

@@ -78,17 +78,38 @@ export async function resolveSessionUser(req, res, { fetchImpl = globalThis.fetc
     return cached.user;
   }
 
+  const internalSecret = getInternalSecret();
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Connection: 'close',
+    ...(internalSecret ? { 'X-Internal-Secret': internalSecret } : {}),
+  };
+
+  let resp = null;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      resp = await fetchImpl(`${cpUrl}/api/auth/me`, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(AUTH_VERIFY_TIMEOUT_MS),
+      });
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      const isTimeoutOrReset = err?.name === 'TimeoutError' || err?.name === 'AbortError' || err?.cause?.code === 'ECONNRESET';
+      if (attempt === 0 && isTimeoutOrReset) {
+        continue;
+      }
+      break;
+    }
+  }
+
   try {
-    const internalSecret = getInternalSecret();
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      ...(internalSecret ? { 'X-Internal-Secret': internalSecret } : {}),
-    };
-    const resp = await fetchImpl(`${cpUrl}/api/auth/me`, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(AUTH_VERIFY_TIMEOUT_MS),
-    });
+    if (lastErr || !resp) {
+      throw lastErr || new Error('Sin respuesta de Control Plane');
+    }
     if (!resp.ok) {
       try { await resp.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
       // Solo 401/403 significan credenciales inválidas. 429 y otros códigos = fallo transitorio.

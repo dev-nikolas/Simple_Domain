@@ -52,7 +52,7 @@ export async function requireAdminRole(req, res) {
   try {
     const resp = await fetch(`${cpUrl}/api/auth/me`, {
       method: 'GET',
-      headers: { Authorization: authHeader },
+      headers: { Authorization: authHeader, Connection: 'close' },
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
