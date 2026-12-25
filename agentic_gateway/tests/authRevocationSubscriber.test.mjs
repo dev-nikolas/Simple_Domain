@@ -17,6 +17,11 @@ import {
   evaluateRbacAccess,
 } from '../services/auth/rbacPolicyGuard.mjs';
 import { ModelPolicyGuard } from '../services/chat/ModelPolicyGuard.mjs';
+import {
+  clearSessionAuthCache,
+  clearSessionAuthCacheForUser,
+  resolveSessionUser,
+} from '../controllers/sessionController.mjs';
 
 class FakeRedisSubscriber extends EventEmitter {
   constructor(url, options) {
@@ -224,5 +229,75 @@ describe('auth:revoked Redis subscriber and cache invalidation', () => {
       internalSecret: 'x'.repeat(32),
     });
     assert.equal(rbacCalls, 3);
+  });
+
+  it('evicts sessionUserCache for revoked user and returns immediate 401 on next verify', async () => {
+    clearSessionAuthCache();
+    const mkRes = () => {
+      const state = { status: 0, body: null };
+      return {
+        state,
+        headersSent: false,
+        writableEnded: false,
+        setHeader() {},
+        writeHead(status) {
+          state.status = status;
+          this.headersSent = true;
+        },
+        end(payload) {
+          state.body = payload ? JSON.parse(String(payload)) : null;
+          this.writableEnded = true;
+        },
+      };
+    };
+
+    let revoked = false;
+    let calls = 0;
+    const seenHeaders = [];
+    const fetchImpl = async (_url, opts) => {
+      calls += 1;
+      seenHeaders.push(opts?.headers || {});
+      if (revoked) {
+        return {
+          ok: false,
+          status: 401,
+          body: { cancel: async () => {} },
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ user: { id: 'usr_session_alpha', role: 'user', email: 'a@test.local' } }),
+      };
+    };
+
+    process.env.CONTROL_PLANE_INTERNAL_SECRET = 'internal-secret-test-value-32chars!!';
+    try {
+      const req = { headers: { authorization: 'Bearer tok-session-alpha' } };
+      const u1 = await resolveSessionUser(req, mkRes(), { fetchImpl });
+      assert.equal(u1?.id, 'usr_session_alpha');
+      assert.equal(calls, 1);
+      assert.equal(seenHeaders[0]['X-Internal-Secret'], 'internal-secret-test-value-32chars!!');
+
+      // Warm hit: does not call Control Plane again.
+      const u2 = await resolveSessionUser(req, mkRes(), { fetchImpl });
+      assert.equal(u2?.id, 'usr_session_alpha');
+      assert.equal(calls, 1);
+
+      // Revoke via shared invalidator: forces immediate CP re-check -> 401 (not 503).
+      revoked = true;
+      await invalidateUserAuthCaches('usr_session_alpha', {
+        clearSessionAuthCacheForUser,
+      });
+
+      const resAfter = mkRes();
+      const u3 = await resolveSessionUser(req, resAfter, { fetchImpl });
+      assert.equal(u3, null);
+      assert.equal(calls, 2);
+      assert.equal(resAfter.state.status, 401);
+    } finally {
+      delete process.env.CONTROL_PLANE_INTERNAL_SECRET;
+      clearSessionAuthCache();
+    }
   });
 });

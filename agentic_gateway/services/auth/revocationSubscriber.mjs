@@ -10,6 +10,7 @@ export async function invalidateUserAuthCaches(userId, {
   modelPolicyGuard = null,
   clearGatewayKeyCacheForUser = null,
   clearRbacPolicyCache = null,
+  clearSessionAuthCacheForUser = null,
   getCommandRedis = null,
 } = {}) {
   const cleanUserId = String(userId || '').trim();
@@ -19,6 +20,9 @@ export async function invalidateUserAuthCaches(userId, {
     ? await getCommandRedis().catch(() => null)
     : null;
 
+  if (typeof clearSessionAuthCacheForUser === 'function') {
+    clearSessionAuthCacheForUser(cleanUserId);
+  }
   if (modelPolicyGuard && typeof modelPolicyGuard.clearCachesForUser === 'function') {
     modelPolicyGuard.clearCachesForUser(cleanUserId);
   }

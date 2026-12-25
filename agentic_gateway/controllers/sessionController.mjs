@@ -7,8 +7,18 @@ import { sendJson, sendError, sendNoContent } from '../views/jsonView.mjs';
 import { parseJsonBody } from '../utils/httpBodyParser.mjs';
 
 const AUTH_CACHE_TTL_MS = 10_000;
+const AUTH_VERIFY_TIMEOUT_MS = 2_500;
 const MAX_SESSION_USER_CACHE = 1000;
 const sessionUserCache = new Map();
+
+function getInternalSecret() {
+  return String(
+    process.env.CONTROL_PLANE_INTERNAL_SECRET
+    || process.env.CONTROL_PLANE_SECRET
+    || config.CONTROL_PLANE_SERVICE_TOKEN
+    || ''
+  ).trim();
+}
 
 function lruSet(map, key, value, maxEntries = MAX_SESSION_USER_CACHE) {
   if (map.has(key)) map.delete(key);
@@ -28,7 +38,23 @@ export function clearSessionAuthCache() {
   sessionUserCache.clear();
 }
 
-export async function resolveSessionUser(req, res) {
+export function clearSessionAuthCacheForUser(userId) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) {
+    sessionUserCache.clear();
+    return 0;
+  }
+  let deleted = 0;
+  for (const [key, entry] of sessionUserCache.entries()) {
+    if (String(entry?.user?.id || '') === cleanUserId) {
+      sessionUserCache.delete(key);
+      deleted += 1;
+    }
+  }
+  return deleted;
+}
+
+export async function resolveSessionUser(req, res, { fetchImpl = globalThis.fetch } = {}) {
   const authHeader = String(req?.headers?.authorization || '').trim();
   const match = authHeader.match(/^Bearer\s+(\S+)$/i);
   if (!match) {
@@ -53,12 +79,18 @@ export async function resolveSessionUser(req, res) {
   }
 
   try {
-    const resp = await fetch(`${cpUrl}/api/auth/me`, {
+    const internalSecret = getInternalSecret();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      ...(internalSecret ? { 'X-Internal-Secret': internalSecret } : {}),
+    };
+    const resp = await fetchImpl(`${cpUrl}/api/auth/me`, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(5000),
+      headers,
+      signal: AbortSignal.timeout(AUTH_VERIFY_TIMEOUT_MS),
     });
     if (!resp.ok) {
+      try { await resp.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
       // Solo 401/403 significan credenciales inválidas. Otros códigos = fallo transitorio.
       if (resp.status === 401 || resp.status === 403) {
         sessionUserCache.delete(cacheKey);

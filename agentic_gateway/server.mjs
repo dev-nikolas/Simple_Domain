@@ -37,6 +37,7 @@ import { closeResponseCacheRedis } from './services/responseCache.mjs';
 import { startAuthRevocationSubscriber, invalidateUserAuthCaches } from './services/auth/revocationSubscriber.mjs';
 import { clearGatewayKeyCacheForUser } from './services/auth/gatewayKeyVerifier.mjs';
 import { clearRbacPolicyCache } from './services/auth/rbacPolicyGuard.mjs';
+import { clearSessionAuthCacheForUser } from './controllers/sessionController.mjs';
 import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
 import { HarnessPackLoader } from './services/harness/HarnessPackLoader.mjs';
 
@@ -230,6 +231,7 @@ async function startServer() {
         modelPolicyGuard: chatOrchestrator.modelPolicyGuard,
         clearGatewayKeyCacheForUser,
         clearRbacPolicyCache,
+        clearSessionAuthCacheForUser,
         getCommandRedis: getSecurityGuardRedis,
       }),
     }).then((handle) => {
