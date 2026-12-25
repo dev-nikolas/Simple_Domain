@@ -28,9 +28,12 @@ public static class PostgresSchemaInitializer
         }
     }
 
-    private static void EnsureSchema(NpgsqlConnection conn)
-    {
-        using var cmd = new NpgsqlCommand("""
+    private static readonly (string Version, string Description, string Sql)[] SchemaMigrations =
+    [
+        (
+            "0001_core_schema",
+            "Create core tables, indexes, and role constraints",
+            """
             CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
@@ -214,7 +217,12 @@ public static class PostgresSchemaInitializer
                 doc_signing_secret_enc TEXT NOT NULL DEFAULT '',
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
-
+            """
+        ),
+        (
+            "0002_auth_keys_and_providers",
+            "Create gateway keys, external credentials, cloud providers, and usage origin columns",
+            """
             CREATE TABLE IF NOT EXISTS gateway_api_keys (
                 id UUID PRIMARY KEY,
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -264,7 +272,12 @@ public static class PostgresSchemaInitializer
             ALTER TABLE usage_events ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'local';
             ALTER TABLE usage_events ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'relic_local';
             CREATE INDEX IF NOT EXISTS idx_usage_events_origin_provider ON usage_events (origin, provider, timestamp DESC);
-
+            """
+        ),
+        (
+            "0003_rbac_invitations_audit_and_ledger",
+            "Create RBAC policies, invitations, audit indexes, run ledger, and workspace policies",
+            """
             CREATE TABLE IF NOT EXISTS user_rbac_policies (
                 user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
                 allowed_models JSONB NOT NULL DEFAULT '["*"]'::jsonb,
@@ -319,8 +332,56 @@ public static class PostgresSchemaInitializer
                 require_worktree_for_code BOOLEAN NOT NULL DEFAULT TRUE,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
-            """, conn);
-        cmd.ExecuteNonQuery();
+            """
+        ),
+    ];
+
+    private static void EnsureSchema(NpgsqlConnection conn)
+    {
+        using (var tableCmd = new NpgsqlCommand("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version TEXT PRIMARY KEY,
+                description TEXT NOT NULL,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+            """, conn))
+        {
+            tableCmd.ExecuteNonQuery();
+        }
+
+        var applied = new HashSet<string>(StringComparer.Ordinal);
+        using (var selectCmd = new NpgsqlCommand("SELECT version FROM schema_migrations;", conn))
+        using (var reader = selectCmd.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                applied.Add(reader.GetString(0));
+            }
+        }
+
+        foreach (var (version, description, sql) in SchemaMigrations)
+        {
+            if (applied.Contains(version))
+            {
+                continue;
+            }
+
+            using var tx = conn.BeginTransaction();
+            using (var migCmd = new NpgsqlCommand(sql, conn, tx))
+            {
+                migCmd.ExecuteNonQuery();
+            }
+            using (var recordCmd = new NpgsqlCommand(
+                "INSERT INTO schema_migrations (version, description) VALUES (@version, @description);",
+                conn,
+                tx))
+            {
+                recordCmd.Parameters.AddWithValue("version", version);
+                recordCmd.Parameters.AddWithValue("description", description);
+                recordCmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+        }
     }
 
     private static void SeedDefaultUsers(NpgsqlDataSource dataSource, IPasswordHasher hasher)
