@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.RateLimiting;
 using ControlPlane.Application;
 using ControlPlane.Domain;
 using ControlPlane.Endpoints;
@@ -24,6 +27,19 @@ if (!isDevelopment)
     });
 }
 
+static int ReadPositiveIntEnv(string name, int fallback)
+{
+    var raw = Environment.GetEnvironmentVariable(name);
+    return int.TryParse(raw, out var parsed) && parsed > 0 ? parsed : fallback;
+}
+
+var maxConcurrentConnections = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_CONNECTIONS", 512);
+var maxConcurrentUpgradedConnections = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_UPGRADED_CONNECTIONS", 1024);
+var maxConcurrentRequests = ReadPositiveIntEnv("CONTROL_PLANE_MAX_CONCURRENT_REQUESTS", 64);
+var concurrencyQueueLimit = ReadPositiveIntEnv("CONTROL_PLANE_QUEUE_LIMIT", 64);
+var internalMaxConcurrentRequests = ReadPositiveIntEnv("CONTROL_PLANE_INTERNAL_MAX_CONCURRENT_REQUESTS", 64);
+var internalQueueLimit = ReadPositiveIntEnv("CONTROL_PLANE_INTERNAL_QUEUE_LIMIT", 64);
+
 var port = Environment.GetEnvironmentVariable("PORT") ?? "4100";
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 builder.WebHost.ConfigureKestrel(options =>
@@ -31,6 +47,8 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 2 * 1024 * 1024;
     options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
     options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(15);
+    options.Limits.MaxConcurrentConnections = maxConcurrentConnections;
+    options.Limits.MaxConcurrentUpgradedConnections = maxConcurrentUpgradedConnections;
 });
 
 var allowedOriginsRaw = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS");
@@ -278,6 +296,78 @@ app.Use(async (ctx, next) =>
     finally
     {
         ServerMetricsCollector.TrackRequestEnd();
+    }
+});
+
+var publicConcurrencyLimiter = new ConcurrencyLimiter(new ConcurrencyLimiterOptions
+{
+    PermitLimit = maxConcurrentRequests,
+    QueueLimit = concurrencyQueueLimit,
+    QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+});
+var internalConcurrencyLimiter = new ConcurrencyLimiter(new ConcurrencyLimiterOptions
+{
+    PermitLimit = internalMaxConcurrentRequests,
+    QueueLimit = internalQueueLimit,
+    QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+});
+var internalSecretBytes = Encoding.UTF8.GetBytes(internalSecret);
+
+app.Lifetime.ApplicationStopping.Register(() =>
+{
+    publicConcurrencyLimiter.Dispose();
+    internalConcurrencyLimiter.Dispose();
+});
+
+// Bounded admission control before auth/DB work to prevent memory/thread spikes under bursts.
+// Health probes and long-lived WebSocket upgrades are exempt; valid X-Internal-Secret traffic uses a dedicated bucket.
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? string.Empty;
+    if (path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/health/live", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/ready", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/ws/servers", StringComparison.OrdinalIgnoreCase))
+    {
+        await next();
+        return;
+    }
+
+    var isInternal = false;
+    if (internalSecretBytes.Length > 0 && ctx.Request.Headers.TryGetValue("X-Internal-Secret", out var providedSecret))
+    {
+        var providedBytes = Encoding.UTF8.GetBytes(providedSecret.ToString().Trim());
+        isInternal = providedBytes.Length == internalSecretBytes.Length
+            && CryptographicOperations.FixedTimeEquals(providedBytes, internalSecretBytes);
+    }
+
+    var limiter = isInternal ? internalConcurrencyLimiter : publicConcurrencyLimiter;
+    RateLimitLease? lease = null;
+    try
+    {
+        lease = await limiter.AcquireAsync(1, ctx.RequestAborted);
+        if (!lease.IsAcquired)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            ctx.Response.Headers["Retry-After"] = "1";
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = "Too many concurrent requests. Please retry shortly.",
+                code = "CONCURRENCY_LIMIT_EXCEEDED"
+            });
+            return;
+        }
+
+        await next();
+    }
+    catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
+    {
+        // Client disconnected while waiting for a concurrency permit.
+    }
+    finally
+    {
+        lease?.Dispose();
     }
 });
 
