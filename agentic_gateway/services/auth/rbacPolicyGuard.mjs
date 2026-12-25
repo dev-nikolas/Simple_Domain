@@ -5,15 +5,35 @@ const CACHE_TTL_MS = 15_000;
 const PRIVILEGED_CATEGORIES = new Set(['write', 'shell', 'network']);
 const policyCache = new Map(); // cacheKey -> { result, expiresAt }
 
-export function clearRbacPolicyCache(userId = null) {
+export async function clearRbacPolicyCache(userId = null, { redisClient = null } = {}) {
   if (!userId) {
     policyCache.clear();
-    return;
+    return 0;
   }
   const prefix = `rbac:${userId}:`;
+  let deleted = 0;
   for (const key of policyCache.keys()) {
-    if (key.startsWith(prefix)) policyCache.delete(key);
+    if (key.startsWith(prefix)) {
+      policyCache.delete(key);
+      deleted += 1;
+    }
   }
+  if (redisClient && typeof redisClient.scan === 'function' && typeof redisClient.del === 'function') {
+    try {
+      let cursor = '0';
+      do {
+        const [nextCursor, keys] = await redisClient.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100);
+        cursor = String(nextCursor);
+        if (Array.isArray(keys) && keys.length > 0) {
+          await redisClient.del(...keys);
+          deleted += keys.length;
+        }
+      } while (cursor !== '0');
+    } catch (err) {
+      console.warn('[RbacPolicyGuard] Redis delete failed:', err?.message || err);
+    }
+  }
+  return deleted;
 }
 
 export async function evaluateRbacAccess({

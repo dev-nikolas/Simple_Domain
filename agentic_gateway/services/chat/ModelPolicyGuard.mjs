@@ -84,6 +84,7 @@ export class ModelPolicyGuard {
     this._quotaPreflightCache = new Map(); // key -> { result, expiresAt }
     this._skillsCache = new Map(); // key -> { data, expiresAt }
     this._connectorsStateCache = { data: null, expiresAt: 0 };
+    this._authHashesByUserId = new Map(); // userId -> Set<authHash>
   }
 
   _getInternalSecret() {
@@ -141,18 +142,49 @@ export class ModelPolicyGuard {
     return crypto.createHash('sha256').update(authHeader).digest('hex').slice(0, 16);
   }
 
-  clearCachesForAuth(authHeader) {
+  registerUserAuthHash(userId, authHeader) {
+    const cleanUserId = String(userId || '').trim();
     const key = this._authCacheKey(authHeader);
+    if (!cleanUserId || !key) return;
+    let hashes = this._authHashesByUserId.get(cleanUserId);
+    if (!hashes) {
+      hashes = new Set();
+      lruSet(this._authHashesByUserId, cleanUserId, hashes, MAX_POLICY_CACHE_ENTRIES);
+    }
+    if (hashes.size >= 16) {
+      const oldest = hashes.values().next().value;
+      if (oldest) hashes.delete(oldest);
+    }
+    hashes.add(key);
+  }
+
+  clearCachesForAuthHash(key) {
     if (!key) return;
     this._userConfigCache.delete(key);
     this._publishedModelsCache.delete(key);
-    // Quota preflight keys are namespaced by authHash prefix; clear matching entries.
     for (const k of this._quotaPreflightCache.keys()) {
       if (k.includes(`:${key}:`)) this._quotaPreflightCache.delete(k);
     }
     for (const k of this._skillsCache.keys()) {
       if (k.startsWith(`${key}:`)) this._skillsCache.delete(k);
     }
+  }
+
+  clearCachesForAuth(authHeader) {
+    this.clearCachesForAuthHash(this._authCacheKey(authHeader));
+  }
+
+  clearCachesForUser(userId) {
+    const cleanUserId = String(userId || '').trim();
+    if (!cleanUserId) return 0;
+    const hashes = this._authHashesByUserId.get(cleanUserId);
+    if (!hashes) return 0;
+    for (const hash of hashes) {
+      this.clearCachesForAuthHash(hash);
+    }
+    const count = hashes.size;
+    this._authHashesByUserId.delete(cleanUserId);
+    return count;
   }
 
   clearPolicyCaches() {
@@ -180,6 +212,8 @@ export class ModelPolicyGuard {
       }
       if (!resp.ok) return null;
       const data = await resp.json();
+      const resolvedUid = data?.userId || data?.id || data?.user?.id || null;
+      if (resolvedUid) this.registerUserAuthHash(resolvedUid, authHeader);
       lruSet(this._userConfigCache, cacheKey, { data, expiresAt: now + 10_000 }, MAX_POLICY_CACHE_ENTRIES);
       return data;
     } catch {
@@ -354,6 +388,9 @@ export class ModelPolicyGuard {
     }
     const resolvedRole = userRole || 'user';
     const effectiveUserId = userId || userCfg?.userId || userCfg?.id || userCfg?.user?.id || null;
+    if (effectiveUserId && authHeader) {
+      this.registerUserAuthHash(effectiveUserId, authHeader);
+    }
     if (resolvedRole !== 'admin') {
       effectiveSettings.cartridges = [];
       effectiveSettings.allowedPaths = effectiveUserId

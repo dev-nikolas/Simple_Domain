@@ -34,6 +34,30 @@ export function clearGatewayKeyCache() {
   memoryCache.clear();
 }
 
+export async function clearGatewayKeyCacheForUser(userId, { redisClient = null } = {}) {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) {
+    memoryCache.clear();
+    return 0;
+  }
+  const matchedKeys = [];
+  for (const [cacheKey, entry] of memoryCache.entries()) {
+    const entryUserId = entry?.result?.userId || entry?.result?.user?.id || '';
+    if (String(entryUserId) === cleanUserId) {
+      memoryCache.delete(cacheKey);
+      matchedKeys.push(cacheKey);
+    }
+  }
+  if (redisClient && matchedKeys.length > 0 && typeof redisClient.del === 'function') {
+    try {
+      await redisClient.del(...matchedKeys);
+    } catch (err) {
+      console.warn('[GatewayKeyVerifier] Redis cache delete failed:', err?.message || err);
+    }
+  }
+  return matchedKeys.length;
+}
+
 export async function verifyGatewayKey(rawKey, {
   fetchImpl = globalThis.fetch,
   redisClient = null,

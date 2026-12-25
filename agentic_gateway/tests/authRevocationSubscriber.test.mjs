@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { describe, it } from 'node:test';
+
+import {
+  AUTH_REVOKED_CHANNEL,
+  invalidateUserAuthCaches,
+  startAuthRevocationSubscriber,
+} from '../services/auth/revocationSubscriber.mjs';
+import {
+  clearGatewayKeyCache,
+  clearGatewayKeyCacheForUser,
+  verifyGatewayKey,
+} from '../services/auth/gatewayKeyVerifier.mjs';
+import {
+  clearRbacPolicyCache,
+  evaluateRbacAccess,
+} from '../services/auth/rbacPolicyGuard.mjs';
+import { ModelPolicyGuard } from '../services/chat/ModelPolicyGuard.mjs';
+
+class FakeRedisSubscriber extends EventEmitter {
+  constructor(url, options) {
+    super();
+    this.url = url;
+    this.options = options;
+    this.connected = false;
+    this.subscribed = [];
+    this.unsubscribed = [];
+    this.quitCalled = false;
+  }
+
+  async connect() {
+    this.connected = true;
+  }
+
+  async subscribe(channel) {
+    this.subscribed.push(channel);
+  }
+
+  async unsubscribe(channel) {
+    this.unsubscribed.push(channel);
+  }
+
+  async quit() {
+    this.quitCalled = true;
+    this.connected = false;
+  }
+}
+
+describe('auth:revoked Redis subscriber and cache invalidation', () => {
+  it('subscribes on a dedicated client, invalidates only the revoked user, re-subscribes on ready, and stops cleanly', async () => {
+    clearGatewayKeyCache();
+    await clearRbacPolicyCache();
+
+    const instances = [];
+    class SpyRedis extends FakeRedisSubscriber {
+      constructor(url, options) {
+        super(url, options);
+        instances.push(this);
+      }
+    }
+
+    const revokedUsers = [];
+    const handle = await startAuthRevocationSubscriber({
+      redisUrl: 'redis://127.0.0.1:6379',
+      RedisCtor: SpyRedis,
+      onRevoked: async (userId) => {
+        revokedUsers.push(userId);
+      },
+      logger: { warn: () => {} },
+    });
+
+    assert.equal(handle.active, true);
+    assert.equal(instances.length, 1);
+    const sub = instances[0];
+    assert.equal(sub.options.enableOfflineQueue, false);
+    assert.deepEqual(sub.subscribed, [AUTH_REVOKED_CHANNEL]);
+
+    // Ignores blank messages and other channels.
+    sub.emit('message', AUTH_REVOKED_CHANNEL, '   ');
+    sub.emit('message', 'other:channel', 'usr_ignored');
+    sub.emit('message', AUTH_REVOKED_CHANNEL, 'usr_target');
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(revokedUsers, ['usr_target']);
+
+    // Re-subscribes cleanly after reconnection.
+    sub.emit('ready');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(sub.subscribed.length, 2);
+    assert.ok(sub.options.retryStrategy(1) >= 1000);
+
+    // Clean shutdown stops retries and closes socket.
+    await handle.stop();
+    assert.deepEqual(sub.unsubscribed, [AUTH_REVOKED_CHANNEL]);
+    assert.equal(sub.quitCalled, true);
+    assert.equal(sub.options.retryStrategy(2), null);
+  });
+
+  it('invalidates ModelPolicyGuard, gatewayKeyVerifier, and rbacPolicyGuard caches only for the target user', async () => {
+    clearGatewayKeyCache();
+    await clearRbacPolicyCache();
+
+    const deletedRedisKeys = [];
+    const cmdRedis = {
+      data: new Map(),
+      async get(key) {
+        return this.data.get(key) ?? null;
+      },
+      async set(key, value) {
+        this.data.set(key, value);
+      },
+      async scan(cursor, _m, pattern) {
+        const prefix = pattern.replace(/\*$/, '');
+        const matched = [...this.data.keys()].filter((k) => k.startsWith(prefix));
+        return ['0', matched];
+      },
+      async del(...keys) {
+        for (const k of keys) {
+          this.data.delete(k);
+          deletedRedisKeys.push(k);
+        }
+        return keys.length;
+      },
+    };
+
+    // Populate gatewayKeyVerifier cache for two users.
+    const gwFetch = async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      const userId = body.key.includes('alpha') ? 'usr_alpha' : 'usr_beta';
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ valid: true, userId, role: 'user' }),
+      };
+    };
+    await verifyGatewayKey('rlk_gw_alpha_secret', {
+      fetchImpl: gwFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+    await verifyGatewayKey('rlk_gw_beta_secret', {
+      fetchImpl: gwFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+
+    // Populate rbacPolicyGuard cache for two users.
+    let rbacCalls = 0;
+    const rbacFetch = async () => {
+      rbacCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ allowed: true, role: 'user' }),
+      };
+    };
+    await evaluateRbacAccess({
+      userId: 'usr_alpha',
+      modelId: 'm1',
+      fetchImpl: rbacFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+    await evaluateRbacAccess({
+      userId: 'usr_beta',
+      modelId: 'm1',
+      fetchImpl: rbacFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+    assert.equal(rbacCalls, 2);
+
+    // Populate ModelPolicyGuard caches for two users.
+    const guard = new ModelPolicyGuard({
+      fetchClient: async (url, opts) => {
+        const isAlpha = String(opts?.headers?.Authorization || '').includes('alpha');
+        const uid = isAlpha ? 'usr_alpha' : 'usr_beta';
+        return {
+          ok: true,
+          status: 200,
+          json: async () => (url.includes('/api/user/config') ? { userId: uid, role: 'user' } : { enabledModels: ['m1'] }),
+        };
+      },
+    });
+    await guard.fetchUserConfig('Bearer token-alpha');
+    await guard.fetchUserConfig('Bearer token-beta');
+    assert.equal(guard._userConfigCache.size, 2);
+
+    // Invalidate ONLY usr_alpha.
+    await invalidateUserAuthCaches('usr_alpha', {
+      modelPolicyGuard: guard,
+      clearGatewayKeyCacheForUser,
+      clearRbacPolicyCache,
+      getCommandRedis: async () => cmdRedis,
+    });
+
+    // usr_alpha was evicted from ModelPolicyGuard, usr_beta stayed cached.
+    assert.equal(guard._userConfigCache.size, 1);
+    assert.ok(deletedRedisKeys.some((k) => k.startsWith('gwverify:')));
+    assert.ok(deletedRedisKeys.some((k) => k.startsWith('rbac:usr_alpha:')));
+    assert.ok(!deletedRedisKeys.some((k) => k.startsWith('rbac:usr_beta:')));
+
+    // Re-evaluating usr_beta uses cache; usr_alpha triggers a new fetch.
+    await evaluateRbacAccess({
+      userId: 'usr_beta',
+      modelId: 'm1',
+      fetchImpl: rbacFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+    assert.equal(rbacCalls, 2);
+
+    await evaluateRbacAccess({
+      userId: 'usr_alpha',
+      modelId: 'm1',
+      fetchImpl: rbacFetch,
+      redisClient: cmdRedis,
+      controlPlaneUrl: 'http://cp.test',
+      internalSecret: 'x'.repeat(32),
+    });
+    assert.equal(rbacCalls, 3);
+  });
+});

@@ -32,8 +32,11 @@ import { createRouter } from './routes/router.mjs';
 import { RuntimeTargetManager } from './services/RuntimeTargetManager.mjs';
 import { ModelsService } from './services/modelsService.mjs';
 import { ChatOrchestratorService } from './services/ChatOrchestratorService.mjs';
-import { startGatewayHeartbeat, closeRedisClient as closeSecurityGuardRedis } from './middleware/securityGuard.mjs';
+import { startGatewayHeartbeat, getRedisClient as getSecurityGuardRedis, closeRedisClient as closeSecurityGuardRedis } from './middleware/securityGuard.mjs';
 import { closeResponseCacheRedis } from './services/responseCache.mjs';
+import { startAuthRevocationSubscriber, invalidateUserAuthCaches } from './services/auth/revocationSubscriber.mjs';
+import { clearGatewayKeyCacheForUser } from './services/auth/gatewayKeyVerifier.mjs';
+import { clearRbacPolicyCache } from './services/auth/rbacPolicyGuard.mjs';
 import { seedDefaultSkillsToControlPlane } from './services/skills/SkillSeederAndLoader.mjs';
 import { HarnessPackLoader } from './services/harness/HarnessPackLoader.mjs';
 
@@ -139,6 +142,7 @@ async function startServer() {
 
   const server = http.createServer(requestHandler);
   let heartbeatHandle = null;
+  let authRevocationHandle = null;
   let shuttingDown = false;
 
   const gracefulShutdown = async (signal) => {
@@ -195,6 +199,7 @@ async function startServer() {
     await Promise.allSettled([
       Promise.resolve().then(() => mcpClient?.stop?.()),
       Promise.resolve().then(() => sessionModel?.close?.()),
+      Promise.resolve().then(() => authRevocationHandle?.stop?.()),
       Promise.resolve().then(() => closeSecurityGuardRedis?.()),
       Promise.resolve().then(() => closeResponseCacheRedis?.()),
     ]);
@@ -219,6 +224,18 @@ async function startServer() {
     heartbeatHandle = startGatewayHeartbeat({
       engineUrl: runtimeTargetManager.getActiveEngineUrl(),
       mcpClient,
+    });
+    startAuthRevocationSubscriber({
+      onRevoked: (userId) => invalidateUserAuthCaches(userId, {
+        modelPolicyGuard: chatOrchestrator.modelPolicyGuard,
+        clearGatewayKeyCacheForUser,
+        clearRbacPolicyCache,
+        getCommandRedis: getSecurityGuardRedis,
+      }),
+    }).then((handle) => {
+      authRevocationHandle = handle;
+    }).catch((err) => {
+      console.warn('[AuthRevocation] No se pudo iniciar subscriber:', err?.message || err);
     });
     seedDefaultSkillsToControlPlane().catch((err) => {
       console.warn('[Skills] Error en seed inicial:', err?.message || err);
