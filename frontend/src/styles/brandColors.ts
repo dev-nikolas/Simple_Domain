@@ -9,11 +9,17 @@ export const MODEL_BRAND_COLORS = {
     strokePrimary: '#E8EAED',
     strokeSecondary: '#C8CDD5',
   },
+  llama: {
+    borderRgba: 'rgba(96, 165, 250, 0.35)',
+    fill: '#60A5FA',
+  },
   deepseek: {
     borderRgba: 'rgba(96, 165, 250, 0.35)',
+    fill: '#60A5FA',
   },
   mistral: {
     borderRgba: 'rgba(251, 146, 60, 0.35)',
+    fill: '#FB923C',
   },
   gemma: {
     borderRgba: 'rgba(142, 117, 178, 0.40)',

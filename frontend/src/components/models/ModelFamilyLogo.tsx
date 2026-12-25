@@ -34,13 +34,13 @@ export function detectModelFamily(modelIdOrName: string): ModelFamily {
 }
 
 const FAMILY_META: Record<ModelFamily, { label: string; imgSrc?: string; borderColor?: string }> = {
-  qwen: { label: 'Qwen', imgSrc: '/models/qwen.png' },
-  llama: { label: 'Llama', imgSrc: '/models/llama.png' },
-  deepseek: { label: 'DeepSeek', imgSrc: '/models/deepseek.png', borderColor: MODEL_BRAND_COLORS.deepseek.borderRgba },
-  mistral: { label: 'Mistral AI', imgSrc: '/models/mistral.png', borderColor: MODEL_BRAND_COLORS.mistral.borderRgba },
-  gemma: { label: 'Google Gemma', imgSrc: '/models/gemma.svg', borderColor: MODEL_BRAND_COLORS.gemma.borderRgba },
+  qwen: { label: 'Qwen' },
+  llama: { label: 'Llama', borderColor: MODEL_BRAND_COLORS.llama.borderRgba },
+  deepseek: { label: 'DeepSeek', borderColor: MODEL_BRAND_COLORS.deepseek.borderRgba },
+  mistral: { label: 'Mistral AI', borderColor: MODEL_BRAND_COLORS.mistral.borderRgba },
+  gemma: { label: 'Google Gemma', borderColor: MODEL_BRAND_COLORS.gemma.borderRgba },
   phi: { label: 'Microsoft Phi' },
-  claude: { label: 'Anthropic Claude', imgSrc: '/models/claude.svg', borderColor: MODEL_BRAND_COLORS.claude.borderRgba },
+  claude: { label: 'Anthropic Claude', borderColor: MODEL_BRAND_COLORS.claude.borderRgba },
   openai: { label: 'OpenAI' },
   relic: { label: 'RELIC', imgSrc: '/relic_mark.svg' },
 };
@@ -53,6 +53,32 @@ function renderFallbackSvg(family: ModelFamily, px: number): React.ReactNode {
           <path d="M16 3L27 9.4V22.6L16 29L5 22.6V9.4L16 3Z" fill={MODEL_BRAND_COLORS.qwen.hexBg} stroke={MODEL_BRAND_COLORS.qwen.strokePrimary} strokeWidth="2.1" strokeLinejoin="round" />
           <path d="M16 9.5L21.5 12.7V19.3L16 22.5L10.5 19.3V12.7L16 9.5Z" fill={MODEL_BRAND_COLORS.qwen.hexInnerBg} stroke={MODEL_BRAND_COLORS.qwen.strokeSecondary} strokeWidth="1.7" />
           <path d="M18.5 18.5L24 24" stroke={MODEL_BRAND_COLORS.qwen.strokePrimary} strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'llama':
+      return (
+        <svg width={px} height={px} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M5 20C5 13 8.5 9 12 9C14.8 9 16 11.8 16 16C16 20.2 17.2 23 20 23C23.5 23 27 19 27 12C27 9 25 9 23.5 9C20.5 9 18.2 12.2 16 16C13.8 19.8 11.5 23 8.5 23C6.5 23 5 21.8 5 20Z" stroke={MODEL_BRAND_COLORS.llama.fill} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'deepseek':
+      return (
+        <svg width={px} height={px} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M5 18C7 11.5 13 9 19.5 11C23 12 25.5 14.5 27 18C23.5 21 19 23 14 22.5C9.5 22 6.8 20.5 5 18Z" fill={MODEL_BRAND_COLORS.deepseek.fill} fillOpacity="0.2" stroke={MODEL_BRAND_COLORS.deepseek.fill} strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="20.5" cy="15.5" r="1.5" fill={MODEL_BRAND_COLORS.deepseek.fill} />
+        </svg>
+      );
+    case 'mistral':
+      return (
+        <svg width={px} height={px} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="6" y="7" width="4" height="4" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="22" y="7" width="4" height="4" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="6" y="11" width="8" height="4" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="18" y="11" width="8" height="4" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="6" y="15" width="20" height="4" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="6" y="19" width="4" height="6" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="14" y="19" width="4" height="6" fill={MODEL_BRAND_COLORS.mistral.fill} />
+          <rect x="22" y="19" width="4" height="6" fill={MODEL_BRAND_COLORS.mistral.fill} />
         </svg>
       );
     case 'gemma':
@@ -93,6 +119,7 @@ export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
   const family = detectModelFamily(modelIdOrName);
   const meta = FAMILY_META[family];
   const innerPx = Math.max(12, size - padding * 2);
+  const [imgFailed, setImgFailed] = React.useState(false);
 
   return (
     <div
@@ -105,7 +132,7 @@ export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
       }}
       className={`rounded-control border bg-transparent flex items-center justify-center shrink-0 overflow-hidden ${className}`}
     >
-      {meta.imgSrc ? (
+      {meta.imgSrc && !imgFailed ? (
         <img
           src={meta.imgSrc}
           alt={meta.label}
@@ -114,6 +141,7 @@ export const ModelFamilyLogo: React.FC<ModelFamilyLogoProps> = ({
           style={{ width: innerPx, height: innerPx }}
           className="object-contain"
           decoding="async"
+          onError={() => setImgFailed(true)}
         />
       ) : (
         renderFallbackSvg(family, innerPx)
