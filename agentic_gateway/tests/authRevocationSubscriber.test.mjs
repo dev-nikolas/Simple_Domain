@@ -300,4 +300,46 @@ describe('auth:revoked Redis subscriber and cache invalidation', () => {
       clearSessionAuthCache();
     }
   });
+
+  it('propagates 429 with Retry-After from /api/auth/me without clearing cache or returning 401', async () => {
+    clearSessionAuthCache();
+    const mkRes = () => {
+      const headers = {};
+      const state = { status: 0, body: null, headers };
+      return {
+        state,
+        headersSent: false,
+        writableEnded: false,
+        setHeader(k, v) {
+          headers[String(k).toLowerCase()] = v;
+        },
+        writeHead(status) {
+          state.status = status;
+          this.headersSent = true;
+        },
+        end(payload) {
+          state.body = payload ? JSON.parse(String(payload)) : null;
+          this.writableEnded = true;
+        },
+      };
+    };
+
+    const fetch429 = async () => ({
+      ok: false,
+      status: 429,
+      headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '1' : null) },
+      body: { cancel: async () => {} },
+    });
+
+    const res429 = mkRes();
+    const u = await resolveSessionUser(
+      { headers: { authorization: 'Bearer tok-rate-limited' } },
+      res429,
+      { fetchImpl: fetch429 }
+    );
+    assert.equal(u, null);
+    assert.equal(res429.state.status, 429);
+    assert.equal(res429.state.headers['retry-after'], '1');
+    clearSessionAuthCache();
+  });
 });

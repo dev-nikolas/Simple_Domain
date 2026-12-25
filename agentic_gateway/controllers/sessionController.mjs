@@ -91,10 +91,16 @@ export async function resolveSessionUser(req, res, { fetchImpl = globalThis.fetc
     });
     if (!resp.ok) {
       try { await resp.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
-      // Solo 401/403 significan credenciales inválidas. Otros códigos = fallo transitorio.
+      // Solo 401/403 significan credenciales inválidas. 429 y otros códigos = fallo transitorio.
       if (resp.status === 401 || resp.status === 403) {
         sessionUserCache.delete(cacheKey);
         sendError(res, 401, 'Token inválido o expirado');
+      } else if (resp.status === 429) {
+        const retryAfter = resp.headers?.get?.('retry-after');
+        if (retryAfter && typeof res.setHeader === 'function') {
+          res.setHeader('Retry-After', String(retryAfter));
+        }
+        sendError(res, 429, 'Demasiadas solicitudes al verificar autenticación. Reintenta en unos segundos.');
       } else {
         sendError(res, 503, 'Control Plane no disponible para verificar autenticación');
       }
