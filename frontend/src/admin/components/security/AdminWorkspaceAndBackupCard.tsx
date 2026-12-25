@@ -86,7 +86,7 @@ export const AdminWorkspaceAndBackupCard: React.FC = () => {
           <FolderLock className="w-4 h-4 text-relic-muted" />
           <div>
             <h2 className="text-sm font-semibold text-white">Sandboxing de Workspaces y Backup/Restore Cifrado</h2>
-            <p className="text-xs text-gray-400">Raíces permitidas, exclusiones sensibles y respaldos AES-256-GCM (enc:v2).</p>
+            <p className="text-xs text-gray-400">Raíces permitidas, exclusiones sensibles y respaldos cifrados.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

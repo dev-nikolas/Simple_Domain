@@ -58,7 +58,7 @@ export const AdminCloudProvidersSection: React.FC = () => {
       });
       setSecret('');
       setSecondarySecret('');
-      setSavedMsg(`Proveedor ${provider} guardado (enc:v2).`);
+      setSavedMsg(`Proveedor ${provider} guardado de forma cifrada.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error guardando proveedor');
@@ -84,7 +84,7 @@ export const AdminCloudProvidersSection: React.FC = () => {
           <Cloud className="w-4 h-4 text-purple-400" />
           <div>
             <h2 className="text-sm font-semibold text-white">Proveedores Cloud Corporativos (AWS Bedrock / Azure OpenAI / Global)</h2>
-            <p className="text-xs text-gray-400">Credenciales cifradas enc:v2 en Control Plane, separadas de Gateway API Keys.</p>
+            <p className="text-xs text-gray-400">Credenciales cifradas en Control Plane, separadas de tus claves personales de acceso al gateway.</p>
           </div>
         </div>
       </div>
