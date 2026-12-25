@@ -115,6 +115,50 @@ textarea {
   contain-intrinsic-size: 0 140px;
 }
 
+@keyframes relicFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes relicFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes relicScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes relicDialogIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 @keyframes relicMenuIn {
   from {
     opacity: 0;
@@ -124,6 +168,22 @@ textarea {
     opacity: 1;
     transform: translateX(0) scale(1);
   }
+}
+
+.animate-m3-enter {
+  animation: relicFadeIn 220ms var(--ease-emphasized) both;
+}
+
+.animate-m3-fade-up {
+  animation: relicFadeUp 260ms var(--ease-emphasized) both;
+}
+
+.animate-m3-scale-in {
+  animation: relicScaleIn 180ms var(--ease-emphasized) both;
+}
+
+.animate-m3-dialog-in {
+  animation: relicDialogIn 220ms var(--ease-emphasized) both;
 }
 
 .m3-stagger-1 { animation-delay: 40ms; }
