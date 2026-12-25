@@ -56,6 +56,7 @@ export async function requireAdminRole(req, res) {
       signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) {
+      try { await resp.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
       if (resp.status === 401 || resp.status === 403) {
         adminAuthCache.delete(cacheKey);
         sendError(res, 401, 'Token inválido o expirado');

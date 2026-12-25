@@ -8,7 +8,12 @@ async function probeHttpLatency(fetchClient, url, timeoutMs = 2000) {
   try {
     const resp = await fetchClient(url, { method: 'GET', signal: AbortSignal.timeout(timeoutMs) });
     const latencyMs = Date.now() - t0;
-    const data = typeof resp?.json === 'function' ? await resp.json().catch(() => ({})) : {};
+    const data = typeof resp?.json === 'function'
+      ? await resp.json().catch(() => ({}))
+      : {};
+    if (typeof resp?.json !== 'function') {
+      try { await resp?.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
+    }
     return { ok: Boolean(resp?.ok), latencyMs, data };
   } catch {
     return { ok: false, latencyMs: null, data: {} };
@@ -146,16 +151,18 @@ export function createGatewayHeartbeat({
     if (token) {
       headers['X-Internal-Secret'] = token;
       headers['x-service-token'] = token;
-      headers.Authorization = `Bearer ${token}`;
     }
 
-    const postHeartbeat = (payload) =>
-      fetchClient(`${cpBase}/api/servers/heartbeat`, {
+    const postHeartbeat = async (payload) => {
+      const resp = await fetchClient(`${cpBase}/api/servers/heartbeat`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(3000),
       });
+      try { await resp?.body?.cancel?.(); } catch { /* ignore body cancel errors */ }
+      return resp;
+    };
 
     const tPost = Date.now();
     try {
