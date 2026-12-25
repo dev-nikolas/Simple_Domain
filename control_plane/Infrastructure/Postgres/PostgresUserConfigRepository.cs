@@ -40,6 +40,29 @@ public sealed class PostgresUserConfigRepository : IUserConfigRepository
         };
     }
 
+    public async Task<UserConfig?> GetByUserIdAsync(string userId, CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT user_id, enable_relic_agent, system_prompt, max_tokens, allowed_paths, updated_at FROM user_configs WHERE user_id = @user_id LIMIT 1",
+            conn);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+
+        return new UserConfig
+        {
+            UserId = reader.GetString(0),
+            EnableRelicAgent = reader.GetBoolean(1),
+            SystemPrompt = _encryption is not null ? _encryption.Decrypt(reader.GetString(2)) : reader.GetString(2),
+            MaxTokens = reader.GetInt32(3),
+            AllowedPaths = reader.IsDBNull(4)
+                ? new List<string>()
+                : JsonSerializer.Deserialize<List<string>>(reader.GetString(4)) ?? new List<string>(),
+            UpdatedAt = reader.GetFieldValue<DateTimeOffset>(5)
+        };
+    }
+
     public UserConfig Upsert(UserConfig config)
     {
         config.UpdatedAt = DateTimeOffset.UtcNow;

@@ -4,16 +4,23 @@ public interface IUserRepository
 {
     List<User> GetAll();
     User? GetById(string id);
+    Task<User?> GetByIdAsync(string id, CancellationToken ct = default) => Task.FromResult(GetById(id));
     User? GetByIdentifier(string identifier);
     void Create(User user);
     void Update(User user);
     void UpdateLastSeenAt(string id, DateTimeOffset lastSeenAt);
+    Task UpdateLastSeenAtAsync(string id, DateTimeOffset lastSeenAt, CancellationToken ct = default)
+    {
+        UpdateLastSeenAt(id, lastSeenAt);
+        return Task.CompletedTask;
+    }
     bool DeleteById(string id);
 }
 
 public interface IModelPolicyRepository
 {
     ModelsPolicy Get();
+    Task<ModelsPolicy> GetAsync(CancellationToken ct = default) => Task.FromResult(Get());
     void Save(ModelsPolicy policy);
     ModelsPolicy TogglePolicyAtomic(string modelId, string scope, bool enabled, string? targetUserId = null);
 }
@@ -48,6 +55,7 @@ public interface ITokenService
 public interface IUserConfigRepository
 {
     UserConfig? GetByUserId(string userId);
+    Task<UserConfig?> GetByUserIdAsync(string userId, CancellationToken ct = default) => Task.FromResult(GetByUserId(userId));
     UserConfig Upsert(UserConfig config);
 }
 
@@ -69,6 +77,8 @@ public sealed record QuotaAdjustmentResult(
 public interface IQuotaStore
 {
     Subscription EnsureAndGet(User user, Func<Subscription> defaultFactory);
+    Task<Subscription> EnsureAndGetAsync(User user, Func<Subscription> defaultFactory, CancellationToken ct = default) =>
+        Task.FromResult(EnsureAndGet(user, defaultFactory));
     Subscription? GetByUserId(string userId);
     void Save(Subscription subscription);
     bool TryConsumeTokensAtomic(string userId, long delta, long? limit, bool isAdmin, out Subscription updated);

@@ -54,7 +54,7 @@ public static class UserEndpoints
 
         // Internal fast preflight for gateway chat: config + effective models + quota decision in one RTT.
         // Protected by X-Internal-Secret + user bearer token. Optionally reserves quota atomically when reserve=true.
-        app.MapGet("/api/internal/chat-preflight", (
+        app.MapGet("/api/internal/chat-preflight", async (
             HttpContext ctx,
             AuthService auth,
             IUserConfigRepository configs,
@@ -75,7 +75,7 @@ public static class UserEndpoints
                 || string.Equals(reserveParam, "1", StringComparison.Ordinal);
             var referenceId = ctx.Request.Query["referenceId"].FirstOrDefault();
 
-            var cfg = configs.GetByUserId(caller.Id) ?? new UserConfig
+            var cfg = await configs.GetByUserIdAsync(caller.Id, ctx.RequestAborted) ?? new UserConfig
             {
                 UserId = caller.Id,
                 EnableRelicAgent = true,
@@ -83,7 +83,7 @@ public static class UserEndpoints
                 MaxTokens = 1024
             };
 
-            var policy = policies.Get();
+            var policy = await policies.GetAsync(ctx.RequestAborted);
             var enabledModels = policy.EnabledModels ?? new List<string>();
             object models;
             if (AdminService.IsAdmin(caller))
@@ -109,8 +109,8 @@ public static class UserEndpoints
             }
 
             var quotaResult = shouldReserve
-                ? quota.ReserveTokensAtomic(caller, requestedMaxTokens, referenceId, capToRemaining: true)
-                : quota.CheckAndCapQuota(caller, requestedMaxTokens);
+                ? await quota.ReserveTokensAtomicAsync(caller, requestedMaxTokens, referenceId, capToRemaining: true, ctx.RequestAborted)
+                : await quota.CheckAndCapQuotaAsync(caller, requestedMaxTokens, ctx.RequestAborted);
 
             return Results.Ok(new
             {

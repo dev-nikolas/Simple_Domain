@@ -289,7 +289,7 @@ app.Use(async (ctx, next) =>
     if (!string.IsNullOrWhiteSpace(authHeader))
     {
         var auth = ctx.RequestServices.GetRequiredService<AuthService>();
-        var user = auth.AuthenticateToken(authHeader);
+        var user = await auth.AuthenticateTokenAsync(authHeader, ctx.RequestAborted);
         EndpointHelpers.SetAuthenticatedUser(ctx, user);
 
         var path = ctx.Request.Path.Value ?? string.Empty;

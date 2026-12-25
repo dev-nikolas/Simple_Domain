@@ -59,6 +59,39 @@ public sealed class PostgresQuotaStore : IQuotaStore
         return sub;
     }
 
+    public async Task<Subscription> EnsureAndGetAsync(User user, Func<Subscription> defaultFactory, CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var now = DateTimeOffset.UtcNow;
+        var candidate = defaultFactory();
+        await EnsureSubscriptionRowAsync(conn, tx, user.Id, now, candidate.Id, candidate.PeriodStart, candidate.PeriodEnd, ct);
+
+        var sub = (await FindSubscriptionForUpdateAsync(conn, tx, user.Id, ct))!;
+        if (now >= sub.PeriodEnd)
+        {
+            sub.PeriodStart = now;
+            sub.PeriodEnd = now.AddMonths(1);
+            sub.TokensUsed = 0;
+            await InsertOrUpdateAsync(conn, tx, sub, ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return sub;
+    }
+
+    public async Task<Subscription?> GetByUserIdAsync(string userId, CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT id, user_id, period_start, period_end, tokens_used FROM subscriptions WHERE user_id = @user_id LIMIT 1",
+            conn);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadSub(reader) : null;
+    }
+
     public Subscription? GetByUserId(string userId)
     {
         using var conn = _dataSource.OpenConnection();
@@ -117,6 +150,113 @@ public sealed class PostgresQuotaStore : IQuotaStore
         tx.Commit();
         updated = sub;
         return true;
+    }
+
+    public async Task<QuotaReservationResult> TryReserveTokensAtomicAsync(
+        string userId,
+        long requestedTokens,
+        long? limit,
+        bool isAdmin,
+        string referenceId,
+        bool capToRemaining,
+        CancellationToken ct = default)
+    {
+        if (requestedTokens < 0)
+            throw new ArgumentOutOfRangeException(nameof(requestedTokens), "Requested tokens must be non-negative.");
+        if (string.IsNullOrWhiteSpace(referenceId))
+            throw new ArgumentException("referenceId is required.", nameof(referenceId));
+
+        var reserveRef = $"reserve:{referenceId.Trim()}";
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        var now = DateTimeOffset.UtcNow;
+        await EnsureSubscriptionRowAsync(conn, tx, userId, now, ct: ct);
+
+        var existing = await FindLedgerByReferenceAsync(conn, tx, reserveRef, ct);
+        if (existing is not null)
+        {
+            var existingSub = (await FindSubscriptionForUpdateAsync(conn, tx, userId, ct))!;
+            var existingReserved = Math.Max(0, -existing.Delta);
+            await tx.CommitAsync(ct);
+            return new QuotaReservationResult(existingSub, existing, existingReserved, Allowed: true, IdempotentReplay: true);
+        }
+
+        var sub = (await FindSubscriptionForUpdateAsync(conn, tx, userId, ct))!;
+        var rolledOver = false;
+        if (now >= sub.PeriodEnd)
+        {
+            sub.PeriodStart = now;
+            sub.PeriodEnd = now.AddMonths(1);
+            sub.TokensUsed = 0;
+            rolledOver = true;
+        }
+
+        var reservedTokens = requestedTokens;
+        if (!isAdmin && limit.HasValue)
+        {
+            var remaining = Math.Max(0, limit.Value - sub.TokensUsed);
+            if (remaining <= 0)
+            {
+                if (rolledOver)
+                {
+                    await InsertOrUpdateAsync(conn, tx, sub, ct);
+                    await tx.CommitAsync(ct);
+                }
+                else
+                {
+                    await tx.RollbackAsync(ct);
+                }
+                return new QuotaReservationResult(sub, null, 0, Allowed: false, IdempotentReplay: false);
+            }
+
+            if (reservedTokens > remaining)
+            {
+                if (!capToRemaining)
+                {
+                    if (rolledOver)
+                    {
+                        await InsertOrUpdateAsync(conn, tx, sub, ct);
+                        await tx.CommitAsync(ct);
+                    }
+                    else
+                    {
+                        await tx.RollbackAsync(ct);
+                    }
+                    return new QuotaReservationResult(sub, null, 0, Allowed: false, IdempotentReplay: false);
+                }
+                reservedTokens = remaining;
+            }
+        }
+
+        var balanceBefore = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+        sub.TokensUsed = long.MaxValue - sub.TokensUsed < reservedTokens ? long.MaxValue : sub.TokensUsed + reservedTokens;
+        var balanceAfter = limit.HasValue ? Math.Max(0, limit.Value - sub.TokensUsed) : 0;
+
+        var entry = new TokenLedgerEntry
+        {
+            Id = $"ldg_{Guid.NewGuid():N}"[..16],
+            UserId = userId,
+            Delta = -reservedTokens,
+            BalanceBefore = balanceBefore,
+            BalanceAfter = balanceAfter,
+            Reason = "quota_reserve",
+            ActorId = userId,
+            ReferenceId = reserveRef,
+            CreatedAt = now
+        };
+
+        await InsertOrUpdateAsync(conn, tx, sub, ct);
+        if (!await TryInsertLedgerEntryAsync(conn, tx, entry, ct))
+        {
+            await tx.RollbackAsync(ct);
+            var conflictLedger = (await FindLedgerByReferenceAsync(conn, null, reserveRef, ct))!;
+            var conflictSub = (await GetByUserIdAsync(userId, ct)) ?? sub;
+            return new QuotaReservationResult(conflictSub, conflictLedger, Math.Max(0, -conflictLedger.Delta), Allowed: true, IdempotentReplay: true);
+        }
+
+        await tx.CommitAsync(ct);
+        return new QuotaReservationResult(sub, entry, reservedTokens, Allowed: true, IdempotentReplay: false);
     }
 
     public bool TryReserveTokensAtomic(
@@ -371,6 +511,89 @@ public sealed class PostgresQuotaStore : IQuotaStore
         }
 
         return released;
+    }
+
+    private static async Task<TokenLedgerEntry?> FindLedgerByReferenceAsync(
+        NpgsqlConnection conn, NpgsqlTransaction? tx, string referenceId, CancellationToken ct = default)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "SELECT id, user_id, delta, balance_before, balance_after, reason, actor_id, reference_id, created_at FROM token_ledger WHERE reference_id = @reference_id LIMIT 1",
+            conn, tx);
+        cmd.Parameters.AddWithValue("reference_id", referenceId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadLedger(reader) : null;
+    }
+
+    private static async Task<Subscription?> FindSubscriptionForUpdateAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, string userId, CancellationToken ct = default)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "SELECT id, user_id, period_start, period_end, tokens_used FROM subscriptions WHERE user_id = @user_id FOR UPDATE",
+            conn, tx);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadSub(reader) : null;
+    }
+
+    private static async Task EnsureSubscriptionRowAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        string userId,
+        DateTimeOffset now,
+        string? id = null,
+        DateTimeOffset? periodStart = null,
+        DateTimeOffset? periodEnd = null,
+        CancellationToken ct = default)
+    {
+        await using var cmd = new NpgsqlCommand("""
+            INSERT INTO subscriptions (id, user_id, period_start, period_end, tokens_used)
+            VALUES (@id, @user_id, @period_start, @period_end, 0)
+            ON CONFLICT (user_id) DO NOTHING;
+            """, conn, tx);
+        cmd.Parameters.AddWithValue("id", id ?? $"sub_{Guid.NewGuid():N}"[..16]);
+        cmd.Parameters.AddWithValue("user_id", userId);
+        cmd.Parameters.AddWithValue("period_start", periodStart ?? now);
+        cmd.Parameters.AddWithValue("period_end", periodEnd ?? now.AddMonths(1));
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task<bool> TryInsertLedgerEntryAsync(
+        NpgsqlConnection conn, NpgsqlTransaction tx, TokenLedgerEntry entry, CancellationToken ct = default)
+    {
+        await using var ins = new NpgsqlCommand("""
+            INSERT INTO token_ledger (id, user_id, delta, balance_before, balance_after, reason, actor_id, reference_id, created_at)
+            VALUES (@id, @user_id, @delta, @balance_before, @balance_after, @reason, @actor_id, @reference_id, @created_at)
+            ON CONFLICT (reference_id) DO NOTHING;
+            """, conn, tx);
+        ins.Parameters.AddWithValue("id", entry.Id);
+        ins.Parameters.AddWithValue("user_id", entry.UserId);
+        ins.Parameters.AddWithValue("delta", entry.Delta);
+        ins.Parameters.AddWithValue("balance_before", entry.BalanceBefore);
+        ins.Parameters.AddWithValue("balance_after", entry.BalanceAfter);
+        ins.Parameters.AddWithValue("reason", entry.Reason);
+        ins.Parameters.AddWithValue("actor_id", entry.ActorId);
+        ins.Parameters.AddWithValue("reference_id", entry.ReferenceId);
+        ins.Parameters.AddWithValue("created_at", entry.CreatedAt);
+        return await ins.ExecuteNonQueryAsync(ct) > 0;
+    }
+
+    private static async Task InsertOrUpdateAsync(
+        NpgsqlConnection conn, NpgsqlTransaction? tx, Subscription sub, CancellationToken ct = default)
+    {
+        await using var cmd = new NpgsqlCommand("""
+            INSERT INTO subscriptions (id, user_id, period_start, period_end, tokens_used)
+            VALUES (@id, @user_id, @period_start, @period_end, @tokens_used)
+            ON CONFLICT (user_id) DO UPDATE SET
+                period_start = EXCLUDED.period_start,
+                period_end = EXCLUDED.period_end,
+                tokens_used = EXCLUDED.tokens_used;
+            """, conn, tx);
+        cmd.Parameters.AddWithValue("id", sub.Id);
+        cmd.Parameters.AddWithValue("user_id", sub.UserId);
+        cmd.Parameters.AddWithValue("period_start", sub.PeriodStart);
+        cmd.Parameters.AddWithValue("period_end", sub.PeriodEnd);
+        cmd.Parameters.AddWithValue("tokens_used", sub.TokensUsed);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static TokenLedgerEntry ReadLedger(NpgsqlDataReader reader) => new()

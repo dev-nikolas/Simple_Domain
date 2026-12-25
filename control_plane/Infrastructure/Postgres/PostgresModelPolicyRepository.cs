@@ -31,6 +31,23 @@ public sealed class PostgresModelPolicyRepository : IModelPolicyRepository
         };
     }
 
+    public async Task<ModelsPolicy> GetAsync(CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT enabled_models, global_recommended, recommended_by_user FROM models_policy WHERE id = 1 LIMIT 1",
+            conn);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return new ModelsPolicy();
+
+        return new ModelsPolicy
+        {
+            EnabledModels = JsonSerializer.Deserialize<List<string>>(reader.GetString(0)) ?? new List<string>(),
+            GlobalRecommended = JsonSerializer.Deserialize<List<string>>(reader.GetString(1)) ?? new List<string>(),
+            RecommendedByUser = JsonSerializer.Deserialize<Dictionary<string, List<string>>>(reader.GetString(2)) ?? new Dictionary<string, List<string>>()
+        };
+    }
+
     public void Save(ModelsPolicy policy)
     {
         using var conn = _dataSource.OpenConnection();

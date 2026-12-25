@@ -45,11 +45,11 @@ public static class AuthEndpoints
             return ToResult(await auth.LoginAsync(body?.Email, body?.Password, GetClientIp(ctx)));
         });
 
-        app.MapGet("/api/auth/me", (HttpContext ctx, AuthService auth) =>
+        app.MapGet("/api/auth/me", async (HttpContext ctx, AuthService auth) =>
         {
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
-            return ToResult(auth.GetMe(caller));
+            return ToResult(await auth.GetMeAsync(caller, ctx.RequestAborted));
         });
 
         app.MapPost("/api/auth/change-password", async (HttpContext ctx, AuthService auth) =>

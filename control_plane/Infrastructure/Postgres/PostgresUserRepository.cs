@@ -61,6 +61,17 @@ public sealed class PostgresUserRepository : IUserRepository
         return reader.Read() ? ReadUser(reader) : null;
     }
 
+    public async Task<User?> GetByIdAsync(string id, CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            $"SELECT {UserSelectColumns} FROM users WHERE id = @id LIMIT 1",
+            conn);
+        cmd.Parameters.AddWithValue("id", id);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadUser(reader) : null;
+    }
+
     public User? GetByIdentifier(string identifier)
     {
         using var conn = _dataSource.OpenConnection();
@@ -128,6 +139,17 @@ public sealed class PostgresUserRepository : IUserRepository
         cmd.Parameters.AddWithValue("id", id);
         cmd.Parameters.AddWithValue("last_seen_at", lastSeenAt);
         cmd.ExecuteNonQuery();
+    }
+
+    public async Task UpdateLastSeenAtAsync(string id, DateTimeOffset lastSeenAt, CancellationToken ct = default)
+    {
+        await using var conn = await _dataSource.OpenConnectionAsync(ct);
+        await using var cmd = new NpgsqlCommand(
+            "UPDATE users SET last_seen_at = @last_seen_at WHERE id = @id;",
+            conn);
+        cmd.Parameters.AddWithValue("id", id);
+        cmd.Parameters.AddWithValue("last_seen_at", lastSeenAt);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     public bool DeleteById(string id)

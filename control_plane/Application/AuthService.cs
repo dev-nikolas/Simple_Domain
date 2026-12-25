@@ -40,6 +40,26 @@ public sealed class AuthService
         _publishRevocation = publishRevocation;
     }
 
+    public async Task<User?> AuthenticateTokenAsync(string? authorizationHeader, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(authorizationHeader) ||
+            !authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var token = authorizationHeader["Bearer ".Length..].Trim();
+        var claims = _tokens.ValidateToken(token);
+        if (claims is null) return null;
+
+        var user = await _users.GetByIdAsync(claims.UserId, ct);
+        if (user is null || user.TokenVersion != claims.TokenVersion)
+            return null;
+
+        if (!user.ActiveAccount)
+            return null;
+
+        return user;
+    }
+
     public User? AuthenticateToken(string? authorizationHeader)
     {
         if (string.IsNullOrWhiteSpace(authorizationHeader) ||
@@ -198,6 +218,36 @@ public sealed class AuthService
         var token = _tokens.CreateToken(user);
         LogAudit("auth.login", user.Id, user.Id, ipAddress, true, null);
         return new ServiceResult(200, new { token, user = PublicUser(user) });
+    }
+
+    public async Task<ServiceResult> GetMeAsync(User caller, CancellationToken ct = default)
+    {
+        var target = await _users.GetByIdAsync(caller.Id, ct);
+        if (target is null)
+            return new ServiceResult(401, new { error = "Unauthorized." });
+
+        var seenAt = DateTimeOffset.UtcNow;
+        await _users.UpdateLastSeenAtAsync(target.Id, seenAt, ct);
+        target.LastSeenAt = seenAt;
+
+        return new ServiceResult(200, new
+        {
+            user = new
+            {
+                id = target.Id,
+                email = target.Email,
+                name = target.Name,
+                role = target.Role,
+                cloudAccess = target.CloudAccess,
+                tokenLimit = target.TokenLimit,
+                activeAccount = target.ActiveAccount,
+                mustChangePassword = target.MustChangePassword,
+                language = target.Language,
+                avatarUrl = target.AvatarUrl,
+                emailVerified = target.EmailVerified,
+                lastSeenAt = target.LastSeenAt
+            }
+        });
     }
 
     public ServiceResult GetMe(User caller)
