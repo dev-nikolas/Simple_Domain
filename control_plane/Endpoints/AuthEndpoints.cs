@@ -57,7 +57,7 @@ public static class AuthEndpoints
             var caller = Authenticate(ctx, auth);
             if (caller is null) return Results.Unauthorized();
             var body = await ctx.Request.ReadFromJsonAsync<ChangePasswordRequest>();
-            return ToResult(auth.ChangePassword(caller, body?.CurrentPassword, body?.NewPassword, GetClientIp(ctx)));
+            return ToResult(await auth.ChangePasswordAsync(caller, body?.CurrentPassword, body?.NewPassword, GetClientIp(ctx), ctx.RequestAborted));
         });
 
         app.MapPost("/api/auth/logout-all", async (HttpContext ctx, AuthService auth) =>

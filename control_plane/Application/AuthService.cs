@@ -156,9 +156,6 @@ public sealed class AuthService
         return new ServiceResult(200, new { ok = true, emailVerified = true, user = PublicUser(target) });
     }
 
-    public ServiceResult Login(string? email, string? password, string? ipAddress) =>
-        LoginAsync(email, password, ipAddress).GetAwaiter().GetResult();
-
     public async Task<ServiceResult> LoginAsync(string? email, string? password, string? ipAddress)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -233,8 +230,10 @@ public sealed class AuthService
         });
     }
 
-    public ServiceResult ChangePassword(User caller, string? currentPassword, string? newPassword, string? ipAddress = null)
+    public async Task<ServiceResult> ChangePasswordAsync(
+        User caller, string? currentPassword, string? newPassword, string? ipAddress = null, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword))
             return new ServiceResult(400, new { error = "Current password and new password are required." });
 
@@ -259,15 +258,12 @@ public sealed class AuthService
         target.TokenVersion += 1;
         _users.Update(target);
 
-        InvalidateUserSessionCachesAsync(target.Id, publishRevocation: true).GetAwaiter().GetResult();
+        await InvalidateUserSessionCachesAsync(target.Id, publishRevocation: true);
 
         var token = _tokens.CreateToken(target);
         LogAudit("auth.change_password", caller.Id, target.Id, ipAddress, true, null);
         return new ServiceResult(200, new { ok = true, token, user = PublicUser(target) });
     }
-
-    public ServiceResult LogoutAllDevices(User caller, string? ipAddress = null) =>
-        LogoutAllDevicesAsync(caller, ipAddress).GetAwaiter().GetResult();
 
     public async Task<ServiceResult> LogoutAllDevicesAsync(User caller, string? ipAddress = null)
     {

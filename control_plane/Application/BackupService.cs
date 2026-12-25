@@ -78,8 +78,10 @@ public sealed class BackupService
         return new BackupExportPackage("backup:v1", DateTimeOffset.UtcNow, sha, encrypted);
     }
 
-    public ServiceResult Restore(User caller, BackupRestoreRequest req, string? ipAddress)
+    public async Task<ServiceResult> RestoreAsync(
+        User caller, BackupRestoreRequest req, string? ipAddress, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(req.EncryptedPayload) || string.IsNullOrWhiteSpace(req.Sha256))
             return new ServiceResult(400, new { error = "encryptedPayload and sha256 are required." });
 
@@ -117,7 +119,7 @@ public sealed class BackupService
         {
             try
             {
-                _redis.DeleteAsync("models:policy").GetAwaiter().GetResult();
+                await _redis.DeleteAsync("models:policy");
             }
             catch
             {

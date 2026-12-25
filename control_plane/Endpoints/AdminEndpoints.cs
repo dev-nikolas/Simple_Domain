@@ -83,8 +83,8 @@ public static class AdminEndpoints
                 ? pwdEl.GetString()
                 : null;
 
-            return ToResult(admin.PatchUser(
-                caller, id, activeAccount, role, cloudAccess, tokenLimit, name, email, password, GetClientIp(ctx), clearTokenLimit));
+            return ToResult(await admin.PatchUserAsync(
+                caller, id, activeAccount, role, cloudAccess, tokenLimit, name, email, password, GetClientIp(ctx), clearTokenLimit, ctx.RequestAborted));
         });
 
         app.MapDelete("/api/admin/users/{id}", (string id, HttpContext ctx, AuthService auth, AdminService admin) =>

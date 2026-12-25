@@ -27,7 +27,7 @@ public static class BackupEndpoints
             catch (JsonException) { return Results.BadRequest(new { error = "Invalid JSON payload." }); }
             if (body is null) return Results.BadRequest(new { error = "Invalid JSON payload." });
 
-            return ToResult(backup.Restore(caller, body, GetClientIp(ctx)));
+            return ToResult(await backup.RestoreAsync(caller, body, GetClientIp(ctx), ctx.RequestAborted));
         });
     }
 }

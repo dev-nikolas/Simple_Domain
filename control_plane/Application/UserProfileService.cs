@@ -23,9 +23,6 @@ public sealed class UserProfileService
         _redis = redis;
     }
 
-    public ServiceResult UpdateProfile(User caller, string? name, string? language, string? avatarUrl, string? ipAddress = null) =>
-        UpdateProfileAsync(caller, name, language, avatarUrl, ipAddress).GetAwaiter().GetResult();
-
     public async Task<ServiceResult> UpdateProfileAsync(
         User caller, string? name, string? language, string? avatarUrl, string? ipAddress = null)
     {

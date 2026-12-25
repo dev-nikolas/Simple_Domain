@@ -113,7 +113,7 @@ public sealed class AdminService
         return new ServiceResult(201, new { user = AuthService.PublicUser(user) });
     }
 
-    public ServiceResult PatchUser(
+    public async Task<ServiceResult> PatchUserAsync(
         User caller,
         string id,
         bool? activeAccount,
@@ -124,7 +124,8 @@ public sealed class AdminService
         string? email,
         string? password,
         string? ipAddress,
-        bool clearTokenLimit = false)
+        bool clearTokenLimit = false,
+        CancellationToken ct = default)
     {
         if (!IsAdmin(caller)) return new ServiceResult(403, new { error = "Forbidden." });
 
@@ -201,7 +202,7 @@ public sealed class AdminService
         }
 
         _users.Update(target);
-        InvalidateUserCaches(target.Id, shouldRevoke);
+        await InvalidateUserCachesAsync(target.Id, shouldRevoke, ct);
 
         _audit.Append(new AuditEntry
         {
@@ -218,16 +219,17 @@ public sealed class AdminService
         return new ServiceResult(200, new { user = AuthService.PublicUser(target) });
     }
 
-    private void InvalidateUserCaches(string userId, bool revokeTokens)
+    private async Task InvalidateUserCachesAsync(string userId, bool revokeTokens, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (_redis is not null)
         {
             try
             {
-                _redis.ClearKeyAsync($"auth:me:{userId}").GetAwaiter().GetResult();
+                await _redis.ClearKeyAsync($"auth:me:{userId}");
                 if (revokeTokens)
                 {
-                    _redis.ClearKeyAsync($"rbac:{userId}").GetAwaiter().GetResult();
+                    await _redis.ClearKeyAsync($"rbac:{userId}");
                 }
             }
             catch
@@ -240,7 +242,7 @@ public sealed class AdminService
         {
             try
             {
-                _publishRevocation(userId).GetAwaiter().GetResult();
+                await _publishRevocation(userId);
             }
             catch
             {
