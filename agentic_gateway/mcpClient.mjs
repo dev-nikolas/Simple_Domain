@@ -49,6 +49,11 @@ export class RelicMcpClient {
           reject(err);
         });
 
+        this.process.stdin?.on('error', (err) => {
+          this.isInitialized = false;
+          this._rejectAllPending(err);
+        });
+
         this.process.on('exit', (code, signal) => {
           this.isInitialized = false;
           this._closeReadline();
