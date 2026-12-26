@@ -79,6 +79,27 @@ export const ActiveModelHeroCard: React.FC<ActiveModelHeroCardProps> = ({
         )}
       </div>
 
+      {isLoadingState && (
+        <div
+          className="space-y-1.5"
+          role="status"
+          aria-live="polite"
+          data-testid="model-warmup-progress"
+        >
+          <div className="flex items-center justify-between text-xs text-relic-muted">
+            <span>
+              {isSwitching
+                ? 'Cambiando modelo activo en el servidor…'
+                : 'Precargando pesos y contexto en memoria…'}
+            </span>
+            <span className="font-mono text-relic-warn">En curso</span>
+          </div>
+          <div className="w-full h-1.5 bg-relic-bg rounded-badge overflow-hidden border border-relic-border">
+            <div className="h-full w-2/5 bg-relic-accent rounded-badge animate-pulse" />
+          </div>
+        </div>
+      )}
+
       <dl className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-relic-border border-t border-relic-border pt-4">
         <div className="pb-3 sm:pb-0 sm:pr-4 space-y-1">
           <dt className="text-xs text-relic-muted">RAM requerida</dt>

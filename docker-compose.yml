@@ -66,8 +66,21 @@ services:
         done;
         TH="$${RELIC_THREADS:-2}";
         echo "[RELIC] Modelo seleccionado: $$M";
-        exec /usr/local/bin/relic_ai "$$M" --server --port $${PORT} --threads "$${TH}"
+        exec /usr/local/bin/relic_ai "$$M" --server --port 8081 --threads "$${TH}"
       '
+    restart: unless-stopped
+
+  relic_ai_proxy:
+    profiles: ["local-cpu"]
+    image: node:22-slim
+    container_name: relic_engine_proxy
+    network_mode: "service:relic_ai"
+    depends_on:
+      - relic_ai
+    command:
+      - node
+      - -e
+      - "const net=require('net');net.createServer(c=>{const s=net.connect(8081,'127.0.0.1');c.pipe(s);s.pipe(c);c.on('error',()=>s.destroy());s.on('error',()=>c.destroy());}).listen(8080,'0.0.0.0',()=>console.log('[RELIC PROXY] 0.0.0.0:8080 -> 127.0.0.1:8081'));"
     restart: unless-stopped
 
   relic_cloud_node:
