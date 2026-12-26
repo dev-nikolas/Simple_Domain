@@ -141,7 +141,35 @@ curl -fsS http://127.0.0.1:8086/health
 3. Ve a **Modelos**, elige tu política (`gguf_direct` vía `mmap` para probar rápido sin convertir, o `relic_optimized` para cargas recurrentes), revisa el estimador por gama de hardware y activa un modelo.
 4. Si necesitas conectar desde otra máquina, usa el perfil adecuado (`local_network` o `vps_ssh`), genera tu clave personal de gateway y opera con tu token.
 
-### 4. Probar en chat o con smoke test
+### 4. Ajustar CPU, RAM y timeout del motor
+
+En Windows con Docker Desktop (WSL2), el contenedor solo usa por defecto la mitad de la RAM física y pocos núcleos. Si tienes un equipo más potente (por ejemplo, 32 GB de RAM y 8+ núcleos), puedes ampliar la capacidad así:
+
+1. **Crea o edita `%USERPROFILE%\.wslconfig` en Windows:**
+   ```ini
+   [wsl2]
+   memory=24GB
+   processors=8
+   ```
+   Aplica el cambio con `wsl --shutdown` y vuelve a abrir Docker Desktop.
+
+2. **Ajusta los hilos y el timeout en `Simple_Domain/.env`** (variables documentadas también en [`docker-compose.yml`](docker-compose.yml)):
+   ```dotenv
+   # Núcleos físicos reales dedicados a inferencia (no exceder núcleos físicos para evitar contención SMT).
+   # Ejemplo: en un Intel i7-6500U (2C/4T) el óptimo es 2; en un 8C/16T usa 8.
+   RELIC_THREADS=2
+   # Tiempo máximo de espera por respuesta/prefill (ms). Súbelo en modelos >= 1.5B en CPU.
+   ENGINE_IDLE_TIMEOUT_MS=180000
+   ```
+
+3. **Aplica los cambios:**
+   ```bash
+   docker compose --profile local-cpu up -d
+   ```
+
+> Nota: un modelo solo consume la RAM que necesitan sus pesos y su caché de contexto (por ejemplo, un modelo de `1.5B` cuantizado usa ~`1–1.5 GB`). Más RAM libre te permite cargar modelos más grandes (`3B–14B`) o ventanas de contexto mayores.
+
+### 5. Probar en chat o con smoke test
 
 Desde la UI abre una sesión y envía un prompt técnico para ver el streaming SSE, o ejecuta el *smoke test*:
 

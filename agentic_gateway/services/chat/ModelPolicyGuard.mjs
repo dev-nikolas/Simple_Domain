@@ -369,6 +369,7 @@ export class ModelPolicyGuard {
       };
     }
 
+    const reqRole = req?.gatewayUser?.role ? String(req.gatewayUser.role).toLowerCase() : null;
     let userSystemPromptOverride = '';
     if (userCfg && typeof userCfg === 'object') {
       const cfg = userCfg.config && typeof userCfg.config === 'object' ? userCfg.config : userCfg;
@@ -383,8 +384,27 @@ export class ModelPolicyGuard {
       if (cfg.maxTokens !== undefined && cfg.maxTokens !== null && Number.isFinite(Number(cfg.maxTokens))) {
         effectiveSettings.maxTokens = Number(cfg.maxTokens);
       }
-      const rawRole = userCfg.role || cfg.role || userCfg.user?.role || null;
+      const rawRole = userCfg.role || cfg.role || userCfg.user?.role || reqRole || null;
       userRole = rawRole ? String(rawRole).toLowerCase() : null;
+    } else if (reqRole) {
+      userRole = reqRole;
+    }
+    if (!userRole && authHeader) {
+      try {
+        const cpUrl = String(process.env.CONTROL_PLANE_URL || config.CONTROL_PLANE_URL || 'http://127.0.0.1:4100').replace(/\/+$/, '');
+        const meResp = await fetch(`${cpUrl}/api/auth/me`, {
+          method: 'GET',
+          headers: { Authorization: authHeader, Connection: 'close' },
+          signal: AbortSignal.timeout(2500),
+        });
+        if (meResp.ok) {
+          const meData = await meResp.json().catch(() => ({}));
+          const meRole = meData?.user?.role || meData?.role || null;
+          if (meRole) userRole = String(meRole).toLowerCase();
+        } else {
+          try { await meResp.body?.cancel?.(); } catch { /* noop */ }
+        }
+      } catch { /* fail-safe to default 'user' role below */ }
     }
     const resolvedRole = userRole || 'user';
     const effectiveUserId = userId || userCfg?.userId || userCfg?.id || userCfg?.user?.id || null;

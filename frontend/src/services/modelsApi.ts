@@ -86,11 +86,15 @@ export async function requestActivateModel(
   draftModelId: string | null = null,
   force = false
 ): Promise<{ activeModelId: string; activeDraftModelId: string | null; engineReloaded: boolean }> {
-  const res = await fetchWithTimeout(buildApiUrl('/v1/models/activate'), {
-    method: 'POST',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ modelId, draftModelId, force }),
-  });
+  const res = await fetchWithTimeout(
+    buildApiUrl('/v1/models/activate'),
+    {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ modelId, draftModelId, force }),
+    },
+    60000
+  );
   return parseBudgetAware(res);
 }
 
@@ -150,10 +154,14 @@ export async function fetchCartridges(): Promise<Array<{ id: string; name: strin
 }
 
 export async function requestWarmupModel(): Promise<{ status: string; warmed: boolean }> {
-  const res = await fetchWithTimeout(buildApiUrl('/v1/models/warmup'), {
-    method: 'POST',
-    headers: authHeaders({ 'Content-Type': 'application/json' }),
-  });
+  const res = await fetchWithTimeout(
+    buildApiUrl('/v1/models/warmup'),
+    {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+    },
+    120000
+  );
   return parseApiJson(res);
 }
 

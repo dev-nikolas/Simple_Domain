@@ -137,12 +137,13 @@ export class RuntimeTargetManager {
     this._rrIndex = 0;
     this.harnessPackLoader = harnessPackLoader || null;
     this.modelSettingsProvider = typeof modelSettingsProvider === 'function' ? modelSettingsProvider : null;
-    this._prefixWarmup = { inFlight: null, lastOkAt: 0, lastKey: null, lastError: null, timer: null, started: false };
+    this._prefixWarmup = { inFlight: null, lastOkAt: 0, lastAttemptAt: 0, lastKey: null, lastError: null, timer: null, started: false };
 
     this._loadSync();
-    // Auto-warmup solo en runtime real (evita side-effects en tests con fetch mock / node --test).
+    // Auto-warmup solo si se habilita explícitamente por env (evita saturar CPU en arranque/health).
     const isTestRuntime = process.execArgv.includes('--test') || process.argv.includes('--test') || process.env.NODE_ENV === 'test';
-    if (autoPrefixWarmup && fetchImpl === globalThis.fetch && !isTestRuntime) this._startPrefixWarmupMonitor();
+    const envAutoWarmup = process.env.RELIC_AUTO_PREFIX_WARMUP === '1';
+    if (autoPrefixWarmup && envAutoWarmup && fetchImpl === globalThis.fetch && !isTestRuntime) this._startPrefixWarmupMonitor();
   }
 
   _normalizeEndpointList(endpoint, endpoints) {
@@ -387,13 +388,18 @@ export class RuntimeTargetManager {
     const keyBase = `${normalizeBaseUrl(baseUrl)}|${(hp?.meta?.id || hp?.id || hp?.name || 'no-pack')}|${String(options.activeModelId || options.modelSettings?.modelId || '')}`;
     const now = Date.now();
     const cooldownMs = Number(options.cooldownMs ?? 120000);
-    if (this._prefixWarmup.lastKeyBase === keyBase && this._prefixWarmup.lastOkAt && (now - this._prefixWarmup.lastOkAt) < cooldownMs) {
+    const lastTs = Math.max(this._prefixWarmup.lastOkAt || 0, this._prefixWarmup.lastAttemptAt || 0);
+    if (this._prefixWarmup.lastKeyBase === keyBase && lastTs && (now - lastTs) < cooldownMs) {
       return Promise.resolve({ ok: true, skipped: 'cooldown', keyBase });
     }
     if (this._prefixWarmup.inFlight && this._prefixWarmup.lastKeyBase === keyBase) return this._prefixWarmup.inFlight;
 
-    // Warm BOTH stable profiles so first real request hits regardless of gating decision.
-    const profiles = [TOOL_PROFILE.CHAT_NO_TOOLS, TOOL_PROFILE.AGENT_TOOLS];
+    const profiles = Array.isArray(options.profiles) && options.profiles.length > 0
+      ? options.profiles
+      : (process.env.RELIC_WARM_AGENT_TOOLS === '1'
+          ? [TOOL_PROFILE.CHAT_NO_TOOLS, TOOL_PROFILE.AGENT_TOOLS]
+          : [TOOL_PROFILE.CHAT_NO_TOOLS]);
+    this._prefixWarmup.lastAttemptAt = now;
     const run = (async () => {
       const results = [];
       for (const profile of profiles) {
@@ -472,30 +478,30 @@ export class RuntimeTargetManager {
       }
       const data = await res.json().catch(() => ({}));
 
-      // Warmup automático de prefijo inmutable (Radix KV) al detectar motor local sano.
-      // Cubre arranque (primera health OK) y post-reload (warmed_up=false).
-      try {
-        const normalized = normalizeBaseUrl(baseUrl);
-        const isLocal = normalized === this.getLocalEngineUrl();
-        const warmed = data?.warmed_up === true || data?.warmed === true;
-        const activeModelId = data?.active_model || '';
-        if (isLocal && !warmed) {
-          this.scheduleImmutablePrefixWarmup({
-            baseUrl: normalized,
-            reason: 'probeHealth-not-warmed',
-            activeModelId,
-            harnessPack: this.harnessPackLoader?.getActivePack?.() || null,
-          });
-        } else if (isLocal && warmed && !this._prefixWarmup.lastOkAt) {
-          // Motor ya caliente (p.ej. warmup externo) — programar warmup igual para prefijo estable.
-          this.scheduleImmutablePrefixWarmup({
-            baseUrl: normalized,
-            reason: 'probeHealth-warmed-engine',
-            activeModelId,
-            harnessPack: this.harnessPackLoader?.getActivePack?.() || null,
-          });
-        }
-      } catch { /* silencioso */ }
+      // Warmup automático solo si RELIC_AUTO_PREFIX_WARMUP=1 (evita saturar CPU en health checks).
+      if (process.env.RELIC_AUTO_PREFIX_WARMUP === '1') {
+        try {
+          const normalized = normalizeBaseUrl(baseUrl);
+          const isLocal = normalized === this.getLocalEngineUrl();
+          const warmed = data?.warmed_up === true || data?.warmed === true;
+          const activeModelId = data?.active_model || '';
+          if (isLocal && !warmed) {
+            this.scheduleImmutablePrefixWarmup({
+              baseUrl: normalized,
+              reason: 'probeHealth-not-warmed',
+              activeModelId,
+              harnessPack: this.harnessPackLoader?.getActivePack?.() || null,
+            });
+          } else if (isLocal && warmed && !this._prefixWarmup.lastOkAt) {
+            this.scheduleImmutablePrefixWarmup({
+              baseUrl: normalized,
+              reason: 'probeHealth-warmed-engine',
+              activeModelId,
+              harnessPack: this.harnessPackLoader?.getActivePack?.() || null,
+            });
+          }
+        } catch { /* silencioso */ }
+      }
 
       return { online: true, status: res.status, latencyMs, data };
     } catch (err) {

@@ -100,22 +100,22 @@ export const ActiveModelHeroCard: React.FC<ActiveModelHeroCardProps> = ({
         </div>
       )}
 
-      <dl className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-relic-border border-t border-relic-border pt-4">
-        <div className="pb-3 sm:pb-0 sm:pr-4 space-y-1">
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-relic-border pt-4 items-start">
+        <div className="space-y-1 min-w-0">
           <dt className="text-xs text-relic-muted">RAM requerida</dt>
-          <dd className="text-sm font-mono font-medium text-relic-text tabular-nums">
+          <dd className="text-sm font-mono font-medium text-relic-text tabular-nums leading-5">
             ~{info.requiredRamGB} GB
           </dd>
         </div>
-        <div className="py-3 sm:py-0 sm:px-4 space-y-1">
+        <div className="space-y-1 min-w-0 sm:border-l sm:border-relic-border sm:pl-4">
           <dt className="text-xs text-relic-muted">Velocidad esperada</dt>
-          <dd className="text-sm font-mono font-medium text-relic-text truncate">
+          <dd className="text-sm font-mono font-medium text-relic-text truncate leading-5">
             {info.speedLabel}
           </dd>
         </div>
-        <div className="pt-3 sm:pt-0 sm:pl-4 space-y-1">
+        <div className="space-y-1 min-w-0 sm:border-l sm:border-relic-border sm:pl-4">
           <dt className="text-xs text-relic-muted">Ideal para</dt>
-          <dd className="text-sm font-medium text-relic-text truncate">{info.idealFor}</dd>
+          <dd className="text-sm font-medium text-relic-text truncate leading-5">{info.idealFor}</dd>
         </div>
       </dl>
     </Card>

@@ -29,7 +29,7 @@ const MAX_TOOL_STEPS = Math.max(2, Math.min(6, Number(process.env.TOOL_LOOP_MAX_
 const DEFAULT_MAX_ENGINE_CONCURRENCY = Math.max(1, Number(process.env.MAX_ENGINE_CONCURRENCY || 8));
 const DEFAULT_MAX_ENGINE_QUEUE = Math.max(0, Number(process.env.MAX_ENGINE_QUEUE || 32));
 const DEFAULT_ENGINE_QUEUE_TIMEOUT_MS = Math.max(500, Number(process.env.ENGINE_QUEUE_TIMEOUT_MS || 15_000));
-const DEFAULT_ENGINE_IDLE_TIMEOUT_MS = Math.max(1000, Number(process.env.ENGINE_IDLE_TIMEOUT_MS || 60_000));
+const DEFAULT_ENGINE_IDLE_TIMEOUT_MS = Math.max(1000, Number(process.env.ENGINE_IDLE_TIMEOUT_MS || 180_000));
 
 class BoundedSemaphore {
   constructor({ maxConcurrency = DEFAULT_MAX_ENGINE_CONCURRENCY, maxQueue = DEFAULT_MAX_ENGINE_QUEUE, waitTimeoutMs = DEFAULT_ENGINE_QUEUE_TIMEOUT_MS } = {}) {

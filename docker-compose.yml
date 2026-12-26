@@ -14,7 +14,9 @@ services:
       - MODEL_PATH=${MODEL_PATH:-}
       - RELIC_PROFILE=${RELIC_PROFILE:-balanced}
       - RELIC_BACKEND=${RELIC_BACKEND:-cpu}
-      # i7-6600U (2C/4T): threads=2 medido +12.7% tok/s vs 4 (SMT contention)
+      # Hilos de inferencia CPU del motor C.
+      # Ajusta RELIC_THREADS a tus núcleos físicos reales (evita usar hilos SMT/HT de más).
+      # En Windows/Docker Desktop, recuerda también ajustar memory/processors en %USERPROFILE%\.wslconfig.
       - RELIC_THREADS=${RELIC_THREADS:-2}
       - RELIC_SPIN_US=${RELIC_SPIN_US:-200}
       - RELIC_PREFIX_CACHE=${RELIC_PREFIX_CACHE:-1}
@@ -227,6 +229,8 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - RELIC_SERVER_URL=${RELIC_SERVER_URL:-http://relic_ai:8080}
+      # Timeout (ms) de inactividad/prefill por respuesta del motor. Súbelo si usas modelos >= 1.5B en pocos hilos CPU.
+      - ENGINE_IDLE_TIMEOUT_MS=${ENGINE_IDLE_TIMEOUT_MS:-180000}
       - CONTROL_PLANE_URL=http://control_plane:4100
       - CONTROL_PLANE_SECRET=${CONTROL_PLANE_SECRET:?set CONTROL_PLANE_SECRET in .env}
       - CONTROL_PLANE_INTERNAL_SECRET=${CONTROL_PLANE_INTERNAL_SECRET:?set CONTROL_PLANE_INTERNAL_SECRET in .env}

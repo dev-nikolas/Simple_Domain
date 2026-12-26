@@ -26,17 +26,22 @@ export function authHeaders(extra?: Record<string, string>): Record<string, stri
   return headers;
 }
 
-export async function fetchWithTimeout(input: string, init?: RequestInit): Promise<Response> {
+export async function fetchWithTimeout(
+  input: string,
+  init?: RequestInit,
+  timeoutMs = 15000
+): Promise<Response> {
   const method = (init?.method || 'GET').toUpperCase();
   const isIdempotentGet = method === 'GET';
   const maxAttempts = isIdempotentGet ? MAX_GET_RETRIES + 1 : 1;
+  const timeoutSec = Math.round(timeoutMs / 1000);
 
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const res = await fetch(input, {
         ...init,
-        signal: init?.signal ?? AbortSignal.timeout(15000),
+        signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
       });
       if (isIdempotentGet && RETRYABLE_STATUSES.has(res.status) && attempt < maxAttempts - 1 && !init?.signal?.aborted) {
         await waitMs(400 * Math.pow(2, attempt));
@@ -46,7 +51,9 @@ export async function fetchWithTimeout(input: string, init?: RequestInit): Promi
     } catch (err: unknown) {
       lastErr = err;
       if (err instanceof Error && err.name === 'TimeoutError') {
-        const timeoutErr = new Error('Tiempo de espera agotado al conectar con el servicio de modelos (15s).');
+        const timeoutErr = new Error(
+          `Tiempo de espera agotado al conectar con el servicio de modelos (${timeoutSec}s).`
+        );
         timeoutErr.name = 'TimeoutError';
         if (isIdempotentGet && attempt < maxAttempts - 1 && !init?.signal?.aborted) {
           await waitMs(400 * Math.pow(2, attempt));
