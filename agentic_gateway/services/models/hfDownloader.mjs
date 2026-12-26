@@ -99,6 +99,104 @@ export async function verifyAvailableDiskSpace(targetDir, requiredBytes, statfsF
   return freeBytes;
 }
 
+const WRITE_HIGH_WATER_MARK = 4 * 1024 * 1024; // 4 MB write buffer
+const PARALLEL_THRESHOLD_BYTES = 32 * 1024 * 1024; // 32 MB
+const PARALLEL_CONNECTIONS = 4;
+
+function waitForDrain(stream) {
+  return new Promise((resolve, reject) => {
+    const onDrain = () => {
+      stream.removeListener('error', onError);
+      resolve();
+    };
+    const onError = (err) => {
+      stream.removeListener('drain', onDrain);
+      reject(err);
+    };
+    stream.once('drain', onDrain);
+    stream.once('error', onError);
+  });
+}
+
+async function downloadFileParallelRanges({
+  fileUrl,
+  authHeaders,
+  partPath,
+  expectedSize,
+  abortSignal,
+  fetchImpl,
+  onBytes,
+}) {
+  const probe = await fetchImpl(fileUrl, {
+    headers: { ...authHeaders, Range: 'bytes=0-0' },
+    redirect: 'follow',
+    signal: abortSignal,
+  });
+  try {
+    await probe.body?.cancel?.();
+  } catch {
+    // ignore cancel errors
+  }
+  if (probe.status !== 206) {
+    return false;
+  }
+
+  const chunkCount = Math.min(PARALLEL_CONNECTIONS, Math.max(2, Math.ceil(expectedSize / (16 * 1024 * 1024))));
+  const chunkSize = Math.ceil(expectedSize / chunkCount);
+  const fh = await fsp.open(partPath, 'w+');
+  const rangeAbort = new AbortController();
+  const onParentAbort = () => rangeAbort.abort(abortSignal?.reason);
+  abortSignal?.addEventListener('abort', onParentAbort, { once: true });
+
+  try {
+    await fh.truncate(expectedSize);
+    const workers = [];
+    for (let i = 0; i < chunkCount; i++) {
+      const start = i * chunkSize;
+      const end = Math.min(expectedSize - 1, start + chunkSize - 1);
+      if (start > end) break;
+      workers.push(
+        (async () => {
+          const res = await fetchImpl(fileUrl, {
+            headers: { ...authHeaders, Range: `bytes=${start}-${end}` },
+            redirect: 'follow',
+            signal: rangeAbort.signal,
+          });
+          if (res.status !== 206 || !res.body) {
+            throw new Error(`Servidor no devolvió HTTP 206 para rango ${start}-${end} (HTTP ${res.status}).`);
+          }
+          const reader = res.body.getReader();
+          let offset = start;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (!value || value.byteLength === 0) continue;
+            const buf = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+            let written = 0;
+            while (written < buf.length) {
+              const { bytesWritten } = await fh.write(buf, written, buf.length - written, offset + written);
+              written += bytesWritten;
+            }
+            offset += buf.length;
+            onBytes(buf.length);
+          }
+          if (offset - start !== end - start + 1) {
+            throw new Error(`Rango incompleto ${start}-${end}: recibidos ${offset - start} bytes.`);
+          }
+        })()
+      );
+    }
+    await Promise.all(workers);
+    return true;
+  } catch (err) {
+    rangeAbort.abort();
+    throw err;
+  } finally {
+    abortSignal?.removeEventListener('abort', onParentAbort);
+    await fh.close();
+  }
+}
+
 export async function downloadModelToStaging({
   source,
   stagingDir,
@@ -196,6 +294,35 @@ export async function downloadModelToStaging({
   let downloadedBytes = alreadyBytes;
   const startedAt = Date.now();
   let sessionBytes = 0;
+  let lastReportMs = startedAt;
+  let lastReportBytes = alreadyBytes;
+  let ewmaSpeedMBps = 0;
+
+  const reportProgress = (fileItem, idx, isPartialAppend, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastReportMs < 200) return;
+    const windowSec = Math.max(0.05, (now - lastReportMs) / 1000);
+    const windowBytes = Math.max(0, downloadedBytes - lastReportBytes);
+    const instantMBps = (windowBytes / (1024 * 1024)) / windowSec;
+    ewmaSpeedMBps = ewmaSpeedMBps > 0 ? ewmaSpeedMBps * 0.65 + instantMBps * 0.35 : instantMBps;
+    const elapsedSec = Math.max(0.1, (now - startedAt) / 1000);
+    const speedMBps = Math.round(((ewmaSpeedMBps > 0 ? ewmaSpeedMBps : (sessionBytes / (1024 * 1024)) / elapsedSec)) * 10) / 10;
+    lastReportMs = now;
+    lastReportBytes = downloadedBytes;
+    const pct = totalBytes > 0 ? Math.min(99, Math.round((downloadedBytes / totalBytes) * 100)) : 50;
+    onProgress?.({
+      pct,
+      stage: 'downloading',
+      currentFile: fileItem.relPath,
+      fileIndex: idx + 1,
+      fileCount: plan.length,
+      bytesDownloaded: downloadedBytes,
+      totalBytes,
+      speedMBps,
+      resumedFromPartial: isPartialAppend,
+      detail: `Descargando ${fileItem.relPath} (${speedMBps} MB/s)...`,
+    });
+  };
 
   for (let idx = 0; idx < plan.length; idx++) {
     const fileItem = plan[idx];
@@ -213,75 +340,96 @@ export async function downloadModelToStaging({
       continue;
     }
 
-    const reqHeaders = { ...authHeaders };
-    if (fileItem.existingOffset > 0) {
-      reqHeaders.Range = `bytes=${fileItem.existingOffset}-`;
-    }
-
     const encodedPath = fileItem.relPath.split('/').map(encodeURIComponent).join('/');
     const fileUrl = `${origin}/${repoId}/resolve/${encodeURIComponent(revision)}/${encodedPath}`;
-    const res = await fetchImpl(fileUrl, { headers: reqHeaders, redirect: 'follow', signal: abortSignal });
 
-    if (res.status === 416 && fileItem.existingOffset > 0) {
-      await fsp.rename(fileItem.partPath, fileItem.destPath);
-      continue;
+    // Descarga paralela por rangos HTTP para archivos grandes nuevos (>= 32 MB)
+    let downloadedInParallel = false;
+    if (fileItem.existingOffset === 0 && fileItem.expectedSize >= PARALLEL_THRESHOLD_BYTES) {
+      let parallelBytes = 0;
+      try {
+        downloadedInParallel = await downloadFileParallelRanges({
+          fileUrl,
+          authHeaders,
+          partPath: fileItem.partPath,
+          expectedSize: fileItem.expectedSize,
+          abortSignal,
+          fetchImpl,
+          onBytes: (n) => {
+            parallelBytes += n;
+            downloadedBytes += n;
+            sessionBytes += n;
+            reportProgress(fileItem, idx, false);
+          },
+        });
+      } catch (err) {
+        if (abortSignal?.aborted) {
+          const abortErr = new Error('Descarga pausada/cancelada por el usuario. Los archivos .part se conservaron para reanudar.');
+          abortErr.code = 'ERR_CANCELLED';
+          throw abortErr;
+        }
+        // Si el mirror/CDN no tolera rangos paralelos, reiniciamos solo este archivo en stream único
+        console.warn('[hfDownloader] Fallback a stream único:', err.message);
+        await fsp.rm(fileItem.partPath, { force: true }).catch(() => {});
+        downloadedBytes = Math.max(0, downloadedBytes - parallelBytes);
+        sessionBytes = Math.max(0, sessionBytes - parallelBytes);
+        lastReportBytes = downloadedBytes;
+        downloadedInParallel = false;
+      }
     }
-    if (!res.ok || !res.body) {
-      const err = new Error(`Fallo descargando "${fileItem.relPath}" (HTTP ${res.status}).`);
-      err.code = 'ERR_DOWNLOAD_HTTP';
-      throw err;
-    }
 
-    // Si pedimos Range y el CDN tras 302 respondió 206 Partial Content, hacemos append; si respondió 200 OK, reiniciamos ese archivo
-    const isPartialAppend = fileItem.existingOffset > 0 && res.status === 206;
-    if (fileItem.existingOffset > 0 && !isPartialAppend) {
-      downloadedBytes = Math.max(0, downloadedBytes - fileItem.existingOffset);
-      fileItem.existingOffset = 0;
-    }
+    if (!downloadedInParallel) {
+      const reqHeaders = { ...authHeaders };
+      if (fileItem.existingOffset > 0) {
+        reqHeaders.Range = `bytes=${fileItem.existingOffset}-`;
+      }
 
-    const fileStream = fs.createWriteStream(fileItem.partPath, { flags: isPartialAppend ? 'a' : 'w' });
-    const reader = res.body.getReader();
-    let lastReportMs = 0;
+      const res = await fetchImpl(fileUrl, { headers: reqHeaders, redirect: 'follow', signal: abortSignal });
 
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value && value.byteLength > 0) {
-          const ok = fileStream.write(value);
-          if (!ok) {
-            await new Promise((resolve, reject) => {
-              fileStream.once('drain', resolve);
-              fileStream.once('error', reject);
-            });
-          }
-          downloadedBytes += value.byteLength;
-          sessionBytes += value.byteLength;
+      if (res.status === 416 && fileItem.existingOffset > 0) {
+        await fsp.rename(fileItem.partPath, fileItem.destPath);
+        continue;
+      }
+      if (!res.ok || !res.body) {
+        const err = new Error(`Fallo descargando "${fileItem.relPath}" (HTTP ${res.status}).`);
+        err.code = 'ERR_DOWNLOAD_HTTP';
+        throw err;
+      }
 
-          const now = Date.now();
-          if (now - lastReportMs >= 180) {
-            lastReportMs = now;
-            const elapsedSec = Math.max(0.1, (now - startedAt) / 1000);
-            const speedMBps = Math.round(((sessionBytes / (1024 * 1024)) / elapsedSec) * 10) / 10;
-            const pct = totalBytes > 0 ? Math.min(99, Math.round((downloadedBytes / totalBytes) * 100)) : 50;
-            onProgress?.({
-              pct,
-              stage: 'downloading',
-              currentFile: fileItem.relPath,
-              fileIndex: idx + 1,
-              fileCount: plan.length,
-              bytesDownloaded: downloadedBytes,
-              totalBytes,
-              speedMBps,
-              resumedFromPartial: isPartialAppend,
-              detail: `Descargando ${fileItem.relPath} (${speedMBps} MB/s)...`,
-            });
+      // Si pedimos Range y el CDN tras 302 respondió 206 Partial Content, hacemos append; si respondió 200 OK, reiniciamos ese archivo
+      const isPartialAppend = fileItem.existingOffset > 0 && res.status === 206;
+      if (fileItem.existingOffset > 0 && !isPartialAppend) {
+        downloadedBytes = Math.max(0, downloadedBytes - fileItem.existingOffset);
+        lastReportBytes = downloadedBytes;
+        fileItem.existingOffset = 0;
+      }
+
+      const fileStream = fs.createWriteStream(fileItem.partPath, {
+        flags: isPartialAppend ? 'a' : 'w',
+        highWaterMark: WRITE_HIGH_WATER_MARK,
+      });
+      const reader = res.body.getReader();
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength > 0) {
+            const ok = fileStream.write(value);
+            if (!ok) {
+              await waitForDrain(fileStream);
+            }
+            downloadedBytes += value.byteLength;
+            sessionBytes += value.byteLength;
+            reportProgress(fileItem, idx, isPartialAppend);
           }
         }
+      } finally {
+        await new Promise((resolve) => fileStream.end(resolve));
       }
-    } finally {
-      await new Promise((resolve) => fileStream.end(resolve));
     }
+
+    reportProgress(fileItem, idx, fileItem.existingOffset > 0, true);
 
     const finalStat = await fsp.stat(fileItem.partPath);
     if (fileItem.expectedSize > 0 && finalStat.size !== fileItem.expectedSize) {

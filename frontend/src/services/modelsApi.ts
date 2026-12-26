@@ -163,25 +163,69 @@ export function subscribeToModelJob(
   onDone?: () => void
 ): () => void {
   const url = buildApiUrl(`/v1/models/jobs/${encodeURIComponent(jobId)}/stream`);
-  const es = new EventSource(url);
+  const controller = new AbortController();
+  let finished = false;
 
-  es.onmessage = (ev) => {
-    try {
-      const snap = JSON.parse(ev.data) as ModelJobSnapshot;
-      onUpdate(snap);
-      if (snap.status === 'completed' || snap.status === 'failed' || snap.status === 'cancelled') {
-        es.close();
-        onDone?.();
-      }
-    } catch (err) {
-      console.warn('[modelsApi] Evento SSE inválido:', err);
-    }
-  };
-
-  es.onerror = () => {
-    es.close();
+  const complete = () => {
+    if (finished) return;
+    finished = true;
     onDone?.();
   };
 
-  return () => es.close();
+  (async () => {
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: authHeaders({ Accept: 'text/event-stream' }),
+        signal: controller.signal,
+      });
+      if (!res.ok || !res.body) {
+        console.warn(`[modelsApi] No se pudo suscribir al stream del trabajo (${res.status}).`);
+        complete();
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (!finished) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload) continue;
+          try {
+            const snap = JSON.parse(payload) as ModelJobSnapshot;
+            onUpdate(snap);
+            if (snap.status === 'completed' || snap.status === 'failed' || snap.status === 'cancelled') {
+              controller.abort();
+              complete();
+              return;
+            }
+          } catch (err) {
+            console.warn('[modelsApi] Evento SSE inválido:', err);
+          }
+        }
+      }
+      complete();
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        console.warn('[modelsApi] Stream de progreso interrumpido:', err);
+        complete();
+      }
+    }
+  })();
+
+  return () => {
+    finished = true;
+    controller.abort();
+  };
 }

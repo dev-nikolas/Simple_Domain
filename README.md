@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
   <img src="frontend/public/relic_mark.svg" alt="RELIC Logo" width="128" />
   <h1>RELIC // Simple Domain</h1>
   <p>
@@ -11,12 +11,12 @@
 
 ## ¿Qué es RELIC?
 
-**RELIC** (junto con su plano de control y orquestación **Simple Domain**) es una suite autoalojada para inferencia y ejecución agéntica donde importa **demostrar y controlar**, no solo chatear:
+**RELIC** (junto con su panel web y orquestador **Simple Domain**) te permite ejecutar modelos de IA y agentes directamente en tu propio equipo o servidor, sin depender de servicios en la nube ni GPUs costosas:
 
-- **Soberanía y local-first:** opera en tu infraestructura (*on-premise*, VPS o estación local) sin telemetría obligatoria ni fuga de código o datos sensibles.
-- **Eficiencia real en CPU:** motor nativo en **C99/C11** sin dependencias externas en runtime, con núcleos SIMD (`AVX2`/`FMA`), cuantizaciones compactas (`Q4_0_FP16_4X4`, `TERNARY_TL2`), caché *Radix KV* y telemetría real de memoria (`model_mapped_bytes`, `kv_bytes_reserved`, `process_rss_mb`).
-- **Ruta dual sin fricción (`GGUF` + `.relic`):** carga modelos `.gguf` directamente vía `mmap` para probar al instante sin conversión obligatoria, o usa cartuchos `.relic` optimizados para cargas recurrentes.
-- **Gobernanza y ejecución contenida:** RBAC granular (`admin`, `analyst`, `operator`, `user`), separación estricta de credenciales (llaves personales de gateway frente a proveedores externos `BYOK`/`AWS`/`Azure`), modo *air-gapped*, *Action Guard* con aprobación sobre *diff*, *Run Ledger* con *rollback* y sandboxing de rutas/`git worktree`.
+- **Tus datos se quedan contigo:** corre en local, en un VPS o en tu red privada, sin telemetría obligatoria ni envío de información a terceros.
+- **Rápido en CPU:** utiliza un motor propio en **C99/C11** optimizado con instrucciones `AVX2`/`FMA`, cuantización compacta y caché *Radix KV* para aprovechar al máximo la memoria y el procesador.
+- **Compatible con `GGUF` y `.relic`:** prueba modelos `.gguf` al instante sin convertirlos, o conviértelos a `.relic` para cargarlos y usarlos de forma recurrente con menos consumo.
+- **Control y seguridad por defecto:** incluye roles y permisos por usuario, separación de credenciales (llaves locales vs. proveedores externos como `BYOK`, `AWS` o `Azure`), modo sin conexión (*air-gapped*), aprobación previa antes de aplicar cambios y entorno aislado para las herramientas del agente.
 
 ---
 

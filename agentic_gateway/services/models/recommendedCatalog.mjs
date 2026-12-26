@@ -126,8 +126,8 @@ export const RECOMMENDED_MODELS = [
     description: 'Arquitectura podada de NVIDIA para análisis de documentos y tareas estructuradas.',
   },
   {
-    id: 'deepseek-r1-distill-qwen-1.5b-gguf',
-    repoId: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B-GGUF',
+    id: 'deepseek-r1-distill-qwen-1.5b',
+    repoId: 'deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B',
     displayName: 'DeepSeek R1 Distill 1.5B',
     geminiTier: 'Razonamiento paso a paso',
     taskLabel: 'Programación y Código',
@@ -136,11 +136,11 @@ export const RECOMMENDED_MODELS = [
     recommendedFwht: false,
     recommendedMaxSeqLen: 4096,
     recommendedSampling: { temperature: 0.3, top_p: 0.95, top_k: 40, repeat_penalty: 1.05 },
-    estimatedRawSizeMB: 1120,
+    estimatedRawSizeMB: 3396,
     estimatedRelicSizeMB: 980,
     benchmarkSummary: 'Razonamiento lógico compacto ideal para depuración y matemáticas.',
     latencyNote: 'Fluido en equipos de 8 GB RAM.',
-    description: 'Versión destilada de DeepSeek R1 en formato GGUF para razonamiento estructurado.',
+    description: 'Versión destilada oficial de DeepSeek R1 para razonamiento estructurado y conversión a .relic.',
   },
 ];
 

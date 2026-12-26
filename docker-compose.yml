@@ -208,7 +208,7 @@ services:
     volumes:
       - ./models:/app/relic_project/models
       - ./relic_mcp/target/release/relic_mcp:/relic_mcp/target/release/relic_mcp:ro
-      - ./tools:/app/relic_project/tools:ro
+      - ../RELIC-project/tools:/app/relic_project/tools:ro
       - ./agentic_gateway/harness_packs:/app/harness_packs:ro
     environment:
       - NODE_ENV=production

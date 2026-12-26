@@ -22,9 +22,9 @@ interface ModelFamilyLogoProps {
 
 export function detectModelFamily(modelIdOrName: string): ModelFamily {
   const s = String(modelIdOrName || '').toLowerCase();
+  if (s.includes('deepseek')) return 'deepseek';
   if (s.includes('qwen')) return 'qwen';
   if (s.includes('llama') || s.includes('ollama') || s.includes('meta')) return 'llama';
-  if (s.includes('deepseek')) return 'deepseek';
   if (s.includes('gemma') || s.includes('gemini') || s.includes('google')) return 'gemma';
   if (s.includes('mistral') || s.includes('mixtral') || s.includes('codestral')) return 'mistral';
   if (s.includes('phi-') || s.includes('phi3') || s.includes('phi4') || s.includes('microsoft')) return 'phi';
