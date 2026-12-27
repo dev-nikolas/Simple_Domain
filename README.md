@@ -89,10 +89,10 @@ La configuración está separada por carpeta:
 - **Local/personal (raíz):** `docker-compose.yml` + `.env.example` (sin proxy/Tailscale, URLs `localhost`/`127.0.0.1`).
 - **VPS:** `vps/docker-compose.yml` + `vps/.env.example` (incluye `docker-socket-proxy` aislado en red interna y defaults para Tailscale).
 
-> El motor RELIC (C) se usa como imagen Docker Hub: **`ab1deveolper/relic-engine:latest`** (actual: **`4f44ded`**, digest `sha256:cbcd0ba481208a855a320e7db8e5e6ad346a1711634d46f879401b502dbb716d`; no necesitas clonar `RELIC-project`). Monta tus modelos en `./models/`.
+> El motor RELIC (C) se usa como imagen Docker Hub: **`ab1deveolper/relic-engine:latest`** (actual: **`c974040`**, digest `sha256:4310512b3c6b4dacb8b73461d671e8dbc8f38981f547cc131ce51886d177beaa`; no necesitas clonar `RELIC-project`). Monta tus modelos en `./models/`.
 
 **Estado local verificado (`2026-12-26`, perfil `local-cpu`):**
-- Imagen activa: `ab1deveolper/relic-engine:4f44ded` (`:latest`).
+- Imagen activa: `ab1deveolper/relic-engine:c974040` (`:latest`).
 - Modelo cargado: `MODEL_PATH=/app/models/Qwen2.5-Coder-3B-Instruct-abliterated-Q4_K_M.gguf` (`1840.5 MB` GGUF → **`1960.1 MB` en RAM (`+6.5%`)**, `process_rss_mb=1969 MB`, `effective_context_tokens=8192`, `RELIC_THREADS=2`).
 - Todos los contenedores (`relic_engine_local`, `agentic_gateway`, `relic_control_plane`, `relic_frontend`, `relic_postgres`, `relic_redis`) en estado `Up (healthy)` y `GET http://127.0.0.1:8086/health` respondiendo `200 OK`.
 
