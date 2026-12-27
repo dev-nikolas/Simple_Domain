@@ -170,7 +170,34 @@ test.describe('Chat streaming, Markdown, KaTeX y artefactos @mock', () => {
 
 test.describe('Smoke de streaming contra backend real @live', () => {
   test('responde una consulta real desde el stack configurado', async ({ page }) => {
-    await page.goto('/home');
-    await expect(page).toHaveURL(/\/(home|user\/chat|admin\/users)$/);
+    const email = process.env.E2E_LIVE_EMAIL;
+    const password = process.env.E2E_LIVE_PASSWORD;
+    test.skip(
+      !email || !password,
+      'Requiere E2E_LIVE_EMAIL y E2E_LIVE_PASSWORD para iniciar sesión real (registro público deshabilitado).',
+    );
+
+    await page.goto('/login');
+    await page.locator('input[type="email"], input[name="email"]').first().fill(email!);
+    await page.locator('input[type="password"], input[name="password"]').first().fill(password!);
+    await page.locator('button[type="submit"]').first().click();
+
+    await page.waitForURL(/\/(home|user\/chat|admin\/users)$/, { timeout: 15_000 });
+    await page.goto('/user/chat');
+
+    const input = page.getByTestId('chat-input');
+    await expect(input).toBeVisible({ timeout: 15_000 });
+    await input.fill('Write a 1-line Python hello world');
+    await page.getByTestId('chat-send-btn').click();
+
+    await expect(page.getByTestId('chat-message-user').last()).toContainText('Write a 1-line Python hello world');
+
+    const assistantMsg = page.getByTestId('chat-message-assistant').last();
+    await expect(assistantMsg).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('chat-stop-btn')).toBeHidden({ timeout: 90_000 });
+    await expect(page.locator('[role="alert"]')).toHaveCount(0);
+
+    const text = (await assistantMsg.innerText()).trim();
+    expect(text.length, 'La respuesta del asistente no debe estar vacía').toBeGreaterThan(0);
   });
 });
