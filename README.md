@@ -14,8 +14,9 @@
 **RELIC** (junto con su panel web y orquestador **Simple Domain**) te permite ejecutar modelos de IA y agentes directamente en tu propio equipo o servidor, sin depender de servicios en la nube ni GPUs costosas:
 
 - **Tus datos se quedan contigo:** corre en local, en un VPS o en tu red privada, sin telemetría obligatoria ni envío de información a terceros.
-- **Rápido en CPU:** utiliza un motor propio en **C99/C11** optimizado con instrucciones `AVX2`/`FMA`, cuantización compacta y caché *Radix KV* para aprovechar al máximo la memoria y el procesador.
-- **Compatible con `GGUF` y `.relic`:** prueba modelos `.gguf` al instante sin convertirlos, o conviértelos a `.relic` para cargarlos y usarlos de forma recurrente con menos consumo.
+- **Rápido en CPU:** utiliza un motor propio en **C99/C11** optimizado con instrucciones `AVX2`/`FMA` (y soporte `ARM64 NEON/SDOT+FP16`), cuantización compacta y caché *Radix KV* para aprovechar al máximo la memoria y el procesador.
+- **Compatible con `GGUF` y `.relic`:** prueba modelos `.gguf` (`Q4_0`, `Q4_K_M`, `Q5_K`, `Q6_K`) al instante sin convertirlos (`Q4_K`/`Q5_K` se reempacan en streaming de 4 filas a `Q4_0_FP16_4X4`, preservando `Q6_K` y `lm_head` en `INT8_ROW`), o conviértelos a `.relic` para cargarlos de forma recurrente con menos consumo.
+- **Multi-arquitectura estándar:** soporte para `Qwen2`/`Qwen3`, `Llama-3` (RoPE scaling), `Mistral` (*sliding window*), `Phi-3/4`, `Gemma-2/3` (`1+w` RMSNorm, `GeGLU_tanh`, *soft-capping*, *post-norms*) y `DeepSeek-V2/V3/R1` (MLA con KV comprimida + Sparse MoE).
 - **Control y seguridad por defecto:** incluye roles y permisos por usuario, separación de credenciales (llaves locales vs. proveedores externos como `BYOK`, `AWS` o `Azure`), modo sin conexión (*air-gapped*), aprobación previa antes de aplicar cambios y entorno aislado para las herramientas del agente.
 
 ---
@@ -88,7 +89,12 @@ La configuración está separada por carpeta:
 - **Local/personal (raíz):** `docker-compose.yml` + `.env.example` (sin proxy/Tailscale, URLs `localhost`/`127.0.0.1`).
 - **VPS:** `vps/docker-compose.yml` + `vps/.env.example` (incluye `docker-socket-proxy` aislado en red interna y defaults para Tailscale).
 
-> El motor RELIC (C) se usa como imagen Docker Hub: `ab1deveolper/relic-engine:latest` (no necesitas clonar `RELIC-project`). Monta tus modelos en `./models/`.
+> El motor RELIC (C) se usa como imagen Docker Hub: **`ab1deveolper/relic-engine:latest`** (actual: **`4f44ded`**, digest `sha256:cbcd0ba481208a855a320e7db8e5e6ad346a1711634d46f879401b502dbb716d`; no necesitas clonar `RELIC-project`). Monta tus modelos en `./models/`.
+
+**Estado local verificado (`2026-12-26`, perfil `local-cpu`):**
+- Imagen activa: `ab1deveolper/relic-engine:4f44ded` (`:latest`).
+- Modelo cargado: `MODEL_PATH=/app/models/Qwen2.5-Coder-3B-Instruct-abliterated-Q4_K_M.gguf` (`1840.5 MB` GGUF → **`1960.1 MB` en RAM (`+6.5%`)**, `process_rss_mb=1969 MB`, `effective_context_tokens=8192`, `RELIC_THREADS=2`).
+- Todos los contenedores (`relic_engine_local`, `agentic_gateway`, `relic_control_plane`, `relic_frontend`, `relic_postgres`, `relic_redis`) en estado `Up (healthy)` y `GET http://127.0.0.1:8086/health` respondiendo `200 OK`.
 
 Variables obligatorias en `.env` (genera claves únicas de al menos 32 caracteres con `openssl rand -hex 32`):
 
